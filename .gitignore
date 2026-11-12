@@ -1,0 +1,29 @@
+# Secretos / variables de entorno
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+firebase-adminsdk*.json
+serviceAccountKey*.json
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+coverage/
+npm-debug.log*
+yarn-error.log*
+
+# SO / IDE
+.DS_Store
+Thumbs.db
+.idea/

@@ -5,15 +5,39 @@ context: |
   All artifacts must be written in es.
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Proyecto: ASCENSO, plataforma de becas y ayudas estudiantiles (UCAB).
+  Ver CLAUDE.md y docs/stack-tecnologico.md para el detalle.
+
+  Stack obligatorio:
+  - Frontend: React + Next.js
+  - Backend: .NET Core (C#) con Entity Framework Core sobre PostgreSQL
+  - Microservicios (obligatorio)
+  - Identidad: Keycloak; autorización en cada API vía JWT
+  - Firebase para almacenamiento de datos/documentos
+  - Hangfire para tareas programadas; SignalR (WebSocket) para notificaciones
+  - Universidad aliada = API externa (mock en Postman), no actor persona
+
+  Diseño: POO, SOLID, patrones de diseño, DDD + Hexagonal, CQRS,
+  máquinas de estado, TDD, AOP, bitácora/log con trazabilidad.
+  Lenguaje ubicuo del negocio; estados con los nombres exactos del documento oficial.
+  Nunca incluir secretos en el código; usar variables de entorno (.env.example).
+
+rules:
+  proposal:
+    - Indicar qué RF/RNF del documento oficial cubre el cambio (trazabilidad)
+    - Indicar qué microservicio(s) se ven afectados
+  specs:
+    - Cada RF se expresa en una o más historias de usuario con criterios de aceptación
+    - Usar los nombres de estados y términos exactos del documento oficial
+    - Documentar reglas de negocio implícitas detectadas
+  design:
+    - Respetar DDD + Hexagonal (dominio sin dependencias de infraestructura)
+    - Usar el stack obligatorio; no proponer tecnologías alternativas
+    - Señalar patrones de diseño aplicados y el uso de CQRS/máquina de estados cuando aplique
+    - Especificar autorización por JWT/rol en cada endpoint
+  tasks:
+    - Incluir tareas de pruebas (TDD) antes de la implementación
+    - Incluir registro en bitácora para operaciones relevantes
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
