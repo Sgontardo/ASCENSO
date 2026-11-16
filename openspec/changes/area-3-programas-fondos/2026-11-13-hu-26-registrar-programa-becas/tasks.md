@@ -53,48 +53,48 @@ Convención: cada tarea es atómica y verificable. Escribir la prueba antes (o j
 ## Fase 2: Aplicación (Casos de uso, DTOs, Puertos y Mocks)
 
 ### 2.1 Puertos
-- [ ] 2.1.1 Definir `IProgramaRepository` (`AgregarAsync`, `ObtenerPorIdAsync`, `ExisteNombreAsync`).
-- [ ] 2.1.2 Definir `IPeriodoAcademicoReader`.
-- [ ] 2.1.3 Definir `IDonanteReader` (`ObtenerInactivosAsync`, `ObtenerActivosAsync`).
-- [ ] 2.1.4 Definir `IUsuarioReader` (`EsCoordinadorAsync`).
-- [ ] 2.1.5 Definir `IBitacora`, `INotificador`, `IUnitOfWork`, `IReloj`, `IUsuarioActual`.
+- [x] 2.1.1 Definir `IProgramaRepository` (`AgregarAsync`, `ObtenerPorIdAsync`, `ExisteNombreAsync`).
+- [x] 2.1.2 Definir `IPeriodoAcademicoReader`.
+- [x] 2.1.3 Definir `IDonanteReader` (`ObtenerInactivosAsync`, `ObtenerActivosAsync`).
+- [x] 2.1.4 Definir `IUsuarioReader` (`EsCoordinadorAsync`).
+- [x] 2.1.5 Definir `IBitacora`, `INotificador`, `IUnitOfWork`, `IReloj`, `IUsuarioActual`.
 
 ### 2.2 DTOs y validación
-- [ ] 2.2.1 Crear `RegistrarProgramaCommand` y DTOs anidados (`CoberturaDto`, `AporteDto`); sin `presupuestoTotal` ni `estado`.
-- [ ] 2.2.2 Crear `ProgramaRegistradoDto` de salida.
-- [ ] 2.2.3 Crear `RegistrarProgramaValidator` (formato, obligatorios, longitudes, listado de aportes no vacío).
-- [ ] 2.2.4 Tests del validador: un test por campo de la tabla de restricciones (sección 4.2 del proposal).
-- [ ] 2.2.5 Test: el validador acumula todos los errores en una sola respuesta.
+- [x] 2.2.1 Crear `RegistrarProgramaCommand` y DTOs anidados (`CoberturaDto`, `AporteDto`); sin `presupuestoTotal` ni `estado`.
+- [x] 2.2.2 Crear `ProgramaRegistradoDto` de salida.
+- [x] 2.2.3 Crear `RegistrarProgramaValidator` (formato, obligatorios, longitudes, listado de aportes no vacío).
+- [x] 2.2.4 Tests del validador: un test por campo de la tabla de restricciones (sección 4.2 del proposal).
+- [x] 2.2.5 Test: el validador acumula todos los errores en una sola respuesta.
 
 ### 2.3 Handler de registro
-- [ ] 2.3.1 Implementar `RegistrarProgramaHandler`.
-- [ ] 2.3.2 Mock-test CA-26.1: camino feliz guarda el programa y devuelve el DTO con presupuesto 50.000.
-- [ ] 2.3.3 Mock-test CA-26.3 / FA-1: nombre repetido en el periodo → error, no se guarda.
-- [ ] 2.3.4 Mock-test FA-1b: mismo nombre en otro periodo → éxito.
-- [ ] 2.3.5 Mock-test FA-3: donante inactivo → error.
-- [ ] 2.3.6 Mock-test: periodo inexistente → error.
-- [ ] 2.3.7 Mock-test: usuario asignado sin rol Coordinador → error.
-- [ ] 2.3.8 Mock-test CA-26.5: se despacha la notificación al Coordinador.
-- [ ] 2.3.9 Mock-test: si falla el notificador, el registro sigue válido y se encola reintento.
+- [x] 2.3.1 Implementar `RegistrarProgramaHandler`.
+- [x] 2.3.2 Mock-test CA-26.1: camino feliz guarda el programa y devuelve el DTO con presupuesto 50.000.
+- [x] 2.3.3 Mock-test CA-26.3 / FA-1: nombre repetido en el periodo → error, no se guarda.
+- [x] 2.3.4 Mock-test FA-1b: mismo nombre en otro periodo → éxito.
+- [x] 2.3.5 Mock-test FA-3: donante inactivo → error.
+- [x] 2.3.6 Mock-test: periodo inexistente → error.
+- [x] 2.3.7 Mock-test: usuario asignado sin rol Coordinador → error.
+- [x] 2.3.8 Mock-test CA-26.5: se despacha la notificación al Coordinador.
+- [x] 2.3.9 Mock-test: si falla el notificador, el registro sigue válido y se encola reintento.
 
 ### 2.4 Otros casos de uso
-- [ ] 2.4.1 Implementar `ModificarProgramaHandler` y tests (FA-5, FA-5b).
-- [ ] 2.4.2 Implementar `CambiarCoordinadorHandler` y tests (FA-6): el anterior pierde acceso, el nuevo es notificado.
+- [x] 2.4.1 Implementar `ModificarProgramaHandler` y tests (FA-5, FA-5b).
+- [x] 2.4.2 Implementar `CambiarCoordinadorHandler` y tests (FA-6): el anterior pierde acceso, el nuevo es notificado.
 
 ### 2.5 Pipeline (Decorators)
-- [ ] 2.5.1 `AutorizacionBehavior`: exige rol Dirección y verificación en dos pasos (RN-12).
-- [ ] 2.5.2 Test CA-26.6: rol distinto de Dirección → acceso denegado, el handler no se ejecuta.
-- [ ] 2.5.3 Test RN-12: Dirección sin 2FA → acceso denegado.
-- [ ] 2.5.4 `ValidacionBehavior` con FluentValidation.
-- [ ] 2.5.5 `TransaccionBehavior`: confirma solo si todo tuvo éxito.
-- [ ] 2.5.6 Test RN-03: si falla bitácora o aportes, no se confirma nada (todo o nada).
+- [x] 2.5.1 `AutorizacionBehavior`: exige rol Dirección y verificación en dos pasos (RN-12).
+- [x] 2.5.2 Test CA-26.6: rol distinto de Dirección → acceso denegado, el handler no se ejecuta.
+- [x] 2.5.3 Test RN-12: Dirección sin 2FA → acceso denegado.
+- [x] 2.5.4 `ValidacionBehavior` con FluentValidation.
+- [x] 2.5.5 `TransaccionBehavior`: confirma solo si todo tuvo éxito.
+- [x] 2.5.6 Test RN-03: si falla bitácora o aportes, no se confirma nada (todo o nada).
 
 ### 2.6 Bitácora y eventos
-- [ ] 2.6.1 Manejadores de eventos: `ProgramaDeBecaRegistrado`, `ProgramaDeBecaModificado`, `CoordinadorDeProgramaAsignado` → `IBitacora`.
-- [ ] 2.6.2 Test: cada entrada incluye actor, fecha, hora y justificación.
+- [x] 2.6.1 Manejadores de eventos: `ProgramaDeBecaRegistrado`, `ProgramaDeBecaModificado`, `CoordinadorDeProgramaAsignado` → `IBitacora`.
+- [x] 2.6.2 Test: cada entrada incluye actor, fecha, hora y justificación.
 
 ### 2.7 Arquitectura
-- [ ] 2.7.1 Prueba de arquitectura: Dominio no depende de Aplicación ni Infraestructura; Aplicación no depende de Infraestructura.
+- [x] 2.7.1 Prueba de arquitectura: Dominio no depende de Aplicación ni Infraestructura; Aplicación no depende de Infraestructura.
 
 **Salida de la fase:** cobertura de Aplicación ≥ 90 %, todos los puertos con dobles de prueba, sin base de datos real.
 
