@@ -103,40 +103,40 @@ Convención: cada tarea es atómica y verificable. Escribir la prueba antes (o j
 ## Fase 3: Infraestructura, API y Verificación de Cobertura
 
 ### 3.1 Persistencia (EF Core)
-- [ ] 3.1.1 Configurar `ProgramaDeBeca` en `BecasDbContext` (Value Objects con `OwnsOne` / `HasConversion`; `Cobertura` con discriminador).
-- [ ] 3.1.2 Configurar `Aporte` (tabla propia, FK al programa, sin operaciones de actualización).
-- [ ] 3.1.3 Crear índice único `(PeriodoInicioId, NombreNormalizado)`.
-- [ ] 3.1.4 Generar la migración y revisarla.
-- [ ] 3.1.5 Implementar `ProgramaRepository`.
-- [ ] 3.1.6 Implementar `IPeriodoAcademicoReader`, `IDonanteReader` e `IUsuarioReader`.
-- [ ] 3.1.7 Implementar `UnitOfWork` con transacción.
-- [ ] 3.1.8 Test de integración: guardar y recuperar un programa con sus aportes y cobertura.
-- [ ] 3.1.9 Test de integración: el índice único rechaza nombre duplicado en el mismo periodo, incluso en inserciones concurrentes.
-- [ ] 3.1.10 Test de integración: la transacción revierte programa, aportes y bitácora ante un fallo.
+- [x] 3.1.1 Configurar `ProgramaDeBeca` en `BecasDbContext` (Value Objects con `OwnsOne` / `HasConversion`; `Cobertura` con discriminador).
+- [x] 3.1.2 Configurar `Aporte` (tabla propia, FK al programa, sin operaciones de actualización).
+- [x] 3.1.3 Crear índice único `(PeriodoInicioId, NombreNormalizado)`.
+- [x] 3.1.4 Generar la migración y revisarla.
+- [x] 3.1.5 Implementar `ProgramaRepository`.
+- [x] 3.1.6 Implementar `IPeriodoAcademicoReader`, `IDonanteReader` e `IUsuarioReader`.
+- [x] 3.1.7 Implementar `UnitOfWork` con transacción.
+- [x] 3.1.8 Test de integración: guardar y recuperar un programa con sus aportes y cobertura.
+- [x] 3.1.9 Test de integración: el índice único rechaza nombre duplicado en el mismo periodo, incluso en inserciones concurrentes.
+- [x] 3.1.10 Test de integración: la transacción revierte programa, aportes y bitácora ante un fallo.
 
 ### 3.2 Bitácora y notificaciones
-- [ ] 3.2.1 Implementar `BitacoraWriter` (misma transacción que el agregado).
-- [ ] 3.2.2 Implementar el adaptador de notificación al Coordinador con reintento en segundo plano.
-- [ ] 3.2.3 Test de integración: la entrada de bitácora se persiste con actor, fecha, hora y justificación.
+- [x] 3.2.1 Implementar `BitacoraWriter` (misma transacción que el agregado).
+- [x] 3.2.2 Implementar el adaptador de notificación al Coordinador con reintento en segundo plano.
+- [x] 3.2.3 Test de integración: la entrada de bitácora se persiste con actor, fecha, hora y justificación.
 
 ### 3.3 API
-- [ ] 3.3.1 `POST /api/programas` (201 con el DTO; 400 por validación; 403 por acceso; 409 por nombre repetido; 422 por regla de negocio).
-- [ ] 3.3.2 `PUT /api/programas/{id}` para modificar.
-- [ ] 3.3.3 `PUT /api/programas/{id}/coordinador` para cambiar responsable.
-- [ ] 3.3.4 Política de autorización `RequiereDireccion2FA`.
-- [ ] 3.3.5 Mapeo uniforme de `Result` a `ProblemDetails`.
-- [ ] 3.3.6 Test de API: rechaza el campo `presupuestoTotal` enviado por el cliente (CA-26.4).
-- [ ] 3.3.7 Test de API: Coordinador intenta registrar → 403 (CA-26.6).
-- [ ] 3.3.8 Test de API: flujo completo CA-26.1 de extremo a extremo.
-- [ ] 3.3.9 Documentar los endpoints en OpenAPI.
+- [x] 3.3.1 `POST /api/programas` (201 con el DTO; 400 por validación; 403 por acceso; 409 por nombre repetido; 422 por regla de negocio).
+- [x] 3.3.2 `PUT /api/programas/{id}` para modificar.
+- [x] 3.3.3 `PUT /api/programas/{id}/coordinador` para cambiar responsable.
+- [x] 3.3.4 Política de autorización `RequiereDireccion2FA`.
+- [x] 3.3.5 Mapeo uniforme de `Result` a `ProblemDetails`.
+- [x] 3.3.6 Test de API: rechaza el campo `presupuestoTotal` enviado por el cliente (CA-26.4).
+- [x] 3.3.7 Test de API: Coordinador intenta registrar → 403 (CA-26.6).
+- [x] 3.3.8 Test de API: flujo completo CA-26.1 de extremo a extremo.
+- [x] 3.3.9 Documentar los endpoints en OpenAPI.
 
 ### 3.4 Verificación final
-- [ ] 3.4.1 Ejecutar la suite completa y medir cobertura (línea y rama).
-- [ ] 3.4.2 Confirmar cobertura ≥ 90 % en Dominio y Aplicación; configurar el umbral como puerta de CI.
-- [ ] 3.4.3 Confirmar que cada CA-26.x y FA-x tiene al menos una prueba que lo referencia.
-- [ ] 3.4.4 Revisar que ningún DTO expone entidades de dominio.
-- [ ] 3.4.5 Revisar el spec técnico `specs/bitacora-auditoria.spec.md` contra la implementación.
-- [ ] 3.4.6 Marcar el cambio como listo para archivar en OpenSpec.
+- [x] 3.4.1 Ejecutar la suite completa y medir cobertura (línea y rama).
+- [x] 3.4.2 Confirmar cobertura ≥ 90 % en Dominio y Aplicación; configurar el umbral como puerta de CI.
+- [x] 3.4.3 Confirmar que cada CA-26.x y FA-x tiene al menos una prueba que lo referencia.
+- [x] 3.4.4 Revisar que ningún DTO expone entidades de dominio.
+- [x] 3.4.5 Revisar el spec técnico `specs/bitacora-auditoria.spec.md` contra la implementación.
+- [x] 3.4.6 Marcar el cambio como listo para archivar en OpenSpec.
 
 ---
 

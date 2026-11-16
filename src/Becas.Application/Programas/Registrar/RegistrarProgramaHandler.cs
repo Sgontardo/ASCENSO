@@ -12,8 +12,7 @@ namespace Becas.Application.Programas.Registrar;
 /// invoca la fábrica del agregado y despacha bitácora y notificación al coordinador.
 /// </summary>
 public class RegistrarProgramaHandler
-    : IRequestHandler<RegistrarProgramaCommand, Result<ProgramaRegistradoDto>>,
-      IRequestHandler<RegistrarProgramaDeBecaCommand, Result<ProgramaRegistradoDto>>
+    : IRequestHandler<RegistrarProgramaCommand, Result<ProgramaRegistradoDto>>
 {
     private readonly IProgramaRepository _programas;
     private readonly IPeriodoAcademicoReader _periodos;
@@ -155,10 +154,6 @@ public class RegistrarProgramaHandler
         return Result.Success(ProgramaRegistradoDto.Desde(programa));
     }
 
-    public Task<Result<ProgramaRegistradoDto>> Handle(
-        RegistrarProgramaDeBecaCommand cmd,
-        CancellationToken ct) => Handle((RegistrarProgramaCommand)cmd, ct);
-
     private static Result<Cobertura> ConstruirCobertura(CoberturaDto dto)
     {
         return dto.Tipo switch
@@ -180,18 +175,17 @@ public class RegistrarProgramaHandler
 /// <summary>
 /// Clase explícita con el nombre solicitado en los requisitos de HU-26 para RegistrarProgramaDeBecaCommandHandler.
 /// </summary>
-public sealed class RegistrarProgramaDeBecaCommandHandler : RegistrarProgramaHandler
+public sealed class RegistrarProgramaDeBecaCommandHandler
+    : IRequestHandler<RegistrarProgramaDeBecaCommand, Result<ProgramaRegistradoDto>>
 {
-    public RegistrarProgramaDeBecaCommandHandler(
-        IProgramaRepository programas,
-        IPeriodoAcademicoReader periodos,
-        IDonanteReader donantes,
-        IUsuarioReader usuarios,
-        IUsuarioActual actual,
-        IReloj reloj,
-        IBitacora bitacora,
-        INotificador notificador)
-        : base(programas, periodos, donantes, usuarios, actual, reloj, bitacora, notificador)
+    private readonly RegistrarProgramaHandler _handler;
+
+    public RegistrarProgramaDeBecaCommandHandler(RegistrarProgramaHandler handler)
     {
+        _handler = handler;
     }
+
+    public Task<Result<ProgramaRegistradoDto>> Handle(
+        RegistrarProgramaDeBecaCommand cmd,
+        CancellationToken ct) => _handler.Handle(cmd, ct);
 }

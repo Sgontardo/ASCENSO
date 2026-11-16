@@ -204,8 +204,7 @@ public class RegistrarProgramaHandlerTests
     [Fact]
     public async Task Handle_RegistrarProgramaDeBecaCommand_EjecutaConExito()
     {
-        var handlerDeBeca = new RegistrarProgramaDeBecaCommandHandler(
-            _programas, _periodos, _donantes, _usuarios, _actual, _reloj, _bitacora, _notificador);
+        var handlerDeBeca = new RegistrarProgramaDeBecaCommandHandler(_handler);
 
         var cmd = new RegistrarProgramaDeBecaCommand(
             Nombre: "Beca Talento UCAB",
