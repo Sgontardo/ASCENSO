@@ -1,0 +1,63 @@
+# 08 · Agregado Evaluacion (core)
+
+**HU:** HU-16, HU-17, HU-18, HU-22 · **RF:** RF-06, RF-08, RF-09
+
+```csharp
+public class Evaluacion : RaizDeAgregado
+{
+    public EvaluacionId Id { get; }
+    public CicloId CicloId { get; }
+    public PostulacionId PostulacionId { get; }
+    public PostulanteId PostulanteId { get; }        // para excluir al evaluador de otras postulaciones del mismo postulante (CA-17.5)
+    public UsuarioId EvaluadorId { get; }
+    public bool EsAdicional { get; }
+    public FechaLimite? FechaLimiteAdicional { get; } // solo evaluaciones adicionales (HU-22)
+    public EstadoEvaluacion Estado { get; private set; }   // Asignada | EnBorrador | Enviada | Anulada
+    public DeclaracionDeConflicto? Declaracion { get; private set; }
+    public IReadOnlyList<NotaDeCriterio> Notas => _notas;
+    public Puntaje? Puntaje { get; private set; }
+
+    public bool PuedeVerExpediente => Declaracion is { TieneConflicto: false } && Estado != EstadoEvaluacion.Anulada;
+    public bool EsValida => Estado != EstadoEvaluacion.Anulada;   // RD-07
+
+    public void DeclararSinConflicto(IReloj reloj);                         // → DeclaracionSinConflictoRegistrada
+    public void DeclararConflicto(CausaDeConflicto causa, Justificacion explicacion,
+                                  PeriodoDeRevision periodo, IReloj reloj); // → ConflictoDeInteresDeclarado + EvaluacionAnulada
+    public void GuardarBorrador(IEnumerable<NotaDeCriterio> notas, PeriodoDeRevision periodo, IReloj reloj);
+    public void Enviar(IEnumerable<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, IReloj reloj);
+    public void AnularPorDesactivacionDelMiembro(IReloj reloj);            // solo si Asignada o EnBorrador → EvaluacionAnulada
+}
+```
+
+La regla vive en la raíz:
+
+```csharp
+public void Enviar(IEnumerable<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, IReloj reloj)
+{
+    if (Estado == EstadoEvaluacion.Anulada)  throw new EvaluacionAnuladaException();          // HU-18 FA-6
+    if (Estado == EstadoEvaluacion.Enviada)  throw new EvaluacionYaEnviadaException();        // HU-18 FA-5, CA-18.5
+    if (!PuedeVerExpediente)                 throw new DeclaracionDeConflictoPendienteException(); // CA-17.1
+    if (!PuedeRecibirEnvio(periodo, reloj))  throw new PeriodoDeRevisionCerradoException();   // HU-18 FA-4
+
+    var lista = notas.ToList();
+    rubrica.VerificarCompletitud(lista);     // todos los criterios, en rango, con comentario → NotasIncompletasException
+    _notas.Clear(); _notas.AddRange(lista);
+    Puntaje = rubrica.CalcularPuntaje(lista);
+    Estado  = EstadoEvaluacion.Enviada;
+    Registrar(new EvaluacionEnviada(Id, PostulacionId, EvaluadorId, Puntaje, reloj.Ahora));
+}
+
+// Una evaluación adicional (HU-22) se acepta con el periodo cerrado, hasta su propia fecha límite.
+private bool PuedeRecibirEnvio(PeriodoDeRevision periodo, IReloj reloj) =>
+    EsAdicional ? FechaLimiteAdicional!.NoVencida(reloj) : periodo.EstaAbierto;
+```
+
+Transiciones permitidas:
+
+```
+Asignada ──GuardarBorrador──► EnBorrador ──Enviar──► Enviada
+   │                              │                     │
+   └──── DeclararConflicto / AnularPorDesactivacion ────┴─► Anulada   (Enviada→Anulada solo por conflicto y con periodo abierto)
+```
+
+- **Fábrica:** `Evaluacion.Asignar(...)` y `Evaluacion.AsignarAdicional(..., fechaLimite)`.

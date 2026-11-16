@@ -1,0 +1,101 @@
+# 12 · Servicios de dominio, fábricas y repositorios
+
+## Servicios de dominio
+
+*Lógica sin dueño. Reciben los agregados ya cargados; no usan repositorios ni base de datos.*
+
+| Servicio | Responsabilidad | Recibe | Devuelve |
+|---|---|---|---|
+| `ServicioDeAsignacion` | Regla de la HU-16 que toca varios agregados: ofrecer solo miembros activos sin conflicto, no duplicar evaluador, exigir el mínimo de 2 válidas o la excepción justificada. | `ComiteEvaluador`, `CicloDeEvaluacion`, evaluaciones existentes de la postulación, `ConflictosDeMiembros` (miembros con conflicto declarado con el postulante), evaluadores elegidos, `Justificacion?` | Nuevas `Evaluacion` (vía fábrica) |
+| `ServicioDeConsolidacion` | Calcula puntaje consolidado (promedio de Enviadas, sin Anuladas, RD-07) y discrepancia por postulación (HU-20 paso 2, HU-21). | Evaluaciones Enviadas del ciclo, `Rubrica` | `IReadOnlyList<ResultadoDeConsolidacion>` |
+| `PoliticaDeLineaDeCorte` | Ordena de mayor a menor, separa las que no llegan al puntaje mínimo, recorre acumulando cupo y monto, ubica la línea de corte y detecta casos límite: **empate** en la frontera o **presupuesto insuficiente** con cupo restante; si no hay cupo ni presupuesto, corte en 0 (HU-20 pasos 4–6, FA-3, FA-4, FA-5). | Resultados de consolidación, `CondicionesDeOtorgamiento`, montos estimados, `PuntajeMinimoDeAprobacion?` | Posiciones, `LineaDeCorte`, `CasoLimite`s |
+| `PoliticaDeVisibilidad` | RN-08 y reglas derivadas de HU-18/19/22: el evaluador no ve puntajes ajenos con el periodo abierto; tras el cierre ve solo los de las postulaciones que evaluó; el coordinador ve cantidades por estado, no puntajes, hasta el cierre; el evaluador adicional nunca ve los puntajes previos. | `UsuarioId`, rol, `CicloDeEvaluacion`, evaluaciones de la postulación | `bool PuedeVerPuntajes`, `bool PuedeVerExpediente` |
+
+Ejemplo, la consolidación (comprobable con CA-20.1 y CA-22.1):
+
+```csharp
+public sealed class ServicioDeConsolidacion
+{
+    public IReadOnlyList<ResultadoDeConsolidacion> Consolidar(
+        IEnumerable<Evaluacion> evaluacionesDelCiclo, Rubrica rubrica)
+    {
+        return evaluacionesDelCiclo
+            .Where(e => e.Estado == EstadoEvaluacion.Enviada)          // las Anuladas no cuentan
+            .GroupBy(e => e.PostulacionId)
+            .Select(g =>
+            {
+                var puntajes    = g.Select(e => e.Puntaje!).ToList();
+                var consolidado = Puntaje.Promedio(puntajes);           // 76 y 82 → 79,00 ; 85, 60 y 70 → 71,67
+                var discrepancia = Discrepancia.Entre(puntajes);        // null si hay una sola
+                var marcada = discrepancia is not null && rubrica.Umbral.EsSuperadoPor(discrepancia);
+                return new ResultadoDeConsolidacion(g.Key, consolidado, discrepancia, marcada);
+            })
+            .ToList();
+    }
+}
+```
+
+## Fábricas
+
+| Fábrica | Por qué existe |
+|---|---|
+| `CicloDeEvaluacion.Abrir(cicloId, programaId)` | Nace con rúbrica en Borrador y periodo NoIniciado. |
+| `RubricaFactory.CopiarDe(Rubrica anterior)` | Copia criterios, pesos, rangos y umbral como nuevo Borrador (HU-15 paso 2). |
+| `Evaluacion.Asignar(...)` / `Evaluacion.AsignarAdicional(...)` | Nace Asignada; la adicional con su fecha límite propia. |
+| `Ranking.Preliminar(cicloId, resultados, condiciones, montos, politica)` | Crear un ranking implica consolidar, ordenar, cortar y detectar casos límite: varios pasos con reglas. |
+| `ListaDeEspera.Conformar(Ranking emitido, ...)` | Toma las posiciones bajo el corte y sobre el mínimo, respeta el orden fijado al resolver casos límite. |
+
+> Si basta un constructor, no se inventa una fábrica (Clase 08, slide 41).
+
+## Repositorios
+
+*Uno por raíz de agregado · devuelven agregados completos · la interfaz es del dominio · métodos del negocio, no `IQueryable`.*
+
+```csharp
+public interface IComiteEvaluadorRepository
+{
+    Task<ComiteEvaluador?> ObtenerDelPrograma(ProgramaId programaId);
+    Task Guardar(ComiteEvaluador comite);
+}
+
+public interface ICicloDeEvaluacionRepository
+{
+    Task<CicloDeEvaluacion?> ObtenerPorId(CicloId cicloId);
+    Task<CicloDeEvaluacion?> ObtenerDelCicloAnterior(ProgramaId programaId, CicloId cicloActual); // para copiar rúbrica
+    Task Guardar(CicloDeEvaluacion ciclo);
+}
+
+public interface IEvaluacionRepository
+{
+    Task<Evaluacion?> ObtenerPorId(EvaluacionId id);
+    Task<IReadOnlyList<Evaluacion>> ObtenerDeLaPostulacion(PostulacionId postulacionId);
+    Task<IReadOnlyList<Evaluacion>> ObtenerDelCiclo(CicloId cicloId);
+    Task<IReadOnlyList<Evaluacion>> ObtenerPendientesDelMiembro(UsuarioId miembroId, ProgramaId programaId);
+    Task<IReadOnlySet<UsuarioId>> MiembrosConConflictoCon(PostulanteId postulanteId, CicloId cicloId); // CA-17.5
+    Task Agregar(Evaluacion evaluacion);
+    Task Guardar(Evaluacion evaluacion);
+}
+
+public interface IRankingRepository
+{
+    Task<Ranking?> ObtenerDelCiclo(CicloId cicloId);
+    Task Guardar(Ranking ranking);
+}
+
+public interface IListaDeEsperaRepository
+{
+    Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId);
+    Task<IReadOnlyList<ListaDeEspera>> ObtenerVencidasSinCerrar(DateOnly hoy);   // proceso programado HU-25
+    Task Guardar(ListaDeEspera lista);
+}
+```
+
+## Puertos de salida (los define el interior, los implementa Infraestructura)
+
+| Puerto | Para qué | Adaptador |
+|---|---|---|
+| `ICondicionesDelPrograma` | Cupo del ciclo, presupuesto disponible y monto estimado por postulación (Área 3). | `TraductorDeProgramas` (ACL sobre HTTP del servicio de Programas) |
+| `IConflictosDelCoordinador` | Conflictos declarados por coordinadores (RF-39, Área 7). | Cliente HTTP / proyección local por eventos |
+| `IConsultaDeExpediente` | Datos y enlaces a documentos (Firebase) de la postulación, solo lectura. | Cliente del servicio de Postulación |
+| `IPublicadorDeEventos` | Publicar eventos de dominio **después de guardar**. | Outbox en Postgres + bus de mensajes |
+| `IReloj` | Fecha y hora actual (para probar vencimientos). | `RelojDelSistema` |

@@ -1,0 +1,41 @@
+# 13 · Eventos de dominio
+
+*Nombre en pasado · inmutables · llevan los datos de lo ocurrido · quien publica no sabe quién escucha.* Implementados como `record ... : IEventoDeDominio`. El agregado los **registra**; la capa de aplicación los **publica después de guardar** con éxito.
+
+## Eventos que publica este contexto
+
+| Evento | Agregado | Datos | Quién reacciona |
+|---|---|---|---|
+| `MiembroAgregadoAlComite` | ComiteEvaluador | ProgramaId, UsuarioId, Tipo | Comunicaciones (aviso al miembro), Auditoría |
+| `MiembroDesactivadoDelComite` | ComiteEvaluador | ProgramaId, UsuarioId | **Este contexto**: anula sus evaluaciones Asignadas/En borrador · Comunicaciones · Auditoría |
+| `JefaturaDelComiteDesignada` | ComiteEvaluador | ProgramaId, UsuarioId, JefaturaAnterior? | Auditoría |
+| `RubricaGuardada` / `RubricaModificada` | CicloDeEvaluacion | CicloId, criterios, pesos, rangos, umbral, mínimo | Auditoría |
+| `RubricaCongelada` | CicloDeEvaluacion | CicloId, fecha | Auditoría |
+| `EvaluadorAsignado` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones (aviso + fecha límite), Auditoría |
+| `ExcepcionDeEvaluadorUnicoAutorizada` | CicloDeEvaluacion | PostulacionId, Justificacion, CoordinadorId | Auditoría |
+| `DeclaracionSinConflictoRegistrada` | Evaluacion | EvaluacionId, EvaluadorId, PostulacionId, fecha | Auditoría |
+| `ConflictoDeInteresDeclarado` | Evaluacion | EvaluacionId, EvaluadorId, PostulanteId, Causa, Explicacion | Comunicaciones (alerta de reasignación al coordinador), Auditoría |
+| `EvaluacionAnulada` | Evaluacion | EvaluacionId, PostulacionId, Motivo (`Conflicto` / `MiembroDesactivado`) | **Este contexto**: bandeja "Requiere reasignación" · Auditoría |
+| `EvaluacionEnviada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, Puntaje, fecha (**sin notas**) | Auditoría |
+| `PeriodoDeRevisionCerrado` | CicloDeEvaluacion | CicloId, CoordinadorId, fecha | Comunicaciones (aviso a evaluadores), Auditoría |
+| `RankingConsolidado` | Ranking | CicloId, cantidad de posiciones, línea de corte propuesta | Auditoría |
+| `DiscrepanciaDetectada` | Ranking | PostulacionId, puntajes, discrepancia, umbral | Comunicaciones (alerta al coordinador), Auditoría |
+| `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones, Auditoría |
+| `DiscrepanciaResuelta` | Ranking | PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, decisor | Auditoría |
+| `CasoLimiteResuelto` | Ranking | CasoLimiteId, Tipo, Decisor y rol, involucradas, seleccionadas, justificaciones | Auditoría |
+| `RankingEmitido` | Ranking | CicloId, línea de corte, cupo y presupuesto usados, seleccionadas, lista de espera (orden), rechazadas por mínimo, vigencia | **Otorgamiento** (seleccionadas) · **Postulación** (rechaza las bajo mínimo) · **este contexto** (conforma la lista) · Comunicaciones · Auditoría |
+| `ListaDeEsperaConformada` | ListaDeEspera | CicloId, entradas con posición, vigencia | Comunicaciones (posición a cada postulante), Auditoría |
+| `PostulanteDeListaDeEsperaPropuesto` | ListaDeEspera | CicloId, PostulacionId, Posicion, Puntaje, Monto | Comunicaciones (aviso al coordinador), Otorgamiento (bandeja), Auditoría |
+| `ListaDeEsperaCerrada` | ListaDeEspera | CicloId, PostulacionIds que seguían en espera | **Postulación** (pasa cada una a Rechazada con motivo "No otorgada por falta de cupo o presupuesto") · Comunicaciones · Auditoría |
+
+> `PostulacionRechazada` lo registra el agregado `Postulacion` del Área 1, no este contexto.
+
+## Eventos que consume este contexto
+
+| Evento | Origen | Manejador en Evaluación |
+|---|---|---|
+| `PostulacionEnEvaluacion` | Postulación (A1) | `ProyectarPostulacionEnEvaluacion` → guarda la proyección local |
+| `OfertaEmitida` | Otorgamiento (A3) | `RetirarDeListaDeEsperaAlEmitirOferta` → `ListaDeEspera.RegistrarOfertaEmitida` |
+| `OfertaRechazada`, `OfertaExpirada`, `BecaRevocada` | Otorgamiento / Desembolsos (A3/A4) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
+| `MiembroDesactivadoDelComite` | este contexto | `AnularEvaluacionesDelMiembroDesactivado` |
+| `ConflictoDeCoordinadorDeclarado` | Identidad y Acceso (A7) | actualiza la proyección usada por `IConflictosDelCoordinador` |

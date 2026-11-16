@@ -1,0 +1,28 @@
+# 11 · Value Objects
+
+*Sin identidad · iguales si sus valores son iguales · inmutables · se validan al nacer · tienen comportamiento.* Implementados como `sealed record`.
+
+| Value Object | Datos | Se valida al nacer | Comportamiento |
+|---|---|---|---|
+| `Peso` | `decimal Valor` | `0 < Valor ≤ 100` | — |
+| `RangoDePuntuacion` | `decimal Minimo`, `decimal Maximo` | `Minimo ≥ 0`, `Maximo > Minimo` (CA-15.3) | `Contiene(decimal)`, `Normalizar(decimal) → 0..1` |
+| `UmbralDeDiscrepancia` | `decimal Puntos` | `0 ≤ Puntos ≤ 100` | `EsSuperadoPor(Discrepancia)` (estrictamente mayor, CA-21.2) |
+| `PuntajeMinimoDeAprobacion` | `decimal Valor` | `0 ≤ Valor ≤ 100` | `Aprueba(Puntaje)` |
+| `Puntaje` | `decimal Valor` | `0 ≤ Valor ≤ 100`; redondeo a 2 decimales `MidpointRounding.AwayFromZero` | `static Promedio(IEnumerable<Puntaje>)`, comparación |
+| `Discrepancia` | `decimal Valor` | `≥ 0` | `static Entre(IEnumerable<Puntaje>)` = máx − mín; con una sola evaluación no hay discrepancia (HU-21 FA-2) |
+| `NotaDeCriterio` | `CriterioId`, `decimal Valor`, `Comentario` | comentario no vacío | — |
+| `Comentario` / `Justificacion` | `string Texto` | no nulo, no vacío, no solo espacios (HU-16 FA-2, HU-22 FA-2, HU-23 FA-3) | — |
+| `DeclaracionDeConflicto` | `bool TieneConflicto`, `CausaDeConflicto?`, `Justificacion?`, `DateTimeOffset Fecha` | con conflicto exige causa y explicación (HU-17 FA-3) | `static SinConflicto(fecha)`, `static ConConflicto(causa, explicacion, fecha)` |
+| `CausaDeConflicto` (enum) | `Parentesco`, `RelacionAcademica`, `RelacionLaboral`, `RelacionPersonal`, `Otra` | — | — |
+| `PeriodoDeRevision` | `EstadoPeriodo`, `FechaLimite?`, `DateTimeOffset? FechaDeCierre` | — | `EstaAbierto`, `Abrir(fechaLimite)`, `Cerrar(fecha)` |
+| `FechaLimite` | `DateTimeOffset` | futura al crearse | `NoVencida(IReloj)` |
+| `ExcepcionDeEvaluadorUnico` | `PostulacionId`, `Justificacion`, `UsuarioId`, fecha | — | — |
+| `Dinero` | `decimal Cantidad`, `string Moneda` | `Cantidad ≥ 0`, moneda ISO de 3 letras | `Sumar`, `Restar`, `CabeEn(Dinero)`. **Shared Kernel** con Áreas 3 y 4. |
+| `CondicionesDeOtorgamiento` | `int CupoDelCiclo`, `Dinero PresupuestoDisponible` | cupo ≥ 0 | — |
+| `LineaDeCorte` | `int UltimaPosicionDentro` (0 = nadie), `int CupoUsado`, `Dinero PresupuestoUsado` | — | — |
+| `Decisor` | `UsuarioId`, `RolDecisor` (`Coordinador` / `JefaturaDelComite`) | — | — |
+| `ConflictosDelDecisor` | `IReadOnlySet<PostulanteId>` | — | `TieneConflictoCon(PostulanteId)` |
+| `VigenciaDeListaDeEspera` | `DateOnly Hasta` | futura al emitir | `Vencio(IReloj)` |
+| `AvanceDeRevision` | por postulación: cantidad de válidas pendientes y de Enviadas | — | `Pendientes`, `PostulacionesBajoMinimo(Func<PostulacionId,int> minimo)` |
+
+**Identificadores tipados** (para que el compilador no deje mezclar un `PostulacionId` con un `EvaluacionId`): `CicloId`, `ProgramaId`, `PostulacionId`, `PostulanteId`, `EvaluacionId`, `CriterioId`, `UsuarioId`, `CasoLimiteId` — todos `readonly record struct` sobre `Guid`.
