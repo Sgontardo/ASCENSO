@@ -1,0 +1,192 @@
+using Becas.Domain.Programas.Events;
+using Becas.Domain.Shared;
+
+namespace Becas.Domain.Programas;
+
+/// <summary>
+/// Agregado raíz que representa un programa de becas (HU-26).
+/// Único punto de entrada para modificar nombre, cobertura, cupo, duración,
+/// coordinador responsable y la colección de aportes.
+///
+/// Invariantes protegidas:
+/// 1. Al menos un aporte con monto > 0 (proposal.md §2).
+/// 2. PresupuestoTotal es derivado (suma de aportes), sin setter (RD-09).
+/// 3. Cupo y duración mayores que cero.
+/// 4. Un programa Vigente solo admite agregar aportes y aumentar cupo (proposal.md §2, FA-5b).
+/// 5. Nace en estado EnConfiguracion.
+/// </summary>
+public sealed class ProgramaDeBeca : AggregateRoot
+{
+    // ── Estado interno ────────────────────────────────────────────────────────
+    private readonly List<Aporte> _aportes = new();
+
+    // ── Propiedades públicas de solo lectura ──────────────────────────────────
+    public Guid Id { get; private set; }
+    public NombrePrograma Nombre { get; private set; } = null!;
+    public string? Descripcion { get; private set; }
+    public Guid PeriodoInicioId { get; private set; }
+    public Cobertura Cobertura { get; private set; } = null!;
+    public Cupo Cupo { get; private set; } = null!;
+    public DuracionEnPeriodos Duracion { get; private set; } = null!;
+    public Guid CoordinadorId { get; private set; }
+    public EstadoPrograma Estado { get; private set; }
+    public bool PermiteAcumulacion { get; private set; }
+    public bool ExigeCompromiso { get; private set; }
+
+    public IReadOnlyCollection<Aporte> Aportes => _aportes.AsReadOnly();
+
+    /// <summary>
+    /// RD-09: presupuesto derivado de la suma de aportes. Sin setter.
+    /// Si no hay aportes devuelve cero (Dinero vacío).
+    /// </summary>
+    public Dinero PresupuestoTotal =>
+        _aportes.Count == 0
+            ? Dinero.Crear(0m).Valor   // resultado seguro: 0 sin decimales excesivos
+            : Dinero.Sumar(_aportes.Select(a => a.Monto));
+
+    // ── Constructor privado (solo la fábrica puede crear instancias) ──────────
+    private ProgramaDeBeca() { }
+
+    // ── Método fábrica ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Registra un nuevo programa de becas validando todas las invariantes.
+    /// Levanta <see cref="ProgramaDeBecaRegistrado"/> en caso de éxito (CA-26.1).
+    /// </summary>
+    public static Result<ProgramaDeBeca> Registrar(
+        NombrePrograma nombre,
+        string? descripcion,
+        Guid periodoInicioId,
+        Cobertura cobertura,
+        Cupo cupo,
+        DuracionEnPeriodos duracion,
+        bool permiteAcumulacion,
+        bool exigeCompromiso,
+        Guid coordinadorId,
+        IEnumerable<NuevoAporte> aportes,
+        DateTimeOffset ahora)
+    {
+        // Validar cobertura antes de crear el programa
+        var validacionCobertura = cobertura.Validar();
+        if (validacionCobertura.EsFallo)
+            return Result.Failure<ProgramaDeBeca>(validacionCobertura.Error);
+
+        // Validar lista de aportes (CA-26.2 / FA-2)
+        var listaAportes = aportes.ToList();
+        if (listaAportes.Count == 0)
+            return Result.Failure<ProgramaDeBeca>(ProgramaErrors.SinAportes);
+
+        // Crear el agregado
+        var programa = new ProgramaDeBeca
+        {
+            Id = Guid.NewGuid(),
+            Nombre = nombre,
+            Descripcion = descripcion,
+            PeriodoInicioId = periodoInicioId,
+            Cobertura = cobertura,
+            Cupo = cupo,
+            Duracion = duracion,
+            PermiteAcumulacion = permiteAcumulacion,
+            ExigeCompromiso = exigeCompromiso,
+            CoordinadorId = coordinadorId,
+            Estado = EstadoPrograma.EnConfiguracion
+        };
+
+        // Agregar aportes validando cada uno (monto > 0)
+        foreach (var nuevoAporte in listaAportes)
+        {
+            var resultAporte = Aporte.Crear(programa.Id, nuevoAporte.DonanteId, nuevoAporte.Monto, ahora);
+            if (resultAporte.EsFallo)
+                return Result.Failure<ProgramaDeBeca>(resultAporte.Error);
+
+            programa._aportes.Add(resultAporte.Valor);
+        }
+
+        // Verificar que el presupuesto total > 0 (al menos un aporte útil)
+        if (programa.PresupuestoTotal.Valor <= 0)
+            return Result.Failure<ProgramaDeBeca>(ProgramaErrors.SinAportes);
+
+        programa.Raise(new ProgramaDeBecaRegistrado(programa.Id, coordinadorId, ahora));
+        return Result.Success(programa);
+    }
+
+    // ── Métodos de negocio ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Agrega un aporte al programa. Permitido en cualquier estado (CA-29.2 / FA-5b).
+    /// El monto debe ser > 0. PresupuestoTotal se recalcula automáticamente (CA-26.4).
+    /// </summary>
+    public Result AgregarAporte(NuevoAporte nuevoAporte, DateTimeOffset ahora)
+    {
+        var resultAporte = Aporte.Crear(Id, nuevoAporte.DonanteId, nuevoAporte.Monto, ahora);
+        if (resultAporte.EsFallo)
+            return Result.Failure(resultAporte.Error);
+
+        _aportes.Add(resultAporte.Valor);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Aumenta el cupo del programa. El nuevo cupo debe ser mayor al actual (FA-5b).
+    /// Válido en cualquier estado.
+    /// </summary>
+    public Result AumentarCupo(Cupo nuevoCupo)
+    {
+        if (nuevoCupo.Valor <= Cupo.Valor)
+            return Result.Failure(ProgramaErrors.CupoNoAumenta);
+
+        Cupo = nuevoCupo;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Modifica los datos del programa. Solo permitido en estado <see cref="EstadoPrograma.EnConfiguracion"/> (FA-5).
+    /// Levanta <see cref="ProgramaDeBecaModificado"/>.
+    /// </summary>
+    public Result Modificar(
+        NombrePrograma nuevoNombre,
+        string? nuevaDescripcion,
+        Cobertura nuevaCobertura,
+        Cupo nuevoCupo,
+        DuracionEnPeriodos nuevaDuracion,
+        bool permiteAcumulacion,
+        bool exigeCompromiso,
+        DateTimeOffset ahora)
+    {
+        if (Estado != EstadoPrograma.EnConfiguracion)
+            return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
+
+        var validacionCobertura = nuevaCobertura.Validar();
+        if (validacionCobertura.EsFallo)
+            return Result.Failure(validacionCobertura.Error);
+
+        var nombreAnterior = Nombre.Valor;
+
+        Nombre = nuevoNombre;
+        Descripcion = nuevaDescripcion;
+        Cobertura = nuevaCobertura;
+        Cupo = nuevoCupo;
+        Duracion = nuevaDuracion;
+        PermiteAcumulacion = permiteAcumulacion;
+        ExigeCompromiso = exigeCompromiso;
+
+        Raise(new ProgramaDeBecaModificado(Id, nombreAnterior, nuevoNombre.Valor, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Asigna un nuevo Coordinador responsable (FA-6).
+    /// Si el coordinador es el mismo, no genera evento.
+    /// Levanta <see cref="CoordinadorDeProgramaAsignado"/> cuando hay cambio real.
+    /// </summary>
+    public Result AsignarCoordinador(Guid nuevoCoordinadorId, DateTimeOffset ahora)
+    {
+        if (nuevoCoordinadorId == CoordinadorId)
+            return Result.Success(); // sin cambio → sin evento
+
+        var anterior = CoordinadorId;
+        CoordinadorId = nuevoCoordinadorId;
+        Raise(new CoordinadorDeProgramaAsignado(Id, anterior, nuevoCoordinadorId, ahora));
+        return Result.Success();
+    }
+}
