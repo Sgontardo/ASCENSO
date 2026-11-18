@@ -27,9 +27,9 @@ Para evaluar las postulaciones con mérito e imparcialidad, cada programa necesi
 
 ## Impact
 
-- **Trazabilidad:** RF-06 · HU-14 (CA-14.1 a CA-14.5, FA-1 a FA-5) · reglas RN-07, RN-03 · RNF de seguridad (acceso solo a lo que corresponde, validado en la API) y de concurrencia.
+- **Trazabilidad:** RF-06 · HU-14 (CA-14.1 a CA-14.5, FA-1 a FA-5) · reglas RN-07, RN-03 · reglas implícitas RD-37, RD-38, RD-39 · RNF de seguridad (acceso solo a lo que corresponde, validado en la API) y de concurrencia.
 - **Microservicios:**
   - `Ascenso.Evaluacion` (**nuevo**): agregado `ComiteEvaluador`, API del comité, esquema `evaluacion` en PostgreSQL.
   - Identidad y Acceso (Área 7 / Keycloak): se **consulta** el directorio de usuarios con rol de Miembro del comité evaluador y los programas a cargo del Coordinador (claims del JWT). Sin cambios en ese servicio.
   - Comunicaciones y Auditoría (Área 6): **consumen** los eventos publicados para notificar al miembro y guardar la bitácora. Sin cambios de contrato en esos servicios, salvo suscribirse a los nuevos eventos.
-- **Documentación de referencia:** `docs/ddd/area-2/06-agregado-comite-evaluador.md`, `02-lenguaje-ubicuo.md`, `13-eventos-de-dominio.md`, `14-casos-de-uso.md`, `17-arquitectura-hexagonal-y-antipatrones.md`.
+- **Documentación de referencia:** `docs/ddd/area-2/06-agregado-comite-evaluador.md`, `02-lenguaje-ubicuo.md`, `13-eventos-de-dominio.md`, `14-casos-de-uso.md`, `16-trazabilidad-reglas.md` (reglas RN/RD), `17-arquitectura-hexagonal-y-antipatrones.md`.

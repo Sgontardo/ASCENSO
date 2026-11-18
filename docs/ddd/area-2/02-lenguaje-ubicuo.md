@@ -7,6 +7,11 @@
 | Comité evaluador | Grupo responsable de revisar y puntuar las postulaciones de un programa (PRD). Uno por programa. | `ComiteEvaluador` | `comite_evaluador` |
 | Miembro del comité | Persona interna o externa que integra uno o varios comités. Puede estar activa o inactiva. | `MiembroDelComite` | `miembro_del_comite` |
 | Jefatura del comité | Miembro designado que puede decidir empates y casos límite junto con el coordinador. Solo una a la vez. | `ComiteEvaluador.JefaturaId` | columna `jefatura_id` |
+| Tipo de miembro | Origen del miembro del comité: Interno (personal de la Fundación) o Externo (de otra institución). | `TipoDeMiembro` (enum) | columna `tipo` |
+| Miembro activo / inactivo | Si el miembro participa hoy en el comité. El inactivo no recibe asignaciones y conserva su historial; agregarlo de nuevo lo reactiva (RD-37). | `MiembroDelComite.EstaActivo` | columna `activo` |
+| Coordinador responsable | Coordinador de programa que tiene ese programa a su cargo (dato del JWT). Solo él gestiona el comité del programa. | política `CoordinadorResponsableDelPrograma` | — |
+| Advertencia de mínimo de miembros | Aviso, que no bloquea, cuando el comité queda con menos de dos miembros activos (RN-07). | `ComiteEvaluador.CumpleMinimoDeMiembros` | — |
+| Requiere reasignación | Situación de una evaluación Anulada (por conflicto o por desactivación del miembro) cuya postulación necesita otro evaluador (HU-16). | consulta `ObtenerEvaluacionesQueRequierenReasignacion` | columna `motivo_anulacion` |
 | Evaluador | **Papel** de un miembro frente a una postulación que tiene asignada. No es una clase: es el `EvaluadorId` de una `Evaluacion`. | `Evaluacion.EvaluadorId` | columna `evaluador_id` |
 | Ciclo de evaluación | La evaluación de **un ciclo de postulación**: su rúbrica, su periodo de revisión y sus excepciones. Comparte identificador con el ciclo de postulación del Área 1 (mismo ciclo, otro modelo). *Término del equipo.* | `CicloDeEvaluacion` | `ciclo_de_evaluacion` |
 | Rúbrica | Criterios de evaluación de un programa para un ciclo, con su peso y su rango (RF-07). Estados: Borrador, Vigente, Congelada. | `Rubrica`, `EstadoRubrica` | `rubrica` |

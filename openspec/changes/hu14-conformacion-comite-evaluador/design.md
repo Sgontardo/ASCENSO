@@ -5,7 +5,7 @@
 Ver `proposal.md` (Why) y `specs/evaluacion/spec.md` (requisitos). Es la primera HU del Área 2: todavía no existe código del microservicio `Ascenso.Evaluacion` en `main`. El modelo de dominio ya está documentado en `docs/ddd/area-2/`; este diseño lo concreta para la HU-14:
 
 - Agregado `ComiteEvaluador` con la entidad `MiembroDelComite`: `docs/ddd/area-2/06-agregado-comite-evaluador.md`.
-- Términos y tablas: `02-lenguaje-ubicuo.md`. Eventos: `13-eventos-de-dominio.md`. Casos de uso: `14-casos-de-uso.md`. Estructura de proyectos y prueba de arquitectura: `17-arquitectura-hexagonal-y-antipatrones.md`.
+- Términos y tablas: `02-lenguaje-ubicuo.md`. Eventos: `13-eventos-de-dominio.md`. Casos de uso: `14-casos-de-uso.md`. Reglas RN/RD y dónde se protegen (incluidas RD-37 a RD-39 de esta HU): `16-trazabilidad-reglas.md`. Estructura de proyectos y prueba de arquitectura: `17-arquitectura-hexagonal-y-antipatrones.md`.
 
 Restricciones: los usuarios, los roles y la verificación en dos pasos los gestiona Keycloak (Área 7). La notificación y la bitácora inmutable las realiza el Área 6 a partir de eventos. El agregado `Evaluacion` pertenece a las HU-16 y HU-18, pero el CA-14.4 ya necesita anular evaluaciones.
 
@@ -39,10 +39,10 @@ Métodos (Domain Model rico, setters privados):
 - `DesignarJefatura(UsuarioId, IReloj)`: lanza `MiembroNoActivoException` si no es un miembro activo; reemplaza a la anterior y registra `JefaturaDelComiteDesignada` con `JefaturaAnteriorId?`.
 - `CumpleMinimoDeMiembros` (`>= 2` activos) es una consulta, no una invariante: el caso de uso la traduce en una advertencia de la respuesta (FA-1, no bloquea).
 
-**Invariantes:** una sola jefatura; la jefatura es miembro activo; no hay miembros duplicados por `UsuarioId`.
+**Invariantes:** una sola jefatura; la jefatura es miembro activo; no hay miembros duplicados por `UsuarioId` y un inactivo agregado de nuevo se reactiva (RD-37); desactivar a la jefatura la limpia (RD-38).
 **Patrones:** Aggregate, Factory Method, Value Object (`TipoDeMiembro`, ids tipados), Domain Events.
 
-### 3. Anulación de evaluaciones por consistencia eventual (CA-14.4)
+### 3. Anulación de evaluaciones por consistencia eventual (CA-14.4, RD-39)
 `DesactivarMiembro` no toca las evaluaciones (regla "una transacción, un agregado"). El manejador `AnularEvaluacionesDelMiembroDesactivado`, suscrito a `MiembroDesactivadoDelComite`, carga con `IEvaluacionRepository.ObtenerPendientesDelMiembro(miembroId, programaId)` las evaluaciones Asignadas o En borrador y llama a `Evaluacion.AnularPorDesactivacionDelMiembro`, que registra `EvaluacionAnulada` con el motivo `MiembroDesactivado`. Las Enviadas no se cargan, así que se conservan.
 Para cumplir el CA-14.4 en esta HU se crea un **agregado `Evaluacion` mínimo**: identidad, `CicloId`, `ProgramaId`, `PostulacionId`, `EvaluadorId`, `EstadoEvaluacion` (Asignada, EnBorrador, Enviada, Anulada) y `AnularPorDesactivacionDelMiembro`. Es una máquina de estados con una sola transición por ahora. Las HU-16 y HU-18 lo amplían sin romper estas pruebas.
 La alerta "requiere reasignación" se expone como consulta de las evaluaciones Anuladas con ese motivo (bandeja del Coordinador), además del evento que consume Comunicaciones.

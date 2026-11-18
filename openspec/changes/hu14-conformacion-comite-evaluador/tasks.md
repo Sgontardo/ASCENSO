@@ -10,11 +10,11 @@ Referencias: `design.md` (decisiones 1 a 8) y `docs/ddd/area-2/06-agregado-comit
 
 ## 2. Dominio: agregado `ComiteEvaluador`
 
-- [ ] 2.1 Escribir las pruebas de dominio: CA-14.1 (dos miembros, interno y externo, quedan activos, con dos `MiembroAgregadoAlComite`), miembro ya activo no se duplica ni genera evento, reincorporación de inactivo, FA-5 (mismo usuario en dos comités); verificar que fallan (rojo)
+- [ ] 2.1 Escribir las pruebas de dominio: CA-14.1 (dos miembros, interno y externo, quedan activos, con dos `MiembroAgregadoAlComite`), miembro ya activo no se duplica ni genera evento, reincorporación de inactivo (RD-37), FA-5 (mismo usuario en dos comités); verificar que fallan (rojo)
 - [ ] 2.2 Implementar `ComiteEvaluador.Conformar`, `MiembroDelComite`, `TipoDeMiembro`, `MiembroCandidato` y `AgregarMiembro`; verificar que las pruebas de 2.1 pasan
 - [ ] 2.3 Escribir las pruebas de `CumpleMinimoDeMiembros` (CA-14.2: 1 activo → false; 2 activos → true; 2 con 1 inactivo → false) e implementarlo; verificar que pasan
 - [ ] 2.4 Escribir las pruebas de jefatura: designación con evento `JefaturaDelComiteDesignada`, CA-14.3 (reemplazo con `JefaturaAnteriorId`), `MiembroNoActivoException` con miembro inactivo o inexistente y sin evento; implementar `DesignarJefatura` y verificar que pasan
-- [ ] 2.5 Escribir las pruebas de `DesactivarMiembro`: queda inactivo con `MiembroDesactivadoDelComite`, si era jefatura el comité queda sin jefatura, desactivar a un inactivo no genera evento; implementar y verificar que pasan
+- [ ] 2.5 Escribir las pruebas de `DesactivarMiembro`: queda inactivo con `MiembroDesactivadoDelComite`, si era jefatura el comité queda sin jefatura (RD-38), desactivar a un inactivo no genera evento; implementar y verificar que pasan
 
 ## 3. Dominio: agregado `Evaluacion` mínimo (para el CA-14.4)
 
@@ -26,7 +26,7 @@ Referencias: `design.md` (decisiones 1 a 8) y `docs/ddd/area-2/06-agregado-comit
 - [ ] 4.1 Definir los puertos `IComiteEvaluadorRepository`, `IDirectorioDeEvaluadores`, `IPublicadorDeEventos` y `IUnidadDeTrabajo`, y los DTOs `ComiteDto`, `MiembroDto` y `RespuestaDelComite` (con `advertencias`); verificar con `dotnet build`
 - [ ] 4.2 Escribir las pruebas de `AgregarMiembrosAlComiteHandler` con dobles de prueba: crea el comité si no existe, rechaza un usuario sin rol (FA-2) sin guardar ni publicar, devuelve la advertencia de mínimo con 1 activo (CA-14.2), publica después de guardar; implementarlo y verificar que pasan
 - [ ] 4.3 Escribir las pruebas e implementar `DesignarJefaturaDelComiteHandler` y `DesactivarMiembroDelComiteHandler` (con advertencia de mínimo tras desactivar); verificar que pasan
-- [ ] 4.4 Escribir las pruebas e implementar el manejador de evento `AnularEvaluacionesDelMiembroDesactivado`: anula solo las Asignadas o En borrador del programa del comité, conserva las Enviadas (CA-14.4) y es idempotente ante un evento repetido; verificar que pasan
+- [ ] 4.4 Escribir las pruebas e implementar el manejador de evento `AnularEvaluacionesDelMiembroDesactivado`: anula solo las Asignadas o En borrador del programa del comité (RD-39), conserva las Enviadas (CA-14.4) y es idempotente ante un evento repetido; verificar que pasan
 - [ ] 4.5 Implementar las consultas `ObtenerComiteDelPrograma`, `BuscarCandidatosAlComite` (mensaje FA-2 si no hay resultados) y `ObtenerEvaluacionesQueRequierenReasignacion`, separadas de los comandos (CQRS); verificar con pruebas de aplicación
 - [ ] 4.6 Agregar el decorador de comandos (AOP) que escribe el log técnico estructurado con un id de correlación, el actor y el resultado; verificar con una prueba que el decorador registra una entrada por comando, también cuando falla
 

@@ -26,7 +26,7 @@ Al abrir el comité de un programa, el sistema MUST mostrar, por cada miembro, s
 - **THEN** ve ambos miembros con su nombre, su tipo, su condición de activo o inactivo, y cuál es la jefatura
 
 ### Requirement: Un comité por programa sin miembros duplicados
-Un programa MUST tener un único comité, y una misma persona MAY integrar comités de distintos programas. Agregar a una persona que ya es miembro activo del comité MUST NOT duplicarla; agregar a un miembro inactivo MUST reactivarlo conservando su historial (regla implícita). (HU-14 FA-5)
+Un programa MUST tener un único comité, y una misma persona MAY integrar comités de distintos programas. Agregar a una persona que ya es miembro activo del comité MUST NOT duplicarla; agregar a un miembro inactivo MUST reactivarlo conservando su historial. (HU-14 FA-5, RD-37)
 
 #### Scenario: FA-5 Miembro en varios comités
 - **GIVEN** una persona que es miembro activo del comité del programa A
@@ -38,7 +38,7 @@ Un programa MUST tener un único comité, y una misma persona MAY integrar comit
 - **WHEN** el Coordinador intenta agregarla de nuevo
 - **THEN** el comité no la duplica y no se registra un nuevo MiembroAgregadoAlComite
 
-#### Scenario: Reincorporar a un miembro inactivo (regla implícita)
+#### Scenario: Reincorporar a un miembro inactivo (RD-37)
 - **GIVEN** un comité donde una persona figura como miembro inactivo
 - **WHEN** el Coordinador la agrega de nuevo
 - **THEN** vuelve a quedar como miembro activo, conservando su historial, sin duplicarse
@@ -97,7 +97,7 @@ El comité MUST tener como máximo una jefatura a la vez, y la jefatura MUST ser
 - **THEN** el sistema rechaza la designación y la jefatura no cambia
 
 ### Requirement: Desactivación de un miembro del comité
-El Coordinador MUST poder desactivar a un miembro del comité. El miembro desactivado MUST conservarse en el comité como inactivo, con su historial; el sistema MUST registrar MiembroDesactivadoDelComite y MUST notificar al miembro su retiro del comité. Si el miembro desactivado era la jefatura, el comité MUST quedar sin jefatura (regla implícita). (HU-14 FA-3)
+El Coordinador MUST poder desactivar a un miembro del comité. El miembro desactivado MUST conservarse en el comité como inactivo, con su historial; el sistema MUST registrar MiembroDesactivadoDelComite y MUST notificar al miembro su retiro del comité. Si el miembro desactivado era la jefatura, el comité MUST quedar sin jefatura. (HU-14 FA-3, RD-38)
 
 #### Scenario: Desactivar a la jefatura
 - **GIVEN** un comité cuya jefatura es un miembro activo
@@ -105,7 +105,7 @@ El Coordinador MUST poder desactivar a un miembro del comité. El miembro desact
 - **THEN** el comité queda sin jefatura y el miembro queda inactivo
 
 ### Requirement: Anulación de evaluaciones al desactivar un miembro
-Al desactivar a un miembro, el sistema MUST cambiar a Anuladas sus evaluaciones Asignadas o En borrador del programa del comité, MUST conservar sin cambios sus evaluaciones Enviadas y MUST alertar al Coordinador que esas postulaciones necesitan reasignación (HU-16). (HU-14 FA-3, CA-14.4)
+Al desactivar a un miembro, el sistema MUST cambiar a Anuladas sus evaluaciones Asignadas o En borrador del programa del comité, MUST conservar sin cambios sus evaluaciones Enviadas y MUST alertar al Coordinador que esas postulaciones necesitan reasignación (HU-16). (HU-14 FA-3, CA-14.4, RD-39)
 
 #### Scenario: CA-14.4 Desactivación
 - **GIVEN** un miembro con una evaluación Asignada y otra Enviada

@@ -20,6 +20,8 @@ public class ComiteEvaluador : RaizDeAgregado
 }
 ```
 
+- `AgregarMiembro` no duplica a un miembro ya activo (no registra evento) y reactiva a uno inactivo conservando su historial (RD-37).
 - `DesignarJefatura` lanza `MiembroNoActivoException` si el usuario no es miembro activo; reemplaza la jefatura anterior (CA-14.3).
-- Desactivar a un miembro **no** toca sus evaluaciones aquí: se publica `MiembroDesactivadoDelComite` y un manejador anula sus evaluaciones Asignadas o En borrador (consistencia eventual, regla 4). Las Enviadas se conservan (CA-14.4).
+- `DesactivarMiembro` deja el comité sin jefatura si el miembro desactivado era la jefatura (RD-38).
+- Desactivar a un miembro **no** toca sus evaluaciones aquí: se publica `MiembroDesactivadoDelComite` y un manejador anula sus evaluaciones Asignadas o En borrador **del programa de ese comité** (consistencia eventual, regla 4; RD-39). Las Enviadas se conservan (CA-14.4).
 - `TipoDeMiembro`: `Interno`, `Externo`.
