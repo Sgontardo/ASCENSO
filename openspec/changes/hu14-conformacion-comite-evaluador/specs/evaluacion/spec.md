@@ -137,15 +137,33 @@ Solo el Coordinador responsable del programa, con sesión iniciada con verificac
 - **WHEN** intenta agregar un miembro al comité
 - **THEN** se le niega el acceso
 
-### Requirement: Bitácora y notificaciones del comité
-Cada cambio en el comité MUST quedar en la bitácora con el actor, el programa, el miembro afectado, la fecha y la hora, mediante los registros MiembroAgregadoAlComite, MiembroDesactivadoDelComite y JefaturaDelComiteDesignada, y esos registros MUST NOT poder editarse. El miembro MUST ser notificado de su incorporación y de su retiro del comité. Los registros y las notificaciones MUST producirse solo si el cambio quedó guardado. (RN-03, HU-14 Bitácora y Notificación)
+### Requirement: Bitácora de los cambios del comité
+Cada cambio en el comité MUST quedar en la bitácora, con el actor, el programa, el miembro afectado, la fecha y la hora, mediante los registros MiembroAgregadoAlComite, MiembroDesactivadoDelComite y JefaturaDelComiteDesignada. El registro MUST guardarse junto con el cambio: si no puede registrarse, el cambio MUST NOT confirmarse. Los registros MUST NOT poder editarse ni eliminarse. (RN-03, RF-35, HU-14 Bitácora)
 
 #### Scenario: Registro en bitácora de una incorporación
 - **GIVEN** un Coordinador responsable del programa
 - **WHEN** agrega un miembro al comité
 - **THEN** la bitácora contiene MiembroAgregadoAlComite con el Coordinador, el programa, el miembro, la fecha y la hora
 
+#### Scenario: Falla al registrar en bitácora
+- **GIVEN** un Coordinador que designa una jefatura
+- **WHEN** el registro en la bitácora no puede guardarse
+- **THEN** la jefatura no cambia y la operación informa el error
+
+#### Scenario: Registro no editable
+- **GIVEN** un registro MiembroAgregadoAlComite en la bitácora
+- **WHEN** alguien intenta modificarlo o eliminarlo
+- **THEN** el sistema lo rechaza y el registro se conserva sin cambios
+
+### Requirement: Notificación al miembro del comité
+El miembro MUST ser notificado de su incorporación y de su retiro del comité del programa. La notificación MUST enviarse solo si el cambio quedó guardado, y una falla al enviarla MUST NOT revertir el cambio. (HU-14 Notificación, RF-31)
+
 #### Scenario: Cambio rechazado no deja rastro
 - **GIVEN** una designación de jefatura que el sistema rechaza
 - **WHEN** termina la operación
 - **THEN** no se registra JefaturaDelComiteDesignada ni se envía notificación
+
+#### Scenario: Falla de la notificación
+- **GIVEN** un Coordinador que agrega un miembro al comité
+- **WHEN** el envío de la notificación falla
+- **THEN** el miembro queda agregado y la notificación se reintenta

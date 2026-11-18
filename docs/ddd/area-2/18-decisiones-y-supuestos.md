@@ -22,3 +22,22 @@ Nuevas de este modelo de dominio:
 15. **RD-37 (HU-14):** agregar a un miembro ya activo no lo duplica; agregar a un miembro inactivo lo reactiva conservando su historial. Regla implícita; confirmar.
 16. **RD-38 (HU-14):** desactivar al miembro que es la jefatura deja el comité sin jefatura (la jefatura siempre es un miembro activo). Regla implícita; confirmar.
 17. **RD-39 (HU-14):** desactivar a un miembro solo anula sus evaluaciones Asignadas o En borrador del programa de ese comité; las de otros programas y las Enviadas no cambian. Regla implícita; confirmar.
+
+## Decisiones técnicas transversales del Área 2 (aplican a HU-14 a HU-25)
+
+Acordadas el 2026-11-18 tras revisar la implementación de la HU-26 (Área 3) y el PRD. Cada change de OpenSpec del área las cita en su `design.md`.
+
+| Id | Decisión | Motivo (PRD / equipo) |
+|---|---|---|
+| D-A2-01 | Casos de uso con **MediatR**: comandos (`IComando`) y consultas (`IConsulta`) como `IRequest<Result<T>>`, con behaviors `RegistroTecnico` → `AlcanceDelPrograma` → `Validacion` (FluentValidation) → `Transaccion`. | Mismo estilo que la HU-26; AOP y CQRS que pide el curso. |
+| D-A2-02 | Errores esperados del negocio como **`Result` / `Error`** (código estable, p. ej. `Comite.MiembroNoActivo`); excepciones solo para fallos inesperados. Los nombres `…Exception` que aparecen en 06–10 se implementan como `Error` con ese significado. | Coherencia con la HU-26; el error forma parte de la firma. |
+| D-A2-03 | **Bitácora propia del servicio**, de solo inserción, escrita por la unidad de trabajo **en la misma transacción** que el cambio: si falla, el cambio no se confirma. El **Área 6 la consolida después** (vía outbox) para reportes y auditoría. | RN-03, RF-35 y RNF de trazabilidad permanente; acuerdo del equipo. |
+| D-A2-04 | Estructura `src/Evaluacion/` con solución propia `Ascenso.Evaluacion.sln` y proyectos `Ascenso.Evaluacion.*` (ver 17). | Cada microservicio compila y se despliega solo. |
+| D-A2-05 | **PostgreSQL** (Npgsql) con **migraciones** de EF Core y concurrencia optimista (`xmin`) en cada raíz. Nunca SQLite ni `EnsureCreated`. | Stack obligatorio; RNF de consistencia bajo concurrencia. |
+| D-A2-06 | **JWT de Keycloak** validado en cada endpoint: política por rol + 2FA (`amr` con `otp`) y alcance por programa en `AlcanceDelProgramaBehavior`. El esquema de autenticación de prueba existe solo en `Integration.Tests`. | Restricción del cliente (segundo factor para coordinadores y comité); seguridad en la API. |
+| D-A2-07 | Confidencialidad: las consultas devuelven DTOs filtrados por `PoliticaDeVisibilidad`. | RNF de confidencialidad; RF-08 y RF-37. |
+| D-A2-08 | Integración con otras áreas por **puertos y adaptadores (ACL)**; los adaptadores simulados se registran solo en `Development` y pruebas. | Evitar validaciones falsas en producción. |
+| D-A2-09 | **Notificaciones y eventos de integración por outbox** + despachador Hangfire hacia el Área 6; una falla de envío no revierte la decisión. | RNF de procesamiento en segundo plano; RF-29 y RF-31. |
+| D-A2-10 | **TDD**: pruebas de dominio por CA, de aplicación con NSubstitute, de integración con PostgreSQL en Testcontainers y de arquitectura con NetArchTest. | Requisito del curso. |
+
+Pendiente con el equipo: el transporte entre microservicios (HTTP o bus) y los nombres de claims de Keycloak (Área 7). El outbox y `ClaimsDeAscenso` aíslan ambas decisiones.

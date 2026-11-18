@@ -12,7 +12,7 @@ Para evaluar las postulaciones con mérito e imparcialidad, cada programa necesi
 - El sistema advierte, sin bloquear, cuando el comité queda con menos de dos miembros activos.
 - El Coordinador puede desactivar a un miembro: sus evaluaciones Asignadas o En borrador pasan a Anuladas y se alerta que esas postulaciones necesitan reasignación; sus evaluaciones Enviadas se conservan.
 - Solo el Coordinador responsable del programa, con sesión iniciada con verificación en dos pasos, puede ver o modificar el comité.
-- Se registran en bitácora `MiembroAgregadoAlComite`, `MiembroDesactivadoDelComite` y `JefaturaDelComiteDesignada`, y se notifica al miembro su incorporación o retiro.
+- Se registran en la bitácora del servicio, en la misma transacción que el cambio, `MiembroAgregadoAlComite`, `MiembroDesactivadoDelComite` y `JefaturaDelComiteDesignada` (si no se puede registrar, el cambio no se confirma); el Área 6 la consolida después. Se notifica al miembro su incorporación o retiro.
 - Se crea el microservicio `Ascenso.Evaluacion` (primera HU del área), con su estructura hexagonal base.
 
 ## Capabilities
@@ -29,7 +29,7 @@ Para evaluar las postulaciones con mérito e imparcialidad, cada programa necesi
 
 - **Trazabilidad:** RF-06 · HU-14 (CA-14.1 a CA-14.5, FA-1 a FA-5) · reglas RN-07, RN-03 · reglas implícitas RD-37, RD-38, RD-39 · RNF de seguridad (acceso solo a lo que corresponde, validado en la API) y de concurrencia.
 - **Microservicios:**
-  - `Ascenso.Evaluacion` (**nuevo**): agregado `ComiteEvaluador`, API del comité, esquema `evaluacion` en PostgreSQL.
+  - `Ascenso.Evaluacion` (**nuevo**): agregado `ComiteEvaluador`, API del comité, esquema `evaluacion` en PostgreSQL con su bitácora de solo inserción y su outbox.
   - Identidad y Acceso (Área 7 / Keycloak): se **consulta** el directorio de usuarios con rol de Miembro del comité evaluador y los programas a cargo del Coordinador (claims del JWT). Sin cambios en ese servicio.
-  - Comunicaciones y Auditoría (Área 6): **consumen** los eventos publicados para notificar al miembro y guardar la bitácora. Sin cambios de contrato en esos servicios, salvo suscribirse a los nuevos eventos.
+  - Comunicaciones y Auditoría (Área 6): **consumen** por outbox los eventos publicados, para notificar al miembro y consolidar la bitácora en reportes y auditoría. Sin cambios de contrato, salvo suscribirse a los nuevos eventos.
 - **Documentación de referencia:** `docs/ddd/area-2/06-agregado-comite-evaluador.md`, `02-lenguaje-ubicuo.md`, `13-eventos-de-dominio.md`, `14-casos-de-uso.md`, `16-trazabilidad-reglas.md` (reglas RN/RD), `17-arquitectura-hexagonal-y-antipatrones.md`.

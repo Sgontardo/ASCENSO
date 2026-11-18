@@ -3,7 +3,7 @@
 | Regla | Enunciado | Dónde vive |
 |---|---|---|
 | RN-02 | Quien tiene conflicto no evalúa ni decide; la declaración es previa | `Evaluacion.PuedeVerExpediente`, `ServicioDeAsignacion`, `Ranking.ResolverCasoLimite` / `ResolverDiscrepanciaPorDecision` con `ConflictosDelDecisor` |
-| RN-03 | Toda decisión queda en bitácora con actor, fecha, justificación; no se edita | Cada método registra su evento; Auditoría (A6) lo guarda inmutable. `Justificacion` obligatoria en excepciones, discrepancias y casos límite |
+| RN-03 | Toda decisión queda en bitácora con actor, fecha, justificación; no se edita | Cada método registra su evento; la unidad de trabajo escribe la bitácora del servicio (solo inserción) en la misma transacción, y el Área 6 la consolida (D-A2-03). `Justificacion` obligatoria en excepciones, discrepancias y casos límite |
 | RN-06a | Pesos suman exactamente 100 | `Rubrica.Validar` + `Peso` |
 | RN-06b | Rúbrica no se modifica iniciada la evaluación | `CicloDeEvaluacion.DefinirCriterios` falla si `Congelada` |
 | RN-07 | Al menos dos evaluaciones independientes, salvo excepción | `ServicioDeAsignacion`, `CicloDeEvaluacion.MinimoDeEvaluacionesPara`, `CerrarPeriodoDeRevision` |
