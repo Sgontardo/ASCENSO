@@ -4,9 +4,9 @@ Referencias: `design.md` (decisiones 1 a 8), `docs/ddd/area-2/06-agregado-comite
 
 ## 1. Esqueleto del microservicio `Ascenso.Evaluacion`
 
-- [ ] 1.1 Crear `src/Evaluacion/Ascenso.Evaluacion.sln` con los proyectos `Ascenso.Evaluacion.{Domain,Application,Infrastructure,Api}` y `tests/Ascenso.Evaluacion.{Domain.Tests,Application.Tests,Integration.Tests,ArchitectureTests}` (.NET 8), sus referencias (Api → Infrastructure → Application → Domain) y los paquetes de la decisión 1 (MediatR, FluentValidation, Npgsql EF Core, Hangfire, xUnit, FluentAssertions, NSubstitute, NetArchTest, Testcontainers.PostgreSql); verificar con `dotnet build` sin errores
-- [ ] 1.2 Escribir las pruebas de arquitectura (NetArchTest): Domain no depende de Application, Infrastructure, EF Core, MediatR ni ASP.NET; Application no depende de Infrastructure ni de Api; verificar que pasan con `dotnet test`
-- [ ] 1.3 Escribir las pruebas e implementar en `Domain/Comun` `Result`, `Result<T>`, `Error` (con `Error.Ninguno`, `Error.AccesoDenegado`, `Error.Validacion`), `RaizDeAgregado` (lista de eventos pendientes y `LimpiarEventos`), `IEventoDeDominio` y los ids tipados `ProgramaId`, `UsuarioId`, `CicloId`, `PostulacionId`, `EvaluacionId` (`readonly record struct`); verificar que pasan las pruebas de `Result`, de igualdad de ids y de registro de eventos
+- [x] 1.1 Crear `src/Evaluacion/Ascenso.Evaluacion.sln` con los proyectos `Ascenso.Evaluacion.{Domain,Application,Infrastructure,Api}` y `tests/Ascenso.Evaluacion.{Domain.Tests,Application.Tests,Integration.Tests,ArchitectureTests}` (.NET 8), sus referencias (Api → Infrastructure → Application → Domain) y los paquetes de la decisión 1 (MediatR, FluentValidation, Npgsql EF Core, Hangfire, xUnit, FluentAssertions, NSubstitute, NetArchTest, Testcontainers.PostgreSql); verificar con `dotnet build` sin errores
+- [x] 1.2 Escribir las pruebas de arquitectura (NetArchTest): Domain no depende de Application, Infrastructure, EF Core, MediatR ni ASP.NET; Application no depende de Infrastructure ni de Api; verificar que pasan con `dotnet test`
+- [x] 1.3 Escribir las pruebas e implementar en `Domain/Comun` `Result`, `Result<T>`, `Error` (con `Error.Ninguno`, `Error.AccesoDenegado`, `Error.Validacion`), `RaizDeAgregado` (lista de eventos pendientes y `LimpiarEventos`), `IEventoDeDominio` y los ids tipados `ProgramaId`, `UsuarioId`, `CicloId`, `PostulacionId`, `EvaluacionId` (`readonly record struct`); verificar que pasan las pruebas de `Result`, de igualdad de ids y de registro de eventos
 
 ## 2. Dominio: agregado `ComiteEvaluador`
 

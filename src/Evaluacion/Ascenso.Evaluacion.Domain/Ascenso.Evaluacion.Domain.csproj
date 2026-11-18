@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Dominio puro: sin referencias a EF Core, MediatR, ASP.NET ni librerías externas. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ascenso.Evaluacion.Domain.Tests" />
+  </ItemGroup>
+
+</Project>
