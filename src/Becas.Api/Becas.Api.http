@@ -1,0 +1,6 @@
+@Becas.Api_HostAddress = http://localhost:5032
+
+GET {{Becas.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
