@@ -28,6 +28,9 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     /// <summary>Directorio de evaluadores simulado y compartido: cada prueba registra a sus candidatos.</summary>
     public IDirectorioDeEvaluadores Directorio { get; } = Substitute.For<IDirectorioDeEvaluadores>();
 
+    /// <summary>Catálogo de ciclos del Área 1 simulado y compartido: cada prueba registra sus ciclos.</summary>
+    public ICatalogoDeCiclos Catalogo { get; } = Substitute.For<ICatalogoDeCiclos>();
+
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -41,7 +44,7 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
 
     public IConfiguration Configuracion() => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true" })
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true" })
         .Build();
 
     /// <summary>Aplicación + infraestructura reales, con el directorio de evaluadores simulado.</summary>
@@ -63,6 +66,14 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
         var candidato = new MiembroCandidato(UsuarioId.Nuevo(), nombre, tipo);
         Directorio.Obtener(candidato.UsuarioId, Arg.Any<CancellationToken>()).Returns(candidato);
         return candidato;
+    }
+
+    /// <summary>Registra un ciclo de postulación del programa en el catálogo simulado (HU-03).</summary>
+    public CicloId Ciclo(ProgramaId programa, DateTimeOffset apertura)
+    {
+        var ciclo = CicloId.Nuevo();
+        Catalogo.Obtener(ciclo, Arg.Any<CancellationToken>()).Returns(new CicloDePostulacion(ciclo, programa, apertura));
+        return ciclo;
     }
 }
 

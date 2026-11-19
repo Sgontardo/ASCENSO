@@ -37,12 +37,15 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
         builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
+        builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
 
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDirectorioDeEvaluadores>();
             services.AddSingleton(_bd.Directorio);
+            services.RemoveAll<ICatalogoDeCiclos>();
+            services.AddSingleton(_bd.Catalogo);
 
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {

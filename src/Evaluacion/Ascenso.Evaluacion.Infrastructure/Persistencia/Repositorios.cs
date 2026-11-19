@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
@@ -19,6 +20,19 @@ internal sealed class ComiteEvaluadorRepository : IComiteEvaluadorRepository
         _db.Comites.SingleOrDefaultAsync(c => c.ProgramaId == programaId, ct);
 
     public void Agregar(ComiteEvaluador comite) => _db.Comites.Add(comite);
+}
+
+/// <summary>Repositorio del ciclo de evaluación: devuelve el agregado con su rúbrica y sus criterios.</summary>
+internal sealed class CicloDeEvaluacionRepository : ICicloDeEvaluacionRepository
+{
+    private readonly EvaluacionDbContext _db;
+
+    public CicloDeEvaluacionRepository(EvaluacionDbContext db) => _db = db;
+
+    public Task<CicloDeEvaluacion?> Obtener(CicloId cicloId, CancellationToken ct = default) =>
+        _db.Ciclos.SingleOrDefaultAsync(c => c.Id == cicloId, ct);
+
+    public void Agregar(CicloDeEvaluacion ciclo) => _db.Ciclos.Add(ciclo);
 }
 
 internal sealed class EvaluacionRepository : IEvaluacionRepository

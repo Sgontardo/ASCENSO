@@ -1,6 +1,8 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.Comites;
 using Ascenso.Evaluacion.Application.Evaluaciones;
+using Ascenso.Evaluacion.Application.Rubricas;
+using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
 using Microsoft.EntityFrameworkCore;
@@ -61,4 +63,43 @@ internal sealed class LecturaDeEvaluaciones : ILecturaDeEvaluaciones
                 e.MotivoDeAnulacion?.ToString() ?? string.Empty, e.AnuladaEn ?? default))
             .ToList();
     }
+}
+
+/// <summary>Lectura de las rúbricas (HU-15): la del ciclo y la del ciclo anterior para copiar (RD-45).</summary>
+internal sealed class LecturaDeRubricas : ILecturaDeRubricas
+{
+    private readonly EvaluacionDbContext _db;
+
+    public LecturaDeRubricas(EvaluacionDbContext db) => _db = db;
+
+    public async Task<RubricaDto?> ObtenerRubrica(CicloId cicloId, CancellationToken ct = default)
+    {
+        var ciclo = await _db.Ciclos.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cicloId, ct);
+        return ciclo is null ? null : RubricaDto.Desde(ciclo, hayRubricaAnterior: false);
+    }
+
+    public async Task<RubricaAnteriorDto?> ObtenerRubricaAnterior(
+        ProgramaId programaId, DateTimeOffset aperturaDelCicloActual, CancellationToken ct = default)
+    {
+        var anterior = await Anteriores(programaId, aperturaDelCicloActual)
+            .OrderByDescending(c => c.AperturaDelCiclo)
+            .FirstOrDefaultAsync(ct);
+        if (anterior is null)
+            return null;
+
+        var rubrica = RubricaDto.Desde(anterior, hayRubricaAnterior: false);
+        return new RubricaAnteriorDto(rubrica.CicloId, rubrica.Estado, rubrica.Criterios,
+            rubrica.UmbralDeDiscrepancia ?? 0m, rubrica.PuntajeMinimoDeAprobacion);
+    }
+
+    public Task<bool> HayRubricaAnterior(
+        ProgramaId programaId, DateTimeOffset aperturaDelCicloActual, CancellationToken ct = default) =>
+        Anteriores(programaId, aperturaDelCicloActual).AnyAsync(ct);
+
+    /// <summary>Ciclos del programa abiertos antes que el actual, con una rúbrica Vigente o Congelada.</summary>
+    private IQueryable<CicloDeEvaluacion> Anteriores(ProgramaId programaId, DateTimeOffset aperturaDelCicloActual) =>
+        _db.Ciclos.AsNoTracking().Where(c =>
+            c.ProgramaId == programaId
+            && c.AperturaDelCiclo < aperturaDelCicloActual
+            && c.Rubrica.Estado != EstadoRubrica.Borrador);
 }

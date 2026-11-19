@@ -24,5 +24,5 @@ public static class ClaimsDeAscenso
     public const string RolCoordinador = "Coordinador";
 
     /// <summary>Política: Coordinador de programa con verificación en dos pasos (D-A2-06).</summary>
-    public const string PoliticaCoordinadorDelComite = "CoordinadorDelComite";
+    public const string PoliticaCoordinadorDelPrograma = "CoordinadorDelPrograma";
 }

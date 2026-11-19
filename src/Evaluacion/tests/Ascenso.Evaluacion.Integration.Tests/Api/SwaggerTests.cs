@@ -13,7 +13,7 @@ public sealed class SwaggerTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     [Fact]
-    public async Task Swagger_ListaLosSeisEndpointsDelComite_ConEsquemaBearer()
+    public async Task Swagger_ListaLosEndpointsDelComiteYDeLaRubrica_ConEsquemaBearer()
     {
         var json = await _api.CreateClient().GetStringAsync("/swagger/v1/swagger.json");
         using var documento = JsonDocument.Parse(json);
@@ -30,8 +30,16 @@ public sealed class SwaggerTests : IDisposable
             "POST /api/evaluacion/programas/{programaId}/comite/miembros",
             "POST /api/evaluacion/programas/{programaId}/comite/miembros/{usuarioId}/desactivacion",
             "PUT /api/evaluacion/programas/{programaId}/comite/jefatura",
-            "GET /api/evaluacion/programas/{programaId}/evaluaciones/requieren-reasignacion"
+            "GET /api/evaluacion/programas/{programaId}/evaluaciones/requieren-reasignacion",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica",
+            "PUT /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica/ciclo-anterior"
         });
+        var rubrica = raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica");
+        raiz.GetProperty("security").EnumerateArray()
+            .SelectMany(r => r.EnumerateObject().Select(p => p.Name)).Should().Contain("Bearer");
+        rubrica.GetProperty("put").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "403", "404", "422" });
         raiz.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer")
             .GetProperty("scheme").GetString().Should().Be("bearer");
     }

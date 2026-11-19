@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Infrastructure.Ciclos;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Infrastructure.Identidad;
 using Ascenso.Evaluacion.Infrastructure.Mensajeria;
@@ -17,6 +18,9 @@ public static class DependencyInjection
     /// <summary>Clave de configuración del destino HTTP de los eventos de integración (Área 6).</summary>
     public const string ClaveDestinoDeEventos = "EVALUACION_EVENTOS_DESTINO_URL";
 
+    /// <summary>Clave de configuración de la URL base del ciclo de postulación del Área 1 (HU-03).</summary>
+    public const string ClaveCatalogoDeCiclos = "AREA1_CICLOS_URL";
+
     /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
     public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
 
@@ -34,8 +38,10 @@ public static class DependencyInjection
 
         services.AddScoped<IComiteEvaluadorRepository, ComiteEvaluadorRepository>();
         services.AddScoped<IEvaluacionRepository, EvaluacionRepository>();
+        services.AddScoped<ICicloDeEvaluacionRepository, CicloDeEvaluacionRepository>();
         services.AddScoped<ILecturaDelComite, LecturaDelComite>();
         services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
+        services.AddScoped<ILecturaDeRubricas, LecturaDeRubricas>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
@@ -47,6 +53,7 @@ public static class DependencyInjection
 
         AgregarMensajeria(services, configuracion, cadena);
         AgregarDirectorioDeEvaluadores(services, configuracion);
+        AgregarCatalogoDeCiclos(services, configuracion);
 
         return services;
     }
@@ -68,6 +75,28 @@ public static class DependencyInjection
             "KEYCLOAK_CLIENT_SECRET). Solo en desarrollo puede usarse Keycloak:UsarDirectorioSimulado=true.");
         services.AddSingleton(keycloak);
         services.AddHttpClient<IDirectorioDeEvaluadores, DirectorioDeEvaluadoresKeycloak>();
+    }
+
+    /// <summary>
+    /// Ciclo de postulación del Área 1 por HTTP si está configurado; el simulado solo si se pide explícitamente
+    /// (la API lo permite únicamente en Development). Sin ninguno de los dos, el servicio no arranca (D-A2-08).
+    /// </summary>
+    private static void AgregarCatalogoDeCiclos(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(CatalogoDeCiclosSimulado.ClaveUsar))
+        {
+            services.AddSingleton<ICatalogoDeCiclos>(CatalogoDeCiclosSimulado.Desde(configuracion));
+            return;
+        }
+
+        var url = configuracion[ClaveCatalogoDeCiclos];
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException(
+                $"Falta la variable de entorno {ClaveCatalogoDeCiclos} con la URL del ciclo de postulación del Área 1 " +
+                $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDeCiclosSimulado.ClaveUsar}=true.");
+
+        services.AddHttpClient<ICatalogoDeCiclos, CatalogoDeCiclosHttp>(http =>
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)

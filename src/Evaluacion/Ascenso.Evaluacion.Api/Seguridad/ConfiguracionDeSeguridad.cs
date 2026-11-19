@@ -33,7 +33,7 @@ public static class ConfiguracionDeSeguridad
             });
 
         services.AddAuthorization(autorizacion =>
-            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorDelComite, politica => politica
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorDelPrograma, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolCoordinador)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User))));

@@ -88,12 +88,15 @@ public class GuardarRubricaTests
         SigueEnBorradorSinCambios(ciclo);
     }
 
-    [Fact]
-    public void CA_15_3_RangoInvalido_SeRechazaSenalandoElCriterio()
+    [Theory]
+    [InlineData(10, 5)]  // CA-15.3: máximo menor que el mínimo
+    [InlineData(5, 5)]   // máximo igual al mínimo
+    [InlineData(-1, 10)] // valores negativos
+    public void CA_15_3_RangoInvalido_SeRechazaSenalandoElCriterio(int minimo, int maximo)
     {
         var ciclo = Nuevo();
         var definicion = Definicion(20m, null,
-            Criterio("Mérito académico", 50m), Criterio("Ensayo", 50m, minimo: 10m, maximo: 5m));
+            Criterio("Mérito académico", 50m), Criterio("Ensayo", 50m, minimo: minimo, maximo: maximo));
 
         var resultado = ciclo.GuardarRubrica(definicion, Ahora);
 
