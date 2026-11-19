@@ -9,17 +9,17 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## 1. Dominio: Value Objects de la rúbrica
 
-- [ ] 1.1 Escribir las pruebas de `Peso`, `RangoDePuntuacion`, `UmbralDeDiscrepancia` y `PuntajeMinimoDeAprobacion` y verificar que fallan (rojo). Deben cubrir:
+- [x] 1.1 Escribir las pruebas de `Peso`, `RangoDePuntuacion`, `UmbralDeDiscrepancia` y `PuntajeMinimoDeAprobacion` y verificar que fallan (rojo). Deben cubrir:
   - peso 0, −1, 100,01 y 33,333 → fallo; peso 0,01, 33,33 y 100 → éxito;
   - rango 10–5, 5–5 y −1–10 → fallo; rango 0–10 → éxito;
   - umbral −0,01 y 101 → fallo; umbral 0 y 100 → éxito;
   - puntaje mínimo −5 y 100,5 → fallo; puntaje mínimo 60 → éxito;
   - más de 2 decimales → fallo (RD-43).
-- [ ] 1.2 Agregar el id tipado `CriterioId` en `Domain/Comun/Identificadores.cs` e implementar los cuatro Value Objects en `Domain/Ciclos` como `record` inmutables con `Crear → Result<T>`. Implementar también `RubricaErrors` con códigos estables (`Rubrica.PesoInvalido`, `Rubrica.RangoInvalido`, `Rubrica.UmbralInvalido`, `Rubrica.PuntajeMinimoInvalido`). Verificar que las pruebas de 1.1 pasan.
+- [x] 1.2 Agregar el id tipado `CriterioId` en `Domain/Comun/Identificadores.cs` e implementar los cuatro Value Objects en `Domain/Ciclos` como `record` inmutables con `Crear → Result<T>`. Implementar también `RubricaErrors` con códigos estables (`Rubrica.PesoInvalido`, `Rubrica.RangoInvalido`, `Rubrica.UmbralInvalido`, `Rubrica.PuntajeMinimoInvalido`). Verificar que las pruebas de 1.1 pasan.
 
 ## 2. Dominio: agregado `CicloDeEvaluacion` con su `Rubrica`
 
-- [ ] 2.1 Escribir las pruebas de `CicloDeEvaluacion.Abrir` y `GuardarRubrica` y verificar que fallan:
+- [x] 2.1 Escribir las pruebas de `CicloDeEvaluacion.Abrir` y `GuardarRubrica` y verificar que fallan:
   - el ciclo abierto queda con la rúbrica en Borrador y sin criterios;
   - CA-15.1: pesos 40-40-20 y rango 0–10 → Vigente con `RubricaGuardada`;
   - CA-15.2: 40-40-15 → `Rubrica.PesosNoSumanCien` con "Suma actual: 95%" y sigue en Borrador;
@@ -30,12 +30,12 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
   - "Ensayo" y " ensayo " → `Rubrica.CriterioRepetido` (RD-42);
   - 33,33 + 33,33 + 33,34 → Vigente;
   - umbral 101 y puntaje mínimo −5 rechazados.
-- [ ] 2.2 Escribir las pruebas de modificación y verificar que fallan:
+- [x] 2.2 Escribir las pruebas de modificación y verificar que fallan:
   - Vigente modificada válidamente → sigue Vigente con `RubricaModificada`;
   - Vigente con una modificación inválida → conserva su contenido Vigente sin evento (RD-40);
   - Vigente guardada sin cambios → sin evento (RD-44).
-- [ ] 2.3 Implementar en `Domain/Ciclos`: `CicloDeEvaluacion`, `Rubrica`, `Criterio`, `EstadoRubrica`, `DefinicionDeRubrica` y `DefinicionDeCriterio`, los eventos `RubricaGuardada` y `RubricaModificada` (con `CicloId`, `ProgramaId`, criterios, umbral y mínimo) y los errores `Rubrica.PesosNoSumanCien`, `Rubrica.CriterioIncompleto`, `Rubrica.CriterioRepetido` y `Rubrica.Congelada`. Seguir el orden de validación de la decisión 2 del design. Verificar que las pruebas de 2.1 y 2.2 pasan.
-- [ ] 2.4 Escribir las pruebas de `RegistrarAsignacion` y de la rúbrica Congelada, e implementarlas (`RubricaCongelada`, `CicloErrors.RubricaNoVigente`). Verificar que pasan. Deben cubrir:
+- [x] 2.3 Implementar en `Domain/Ciclos`: `CicloDeEvaluacion`, `Rubrica`, `Criterio`, `EstadoRubrica`, `DefinicionDeRubrica` y `DefinicionDeCriterio`, los eventos `RubricaGuardada` y `RubricaModificada` (con `CicloId`, `ProgramaId`, criterios, umbral y mínimo) y los errores `Rubrica.PesosNoSumanCien`, `Rubrica.CriterioIncompleto`, `Rubrica.CriterioRepetido` y `Rubrica.Congelada`. Seguir el orden de validación de la decisión 2 del design. Verificar que las pruebas de 2.1 y 2.2 pasan.
+- [x] 2.4 Escribir las pruebas de `RegistrarAsignacion` y de la rúbrica Congelada, e implementarlas (`RubricaCongelada`, `CicloErrors.RubricaNoVigente`). Verificar que pasan. Deben cubrir:
   - CA-15.4: Vigente → Congelada con `RubricaCongelada`;
   - una segunda asignación no registra otro evento;
   - Borrador → `Ciclo.RubricaNoVigente` y sigue en Borrador (RD-41);
@@ -43,21 +43,21 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## 3. Aplicación: comandos y consultas de la rúbrica
 
-- [ ] 3.1 Definir los puertos y los DTOs y verificar con `dotnet build`:
+- [x] 3.1 Definir los puertos y los DTOs y verificar con `dotnet build`:
   - `ICatalogoDeCiclos` con `CicloDePostulacion(CicloId, ProgramaId, Apertura)`;
   - `ICicloDeEvaluacionRepository` (`Obtener`, `Agregar`);
   - `ILecturaDeRubricas` (`ObtenerRubrica`, `ObtenerRubricaAnterior`, `HayRubricaAnterior`);
   - los DTOs `RubricaDto` y `CriterioDto`;
   - el error `Ciclo.NoEncontrado`.
-- [ ] 3.2 Escribir con NSubstitute las pruebas de `GuardarRubricaDelCicloHandler` y verificar que fallan:
+- [x] 3.2 Escribir con NSubstitute las pruebas de `GuardarRubricaDelCicloHandler` y verificar que fallan:
   - crea el `CicloDeEvaluacion` con la apertura del catálogo si no existe;
   - usa el existente si ya existe;
   - ciclo inexistente → `Ciclo.NoEncontrado`;
   - ciclo de otro programa → `Ciclo.NoEncontrado` sin tocar el repositorio (RD-46);
   - propaga `Rubrica.Congelada` y `Rubrica.PesosNoSumanCien`;
   - devuelve el `RubricaDto`.
-- [ ] 3.3 Implementar el comando `GuardarRubricaDelCiclo` (`IComando`, `IRequiereProgramaACargo`), su validador FluentValidation (ids no vacíos, lista presente, nombre ≤ 100 y descripción ≤ 1000 caracteres → `Validacion.Datos`) y el handler. Verificar que pasan las pruebas de 3.2 y la del validador.
-- [ ] 3.4 Escribir las pruebas e implementar las consultas `ObtenerRubricaDelCiclo` (Borrador vacío con `hayRubricaAnterior` si aún no hay ciclo; `Ciclo.NoEncontrado` por RD-46) y `ObtenerRubricaDelCicloAnterior` (`null` si no hay, RD-45) como `IConsulta` con `IRequiereProgramaACargo`. Verificar que pasan.
+- [x] 3.3 Implementar el comando `GuardarRubricaDelCiclo` (`IComando`, `IRequiereProgramaACargo`), su validador FluentValidation (ids no vacíos, lista presente, nombre ≤ 100 y descripción ≤ 1000 caracteres → `Validacion.Datos`) y el handler. Verificar que pasan las pruebas de 3.2 y la del validador.
+- [x] 3.4 Escribir las pruebas e implementar las consultas `ObtenerRubricaDelCiclo` (Borrador vacío con `hayRubricaAnterior` si aún no hay ciclo; `Ciclo.NoEncontrado` por RD-46) y `ObtenerRubricaDelCicloAnterior` (`null` si no hay, RD-45) como `IConsulta` con `IRequiereProgramaACargo`. Verificar que pasan.
 
 ## 4. Infraestructura: persistencia, lectura y catálogo de ciclos
 
