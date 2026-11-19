@@ -7,19 +7,20 @@ public class CicloDeEvaluacion : RaizDeAgregado
 {
     public CicloId Id { get; }
     public ProgramaId ProgramaId { get; }
+    public DateTimeOffset AperturaDelCiclo { get; }                  // del ciclo de postulación (Área 1); ordena los ciclos (RD-45)
     public Rubrica Rubrica { get; private set; }
     public PeriodoDeRevision Periodo { get; private set; }          // NoIniciado | Abierto(fechaLimite) | Cerrado(fecha)
     private readonly List<ExcepcionDeEvaluadorUnico> _excepciones = new();
 
-    // HU-15
-    public void DefinirCriterios(IEnumerable<DefinicionDeCriterio> criterios,
-                                 UmbralDeDiscrepancia umbral,
-                                 PuntajeMinimoDeAprobacion? minimo);  // edita el Borrador o la Vigente; falla si Congelada
-    public void GuardarRubrica(IReloj reloj);                        // valida y pasa a Vigente → RubricaGuardada / RubricaModificada
+    // HU-15 (D-A2-02: errores como Result, decisión 26 de 18)
+    public Result GuardarRubrica(DefinicionDeRubrica definicion, DateTimeOffset ahora);
+    //   Congelada → Rubrica.Congelada · valida criterios (RD-42, RD-43), suma = 100, umbral y mínimo
+    //   Borrador → Vigente: RubricaGuardada · Vigente con cambios: RubricaModificada · sin cambios: nada (RD-44)
+    //   si falla, el agregado no cambia (RD-40)
 
-    // HU-16
-    public void RegistrarAsignacion(FechaLimite fechaLimiteSiEsPrimera, IReloj reloj);
-    //   si Periodo es NoIniciado: exige rúbrica Vigente, abre el periodo, congela la rúbrica → RubricaCongelada
+    // HU-16 (la HU-15 implementa la versión mínima RegistrarAsignacion(ahora), solo con el congelamiento)
+    public Result RegistrarAsignacion(FechaLimite fechaLimiteSiEsPrimera, DateTimeOffset ahora);
+    //   exige rúbrica Vigente (Ciclo.RubricaNoVigente, RD-41); en la primera: abre el periodo y congela → RubricaCongelada
     public void AutorizarEvaluadorUnico(PostulacionId postulacionId, Justificacion justificacion,
                                         UsuarioId coordinadorId, IReloj reloj); // → ExcepcionDeEvaluadorUnicoAutorizada
     public int MinimoDeEvaluacionesPara(PostulacionId postulacionId);           // 2, o 1 con excepción
@@ -42,12 +43,11 @@ public class Rubrica
     public UmbralDeDiscrepancia Umbral { get; private set; }
     public PuntajeMinimoDeAprobacion? PuntajeMinimo { get; private set; }
 
-    internal void Validar()
-    {
-        var suma = _criterios.Sum(c => c.Peso.Valor);
-        if (suma != 100m) throw new PesosNoSumanCienException(suma);  // "La suma de los pesos debe ser exactamente 100%. Suma actual: {X}%"
-        // cada Peso > 0 y cada RangoDePuntuacion válido ya lo garantizan sus Value Objects
-    }
+    // La validación la hace CicloDeEvaluacion.GuardarRubrica antes de tocar la rúbrica:
+    // suma ≠ 100 → Rubrica.PesosNoSumanCien ("La suma de los pesos debe ser exactamente 100%. Suma actual: {X}%").
+    // Cada Peso > 0 y cada RangoDePuntuacion válido ya lo garantizan sus Value Objects (Crear → Result).
+    internal void Reemplazar(IReadOnlyList<Criterio> criterios, UmbralDeDiscrepancia umbral,
+                             PuntajeMinimoDeAprobacion? minimo);    // Borrador o Vigente → Vigente
 
     internal void Congelar() => Estado = EstadoRubrica.Congelada;
 
@@ -56,5 +56,6 @@ public class Rubrica
 }
 ```
 
-- **Fábrica:** `CicloDeEvaluacion.Abrir(cicloId, programaId)` crea el ciclo con rúbrica en Borrador; `RubricaFactory.CopiarDe(rubricaAnterior)` copia criterios del ciclo anterior (HU-15 paso 2) como nuevo Borrador.
+- **Fábrica:** `CicloDeEvaluacion.Abrir(cicloId, programaId, aperturaDelCiclo)` crea el ciclo con rúbrica en Borrador. La crea el caso de uso `GuardarRubricaDelCiclo` la primera vez, después de comprobar el ciclo de postulación con `ICatalogoDeCiclos` (RD-46).
+- **Copia del ciclo anterior (HU-15 paso 2):** es la consulta `ObtenerRubricaDelCicloAnterior` (RD-45), no una fábrica. Devuelve la rúbrica Vigente o Congelada del ciclo más reciente del programa, con el puntaje mínimo, y no crea un Borrador.
 - La rúbrica se fija **por ciclo** para no alterar evaluaciones de ciclos pasados (nota de HU-15).

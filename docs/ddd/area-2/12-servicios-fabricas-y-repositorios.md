@@ -39,8 +39,7 @@ public sealed class ServicioDeConsolidacion
 
 | Fábrica | Por qué existe |
 |---|---|
-| `CicloDeEvaluacion.Abrir(cicloId, programaId)` | Nace con rúbrica en Borrador y periodo NoIniciado. |
-| `RubricaFactory.CopiarDe(Rubrica anterior)` | Copia criterios, pesos, rangos y umbral como nuevo Borrador (HU-15 paso 2). |
+| `CicloDeEvaluacion.Abrir(cicloId, programaId, aperturaDelCiclo)` | Nace con rúbrica en Borrador y periodo NoIniciado. La copia del ciclo anterior (HU-15 paso 2) **no** es una fábrica: es la consulta `ObtenerRubricaDelCicloAnterior` (RD-45). |
 | `Evaluacion.Asignar(...)` / `Evaluacion.AsignarAdicional(...)` | Nace Asignada; la adicional con su fecha límite propia. |
 | `Ranking.Preliminar(cicloId, resultados, condiciones, montos, politica)` | Crear un ranking implica consolidar, ordenar, cortar y detectar casos límite: varios pasos con reglas. |
 | `ListaDeEspera.Conformar(Ranking emitido, ...)` | Toma las posiciones bajo el corte y sobre el mínimo, respeta el orden fijado al resolver casos límite. |
@@ -61,7 +60,7 @@ public interface IComiteEvaluadorRepository
 public interface ICicloDeEvaluacionRepository
 {
     Task<CicloDeEvaluacion?> ObtenerPorId(CicloId cicloId);
-    Task<CicloDeEvaluacion?> ObtenerDelCicloAnterior(ProgramaId programaId, CicloId cicloActual); // para copiar rúbrica
+    // la rúbrica del ciclo anterior se lee por ILecturaDeRubricas (CQRS, RD-45), no por el repositorio
     Task Guardar(CicloDeEvaluacion ciclo);
 }
 

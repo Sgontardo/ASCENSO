@@ -9,7 +9,7 @@
 | HU | Comando / Consulta (`Ascenso.Evaluacion.Application`) | Agregado · método |
 |---|---|---|
 | HU-14 | `AgregarMiembrosAlComite`, `DesactivarMiembroDelComite`, `DesignarJefaturaDelComite` | `ComiteEvaluador.AgregarMiembro / DesactivarMiembro / DesignarJefatura` |
-| HU-15 | `GuardarRubrica`, `CopiarRubricaDelCicloAnterior` | `CicloDeEvaluacion.DefinirCriterios` + `GuardarRubrica` |
+| HU-15 | `GuardarRubricaDelCiclo`; consultas `ObtenerRubricaDelCiclo`, `ObtenerRubricaDelCicloAnterior` (RD-45) | `ICatalogoDeCiclos` (RD-46) → `CicloDeEvaluacion.Abrir` (si no existe) + `GuardarRubrica` |
 | HU-16 | `AsignarEvaluadores` | `ServicioDeAsignacion` → `CicloDeEvaluacion.RegistrarAsignacion` (+ `AutorizarEvaluadorUnico`) + `Evaluacion.Asignar` |
 | HU-17 | `DeclararSinConflicto`, `DeclararConflictoDeInteres` | `Evaluacion.DeclararSinConflicto / DeclararConflicto` |
 | HU-18 | `GuardarBorradorDeEvaluacion`, `EnviarEvaluacion` | `Evaluacion.GuardarBorrador / Enviar` |
