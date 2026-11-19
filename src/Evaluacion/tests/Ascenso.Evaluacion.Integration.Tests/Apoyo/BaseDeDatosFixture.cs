@@ -1,0 +1,85 @@
+using Ascenso.Evaluacion.Application;
+using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Domain.Comites;
+using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Infrastructure;
+using Ascenso.Evaluacion.Infrastructure.Contexto;
+using Ascenso.Evaluacion.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NSubstitute;
+using Testcontainers.PostgreSql;
+
+namespace Ascenso.Evaluacion.Integration.Tests.Apoyo;
+
+/// <summary>
+/// PostgreSQL real en un contenedor (Testcontainers), con la migración aplicada. Se comparte entre
+/// las pruebas de la colección; cada prueba usa sus propios programas para no interferir.
+/// </summary>
+public sealed class BaseDeDatosFixture : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder()
+        .WithImage("postgres:16-alpine")
+        .WithDatabase("evaluacion")
+        .Build();
+
+    /// <summary>Directorio de evaluadores simulado y compartido: cada prueba registra a sus candidatos.</summary>
+    public IDirectorioDeEvaluadores Directorio { get; } = Substitute.For<IDirectorioDeEvaluadores>();
+
+    public string CadenaDeConexion => _contenedor.GetConnectionString();
+
+    public async Task InitializeAsync()
+    {
+        await _contenedor.StartAsync();
+        await using var servicios = CrearServicios();
+        await using var alcance = servicios.CreateAsyncScope();
+        await alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>().Database.MigrateAsync();
+    }
+
+    public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
+
+    public IConfiguration Configuracion() => new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true" })
+        .Build();
+
+    /// <summary>Aplicación + infraestructura reales, con el directorio de evaluadores simulado.</summary>
+    public ServiceProvider CrearServicios(Action<IServiceCollection>? ajustes = null)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AgregarAplicacion();
+        services.AgregarInfraestructura(Configuracion());
+        services.RemoveAll<IDirectorioDeEvaluadores>();
+        services.AddSingleton(Directorio);
+        ajustes?.Invoke(services);
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>Registra un candidato en el directorio simulado (persona con rol de Miembro del comité).</summary>
+    public MiembroCandidato Candidato(string nombre, TipoDeMiembro tipo)
+    {
+        var candidato = new MiembroCandidato(UsuarioId.Nuevo(), nombre, tipo);
+        Directorio.Obtener(candidato.UsuarioId, Arg.Any<CancellationToken>()).Returns(candidato);
+        return candidato;
+    }
+}
+
+[CollectionDefinition(Nombre)]
+public sealed class ColeccionBaseDeDatos : ICollectionFixture<BaseDeDatosFixture>
+{
+    public const string Nombre = "BaseDeDatos";
+}
+
+internal static class ExtensionesDePrueba
+{
+    /// <summary>Crea un alcance (como una solicitud HTTP) con un Coordinador a cargo de los programas dados.</summary>
+    public static AsyncServiceScope ComoCoordinador(this ServiceProvider servicios, params ProgramaId[] programas)
+    {
+        var alcance = servicios.CreateAsyncScope();
+        alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>()
+            .EstablecerUsuario(UsuarioId.Nuevo(), "Coordinador", programas, tiene2FA: true);
+        return alcance;
+    }
+}

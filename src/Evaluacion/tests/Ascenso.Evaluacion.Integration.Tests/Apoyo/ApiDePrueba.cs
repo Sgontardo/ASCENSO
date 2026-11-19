@@ -1,0 +1,84 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Domain.Comun;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Ascenso.Evaluacion.Integration.Tests.Apoyo;
+
+/// <summary>
+/// La API real (Program.cs) sobre el PostgreSQL de Testcontainers. La validación del JWT es la de producción
+/// (JwtBearer); solo cambia el origen de las claves: en lugar de descargarlas de Keycloak, se usa una clave
+/// de prueba con la que <see cref="Token"/> firma los tokens. Este es el único lugar con autenticación de prueba (D-A2-06).
+/// </summary>
+public sealed class ApiDePrueba : WebApplicationFactory<Program>
+{
+    public const string Emisor = "http://keycloak.prueba/realms/ascenso";
+    public const string Audiencia = "evaluacion-api";
+
+    private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
+    private readonly BaseDeDatosFixture _bd;
+
+    public ApiDePrueba(BaseDeDatosFixture bd) => _bd = bd;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Evaluacion", _bd.CadenaDeConexion);
+        builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
+        builder.UseSetting("KEYCLOAK_REALM", "ascenso");
+        builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
+        builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
+        builder.UseSetting("Hangfire:Habilitado", "false");
+
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IDirectorioDeEvaluadores>();
+            services.AddSingleton(_bd.Directorio);
+
+            services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
+            {
+                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
+                opciones.TokenValidationParameters.IssuerSigningKey = Clave;
+                opciones.TokenValidationParameters.ValidIssuer = Emisor;
+            });
+        });
+    }
+
+    /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles, programas y amr.</summary>
+    public static string Token(
+        UsuarioId usuario, IEnumerable<string> roles, IEnumerable<ProgramaId> programas, bool conSegundoFactor = true) =>
+        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = Emisor,
+            Audience = Audiencia,
+            Expires = DateTime.UtcNow.AddMinutes(10),
+            SigningCredentials = new SigningCredentials(Clave, SecurityAlgorithms.HmacSha256),
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = usuario.Valor.ToString(),
+                ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
+                ["programas"] = programas.Select(p => p.Valor.ToString()).ToArray(),
+                ["amr"] = conSegundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" }
+            }
+        });
+
+    /// <summary>Cliente HTTP autenticado como Coordinador de los programas dados.</summary>
+    public HttpClient ComoCoordinador(params ProgramaId[] programas) =>
+        ConToken(Token(UsuarioId.Nuevo(), new[] { "Coordinador" }, programas));
+
+    public HttpClient ConToken(string token)
+    {
+        var cliente = CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return cliente;
+    }
+}
