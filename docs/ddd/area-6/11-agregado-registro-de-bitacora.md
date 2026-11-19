@@ -1,18 +1,18 @@
-# 06 · BC-6.3 Auditoría y Cumplimiento (modelo táctico)
+# 11 · Agregado `RegistroDeBitacora` (núcleo compartido)
 
-**RF:** RF-35, RF-36 + RNF de trazabilidad ("sin posibilidad de edición retroactiva silenciosa") · **HU:** HU-70, HU-71, HU-72
-**Propósito:** que toda decisión sobre un postulante o becario quede registrada para siempre (quién, cuándo, por qué), que nadie pueda alterarla sin que se note, y que la Fundación pueda entregar evidencia a auditores externos.
+**BC:** Auditoría y Cumplimiento · **RF:** RF-35 + RNF de trazabilidad ("sin posibilidad de edición retroactiva silenciosa") · **HU:** HU-70, HU-71
+**Propósito:** que toda decisión sobre un postulante o becario quede registrada para siempre (quién, cuándo, por qué) y que nadie pueda alterarla sin que se note.
 
 | Tipo | Elemento | HU |
 |---|---|---|
 | Agregado (Shared Kernel) | `RegistroDeBitacora` | HU-70 |
 | Servicio de dominio | `SelladorDeBitacora`, `VerificadorDeIntegridad`, `PoliticaDeEnmascaramiento` | HU-70 |
-| Agregado | `ExportacionParaAuditoria` | HU-72 |
 | Consulta | Búsqueda en la bitácora | HU-71 |
+| Agregado | `ExportacionParaAuditoria` | HU-72 → [12](12-agregado-exportacion-para-auditoria.md) |
 
 ---
 
-## 1. Agregado `RegistroDeBitacora` (núcleo compartido)
+## 1. Estructura
 
 Cada registro es su propio agregado, **inmutable desde que nace**. No tiene métodos de modificación.
 
@@ -36,10 +36,10 @@ Cada registro es su propio agregado, **inmutable desde que nace**. No tiene mét
 
 - Actor presente; si es Sistema, con nombre del proceso (CA-70.2).
 - Acción del catálogo conocido.
-- Justificación presente si la acción la exige (lista en `10-reglas-de-negocio-e-invariantes.md` §3).
+- Justificación presente si la acción la exige (lista en [18](18-trazabilidad-reglas.md) §3).
 - `Datos` pasados por `PoliticaDeEnmascaramiento` (sin ingreso ni composición familiar; cuentas con últimos 4 dígitos; sin contraseñas, códigos OTP ni secretos de 2FA).
 
-**Invariantes:**
+## 2. Invariantes
 
 - **I-B1** Solo se agregan registros. No existe operación de edición ni de borrado para ningún rol, incluida la Dirección. (RN-03, RD-22, CA-70.3)
 - **I-B2** Una decisión y su registro se confirman **juntos o ninguno** (misma transacción). (HU-70 FA-1, CA-70.4)
@@ -47,7 +47,7 @@ Cada registro es su propio agregado, **inmutable desde que nace**. No tiene mét
 - **I-B4** Exactamente un registro por decisión confirmada. (Postcondición HU-70) — si la operación se reintenta con la misma clave de idempotencia, no se duplica.
 - **I-B5** Un intento de editar o borrar se rechaza y se registra como `IntentoDeAlteracionDeBitacora` con el actor que lo intentó.
 
-### Contrato del núcleo compartido
+## 3. Contrato del núcleo compartido
 
 ```csharp
 // Ascenso.SharedKernel.Bitacora (paquete pequeño, versionado, cambia solo por acuerdo)
@@ -72,7 +72,7 @@ public sealed record EntradaDeBitacora(
 
 Cada contexto llama `IBitacora.Registrar` desde su caso de uso (o desde un decorador/aspecto transversal sobre los casos de uso que deciden, como propone la nota de diseño de HU-70). El adaptador escribe en la tabla `auditoria.registro_bitacora` **en la misma transacción** de base de datos.
 
-## 2. Servicios de dominio
+## 4. Servicios de dominio
 
 | Servicio | Responsabilidad |
 |---|---|
@@ -80,7 +80,7 @@ Cada contexto llama `IBitacora.Registrar` desde su caso de uso (o desde un decor
 | `VerificadorDeIntegridad` | Proceso diario: recorre la cadena desde el último punto verificado; si un sello no coincide o falta una secuencia → `IntegridadDeBitacoraComprometida` con el registro afectado y alerta a Dirección (CA-70.5) |
 | `PoliticaDeEnmascaramiento` | Enmascara y excluye datos sensibles antes de guardar o exportar |
 
-## 3. Consulta de la bitácora (HU-71)
+## 5. Consulta de la bitácora (HU-71)
 
 No es un agregado: es una consulta de solo lectura.
 
@@ -91,51 +91,4 @@ No es un agregado: es una consulta de solo lectura.
 - **Exportar** CSV o PDF → registra `BitacoraExportada` (con filtros).
 - **No existe** ninguna acción de edición o borrado en la interfaz ni en la API.
 
-## 4. Agregado `ExportacionParaAuditoria` (HU-72)
-
-| Atributo | Tipo | Notas |
-|---|---|---|
-| `Id` | `ExportacionId` | |
-| `Solicitante` | `Actor` | Administrador financiero o Dirección |
-| `Filtros` | `FiltrosDeAuditoria` (VO) | Programa (uno o todos) + periodo **o** rango de fechas (exactamente uno de los dos) |
-| `Estado` | `EstadoDeExportacion` | `Solicitada`, `EnProceso`, `Generada`, `SinDatos`, `Fallida` |
-| `Manifiesto` | `ManifiestoDeAuditoria` (VO) | Lista de contenidos y documentos incluidos; lista de documentos **faltantes** |
-| `Archivo` | `ReferenciaDeArchivo?` | ZIP en Firebase |
-| `EnlaceDeDescarga` | `EnlaceTemporal?` (VO: url, venceEn) | Vence a los 7 días (configurable) |
-
-**Contenido del paquete:** resumen financiero (presupuesto total, comprometido, desembolsado, disponible) en CSV y PDF; lista de desembolsos (fecha, monto, destinatario enmascarado, referencia); aportes por donante; comprobantes de desembolso, cartas de otorgamiento, convenios con universidades, actas de ranking y casos límite del comité.
-
-**Comportamiento:** `Solicitar(filtros, solicitante)`, `Iniciar()`, `Completar(manifiesto, archivo, enlace)`, `MarcarSinDatos()`, `Fallar(error)`, `RegenerarEnlace()` (crea una nueva exportación; la vieja queda con enlace vencido).
-
-**Invariantes:**
-
-- **I-E1** Se genera en segundo plano; la solicitud responde de inmediato. (CA-72.2)
-- **I-E2** Sin desembolsos ni aportes en los filtros: no se genera archivo y se informa el motivo. (CA-72.3)
-- **I-E3** El paquete nunca contiene ingresos familiares, composición familiar ni números de cuenta completos. (CA-72.4)
-- **I-E4** Un documento que no se puede recuperar no detiene el paquete: queda en la lista de faltantes y se avisa. (HU-72 FA-2)
-- **I-E5** Toda exportación queda en la bitácora con quién, cuándo y filtros. (CA-72.5)
-
-## 5. Comandos y eventos
-
-| Comando | Actor | Eventos |
-|---|---|---|
-| `RegistrarEnBitacora(entrada)` (puerto del núcleo compartido) | Cualquier caso de uso que decide | — (el propio registro) |
-| `VerificarIntegridadDeBitacora()` | Sistema (diario) | `IntegridadDeBitacoraVerificada`, `IntegridadDeBitacoraComprometida` |
-| `ExportarBitacora(filtros, formato)` | Dirección / Coordinador | `BitacoraExportada` |
-| `SolicitarExportacionParaAuditoria(filtros)` | Administrador financiero / Dirección | `ExportacionParaAuditoriaSolicitada` |
-| `GenerarPaqueteDeAuditoria(id)` | Sistema (segundo plano) | `ExportacionParaAuditoriaGenerada`, `ExportacionParaAuditoriaSinDatos`, `DocumentoFaltanteEnExportacion` |
-
 Cualquier intento de modificar o borrar (por pantalla, API o un `UPDATE/DELETE` que la base rechaza mediante permisos y disparador) produce `IntentoDeAlteracionDeBitacora`.
-
-## 6. Puertos de salida
-
-| Puerto | Implementación prevista |
-|---|---|
-| `IBitacora` / `IRegistroDeBitacoraStore` | PostgreSQL `auditoria.registro_bitacora`: el usuario de la aplicación solo tiene `INSERT` y `SELECT`; un disparador rechaza `UPDATE` y `DELETE` |
-| `IExportacionRepository` | PostgreSQL |
-| `IConsultaFinanciera` (Cliente/Proveedor) | Áreas 3 y 4: resumen financiero, desembolsos, aportes |
-| `IConsultaDeDocumentos` | Áreas 2, 3, 4: referencias a cartas, convenios, comprobantes, actas |
-| `IAlmacenDeArchivos` | Firebase Storage (lectura de documentos, escritura del ZIP, enlace temporal) |
-| `INotificador` | Comunicaciones (archivo listo, alertas de integridad) |
-| `IServicioDeAutorizacion` | Identidad y Acceso |
-| `IColaDeTrabajos` | Trabajos en segundo plano |

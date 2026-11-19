@@ -1,9 +1,9 @@
-# 08 · BC-7.2 Calendario Académico (modelo táctico)
+# 10 · Agregado `CalendarioAcademico`
 
-**RF:** RF-38 · **HU:** HU-78
+**BC:** Calendario Académico · **RF:** RF-38 · **HU:** HU-78
 **Propósito:** definir la secuencia de periodos académicos a los que se ligan programas, ciclos, reportes y renovaciones, con un único periodo actual, sin interrumpir el trabajo en curso al cambiar de periodo.
 
-## 1. Agregado `CalendarioAcademico`
+## 1. Estructura
 
 Las reglas cruzan periodos (no solaparse, uno solo Actual), por eso la raíz es el **calendario** y los periodos son entidades internas. Hay **una sola instancia** (`CalendarioId` fijo). Concurrencia optimista por versión.
 
@@ -15,7 +15,7 @@ Las reglas cruzan periodos (no solaparse, uno solo Actual), por eso la raíz es 
 | `RangoDeFechas` | VO | `Inicio < Fin`; `SeSolapaCon(otro)` |
 | `EstadoDePeriodo` | enum | `Futuro`, `Actual`, `Anterior` |
 
-**Comportamiento:**
+## 2. Comportamiento
 
 | Método | Regla | Evento |
 |---|---|---|
@@ -34,7 +34,7 @@ stateDiagram-v2
     Futuro --> [*]: EliminarPeriodo (sin nada ligado)
 ```
 
-**Invariantes:**
+## 3. Invariantes
 
 - **I-CA1** En todo momento hay **exactamente un** periodo `Actual` (una vez creado el primero). (RN-24, CA-78.3)
 - **I-CA2** Los periodos no se solapan y sus códigos son únicos. (CA-78.2)
@@ -42,9 +42,9 @@ stateDiagram-v2
 - **I-CA4** No se elimina un periodo con algo ligado. (CA-78.6)
 - **I-CA5** El cambio de periodo **no cancela ni mueve** renovaciones pendientes, reportes por evaluar ni desembolsos programados del periodo anterior. (RN-24, HU-78 FA-5, CA-78.4) — es una obligación de los **consumidores** de `PeriodoActualCambiado`: ningún manejador de las Áreas 1–5 puede cerrar trabajo en curso por este evento.
 
-**Primer periodo:** si el calendario está vacío, el primer periodo creado cuya fecha de inicio ya pasó queda `Actual` directamente (arranque del sistema). Es una decisión del equipo (D67-9).
+**Primer periodo:** si el calendario está vacío, el primer periodo creado cuya fecha de inicio ya pasó queda `Actual` directamente (arranque del sistema). Es una decisión del equipo (D-A7-05).
 
-## 2. Servicio abierto (consumido por todos los contextos)
+## 4. Servicio abierto (consumido por todos los contextos)
 
 | Operación | Respuesta |
 |---|---|
@@ -56,7 +56,7 @@ stateDiagram-v2
 Evento publicado: `PeriodoActualCambiado { anterior, actual, ocurridoEn, actor }`.
 Lenguaje publicado: el código `AAAA-N` es el identificador del periodo en todos los contextos.
 
-## 3. Comandos
+## 5. Comandos
 
 | Comando | Actor | Eventos |
 |---|---|---|
@@ -66,12 +66,3 @@ Lenguaje publicado: el código `AAAA-N` es el identificador del periodo en todos
 | `ActivarPeriodoAnticipadamente(codigo, justificacion)` | Dirección | `PeriodoActualCambiado` |
 | `CambiarPeriodoSegunFecha()` | Sistema (diario, 00:05 hora de la Fundación) | `PeriodoActualCambiado` |
 | `VerificarPeriodoSiguiente()` | Sistema (diario) | `PeriodoSiguienteFaltante` → aviso a Dirección |
-
-## 4. Puertos de salida
-
-| Puerto | Implementación prevista |
-|---|---|
-| `ICalendarioRepository` | PostgreSQL, esquema `calendario` |
-| `IConsultaDeUsoDePeriodo` | Pregunta a las Áreas 1, 3 y 5 si hay programas, ciclos o becas ligados a un código |
-| `IPublicadorDeEventos` | Outbox |
-| `INotificador`, `IBitacora`, `IReloj` | |
