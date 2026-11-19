@@ -3,7 +3,10 @@
   <!-- Dominio puro: sin referencias a EF Core, MediatR, ASP.NET ni librerías externas. -->
 
   <ItemGroup>
+    <!-- Las pruebas usan fábricas internas (p. ej. Evaluacion.Restaurar) para preparar estados. -->
     <InternalsVisibleTo Include="Ascenso.Evaluacion.Domain.Tests" />
+    <InternalsVisibleTo Include="Ascenso.Evaluacion.Application.Tests" />
+    <InternalsVisibleTo Include="Ascenso.Evaluacion.Integration.Tests" />
   </ItemGroup>
 
 </Project>

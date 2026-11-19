@@ -10,25 +10,25 @@ Referencias: `design.md` (decisiones 1 a 8), `docs/ddd/area-2/06-agregado-comite
 
 ## 2. Dominio: agregado `ComiteEvaluador`
 
-- [ ] 2.1 Escribir las pruebas de dominio de `AgregarMiembro`: CA-14.1 (dos miembros, interno y externo, quedan activos, con dos `MiembroAgregadoAlComite`), miembro ya activo no se duplica ni genera evento, reincorporación de inactivo (RD-37), FA-5 (mismo usuario en dos comités); verificar que fallan (rojo)
-- [ ] 2.2 Implementar `ComiteEvaluador.Conformar`, `MiembroDelComite`, `TipoDeMiembro`, `MiembroCandidato`, `ComiteErrors` y `AgregarMiembro` devolviendo `Result`; verificar que las pruebas de 2.1 pasan
-- [ ] 2.3 Escribir las pruebas de `CumpleMinimoDeMiembros` (CA-14.2: 1 activo → false; 2 activos → true; 2 con 1 inactivo → false) e implementarlo; verificar que pasan
-- [ ] 2.4 Escribir las pruebas de `DesignarJefatura`: designación con `JefaturaDelComiteDesignada`, CA-14.3 (reemplazo con `JefaturaAnteriorId`), miembro inactivo o inexistente → `Result` fallido con `Comite.MiembroNoActivo` y sin evento; implementar y verificar que pasan
-- [ ] 2.5 Escribir las pruebas de `DesactivarMiembro`: queda inactivo con `MiembroDesactivadoDelComite`, si era jefatura el comité queda sin jefatura (RD-38), desactivar a un inactivo no genera evento, usuario que no es miembro → `Comite.MiembroNoEncontrado`; implementar y verificar que pasan
+- [x] 2.1 Escribir las pruebas de dominio de `AgregarMiembro`: CA-14.1 (dos miembros, interno y externo, quedan activos, con dos `MiembroAgregadoAlComite`), miembro ya activo no se duplica ni genera evento, reincorporación de inactivo (RD-37), FA-5 (mismo usuario en dos comités); verificar que fallan (rojo)
+- [x] 2.2 Implementar `ComiteEvaluador.Conformar`, `MiembroDelComite`, `TipoDeMiembro`, `MiembroCandidato`, `ComiteErrors` y `AgregarMiembro` devolviendo `Result`; verificar que las pruebas de 2.1 pasan
+- [x] 2.3 Escribir las pruebas de `CumpleMinimoDeMiembros` (CA-14.2: 1 activo → false; 2 activos → true; 2 con 1 inactivo → false) e implementarlo; verificar que pasan
+- [x] 2.4 Escribir las pruebas de `DesignarJefatura`: designación con `JefaturaDelComiteDesignada`, CA-14.3 (reemplazo con `JefaturaAnteriorId`), miembro inactivo o inexistente → `Result` fallido con `Comite.MiembroNoActivo` y sin evento; implementar y verificar que pasan
+- [x] 2.5 Escribir las pruebas de `DesactivarMiembro`: queda inactivo con `MiembroDesactivadoDelComite`, si era jefatura el comité queda sin jefatura (RD-38), desactivar a un inactivo no genera evento, usuario que no es miembro → `Comite.MiembroNoEncontrado`; implementar y verificar que pasan
 
 ## 3. Dominio: agregado `Evaluacion` mínimo (para el CA-14.4)
 
-- [ ] 3.1 Escribir las pruebas de `Evaluacion.AnularPorDesactivacionDelMiembro`: Asignada → Anulada y En borrador → Anulada con `EvaluacionAnulada` (motivo `MiembroDesactivado`); Enviada o Anulada → `Result` fallido con `Evaluacion.TransicionNoPermitida`, sin cambiar de estado ni registrar evento; verificar que fallan
-- [ ] 3.2 Implementar `Evaluacion` mínima (`EstadoEvaluacion`, `MotivoDeAnulacion`, transición de anulación, `EvaluacionErrors`) y declarar `IEvaluacionRepository.ObtenerPendientesDelMiembro`; verificar que las pruebas de 3.1 pasan
+- [x] 3.1 Escribir las pruebas de `Evaluacion.AnularPorDesactivacionDelMiembro`: Asignada → Anulada y En borrador → Anulada con `EvaluacionAnulada` (motivo `MiembroDesactivado`); Enviada o Anulada → `Result` fallido con `Evaluacion.TransicionNoPermitida`, sin cambiar de estado ni registrar evento; verificar que fallan
+- [x] 3.2 Implementar `Evaluacion` mínima (`EstadoEvaluacion`, `MotivoDeAnulacion`, transición de anulación, `EvaluacionErrors`) y declarar `IEvaluacionRepository.ObtenerPendientesDelMiembro`; verificar que las pruebas de 3.1 pasan
 
 ## 4. Aplicación: casos de uso con MediatR (comandos, consultas y behaviors)
 
-- [ ] 4.1 Definir los puertos `IComiteEvaluadorRepository`, `IEvaluacionRepository`, `IDirectorioDeEvaluadores`, `IUnidadDeTrabajo`, `IUsuarioActual` (id, rol, `ProgramasACargo`, `Tiene2FA`), `IReloj` y las interfaces marcadoras `IComando`, `IConsulta` e `IRequiereProgramaACargo`; y los DTOs `ComiteDto`, `MiembroDto` y `RespuestaDelComite` (con `advertencias`); verificar con `dotnet build`
-- [ ] 4.2 Escribir las pruebas e implementar los behaviors `RegistroTecnicoBehavior`, `AlcanceDelProgramaBehavior` (programa fuera del alcance → `Error.AccesoDenegado` sin ejecutar el handler, CA-14.5), `ValidacionBehavior` (FluentValidation → `Error.Validacion`) y `TransaccionBehavior` (confirma solo si el `Result` es éxito; revierte si es fallo o excepción); verificar que pasan
-- [ ] 4.3 Escribir las pruebas de `AgregarMiembrosAlComiteHandler` con NSubstitute: crea el comité si no existe, rechaza a todo el lote si un usuario no tiene el rol (FA-2, `Comite.UsuarioSinRolDeEvaluador`), devuelve la advertencia de mínimo con 1 activo (CA-14.2); implementar el comando, su validador y el handler, y verificar que pasan
-- [ ] 4.4 Escribir las pruebas e implementar `DesignarJefaturaDelComite` y `DesactivarMiembroDelComite` (comando, validador y handler; advertencia de mínimo tras desactivar); verificar que pasan
-- [ ] 4.5 Escribir las pruebas e implementar el manejador `AnularEvaluacionesDelMiembroDesactivado`: anula solo las Asignadas o En borrador del programa del comité (RD-39), conserva las Enviadas (CA-14.4) y no hace nada si el evento ya fue procesado; verificar que pasan
-- [ ] 4.6 Implementar las consultas `ObtenerComiteDelPrograma`, `BuscarCandidatosAlComite` (mensaje FA-2 si no hay resultados) y `ObtenerEvaluacionesQueRequierenReasignacion` como `IConsulta` separadas de los comandos (CQRS); verificar con pruebas de aplicación
+- [x] 4.1 Definir los puertos `IComiteEvaluadorRepository`, `IEvaluacionRepository`, `IDirectorioDeEvaluadores`, `IUnidadDeTrabajo`, `IUsuarioActual` (id, rol, `ProgramasACargo`, `Tiene2FA`), `IReloj` y las interfaces marcadoras `IComando`, `IConsulta` e `IRequiereProgramaACargo`; y los DTOs `ComiteDto`, `MiembroDto` y `RespuestaDelComite` (con `advertencias`); verificar con `dotnet build`
+- [x] 4.2 Escribir las pruebas e implementar los behaviors `RegistroTecnicoBehavior`, `AlcanceDelProgramaBehavior` (programa fuera del alcance → `Error.AccesoDenegado` sin ejecutar el handler, CA-14.5), `ValidacionBehavior` (FluentValidation → `Error.Validacion`) y `TransaccionBehavior` (confirma solo si el `Result` es éxito; revierte si es fallo o excepción); verificar que pasan
+- [x] 4.3 Escribir las pruebas de `AgregarMiembrosAlComiteHandler` con NSubstitute: crea el comité si no existe, rechaza a todo el lote si un usuario no tiene el rol (FA-2, `Comite.UsuarioSinRolDeEvaluador`), devuelve la advertencia de mínimo con 1 activo (CA-14.2); implementar el comando, su validador y el handler, y verificar que pasan
+- [x] 4.4 Escribir las pruebas e implementar `DesignarJefaturaDelComite` y `DesactivarMiembroDelComite` (comando, validador y handler; advertencia de mínimo tras desactivar); verificar que pasan
+- [x] 4.5 Escribir las pruebas e implementar el manejador `AnularEvaluacionesDelMiembroDesactivado`: anula solo las Asignadas o En borrador del programa del comité (RD-39), conserva las Enviadas (CA-14.4) y no hace nada si el evento ya fue procesado; verificar que pasan
+- [x] 4.6 Implementar las consultas `ObtenerComiteDelPrograma`, `BuscarCandidatosAlComite` (mensaje FA-2 si no hay resultados) y `ObtenerEvaluacionesQueRequierenReasignacion` como `IConsulta` separadas de los comandos (CQRS); verificar con pruebas de aplicación
 
 ## 5. Infraestructura: persistencia, bitácora y outbox
 
