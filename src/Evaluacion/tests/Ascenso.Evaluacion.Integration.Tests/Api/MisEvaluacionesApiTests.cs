@@ -269,8 +269,15 @@ public sealed class MisEvaluacionesApiTests : IDisposable
     }
 
     [Fact]
-    public async Task ElCoordinador_NoUsaLaBandejaDelEvaluador() =>
+    public async Task ElCoordinador_NoAbreLaBandejaDelEvaluador_NiDeclara()
+    {
+        var (evaluacion, _) = await Preparar();
+
         (await _coordinador.GetAsync(MisEvaluaciones)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await DeclararConflicto(_coordinador, evaluacion, "Otra", "Intento del coordinador")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        (await BandejaDe(_comoAna)).Single().Estado.Should().Be("Asignada");
+    }
 
     [Fact]
     public async Task SinToken_Responde401() =>

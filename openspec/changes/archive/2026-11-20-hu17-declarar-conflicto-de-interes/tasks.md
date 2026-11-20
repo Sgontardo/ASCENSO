@@ -84,8 +84,8 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## 5. Verificación de la HU
 
-- [ ] 5.1 Recorrer los escenarios de `specs/evaluacion/spec.md` y comprobar que cada uno (CA-17.1 a CA-17.6, FA-1 a FA-5 y RD-56 a RD-62) está cubierto por al menos una prueba. Verificar con `dotnet test src/Evaluacion/Ascenso.Evaluacion.sln` en verde.
-- [ ] 5.2 Ejecutar `openspec validate hu17-declarar-conflicto-de-interes --strict` y verificar que pasa.
+- [x] 5.1 Recorrer los escenarios de `specs/evaluacion/spec.md` y comprobar que cada uno (CA-17.1 a CA-17.6, FA-1 a FA-5 y RD-56 a RD-62) está cubierto por al menos una prueba. Verificar con `dotnet test src/Evaluacion/Ascenso.Evaluacion.sln` en verde.
+- [x] 5.2 Ejecutar `openspec validate hu17-declarar-conflicto-de-interes --strict` y verificar que pasa.
 
 ## Workflow follow-up
 
