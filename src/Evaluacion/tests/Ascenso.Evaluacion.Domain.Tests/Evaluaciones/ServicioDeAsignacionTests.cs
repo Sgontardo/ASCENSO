@@ -119,6 +119,18 @@ public class ServicioDeAsignacionTests
     }
 
     [Fact]
+    public void CompletarElMinimo_ConUnaAsignadaYUnaAnulada_MasUnEvaluador_NoPideJustificacion()
+    {
+        _p.Existente(_p.Ana, EstadoEvaluacion.Asignada);
+        _p.Existente(_p.Luis, EstadoEvaluacion.Anulada, MotivoDeAnulacion.MiembroDesactivado);
+
+        var resultado = _p.Asignar(null, _p.Marta);
+
+        resultado.Valor.Should().ContainSingle().Which.EvaluadorId.Should().Be(_p.Marta.UsuarioId);
+        _p.Ciclo.Excepciones.Should().BeEmpty();
+    }
+
+    [Fact]
     public void RD_07_LasAnuladasNoCuentan_ParaElMinimo()
     {
         _p.Existente(_p.Ana, EstadoEvaluacion.Anulada, MotivoDeAnulacion.MiembroDesactivado);

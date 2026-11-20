@@ -42,6 +42,17 @@ public class AsignarEvaluadoresTests
     }
 
     [Fact]
+    public async Task VariasPostulacionesALaVez_CadaUnaQuedaConDosEvaluacionesAsignadas()
+    {
+        var resultado = await Handler().Handle(Comando(Limite,
+            Para(_e.P1, null, _e.Ana, _e.Luis), Para(_e.P2, null, _e.Ana, _e.Luis)), default);
+
+        resultado.EsExito.Should().BeTrue();
+        _e.Agregadas.GroupBy(ev => ev.PostulacionId).Should().HaveCount(2).And.OnlyContain(g => g.Count() == 2);
+        _e.Agregadas.Where(ev => ev.PostulacionId == _e.P2).Should().OnlyContain(ev => ev.PostulanteId == _e.Postulante2);
+    }
+
+    [Fact]
     public async Task CA_16_5_LaPrimeraAsignacion_CongelaLaRubrica_YAbreElPeriodo()
     {
         await Handler().Handle(Comando(Limite, Para(_e.P1, null, _e.Ana, _e.Luis)), default);

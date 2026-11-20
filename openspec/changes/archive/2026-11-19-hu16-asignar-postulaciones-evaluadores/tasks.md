@@ -127,8 +127,8 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## 6. Verificación de la HU
 
-- [ ] 6.1 Recorrer los escenarios de `specs/evaluacion/spec.md` y comprobar que cada uno (CA-16.1 a CA-16.6, FA-1 a FA-6, RD-47 a RD-55, bitácora y requisitos MODIFIED) está cubierto por al menos una prueba. Verificar con `dotnet test src/Evaluacion/Ascenso.Evaluacion.sln` en verde.
-- [ ] 6.2 Ejecutar `openspec validate hu16-asignar-postulaciones-evaluadores --strict` y verificar que pasa.
+- [x] 6.1 Recorrer los escenarios de `specs/evaluacion/spec.md` y comprobar que cada uno (CA-16.1 a CA-16.6, FA-1 a FA-6, RD-47 a RD-55, bitácora y requisitos MODIFIED) está cubierto por al menos una prueba. Verificar con `dotnet test src/Evaluacion/Ascenso.Evaluacion.sln` en verde.
+- [x] 6.2 Ejecutar `openspec validate hu16-asignar-postulaciones-evaluadores --strict` y verificar que pasa.
 
 ## Workflow follow-up
 
