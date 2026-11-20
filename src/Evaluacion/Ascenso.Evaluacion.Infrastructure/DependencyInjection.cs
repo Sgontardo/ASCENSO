@@ -1,0 +1,114 @@
+using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Infrastructure.Contexto;
+using Ascenso.Evaluacion.Infrastructure.Identidad;
+using Ascenso.Evaluacion.Infrastructure.Mensajeria;
+using Ascenso.Evaluacion.Infrastructure.Persistencia;
+using Hangfire;
+using Hangfire.PostgreSql;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Ascenso.Evaluacion.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>Clave de configuración del destino HTTP de los eventos de integración (Área 6).</summary>
+    public const string ClaveDestinoDeEventos = "EVALUACION_EVENTOS_DESTINO_URL";
+
+    /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
+    public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
+
+    /// <summary>
+    /// Registra los adaptadores del servicio: PostgreSQL (EF Core), repositorios, lado de lectura, unidad de
+    /// trabajo con bitácora y outbox, despachador del outbox (Hangfire), contexto de ejecución y reloj.
+    /// </summary>
+    public static IServiceCollection AgregarInfraestructura(this IServiceCollection services, IConfiguration configuracion)
+    {
+        var cadena = CadenaDeConexion.Desde(configuracion);
+
+        services.AddDbContext<EvaluacionDbContext>(opciones => opciones
+            .UseNpgsql(cadena, npgsql => npgsql.MigrationsHistoryTable("__historial_migraciones", EvaluacionDbContext.Esquema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IComiteEvaluadorRepository, ComiteEvaluadorRepository>();
+        services.AddScoped<IEvaluacionRepository, EvaluacionRepository>();
+        services.AddScoped<ILecturaDelComite, LecturaDelComite>();
+        services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
+        services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
+        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+
+        services.AddScoped<ContextoDeEjecucion>();
+        services.AddScoped<IUsuarioActual>(sp => sp.GetRequiredService<ContextoDeEjecucion>());
+        services.AddScoped<ICorrelacion>(sp => sp.GetRequiredService<ContextoDeEjecucion>());
+        services.AddSingleton<IReloj, RelojDelSistema>();
+        services.AddSingleton<SerializadorDeEventos>();
+
+        AgregarMensajeria(services, configuracion, cadena);
+        AgregarDirectorioDeEvaluadores(services, configuracion);
+
+        return services;
+    }
+
+    /// <summary>
+    /// Keycloak (Área 7) si está configurado; el simulado solo si se pide explícitamente
+    /// (la API lo permite únicamente en Development). Sin ninguno de los dos, el servicio no arranca (D-A2-08).
+    /// </summary>
+    private static void AgregarDirectorioDeEvaluadores(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(DirectorioDeEvaluadoresSimulado.ClaveUsar))
+        {
+            services.AddSingleton<IDirectorioDeEvaluadores>(DirectorioDeEvaluadoresSimulado.Desde(configuracion));
+            return;
+        }
+
+        var keycloak = OpcionesKeycloak.Desde(configuracion) ?? throw new InvalidOperationException(
+            "Falta la configuración de Keycloak (KEYCLOAK_URL, KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID, " +
+            "KEYCLOAK_CLIENT_SECRET). Solo en desarrollo puede usarse Keycloak:UsarDirectorioSimulado=true.");
+        services.AddSingleton(keycloak);
+        services.AddHttpClient<IDirectorioDeEvaluadores, DirectorioDeEvaluadoresKeycloak>();
+    }
+
+    private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
+    {
+        services.AddSingleton<DespachadorDeOutbox>();
+        services.AddTransient<TrabajoDespacharOutbox>();
+
+        var destino = configuracion[ClaveDestinoDeEventos];
+        if (string.IsNullOrWhiteSpace(destino))
+            services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
+        else
+            services.AddHttpClient<IPublicadorDeIntegracion, PublicadorDeIntegracionHttp>(http =>
+                http.BaseAddress = new Uri(destino));
+
+        if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))
+            return;
+
+        services.AddHangfire(hangfire => hangfire
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(
+                opciones => opciones.UseNpgsqlConnection(cadena),
+                new PostgreSqlStorageOptions { SchemaName = "hangfire_evaluacion" }));
+        services.AddHangfireServer();
+        services.AddHostedService<RegistroDeTrabajosRecurrentes>();
+    }
+}
+
+/// <summary>Al arrancar, programa el despacho del outbox cada minuto (mínimo de Hangfire con cron estándar).</summary>
+internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
+{
+    private readonly IRecurringJobManager _trabajos;
+
+    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos) => _trabajos = trabajos;
+
+    public Task StartAsync(CancellationToken ct)
+    {
+        _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+}

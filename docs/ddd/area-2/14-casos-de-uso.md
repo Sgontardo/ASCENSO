@@ -2,7 +2,9 @@
 
 **HU:** HU-14 a HU-25
 
-*El caso de uso solo orquesta: cargar (repositorio) → servicio de dominio → agregado (reglas y evento) → guardar → publicar. **Ni un `if` de negocio en el manejador.***
+*El caso de uso solo orquesta: cargar (repositorio) → servicio de dominio → agregado (reglas y evento) → devolver `Result`. **Ni un `if` de negocio en el manejador.** Guardar, escribir la bitácora y dejar los eventos en el outbox lo hace la unidad de trabajo dentro de `TransaccionBehavior` (D-A2-01, D-A2-03).*
+
+**Cómo se implementa** (igual que la HU-26 del Área 3): cada comando o consulta es un `IRequest<Result<T>>` de MediatR. Los comandos (`IComando`) pasan por los behaviors `RegistroTecnicoBehavior` → `AlcanceDelProgramaBehavior` → `ValidacionBehavior` (FluentValidation) → `TransaccionBehavior`. Los errores esperados del negocio son `Error` dentro de un `Result`, no excepciones (D-A2-02).
 
 | HU | Comando / Consulta (`Ascenso.Evaluacion.Application`) | Agregado · método |
 |---|---|---|
@@ -23,23 +25,23 @@ Consultas de lectura (bandeja del evaluador, avance de revisión, ranking, lista
 Ejemplo — HU-18:
 
 ```csharp
-public sealed record EnviarEvaluacionRequest(Guid EvaluacionId, IReadOnlyList<NotaDto> Notas);
-public sealed record EnviarEvaluacionResponse(Guid EvaluacionId, decimal Puntaje);
+public sealed record EnviarEvaluacion(Guid EvaluacionId, IReadOnlyList<NotaDto> Notas)
+    : IRequest<Result<EvaluacionEnviadaDto>>, IComando;
 
-public sealed class EnviarEvaluacionHandler
+public sealed class EnviarEvaluacionHandler : IRequestHandler<EnviarEvaluacion, Result<EvaluacionEnviadaDto>>
 {
-    public async Task<EnviarEvaluacionResponse> Manejar(EnviarEvaluacionRequest r, UsuarioActual usuario)
+    public async Task<Result<EvaluacionEnviadaDto>> Handle(EnviarEvaluacion c, CancellationToken ct)
     {
-        var evaluacion = await _evaluaciones.ObtenerPorId(new EvaluacionId(r.EvaluacionId))   // 1 repositorio
-                         ?? throw new EvaluacionNoEncontradaException();
-        _autorizacion.ExigirQueSeaElEvaluador(usuario, evaluacion.EvaluadorId);               // seguridad (JWT), no negocio
-        var ciclo = await _ciclos.ObtenerPorId(evaluacion.CicloId);                            // 1 repositorio
+        var evaluacion = await _evaluaciones.ObtenerPorId(new EvaluacionId(c.EvaluacionId), ct);   // 1 repositorio
+        if (evaluacion is null) return EvaluacionErrors.NoEncontrada;
+        if (evaluacion.EvaluadorId != _usuario.Id) return Error.AccesoDenegado;                    // seguridad (JWT), no negocio
+        var ciclo = await _ciclos.ObtenerPorId(evaluacion.CicloId, ct);
 
-        evaluacion.Enviar(r.Notas.ADominio(), ciclo!.Rubrica, ciclo.Periodo, _reloj);          // 3 agregado: reglas y evento
+        var resultado = evaluacion.Enviar(c.Notas.ADominio(), ciclo!.Rubrica, ciclo.Periodo, _reloj.Ahora); // 3 agregado: reglas y evento
+        if (resultado.EsFallo) return resultado.Error;
 
-        await _evaluaciones.Guardar(evaluacion);                                               // 1 (concurrencia optimista)
-        await _eventos.Publicar(evaluacion.EventosPendientes);                                 // 4 después de guardar
-        return new EnviarEvaluacionResponse(r.EvaluacionId, evaluacion.Puntaje!.Valor);
+        return new EvaluacionEnviadaDto(c.EvaluacionId, evaluacion.Puntaje!.Valor);
+        // TransaccionBehavior: SaveChanges (concurrencia optimista) + bitácora + outbox, en una sola transacción
     }
 }
 ```
@@ -47,20 +49,18 @@ public sealed class EnviarEvaluacionHandler
 Ejemplo — HU-23:
 
 ```csharp
-public sealed class ResolverCasoLimiteHandler
+public sealed class ResolverCasoLimiteHandler : IRequestHandler<ResolverCasoLimite, Result>
 {
-    public async Task Manejar(ResolverCasoLimiteRequest r, UsuarioActual usuario)
+    public async Task<Result> Handle(ResolverCasoLimite c, CancellationToken ct)
     {
-        var ranking = await _rankings.ObtenerDelCiclo(new CicloId(r.CicloId));
-        var comite  = await _comites.ObtenerDelPrograma(ranking!.ProgramaId);
-        var decisor = _decisores.Desde(usuario, comite!);                        // Coordinador responsable o Jefatura; si no, acceso negado (CA-23.5)
-        var conflictos = await _conflictos.DelUsuario(usuario.Id, ranking.CicloId);
+        var ranking = await _rankings.ObtenerDelCiclo(new CicloId(c.CicloId), ct);
+        var comite  = await _comites.ObtenerDelPrograma(ranking!.ProgramaId, ct);
+        var decisor = _decisores.Desde(_usuario, comite!);                       // Coordinador responsable o Jefatura; si no, Error.AccesoDenegado (CA-23.5)
+        if (decisor.EsFallo) return decisor.Error;
+        var conflictos = await _conflictos.DelUsuario(_usuario.Id, ranking.CicloId, ct);
 
-        ranking.ResolverCasoLimite(new CasoLimiteId(r.CasoLimiteId), r.Seleccionadas.ADominio(),
-                                   r.OrdenListaDeEspera.ADominio(), decisor, conflictos, _reloj);
-
-        await _rankings.Guardar(ranking);
-        await _eventos.Publicar(ranking.EventosPendientes);
+        return ranking.ResolverCasoLimite(new CasoLimiteId(c.CasoLimiteId), c.Seleccionadas.ADominio(),
+                                          c.OrdenListaDeEspera.ADominio(), decisor.Valor, conflictos, _reloj.Ahora);
     }
 }
 ```

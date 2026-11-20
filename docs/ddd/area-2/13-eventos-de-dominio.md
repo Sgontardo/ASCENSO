@@ -1,6 +1,6 @@
 # 13 · Eventos de dominio
 
-*Nombre en pasado · inmutables · llevan los datos de lo ocurrido · quien publica no sabe quién escucha.* Implementados como `record ... : IEventoDeDominio`. El agregado los **registra**; la capa de aplicación los **publica después de guardar** con éxito.
+*Nombre en pasado · inmutables · llevan los datos de lo ocurrido · quien publica no sabe quién escucha.* Implementados como `record ... : IEventoDeDominio`. El agregado los **registra**; la unidad de trabajo, en la misma transacción del cambio, escribe por cada uno una fila de **bitácora** y un mensaje de **outbox**, que el despachador entrega después (D-A2-03, D-A2-09). En la columna "Quién reacciona", "Auditoría" significa que el Área 6 consolida la bitácora del servicio.
 
 ## Eventos que publica este contexto
 

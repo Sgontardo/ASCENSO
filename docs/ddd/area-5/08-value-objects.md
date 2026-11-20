@@ -1,0 +1,31 @@
+# 08 · Value Objects
+
+Inmutables, con igualdad por atributos y validación en el constructor. En EF Core se mapean con `OwnsOne` / conversores de valor.
+
+## Shared Kernel (definidos en `area-4/08-value-objects.md`)
+
+`Dinero`, `PeriodoAcademico`, `ContextoDeDecision`, `ComprobanteOtp`. Aquí `ComprobanteOtp` se usa en `Beca.Revocar`.
+
+## Propios del Área 5
+
+| VO | Atributos y reglas |
+|---|---|
+| `BecaId`, `BecarioId`, `ProgramaId`, `SeguimientoId`, `UniversidadId` | Ids tipados (envuelven `Guid`). |
+| `EstadoBeca` | `Otorgada`, `Activa`, `Suspendida`, `Renovada`, `Concluida`, `Revocada`; `EsActivo` (no final); `PuedePasarA(otro)` implementa la tabla de [06](06-agregado-beca.md). |
+| `EstadoSuspension`, `EstadoRenovacion`, `EstadoSolicitudDePausa`, `EstadoReporte` | Enumeraciones con `PuedePasarA`. |
+| `TipoDeSuspension` | `PorIncumplimientoORevision` \| `PausaSolicitada`. |
+| `FechaDeRevision` | Fecha futura o `Indefinida`; nunca ambas vacías. |
+| `CausaDeRevocacion` | Retiro de la universidad, información falsa, incumplimiento grave, compromiso no entregado, otra. |
+| `CausaDeConclusion` | Sin solicitud de renovación, renovación rechazada, duración cumplida. |
+| `Promedio` | Valor y `EscalaDeNotas` (mínimo, máximo). Valida rango; `NormalizarA20()` conserva la proporción (8,4/10 → 16,8/20). |
+| `EstadoDeMatricula` | `Inscrito` \| `NoInscrito` \| `Retirado`. |
+| `OrigenDelReporte` | `Becario` \| `Universidad`. |
+| `ValorDeCondicion` | Numérico, booleano, archivo o texto, según el tipo de la condición. |
+| `CondicionDePermanencia` | Nombre, tipo, regla (mínimo / máximo / obligatorio), `Consecuencia`. Viene de `IConfiguracionDelPrograma`. |
+| `Consecuencia` | `LlamadoDeAtencion` < `Suspension` < `Revocacion` (orden total, `MasSevera(a, b)`). |
+| `ResultadoDeCondicion` | Condición, valor esperado, valor obtenido, cumple. |
+| `DictamenDeRenovacion` | Aprobable sí/no, motivo del rechazo, promedio frente al mínimo, reserva efectiva. |
+| `ResultadoDeReserva` | `Reservado` \| `SinReserva` \| `MontoPendienteDeCalcular`. |
+| `VerificacionDeMatricula` | Origen (constancia o API), periodo, vigente sí/no. |
+| `EstatusAcademicoNormalizado` | Promedio en escala común, materias aprobadas y reprobadas, estado de matrícula. Es lo que devuelve el adaptador de cada universidad. |
+| `ReferenciaDeArchivo` | Identificador y ruta en Firebase, asociada a beca y periodo. |

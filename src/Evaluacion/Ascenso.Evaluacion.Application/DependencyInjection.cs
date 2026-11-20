@@ -1,0 +1,36 @@
+using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Application.Comportamientos;
+using Ascenso.Evaluacion.Application.Evaluaciones.AnularPorDesactivacion;
+using Ascenso.Evaluacion.Domain.Comites;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ascenso.Evaluacion.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registra MediatR con la cadena de behaviors en el orden de D-A2-01
+    /// (RegistroTecnico → AlcanceDelPrograma → Validacion → Transaccion), los validadores y los
+    /// manejadores de eventos del servicio.
+    /// </summary>
+    public static IServiceCollection AgregarAplicacion(this IServiceCollection services)
+    {
+        var ensamblado = typeof(DependencyInjection).Assembly;
+
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(ensamblado);
+            cfg.AddOpenBehavior(typeof(RegistroTecnicoBehavior<,>));
+            cfg.AddOpenBehavior(typeof(AlcanceDelProgramaBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ValidacionBehavior<,>));
+            cfg.AddOpenBehavior(typeof(TransaccionBehavior<,>));
+        });
+
+        services.AddValidatorsFromAssembly(ensamblado, includeInternalTypes: true);
+
+        services.AddScoped<IManejadorDeEvento<MiembroDesactivadoDelComite>, AnularEvaluacionesDelMiembroDesactivado>();
+
+        return services;
+    }
+}

@@ -1,0 +1,49 @@
+# 01 · Alcance y subdominios
+
+## Qué cubre
+
+| HU | Título | RF | Prioridad | Dónde se resuelve |
+|---|---|---|---|---|
+| HU-45 | Suspender una beca | RF-21 | Debe tener | `Beca.Suspender` |
+| HU-46 | Alertar la fecha de revisión de una suspensión | RF-21 | Debe tener | Proceso diario + `Beca.PosponerRevisionDeSuspension` |
+| HU-47 | Reactivar una beca suspendida | RF-21, RF-27 | Debe tener | `Beca.Reactivar` |
+| HU-48 | Revocar una beca (OTP) | RF-22 | Debe tener | `Beca.Revocar` |
+| HU-51 | Entregar el reporte académico | RF-24 | Debe tener | `SeguimientoAcademico.RecibirReporteDelBecario` |
+| HU-52 | Recibir el reporte desde la universidad aliada | RF-24 | Debe tener | `RecibirReporteCertificado` (vía ACL) |
+| HU-53 | Alertar el reporte no entregado | RF-24 | Debe tener | Proceso diario |
+| HU-54 | Evaluar las condiciones de permanencia | RF-25 | Debe tener | `SeguimientoAcademico.Evaluar` |
+| HU-55 | Aplicar la consecuencia por incumplimiento | RF-25 | Debe tener | `Confirmar`/`Ajustar`/`DescartarConsecuencia` |
+| HU-56 | Solicitar la renovación | RF-26 | Debe tener | `Beca.SolicitarRenovacion` |
+| HU-57 | Evaluar la solicitud de renovación | RF-26 | Debe tener | `Beca.AprobarRenovacion` / `RechazarRenovacion` |
+| HU-58 | Concluir becas sin renovación o con duración cumplida | RF-26 | Debe tener | Proceso programado + `Beca.Concluir` |
+| HU-59 | Solicitar una pausa | RF-27 | Debería tener | `Beca.SolicitarPausa` |
+| HU-60 | Evaluar la solicitud de pausa | RF-27 | Debería tener | `Beca.AprobarPausa` / `RechazarPausa` / `AplicarPausa` |
+| HU-61 | Consultar la línea de tiempo de la beca | RF-28 | Debe tener | Consulta (proyección de la bitácora) |
+
+HU-45, HU-47 y HU-48 están redactadas en el documento del Área 4, pero son operaciones del agregado `Beca`; por eso se modelan aquí. Su efecto sobre los pagos está en `area-4/06`.
+
+## Subdominios
+
+| Subdominio | Tipo | Justificación |
+|---|---|---|
+| Seguimiento académico, permanencia y consecuencias | **Core** | Es lo que diferencia a la Fundación: que cada beca produzca impacto académico real y que ningún caso se pierda (objetivo de negocio 4 y problema de seguimiento manual). |
+| Ciclo de vida de la beca (suspensión, reactivación, revocación, renovación, pausa, conclusión) | **Core** | Es el estado legal de la beca; sus reglas son las más restrictivas del sistema. |
+| Línea de tiempo (HU-61) | Soporte | Proyección de la bitácora. |
+| Notificaciones, OTP, 2FA, Firebase, bitácora | **Genérico** | Se consumen por puertos. |
+| Presupuesto y configuración del programa (Área 3) | Soporte, fuera de este documento | Condiciones de permanencia, ventana, duración, reserva de presupuesto. |
+| Desembolsos (Área 4) | Soporte, fuera de este documento | Reacciona a los eventos de la beca. |
+
+## Fuera de alcance
+
+- Integración automática en tiempo real con los sistemas académicos de las universidades: se modela una API simulada (Postman) con adaptador por universidad, y se mantiene la vía manual del becario como respaldo.
+- Aplicación móvil nativa y portal de donantes.
+- Reporte de impacto con resultados académicos (RF-33, Área 6).
+- Recordatorios antes del vencimiento (RF-30, Área 6).
+
+## Dependencias de otras áreas
+
+| Área | Qué se necesita |
+|---|---|
+| Área 3 | Condiciones de permanencia y consecuencias (HU-27), ventana de renovación, duración, pausa máxima, excepción de conclusión, reserva y liberación de presupuesto (HU-33), activación de la beca, compromiso. |
+| Área 4 | Reacción de los desembolsos a los eventos de la beca (ver `area-4/10`). |
+| Área 2 | Lista de espera al liberarse un cupo por revocación (HU-24). |
