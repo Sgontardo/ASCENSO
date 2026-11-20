@@ -49,6 +49,14 @@ internal sealed class LecturaDeEvaluaciones : ILecturaDeEvaluaciones
 
     public LecturaDeEvaluaciones(EvaluacionDbContext db) => _db = db;
 
+    public Task<IReadOnlyList<EvaluacionDelEvaluador>> DelEvaluador(UsuarioId evaluadorId, CancellationToken ct = default) =>
+        new LecturaDeEvaluacionesDelEvaluador(_db).Consultar(evaluadorId, null, incluirAnuladas: false, ct);
+
+    public async Task<EvaluacionDelEvaluador?> UnaDelEvaluador(
+        UsuarioId evaluadorId, EvaluacionId evaluacionId, CancellationToken ct = default) =>
+        (await new LecturaDeEvaluacionesDelEvaluador(_db).Consultar(evaluadorId, evaluacionId, incluirAnuladas: true, ct))
+        .SingleOrDefault();
+
     /// <summary>
     /// Evaluaciones Anuladas del programa cuya postulación todavía está por debajo de su mínimo de válidas: dos, o
     /// una con excepción de evaluador único. Al reasignar, dejan de aparecer (RD-54).
@@ -88,6 +96,48 @@ internal sealed class LecturaDeEvaluaciones : ILecturaDeEvaluaciones
             .Select(e => new EvaluacionPorReasignarDto(
                 e.Id.Valor, e.PostulacionId.Valor, e.EvaluadorId.Valor,
                 e.MotivoDeAnulacion?.ToString() ?? string.Empty, e.AnuladaEn ?? default))
+            .ToList();
+    }
+}
+
+/// <summary>Lectura de las evaluaciones de un evaluador (HU-17): su bandeja y cada evaluación, con el periodo del ciclo.</summary>
+internal sealed class LecturaDeEvaluacionesDelEvaluador
+{
+    private readonly EvaluacionDbContext _db;
+
+    public LecturaDeEvaluacionesDelEvaluador(EvaluacionDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<EvaluacionDelEvaluador>> Consultar(
+        UsuarioId evaluadorId, EvaluacionId? evaluacionId, bool incluirAnuladas, CancellationToken ct)
+    {
+        var consulta = _db.Evaluaciones.AsNoTracking().Where(e => e.EvaluadorId == evaluadorId);
+        if (evaluacionId is { } id)
+            consulta = consulta.Where(e => e.Id == id);
+        if (!incluirAnuladas)
+            consulta = consulta.Where(e => e.Estado != EstadoEvaluacion.Anulada);
+
+        var filas = await consulta
+            .OrderBy(e => e.AsignadaEn)
+            .Select(e => new
+            {
+                e.Id, e.ProgramaId, e.CicloId, e.PostulacionId, e.Estado,
+                TieneConflicto = e.Declaracion == null ? (bool?)null : e.Declaracion.TieneConflicto,
+                DeclaradaEn = e.Declaracion == null ? (DateTimeOffset?)null : e.Declaracion.DeclaradaEn
+            })
+            .ToListAsync(ct);
+        if (filas.Count == 0)
+            return Array.Empty<EvaluacionDelEvaluador>();
+
+        var ciclos = filas.Select(f => f.CicloId).Distinct().ToList();
+        var periodos = (await _db.Ciclos.AsNoTracking().Where(c => ciclos.Contains(c.Id)).ToListAsync(ct))
+            .ToDictionary(c => c.Id, c => c.Periodo);
+
+        return filas.Select(f =>
+            {
+                var periodo = periodos.GetValueOrDefault(f.CicloId);
+                return new EvaluacionDelEvaluador(f.Id, f.ProgramaId, f.CicloId, f.PostulacionId, f.Estado,
+                    f.TieneConflicto, f.DeclaradaEn, periodo?.FechaLimite?.Valor, periodo?.EstaCerrado ?? false);
+            })
             .ToList();
     }
 }

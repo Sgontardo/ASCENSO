@@ -32,7 +32,8 @@ public class CatalogoDePostulacionesTests
             var json = $$"""
                 [
                   {"id":"{{Postulacion}}","postulanteId":"{{Postulante}}","cicloId":"{{Ciclo}}","programaId":"{{Programa}}",
-                   "nombreDelPostulante":"María Rodríguez","recibidaEn":"2026-11-12T05:00:00-04:00","estado":"EnEvaluacion"},
+                   "nombreDelPostulante":"María Rodríguez","recibidaEn":"2026-11-12T05:00:00-04:00","estado":"EnEvaluacion",
+                   "universidad":"UCAB","carrera":"Ingeniería Informática"},
                   {"id":"{{Guid.NewGuid()}}","postulanteId":"{{Guid.NewGuid()}}","cicloId":"{{OtroCiclo}}","programaId":"{{Programa}}",
                    "nombreDelPostulante":"De otro ciclo","recibidaEn":"2026-11-12T09:00:00Z"}
                 ]
@@ -55,7 +56,8 @@ public class CatalogoDePostulacionesTests
 
         postulaciones.Should().ContainSingle().Which.Should().Be(new PostulacionEnEvaluacion(
             new PostulacionId(Postulacion), new PostulanteId(Postulante), new CicloId(Ciclo), new ProgramaId(Programa),
-            "María Rodríguez", new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero)));
+            "María Rodríguez", new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero),
+            "UCAB", "Ingeniería Informática"));
         postulaciones[0].RecibidaEn.Offset.Should().Be(TimeSpan.Zero);
         servidor.Solicitudes.Should().ContainSingle().Which.PathAndQuery
             .Should().Be($"/api/postulaciones/ciclos/{Ciclo}/postulaciones?estado=EnEvaluacion");
@@ -71,12 +73,15 @@ public class CatalogoDePostulacionesTests
             ["CatalogoDePostulacionesSimulado:Postulaciones:0:CicloId"] = Ciclo.ToString(),
             ["CatalogoDePostulacionesSimulado:Postulaciones:0:ProgramaId"] = Programa.ToString(),
             ["CatalogoDePostulacionesSimulado:Postulaciones:0:NombreDelPostulante"] = "María Rodríguez",
-            ["CatalogoDePostulacionesSimulado:Postulaciones:0:RecibidaEn"] = "2026-11-12T09:00:00Z"
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:RecibidaEn"] = "2026-11-12T09:00:00Z",
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:Universidad"] = "UCAB",
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:Carrera"] = "Ingeniería Informática"
         }).Build();
         var catalogo = CatalogoDePostulacionesSimulado.Desde(configuracion);
 
         (await catalogo.ObtenerEnEvaluacion(new CicloId(Ciclo))).Should().ContainSingle()
-            .Which.NombreDelPostulante.Should().Be("María Rodríguez");
+            .Which.Should().BeEquivalentTo(new { NombreDelPostulante = "María Rodríguez", Universidad = "UCAB",
+                Carrera = "Ingeniería Informática" });
         (await catalogo.ObtenerEnEvaluacion(new CicloId(OtroCiclo))).Should().BeEmpty();
     }
 
@@ -87,7 +92,8 @@ public class CatalogoDePostulacionesTests
         {
             ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=x;Username=x;Password=x",
             ["Keycloak:UsarDirectorioSimulado"] = "true",
-            ["CatalogoDeCiclos:UsarSimulado"] = "true"
+            ["CatalogoDeCiclos:UsarSimulado"] = "true",
+            ["ConsultaDeExpediente:UsarSimulada"] = "true"
         }).Build();
 
         var registrar = () => new ServiceCollection().AgregarInfraestructura(configuracion);
@@ -103,6 +109,7 @@ public class CatalogoDePostulacionesTests
             ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=x;Username=x;Password=x",
             ["Keycloak:UsarDirectorioSimulado"] = "true",
             ["CatalogoDeCiclos:UsarSimulado"] = "true",
+            ["ConsultaDeExpediente:UsarSimulada"] = "true",
             [DependencyInjection.ClaveCatalogoDePostulaciones] = "http://area1.local/api/postulaciones"
         }).Build();
 

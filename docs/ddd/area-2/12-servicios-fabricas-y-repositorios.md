@@ -96,6 +96,6 @@ public interface IListaDeEsperaRepository
 | `ICondicionesDelPrograma` | Cupo del ciclo, presupuesto disponible y monto estimado por postulación (Área 3). | `TraductorDeProgramas` (ACL sobre HTTP del servicio de Programas) |
 | `IConflictosDelCoordinador` | Conflictos declarados por coordinadores (RF-39, Área 7). | Cliente HTTP / proyección local por eventos |
 | `ICatalogoDePostulaciones` | Postulaciones En evaluación de un ciclo (id, postulante, nombre, fecha de recepción), Área 1 (HU-16, decisión 36 de 18). | `CatalogoDePostulacionesHttp` (`AREA1_POSTULACIONES_URL`) / `CatalogoDePostulacionesSimulado` (solo desarrollo y pruebas) |
-| `IConsultaDeExpediente` | Datos y enlaces a documentos (Firebase) de la postulación, solo lectura. | Cliente del servicio de Postulación |
+| `IConsultaDeExpediente` | Datos y enlaces a documentos (Firebase) de la postulación, solo lectura; se entrega solo si `Evaluacion.PuedeVerExpediente` (HU-17). | `ConsultaDeExpedienteHttp` (`AREA1_EXPEDIENTES_URL`) / `ConsultaDeExpedienteSimulada` (solo desarrollo y pruebas) |
 | `IUnidadDeTrabajo` | Confirmar el cambio **en una sola transacción**: `SaveChanges` + una fila de bitácora por evento + un mensaje de outbox por evento (D-A2-03, D-A2-09). | `UnidadDeTrabajo` (EF Core) + tablas `bitacora` y `outbox` en Postgres; despachador Hangfire hacia el Área 6 |
 | `IReloj` | Fecha y hora actual (para probar vencimientos). Vive en Application; el dominio recibe `ahora`. | `RelojDelSistema` |

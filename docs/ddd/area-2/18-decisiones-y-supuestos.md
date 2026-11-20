@@ -44,6 +44,16 @@ Nuevas de este modelo de dominio:
 37. **Conflictos antes de la HU-17:** la fuente de los conflictos son las evaluaciones Anuladas con motivo `Conflicto` (`MiembrosConConflictoCon`). La HU-17 solo tiene que producirlas.
 38. **Notificación por evaluación (HU-16):** se publica un `EvaluadorAsignado` por cada evaluación, con la fecha límite. La agrupación del mensaje por evaluador le corresponde al Área 6.
 39. **Firmas de `CicloDeEvaluacion` (HU-16):** `RegistrarAsignacion(FechaLimite?, ahora)` y `AutorizarEvaluadorUnico(postulacion, justificacion, coordinador, ahora)` devuelven `Result` y reciben `ahora`, no `IReloj` (D-A2-02 y 17).
+40. **RD-56 (HU-17):** solo el evaluador asignado declara y ve el expediente; a cualquier otro usuario la evaluación se responde como no encontrada (404), sin revelar que existe. Acordado con Sergio el 2026-11-19.
+41. **RD-57 (HU-17):** la declaración sin conflicto es única: repetirla no cambia su fecha ni registra otro evento. Regla implícita; confirmar.
+42. **RD-58 (HU-17):** la declaración con conflicto es definitiva; la evaluación Anulada no admite nuevas declaraciones. Regla implícita (la HU pide confirmar que "no se puede deshacer"); confirmar.
+43. **RD-59 (HU-17):** la explicación del conflicto es obligatoria para cualquier causa, no solo para "otra". Regla implícita; confirmar.
+44. **RD-60 (HU-17):** la bandeja del evaluador reúne sus evaluaciones no Anuladas de todos los programas en que integra el comité. Regla implícita; confirmar.
+45. **RD-61 (HU-17):** la alerta al Coordinador no incluye la causa ni la explicación del conflicto, que quedan solo en la bitácora para auditoría. La alerta se arma desde `EvaluacionAnulada` (motivo `Conflicto`). Acordado con Sergio el 2026-11-19; informar al Área 6.
+46. **RD-62 (HU-17):** el vencimiento de la fecha límite no impide declarar; solo el periodo de revisión cerrado (FA-5). Regla implícita; confirmar.
+47. **Expediente por ACL (HU-17):** Evaluación consulta el expediente de la postulación con el puerto `IConsultaDeExpediente` (adaptador HTTP `AREA1_EXPEDIENTES_URL`, `GET /postulaciones/{id}/expediente`, y uno simulado solo para desarrollo y pruebas). El catálogo de postulaciones suma universidad y carrera. Acordar ambos contratos con el Área 1.
+48. **Bloqueo del ciclo al declarar (pendiente HU-19):** hoy la declaración lee el periodo de revisión sin bloqueo. La HU-19 debe leer el ciclo con `FOR SHARE` al declarar y tomarlo con `FOR UPDATE` al cerrar (15).
+49. **Firmas de `Evaluacion` (HU-17):** `DeclararSinConflicto(periodo, ahora)` y `DeclararConflicto(causa, explicacion, periodo, ahora)` devuelven `Result`; los `…Exception` de 08 son `Error` (D-A2-02).
 
 ## Decisiones técnicas transversales del Área 2 (aplican a HU-14 a HU-25)
 

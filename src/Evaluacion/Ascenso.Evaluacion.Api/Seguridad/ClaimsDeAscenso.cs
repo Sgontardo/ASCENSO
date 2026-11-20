@@ -23,6 +23,12 @@ public static class ClaimsDeAscenso
 
     public const string RolCoordinador = "Coordinador";
 
+    /// <summary>Rol del Miembro del comité evaluador en Keycloak (el mismo que usa el directorio de la HU-14).</summary>
+    public const string RolMiembroDelComite = "MiembroDelComite";
+
     /// <summary>Política: Coordinador de programa con verificación en dos pasos (D-A2-06).</summary>
     public const string PoliticaCoordinadorDelPrograma = "CoordinadorDelPrograma";
+
+    /// <summary>Política: Miembro del comité evaluador con verificación en dos pasos (HU-17, D-A2-06).</summary>
+    public const string PoliticaEvaluadorDelComite = "EvaluadorDelComite";
 }

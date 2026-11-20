@@ -25,6 +25,9 @@ public static class DependencyInjection
     /// <summary>Clave de configuración de la URL base de las postulaciones del Área 1 (HU-16).</summary>
     public const string ClaveCatalogoDePostulaciones = "AREA1_POSTULACIONES_URL";
 
+    /// <summary>Clave de configuración de la URL base de los expedientes del Área 1 (HU-17).</summary>
+    public const string ClaveConsultaDeExpediente = "AREA1_EXPEDIENTES_URL";
+
     /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
     public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
 
@@ -60,6 +63,7 @@ public static class DependencyInjection
         AgregarDirectorioDeEvaluadores(services, configuracion);
         AgregarCatalogoDeCiclos(services, configuracion);
         AgregarCatalogoDePostulaciones(services, configuracion);
+        AgregarConsultaDeExpediente(services, configuracion);
 
         return services;
     }
@@ -124,6 +128,28 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDePostulacionesSimulado.ClaveUsar}=true.");
 
         services.AddHttpClient<ICatalogoDePostulaciones, CatalogoDePostulacionesHttp>(http =>
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+    }
+
+    /// <summary>
+    /// Expedientes del Área 1 por HTTP si está configurado; el simulado solo si se pide explícitamente (la API lo
+    /// permite únicamente en Development). Sin ninguno de los dos, el servicio no arranca (D-A2-08).
+    /// </summary>
+    private static void AgregarConsultaDeExpediente(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(ConsultaDeExpedienteSimulada.ClaveUsar))
+        {
+            services.AddSingleton<IConsultaDeExpediente>(ConsultaDeExpedienteSimulada.Desde(configuracion));
+            return;
+        }
+
+        var url = configuracion[ClaveConsultaDeExpediente];
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException(
+                $"Falta la variable de entorno {ClaveConsultaDeExpediente} con la URL de los expedientes del Área 1 " +
+                $"(ver .env.example). Solo en desarrollo puede usarse {ConsultaDeExpedienteSimulada.ClaveUsar}=true.");
+
+        services.AddHttpClient<IConsultaDeExpediente, ConsultaDeExpedienteHttp>(http =>
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
     }
 

@@ -13,7 +13,7 @@ public sealed class SwaggerTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     [Fact]
-    public async Task Swagger_ListaLosEndpointsDelComiteLaRubricaYLaAsignacion_ConEsquemaBearer()
+    public async Task Swagger_ListaLosEndpointsDelComiteLaRubricaLaAsignacionYDelEvaluador_ConEsquemaBearer()
     {
         var json = await _api.CreateClient().GetStringAsync("/swagger/v1/swagger.json");
         using var documento = JsonDocument.Parse(json);
@@ -36,8 +36,16 @@ public sealed class SwaggerTests : IDisposable
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica/ciclo-anterior",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones",
-            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones/postulaciones/{postulacionId}/evaluadores-disponibles"
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones/postulaciones/{postulacionId}/evaluadores-disponibles",
+            "GET /api/evaluacion/mis-evaluaciones",
+            "GET /api/evaluacion/mis-evaluaciones/{evaluacionId}",
+            "GET /api/evaluacion/mis-evaluaciones/{evaluacionId}/expediente",
+            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-sin-conflicto",
+            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-de-conflicto"
         });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-de-conflicto")
+            .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "403", "404", "409", "422" });
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "403", "404", "409", "422" });

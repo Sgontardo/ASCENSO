@@ -13,11 +13,13 @@ public sealed class PostulacionesEnMemoria : ICatalogoDePostulaciones
 
     /// <summary>Registra una postulación En evaluación del ciclo, con un postulante propio salvo que se indique.</summary>
     public PostulacionEnEvaluacion Registrar(
-        CicloId ciclo, ProgramaId programa, PostulanteId? postulante = null, string nombre = "Postulante de prueba")
+        CicloId ciclo, ProgramaId programa, PostulanteId? postulante = null, string nombre = "Postulante de prueba",
+        string universidad = "UCAB", string carrera = "Ingeniería Informática")
     {
         var postulacion = new PostulacionEnEvaluacion(
             PostulacionId.Nuevo(), postulante ?? PostulanteId.Nuevo(), ciclo, programa, nombre,
-            new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero).AddMinutes(_porCiclo.GetValueOrDefault(ciclo)?.Count ?? 0));
+            new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero).AddMinutes(_porCiclo.GetValueOrDefault(ciclo)?.Count ?? 0),
+            universidad, carrera);
         _porCiclo.GetOrAdd(ciclo, _ => new ConcurrentBag<PostulacionEnEvaluacion>()).Add(postulacion);
         return postulacion;
     }

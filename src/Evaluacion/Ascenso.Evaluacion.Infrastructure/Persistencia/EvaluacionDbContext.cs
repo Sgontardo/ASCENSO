@@ -79,6 +79,18 @@ public sealed class EvaluacionDbContext : DbContext
             evaluacion.Property<uint>(Version).IsRowVersion();
             evaluacion.Ignore(e => e.EventosPendientes);
             evaluacion.Ignore(e => e.EsValida);
+            evaluacion.Ignore(e => e.PuedeVerExpediente);
+
+            // HU-17: declaración de conflicto en la misma tabla (owned, null mientras el evaluador no declare).
+            evaluacion.OwnsOne(e => e.Declaracion, declaracion =>
+            {
+                declaracion.Property(d => d.TieneConflicto).HasColumnName("tiene_conflicto");
+                declaracion.Property(d => d.Causa).HasColumnName("causa_conflicto").HasConversion<string>().HasMaxLength(30);
+                declaracion.Property(d => d.Explicacion).HasColumnName("explicacion_conflicto").HasMaxLength(1000)
+                    .HasConversion(j => j!.Texto, texto => Justificacion.Crear(texto).Valor);
+                declaracion.Property(d => d.DeclaradaEn).HasColumnName("declarada_en");
+            });
+            // La bandeja del evaluador (HU-17) usa el índice (evaluador_id, programa_id, estado) de la HU-14.
             // RD-50: un evaluador no tiene dos evaluaciones de la misma postulación, aunque una esté Anulada.
             // También resuelve dos asignaciones simultáneas del mismo par (la segunda falla → 409).
             evaluacion.HasIndex(e => new { e.PostulacionId, e.EvaluadorId }).IsUnique();

@@ -33,8 +33,9 @@ public sealed class ContextoDeUsuarioMiddleware
                 .Where(g => g != Guid.Empty)
                 .Select(g => new ProgramaId(g));
 
-            var rol = usuario.IsInRole(ClaimsDeAscenso.RolCoordinador)
-                ? ClaimsDeAscenso.RolCoordinador
+            // El rol que queda en la bitácora: primero los del Área 2, luego el primero que traiga el token.
+            var rol = usuario.IsInRole(ClaimsDeAscenso.RolCoordinador) ? ClaimsDeAscenso.RolCoordinador
+                : usuario.IsInRole(ClaimsDeAscenso.RolMiembroDelComite) ? ClaimsDeAscenso.RolMiembroDelComite
                 : usuario.FindFirstValue(ClaimTypes.Role) ?? "SinRol";
 
             contexto.EstablecerUsuario(
