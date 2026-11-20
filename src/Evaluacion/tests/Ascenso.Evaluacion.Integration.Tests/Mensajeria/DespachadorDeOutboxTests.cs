@@ -86,7 +86,9 @@ public class DespachadorDeOutboxTests
 
         (await Cargar(servicios, caso.Asignada)).Estado.Should().Be(EstadoEvaluacion.Asignada, "aún no se despachó");
 
-        await servicios.GetRequiredService<DespachadorDeOutbox>().ProcesarPendientesAsync();
+        // La base es compartida por toda la colección: se procesa todo lo pendiente, no solo el primer lote de 50,
+        // para que el evento de esta prueba no quede detrás de los de otras pruebas.
+        await servicios.GetRequiredService<DespachadorDeOutbox>().ProcesarPendientesAsync(lote: 10_000);
 
         var asignada = await Cargar(servicios, caso.Asignada);
         asignada.Estado.Should().Be(EstadoEvaluacion.Anulada);

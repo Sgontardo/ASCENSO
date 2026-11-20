@@ -84,6 +84,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("anulada_en");
 
+                    b.Property<DateTimeOffset?>("AsignadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("asignada_en");
+
                     b.Property<Guid>("CicloId")
                         .HasColumnType("uuid")
                         .HasColumnName("ciclo_id");
@@ -107,6 +111,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("postulacion_id");
 
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
                     b.Property<Guid>("ProgramaId")
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
@@ -119,6 +127,13 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_evaluacion");
+
+                    b.HasIndex("CicloId", "PostulanteId")
+                        .HasDatabaseName("ix_evaluacion_ciclo_id_postulante_id");
+
+                    b.HasIndex("PostulacionId", "EvaluadorId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_evaluacion_postulacion_id_evaluador_id");
 
                     b.HasIndex("ProgramaId", "Estado")
                         .HasDatabaseName("ix_evaluacion_programa_id_estado");
@@ -271,6 +286,86 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
 
             modelBuilder.Entity("Ascenso.Evaluacion.Domain.Ciclos.CicloDeEvaluacion", b =>
                 {
+                    b.OwnsOne("Ascenso.Evaluacion.Domain.Ciclos.PeriodoDeRevision", "Periodo", b1 =>
+                        {
+                            b1.Property<Guid>("CicloDeEvaluacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<string>("Estado")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("estado_periodo");
+
+                            b1.Property<DateTimeOffset?>("FechaDeCierre")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("fecha_de_cierre_revision");
+
+                            b1.HasKey("CicloDeEvaluacionId");
+
+                            b1.ToTable("ciclo_de_evaluacion", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CicloDeEvaluacionId")
+                                .HasConstraintName("fk_ciclo_de_evaluacion_ciclo_de_evaluacion_ciclo_id");
+
+                            b1.OwnsOne("Ascenso.Evaluacion.Domain.Ciclos.FechaLimite", "FechaLimite", b2 =>
+                                {
+                                    b2.Property<Guid>("PeriodoDeRevisionCicloDeEvaluacionId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("ciclo_id");
+
+                                    b2.Property<DateTimeOffset>("Valor")
+                                        .HasColumnType("timestamp with time zone")
+                                        .HasColumnName("fecha_limite_revision");
+
+                                    b2.HasKey("PeriodoDeRevisionCicloDeEvaluacionId");
+
+                                    b2.ToTable("ciclo_de_evaluacion", "evaluacion");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PeriodoDeRevisionCicloDeEvaluacionId")
+                                        .HasConstraintName("fk_ciclo_de_evaluacion_ciclo_de_evaluacion_ciclo_id");
+                                });
+
+                            b1.Navigation("FechaLimite");
+                        });
+
+                    b.OwnsMany("Ascenso.Evaluacion.Domain.Ciclos.ExcepcionDeEvaluadorUnico", "Excepciones", b1 =>
+                        {
+                            b1.Property<Guid>("CicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<Guid>("PostulacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("postulacion_id");
+
+                            b1.Property<DateTimeOffset>("AutorizadaEn")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("autorizada_en");
+
+                            b1.Property<Guid>("CoordinadorId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("coordinador_id");
+
+                            b1.Property<string>("Justificacion")
+                                .IsRequired()
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)")
+                                .HasColumnName("justificacion");
+
+                            b1.HasKey("CicloId", "PostulacionId")
+                                .HasName("pk_excepcion_evaluador_unico");
+
+                            b1.ToTable("excepcion_evaluador_unico", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CicloId")
+                                .HasConstraintName("fk_excepcion_evaluador_unico_ciclo_de_evaluacion_ciclo_id");
+                        });
+
                     b.OwnsOne("Ascenso.Evaluacion.Domain.Ciclos.Rubrica", "Rubrica", b1 =>
                         {
                             b1.Property<Guid>("CicloId")
@@ -377,6 +472,11 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
 
                             b1.Navigation("Criterios");
                         });
+
+                    b.Navigation("Excepciones");
+
+                    b.Navigation("Periodo")
+                        .IsRequired();
 
                     b.Navigation("Rubrica")
                         .IsRequired();

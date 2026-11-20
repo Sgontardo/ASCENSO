@@ -11,8 +11,8 @@
 | `JefaturaDelComiteDesignada` | ComiteEvaluador | ProgramaId, UsuarioId, JefaturaAnterior? | Auditoría |
 | `RubricaGuardada` / `RubricaModificada` | CicloDeEvaluacion | CicloId, criterios, pesos, rangos, umbral, mínimo | Auditoría |
 | `RubricaCongelada` | CicloDeEvaluacion | CicloId, fecha | Auditoría |
-| `EvaluadorAsignado` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones (aviso + fecha límite), Auditoría |
-| `ExcepcionDeEvaluadorUnicoAutorizada` | CicloDeEvaluacion | PostulacionId, Justificacion, CoordinadorId | Auditoría |
+| `EvaluadorAsignado` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones (aviso + fecha límite; agrupa por evaluador, decisión 38 de 18), Auditoría |
+| `ExcepcionDeEvaluadorUnicoAutorizada` | CicloDeEvaluacion | CicloId, ProgramaId, PostulacionId, Justificacion, CoordinadorId | Auditoría |
 | `DeclaracionSinConflictoRegistrada` | Evaluacion | EvaluacionId, EvaluadorId, PostulacionId, fecha | Auditoría |
 | `ConflictoDeInteresDeclarado` | Evaluacion | EvaluacionId, EvaluadorId, PostulanteId, Causa, Explicacion | Comunicaciones (alerta de reasignación al coordinador), Auditoría |
 | `EvaluacionAnulada` | Evaluacion | EvaluacionId, PostulacionId, Motivo (`Conflicto` / `MiembroDesactivado`) | **Este contexto**: bandeja "Requiere reasignación" · Auditoría |

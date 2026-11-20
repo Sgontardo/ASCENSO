@@ -29,6 +29,18 @@ public sealed record RubricaModificada(
     decimal? PuntajeMinimoDeAprobacion,
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
 
+/// <summary>
+/// El Coordinador autorizó que una postulación tenga una sola evaluación válida, con su justificación
+/// (HU-16 FA-1, RN-07, RN-03).
+/// </summary>
+public sealed record ExcepcionDeEvaluadorUnicoAutorizada(
+    CicloId CicloId,
+    ProgramaId ProgramaId,
+    PostulacionId PostulacionId,
+    string Justificacion,
+    UsuarioId CoordinadorId,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
 /// <summary>La primera asignación de evaluadores del ciclo congeló la rúbrica (RD-06, HU-15 paso 8).</summary>
 public sealed record RubricaCongelada(
     CicloId CicloId,

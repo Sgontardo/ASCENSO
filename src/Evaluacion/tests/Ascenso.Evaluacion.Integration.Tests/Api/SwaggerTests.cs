@@ -13,7 +13,7 @@ public sealed class SwaggerTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     [Fact]
-    public async Task Swagger_ListaLosEndpointsDelComiteYDeLaRubrica_ConEsquemaBearer()
+    public async Task Swagger_ListaLosEndpointsDelComiteLaRubricaYLaAsignacion_ConEsquemaBearer()
     {
         var json = await _api.CreateClient().GetStringAsync("/swagger/v1/swagger.json");
         using var documento = JsonDocument.Parse(json);
@@ -33,8 +33,14 @@ public sealed class SwaggerTests : IDisposable
             "GET /api/evaluacion/programas/{programaId}/evaluaciones/requieren-reasignacion",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica",
             "PUT /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica",
-            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica/ciclo-anterior"
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica/ciclo-anterior",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones/postulaciones/{postulacionId}/evaluadores-disponibles"
         });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/asignaciones")
+            .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "403", "404", "409", "422" });
         var rubrica = raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/rubrica");
         raiz.GetProperty("security").EnumerateArray()
             .SelectMany(r => r.EnumerateObject().Select(p => p.Name)).Should().Contain("Bearer");

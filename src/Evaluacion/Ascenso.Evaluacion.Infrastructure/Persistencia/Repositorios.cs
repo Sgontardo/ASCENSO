@@ -47,6 +47,23 @@ internal sealed class EvaluacionRepository : IEvaluacionRepository
             .Where(e => e.EvaluadorId == miembroId && e.ProgramaId == programaId &&
                         (e.Estado == EstadoEvaluacion.Asignada || e.Estado == EstadoEvaluacion.EnBorrador))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Evaluacion>> ObtenerDeLasPostulaciones(
+        IReadOnlyCollection<PostulacionId> postulaciones, CancellationToken ct = default) =>
+        await _db.Evaluaciones.Where(e => postulaciones.Contains(e.PostulacionId)).ToListAsync(ct);
+
+    /// <summary>RD-52: evaluadores con una evaluación del postulante Anulada por conflicto en el mismo ciclo.</summary>
+    public async Task<IReadOnlySet<UsuarioId>> MiembrosConConflictoCon(
+        PostulanteId postulanteId, CicloId cicloId, CancellationToken ct = default) =>
+        (await _db.Evaluaciones.AsNoTracking()
+            .Where(e => e.PostulanteId == postulanteId && e.CicloId == cicloId &&
+                        e.Estado == EstadoEvaluacion.Anulada && e.MotivoDeAnulacion == MotivoDeAnulacion.Conflicto)
+            .Select(e => e.EvaluadorId)
+            .Distinct()
+            .ToListAsync(ct))
+        .ToHashSet();
+
+    public void Agregar(Evaluacion evaluacion) => _db.Evaluaciones.Add(evaluacion);
 }
 
 /// <summary>Registro de idempotencia de los manejadores locales; se guarda con la unidad de trabajo.</summary>

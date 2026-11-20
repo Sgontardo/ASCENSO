@@ -10,7 +10,7 @@
 |---|---|---|
 | HU-14 | `AgregarMiembrosAlComite`, `DesactivarMiembroDelComite`, `DesignarJefaturaDelComite` | `ComiteEvaluador.AgregarMiembro / DesactivarMiembro / DesignarJefatura` |
 | HU-15 | `GuardarRubricaDelCiclo`; consultas `ObtenerRubricaDelCiclo`, `ObtenerRubricaDelCicloAnterior` (RD-45) | `ICatalogoDeCiclos` (RD-46) → `CicloDeEvaluacion.Abrir` (si no existe) + `GuardarRubrica` |
-| HU-16 | `AsignarEvaluadores` | `ServicioDeAsignacion` → `CicloDeEvaluacion.RegistrarAsignacion` (+ `AutorizarEvaluadorUnico`) + `Evaluacion.Asignar` |
+| HU-16 | `AsignarEvaluadores` (lote atómico, RD-49); consultas `ObtenerBandejaDeAsignacion`, `ObtenerEvaluadoresDisponibles` | `ICatalogoDePostulaciones` → `CicloDeEvaluacion.RegistrarAsignacion` → `ServicioDeAsignacion.Asignar` (+ `AutorizarEvaluadorUnico`) → `Evaluacion.Asignar` |
 | HU-17 | `DeclararSinConflicto`, `DeclararConflictoDeInteres` | `Evaluacion.DeclararSinConflicto / DeclararConflicto` |
 | HU-18 | `GuardarBorradorDeEvaluacion`, `EnviarEvaluacion` | `Evaluacion.GuardarBorrador / Enviar` |
 | HU-19 | `CerrarPeriodoDeRevision`, consulta `ObtenerAvanceDeRevision` | `CicloDeEvaluacion.CerrarPeriodoDeRevision` |

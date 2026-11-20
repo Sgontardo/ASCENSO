@@ -42,7 +42,7 @@ public class RubricaPersistenciaTests
         if (definicion is not null)
             ciclo.GuardarRubrica(definicion, Ahora).EsExito.Should().BeTrue();
         if (congelar)
-            ciclo.RegistrarAsignacion(Ahora).EsExito.Should().BeTrue();
+            ciclo.RegistrarAsignacion(FechaLimite.Crear(Ahora.AddDays(15), Ahora).Valor, Ahora).EsExito.Should().BeTrue();
 
         await using var servicios = _bd.CrearServicios();
         await using var alcance = servicios.ComoCoordinador(programa);
@@ -126,7 +126,7 @@ public class RubricaPersistenciaTests
         await using (var alcance = servicios.ComoCoordinador(programa))
         {
             var ciclo = await alcance.ServiceProvider.GetRequiredService<ICicloDeEvaluacionRepository>().Obtener(id);
-            ciclo!.RegistrarAsignacion(Ahora).EsExito.Should().BeTrue();
+            ciclo!.RegistrarAsignacion(FechaLimite.Crear(Ahora.AddDays(15), Ahora).Valor, Ahora).EsExito.Should().BeTrue();
             await Confirmar(alcance.ServiceProvider);
         }
 
@@ -144,7 +144,7 @@ public class RubricaPersistenciaTests
         var cicloA = await alcanceA.ServiceProvider.GetRequiredService<ICicloDeEvaluacionRepository>().Obtener(id);
         var cicloB = await alcanceB.ServiceProvider.GetRequiredService<ICicloDeEvaluacionRepository>().Obtener(id);
 
-        cicloA!.RegistrarAsignacion(Ahora).EsExito.Should().BeTrue();
+        cicloA!.RegistrarAsignacion(FechaLimite.Crear(Ahora.AddDays(15), Ahora).Valor, Ahora).EsExito.Should().BeTrue();
         await Confirmar(alcanceA.ServiceProvider);
 
         cicloB!.GuardarRubrica(Definicion(20m, null, ("Ensayo", 100m)), Ahora).EsExito.Should().BeTrue();

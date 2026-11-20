@@ -17,4 +17,19 @@ public static class CicloErrors
     public static readonly Error RubricaNoVigente = new(
         "Ciclo.RubricaNoVigente",
         "El ciclo necesita una rúbrica Vigente para asignar evaluadores.");
+
+    /// <summary>RD-47: la primera asignación del ciclo fija la fecha límite de revisión.</summary>
+    public static readonly Error FechaLimiteRequerida = new(
+        "Ciclo.FechaLimiteRequerida",
+        "Debe indicar la fecha límite de revisión en la primera asignación del ciclo.");
+
+    /// <summary>RD-47: la fecha límite de revisión debe ser futura.</summary>
+    public static readonly Error FechaLimiteNoFutura = new(
+        "Ciclo.FechaLimiteNoFutura",
+        "La fecha límite de revisión debe ser posterior al momento actual.");
+
+    /// <summary>RD-55: con la revisión cerrada no se asignan evaluadores.</summary>
+    public static readonly Error PeriodoDeRevisionCerrado = new(
+        "Ciclo.PeriodoDeRevisionCerrado",
+        "La revisión del ciclo está cerrada: no se pueden asignar evaluadores.");
 }

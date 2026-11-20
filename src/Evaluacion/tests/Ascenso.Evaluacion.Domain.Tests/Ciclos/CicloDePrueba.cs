@@ -9,6 +9,9 @@ internal static class CicloDePrueba
     public static readonly DateTimeOffset Ahora = new(2026, 11, 19, 10, 0, 0, TimeSpan.Zero);
     public static readonly DateTimeOffset Apertura = new(2026, 11, 10, 8, 0, 0, TimeSpan.Zero);
 
+    /// <summary>Fecha límite de revisión de la primera asignación (HU-16, RD-47): 15 días después de <see cref="Ahora"/>.</summary>
+    public static readonly FechaLimite Limite = FechaLimite.Crear(Ahora.AddDays(15), Ahora).Valor;
+
     public static CicloDeEvaluacion Nuevo() => CicloDeEvaluacion.Abrir(CicloId.Nuevo(), ProgramaId.Nuevo(), Apertura);
 
     public static DefinicionDeCriterio Criterio(
@@ -42,7 +45,7 @@ internal static class CicloDePrueba
     public static CicloDeEvaluacion ConRubricaCongelada()
     {
         var ciclo = ConRubricaVigente();
-        ciclo.RegistrarAsignacion(Ahora).EsExito.Should().BeTrue();
+        ciclo.RegistrarAsignacion(Limite, Ahora).EsExito.Should().BeTrue();
         ciclo.LimpiarEventos();
         return ciclo;
     }

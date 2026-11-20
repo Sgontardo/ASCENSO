@@ -11,7 +11,7 @@ public class CongelarRubricaTests
     {
         var ciclo = ConRubricaVigente();
 
-        var resultado = ciclo.RegistrarAsignacion(Ahora);
+        var resultado = ciclo.RegistrarAsignacion(Limite, Ahora);
 
         resultado.EsExito.Should().BeTrue();
         ciclo.Rubrica.Estado.Should().Be(EstadoRubrica.Congelada);
@@ -27,7 +27,7 @@ public class CongelarRubricaTests
     {
         var ciclo = ConRubricaCongelada();
 
-        var resultado = ciclo.RegistrarAsignacion(Ahora.AddHours(1));
+        var resultado = ciclo.RegistrarAsignacion(null, Ahora.AddHours(1));
 
         resultado.EsExito.Should().BeTrue();
         ciclo.Rubrica.Estado.Should().Be(EstadoRubrica.Congelada);
@@ -39,7 +39,7 @@ public class CongelarRubricaTests
     {
         var ciclo = Nuevo();
 
-        var resultado = ciclo.RegistrarAsignacion(Ahora);
+        var resultado = ciclo.RegistrarAsignacion(Limite, Ahora);
 
         resultado.EsFallo.Should().BeTrue();
         resultado.Error.Should().Be(CicloErrors.RubricaNoVigente);

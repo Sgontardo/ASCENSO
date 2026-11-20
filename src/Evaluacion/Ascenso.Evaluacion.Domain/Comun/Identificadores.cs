@@ -26,6 +26,13 @@ public readonly record struct PostulacionId(Guid Valor)
     public override string ToString() => Valor.ToString();
 }
 
+/// <summary>Persona que presentó la postulación (Área 1). Se usa para excluir evaluadores con conflicto (RD-52).</summary>
+public readonly record struct PostulanteId(Guid Valor)
+{
+    public static PostulanteId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}
+
 public readonly record struct EvaluacionId(Guid Valor)
 {
     public static EvaluacionId Nuevo() => new(Guid.NewGuid());

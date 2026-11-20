@@ -38,6 +38,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
         builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
         builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
+        builder.UseSetting("CatalogoDePostulaciones:UsarSimulado", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
 
         builder.ConfigureTestServices(services =>
@@ -46,6 +47,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             services.AddSingleton(_bd.Directorio);
             services.RemoveAll<ICatalogoDeCiclos>();
             services.AddSingleton(_bd.Catalogo);
+            services.RemoveAll<ICatalogoDePostulaciones>();
+            services.AddSingleton<ICatalogoDePostulaciones>(_bd.Postulaciones);
 
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {

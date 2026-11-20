@@ -73,7 +73,7 @@ public class BitacoraDeLaRubricaTests
             // La HU-16 lo hará con su comando; aquí basta con el agregado y la unidad de trabajo.
             coordinador = alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>().Id;
             var cicloDeEvaluacion = await alcance.ServiceProvider.GetRequiredService<ICicloDeEvaluacionRepository>().Obtener(ciclo);
-            cicloDeEvaluacion!.RegistrarAsignacion(DateTimeOffset.UtcNow).EsExito.Should().BeTrue();
+            cicloDeEvaluacion!.RegistrarAsignacion(FechaLimite.Crear(DateTimeOffset.UtcNow.AddDays(15), DateTimeOffset.UtcNow).Valor, DateTimeOffset.UtcNow).EsExito.Should().BeTrue();
             var unidad = alcance.ServiceProvider.GetRequiredService<IUnidadDeTrabajo>();
             await using var transaccion = await unidad.IniciarTransaccionAsync();
             await unidad.ConfirmarAsync();

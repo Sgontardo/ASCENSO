@@ -12,6 +12,14 @@ public sealed class CicloDeEvaluacion : RaizDeAgregado
     /// <summary>Suma exacta que deben tener los pesos de la rúbrica (RN-06a).</summary>
     public const decimal SumaDePesos = 100m;
 
+    /// <summary>Evaluaciones válidas que exige cada postulación sin excepción (RN-07).</summary>
+    public const int MinimoDeEvaluaciones = 2;
+
+    /// <summary>Evaluaciones válidas que exige una postulación con excepción de evaluador único (HU-16 FA-1).</summary>
+    public const int MinimoConExcepcion = 1;
+
+    private readonly List<ExcepcionDeEvaluadorUnico> _excepciones = new();
+
     private CicloDeEvaluacion() { } // EF Core
 
     private CicloDeEvaluacion(CicloId id, ProgramaId programaId, DateTimeOffset aperturaDelCiclo)
@@ -20,6 +28,7 @@ public sealed class CicloDeEvaluacion : RaizDeAgregado
         ProgramaId = programaId;
         AperturaDelCiclo = aperturaDelCiclo;
         Rubrica = Rubrica.EnBorrador();
+        Periodo = PeriodoDeRevision.NoIniciado();
     }
 
     public CicloId Id { get; private set; }
@@ -29,6 +38,17 @@ public sealed class CicloDeEvaluacion : RaizDeAgregado
     public DateTimeOffset AperturaDelCiclo { get; private set; }
 
     public Rubrica Rubrica { get; private set; } = null!;
+
+    /// <summary>Periodo de revisión: NoIniciado hasta la primera asignación, que lo abre con su fecha límite.</summary>
+    public PeriodoDeRevision Periodo { get; private set; } = PeriodoDeRevision.NoIniciado();
+
+    /// <summary>Excepciones de evaluador único autorizadas en el ciclo, una por postulación (RD-53).</summary>
+    public IReadOnlyList<ExcepcionDeEvaluadorUnico> Excepciones => _excepciones.AsReadOnly();
+
+    /// <summary>Todavía no hubo asignaciones: la próxima debe fijar la fecha límite (RD-47).</summary>
+    public bool EsPrimeraAsignacion => Periodo.Estado == EstadoPeriodo.NoIniciado;
+
+    public bool RevisionAbierta => Periodo.EstaAbierto;
 
     /// <summary>Fábrica: el ciclo nace con la rúbrica en Borrador y sin criterios.</summary>
     public static CicloDeEvaluacion Abrir(CicloId id, ProgramaId programaId, DateTimeOffset aperturaDelCiclo) =>
@@ -80,24 +100,69 @@ public sealed class CicloDeEvaluacion : RaizDeAgregado
     }
 
     /// <summary>
-    /// Registra una asignación de evaluadores del ciclo (versión mínima de la HU-15; la HU-16 agrega el periodo
-    /// de revisión). Exige rúbrica Vigente (RD-41); la primera la congela con <see cref="RubricaCongelada"/>
-    /// (RD-06) y las siguientes no vuelven a registrarlo.
+    /// Registra una asignación de evaluadores del ciclo (HU-16), según el periodo de revisión:
+    /// <list type="bullet">
+    /// <item>rúbrica en Borrador → <see cref="CicloErrors.RubricaNoVigente"/> (RD-41, FA-5);</item>
+    /// <item>periodo Cerrado → <see cref="CicloErrors.PeriodoDeRevisionCerrado"/> (RD-55);</item>
+    /// <item>primera asignación: exige la fecha límite (RD-47), abre el periodo y congela la rúbrica con
+    /// <see cref="RubricaCongelada"/> (RD-06);</item>
+    /// <item>siguientes: éxito sin cambios; la fecha límite no cambia aunque se envíe otra.</item>
+    /// </list>
     /// </summary>
-    public Result RegistrarAsignacion(DateTimeOffset ahora)
+    public Result RegistrarAsignacion(FechaLimite? fechaLimiteSiEsPrimera, DateTimeOffset ahora)
     {
-        switch (Rubrica.Estado)
+        if (Rubrica.Estado == EstadoRubrica.Borrador)
+            return CicloErrors.RubricaNoVigente;
+
+        switch (Periodo.Estado)
         {
-            case EstadoRubrica.Borrador:
-                return CicloErrors.RubricaNoVigente;
-            case EstadoRubrica.Congelada:
-                return Result.Exito();
-            default:
-                Rubrica.Congelar();
-                Registrar(new RubricaCongelada(Id, ProgramaId, ahora));
+            case EstadoPeriodo.Cerrado:
+                return CicloErrors.PeriodoDeRevisionCerrado;
+            case EstadoPeriodo.Abierto:
                 return Result.Exito();
         }
+
+        if (fechaLimiteSiEsPrimera is null)
+            return CicloErrors.FechaLimiteRequerida;
+
+        Periodo = Periodo.Abrir(fechaLimiteSiEsPrimera);
+        if (!Rubrica.EstaCongelada)
+        {
+            Rubrica.Congelar();
+            Registrar(new RubricaCongelada(Id, ProgramaId, ahora));
+        }
+
+        return Result.Exito();
     }
+
+    /// <summary>
+    /// Autoriza que la postulación tenga una sola evaluación válida (HU-16 FA-1) y registra
+    /// <see cref="ExcepcionDeEvaluadorUnicoAutorizada"/>. Si ya estaba autorizada, no hace nada (RD-53).
+    /// </summary>
+    public Result AutorizarEvaluadorUnico(
+        PostulacionId postulacionId, Justificacion justificacion, UsuarioId coordinadorId, DateTimeOffset ahora)
+    {
+        if (TieneExcepcion(postulacionId))
+            return Result.Exito();
+
+        _excepciones.Add(new ExcepcionDeEvaluadorUnico(postulacionId, justificacion, coordinadorId, ahora));
+        Registrar(new ExcepcionDeEvaluadorUnicoAutorizada(
+            Id, ProgramaId, postulacionId, justificacion.Texto, coordinadorId, ahora));
+        return Result.Exito();
+    }
+
+    /// <summary>Evaluaciones válidas que debe tener la postulación: 2, o 1 con excepción (RN-07, RD-53).</summary>
+    public int MinimoDeEvaluacionesPara(PostulacionId postulacionId) =>
+        TieneExcepcion(postulacionId) ? MinimoConExcepcion : MinimoDeEvaluaciones;
+
+    /// <summary>
+    /// Cierra el periodo de revisión. Interno: solo para pruebas hasta que la HU-19 agregue
+    /// <c>CerrarPeriodoDeRevision</c> con sus reglas.
+    /// </summary>
+    internal void CerrarPeriodo(DateTimeOffset ahora) => Periodo = Periodo.Cerrar(ahora);
+
+    private bool TieneExcepcion(PostulacionId postulacionId) =>
+        _excepciones.Any(e => e.PostulacionId == postulacionId);
 
     /// <summary>Por criterio, en orden: completo, no repetido (RD-42), peso y rango válidos (FA-2, RD-43).</summary>
     private static Result<IReadOnlyList<CriterioValidado>> ValidarCriterios(IReadOnlyList<DefinicionDeCriterio> definiciones)

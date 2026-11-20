@@ -31,6 +31,9 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     /// <summary>Catálogo de ciclos del Área 1 simulado y compartido: cada prueba registra sus ciclos.</summary>
     public ICatalogoDeCiclos Catalogo { get; } = Substitute.For<ICatalogoDeCiclos>();
 
+    /// <summary>Postulaciones En evaluación del Área 1, compartidas: cada prueba registra las de sus ciclos (HU-16).</summary>
+    public PostulacionesEnMemoria Postulaciones { get; } = new();
+
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -44,7 +47,7 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
 
     public IConfiguration Configuracion() => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true" })
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true" })
         .Build();
 
     /// <summary>Aplicación + infraestructura reales, con el directorio de evaluadores simulado.</summary>
@@ -56,6 +59,8 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
         services.AgregarInfraestructura(Configuracion());
         services.RemoveAll<IDirectorioDeEvaluadores>();
         services.AddSingleton(Directorio);
+        services.RemoveAll<ICatalogoDePostulaciones>();
+        services.AddSingleton<ICatalogoDePostulaciones>(Postulaciones);
         ajustes?.Invoke(services);
         return services.BuildServiceProvider();
     }

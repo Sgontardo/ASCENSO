@@ -24,6 +24,15 @@
 | RD-44 | Guardar una rúbrica Vigente sin cambios no registra `RubricaModificada` (HU-15) | `CicloDeEvaluacion.GuardarRubrica` |
 | RD-45 | Se ofrece copiar la rúbrica Vigente o Congelada del ciclo más reciente del mismo programa (criterios, pesos, rangos, umbral y mínimo); copiarla no cambia nada hasta guardar (HU-15) | consulta `ObtenerRubricaDelCicloAnterior` (`ILecturaDeRubricas`) |
 | RD-46 | El ciclo debe pertenecer al programa indicado; si no, se responde como inexistente (404) (HU-15) | handlers de la rúbrica con `ICatalogoDeCiclos` (`Ciclo.NoEncontrado`) |
+| RD-47 | La fecha límite de revisión es obligatoria en la primera asignación y debe ser futura; las asignaciones posteriores no la cambian (HU-16) | `FechaLimite` + `CicloDeEvaluacion.RegistrarAsignacion` (`Ciclo.FechaLimiteRequerida`, `Ciclo.FechaLimiteNoFutura`) |
+| RD-48 | Solo se asignan postulaciones del ciclo que están En evaluación (HU-16) | handler `AsignarEvaluadores` con `ICatalogoDePostulaciones` (`Asignacion.PostulacionNoEnEvaluacion`) |
+| RD-49 | La asignación por lote es atómica: si una postulación falla, no se asigna ninguna (HU-16) | handler `AsignarEvaluadores` devuelve el primer `Error` + `TransaccionBehavior` no confirma |
+| RD-50 | Un evaluador no tiene dos evaluaciones de la misma postulación, aunque la anterior esté Anulada; los repetidos se omiten (HU-16 FA-6) | `ServicioDeAsignacion` + índice único (`postulacion_id`, `evaluador_id`) |
+| RD-51 | El servidor rechaza a un evaluador no disponible (inactivo, no miembro o con conflicto) aunque llegue directo a la API (HU-16) | `ServicioDeAsignacion.Asignar` (`Asignacion.EvaluadorNoDisponible`) |
+| RD-52 | Un conflicto declarado con un postulante excluye al miembro de todas las postulaciones de ese postulante en el mismo ciclo (HU-16, CA-17.5) | `IEvaluacionRepository.MiembrosConConflictoCon(postulanteId, cicloId)` + `ServicioDeAsignacion` |
+| RD-53 | La excepción de evaluador único se pide solo si la postulación quedaría con una válida; es una por postulación y ciclo; con ella el mínimo es 1 (HU-16 FA-1) | `ServicioDeAsignacion.Asignar` + `CicloDeEvaluacion.AutorizarEvaluadorUnico` / `MinimoDeEvaluacionesPara` |
+| RD-54 | "Requiere reasignación" marca la postulación con alguna Anulada y válidas por debajo de su mínimo; desaparece al reasignar (HU-16 FA-3) | consulta `ObtenerBandejaDeAsignacion` y `ILecturaDeEvaluaciones.QueRequierenReasignacion` |
+| RD-55 | No se asigna con el periodo de revisión Cerrado (HU-16 precondiciones) | `CicloDeEvaluacion.RegistrarAsignacion` (`Ciclo.PeriodoDeRevisionCerrado`) |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -39,6 +48,12 @@
 | CA-15.4 | Rúbrica Vigente + `RegistrarAsignacion` → Congelada y `RubricaCongelada` |
 | CA-15.5 | Rúbrica Congelada + cambiar un peso → `Rubrica.Congelada`, sin cambios ni eventos |
 | CA-15.6 | Token con rol `AdministradorFinanciero` → acceso negado (403), rúbrica sin cambios (prueba de API) |
+| CA-16.1 | Dos evaluadores activos sin conflicto → dos `Evaluacion` Asignadas y dos `EvaluadorAsignado` con la fecha límite |
+| CA-16.2 | Un evaluador sin justificación → `Asignacion.JustificacionRequerida` y ninguna evaluación |
+| CA-16.3 | Un evaluador con "Comité reducido por licencia de un miembro" → una Asignada y `ExcepcionDeEvaluadorUnicoAutorizada` (bitácora, prueba de integración) |
+| CA-16.4 | Miembro con evaluación Anulada por conflicto del mismo postulante en el ciclo → no está en `EvaluadoresDisponibles` |
+| CA-16.5 | Rúbrica Vigente + primera `RegistrarAsignacion(fecha)` → Congelada y periodo Abierto con esa fecha |
+| CA-16.6 | Una Anulada por conflicto y una válida → `RequiereReasignacion` = true en la bandeja |
 | CA-18.1 | Notas 8, 6, 10 (rango 0–10, pesos 40-40-20) → `Puntaje` 76,00 |
 | CA-20.1 | 76,00 y 82,00 Enviadas + 40,00 Anulada → consolidado 79,00 |
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |

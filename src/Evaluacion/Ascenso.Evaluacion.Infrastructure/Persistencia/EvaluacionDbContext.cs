@@ -34,6 +34,7 @@ public sealed class EvaluacionDbContext : DbContext
         configuracion.Properties<UsuarioId>().HaveConversion<UsuarioIdConverter>();
         configuracion.Properties<CicloId>().HaveConversion<CicloIdConverter>();
         configuracion.Properties<PostulacionId>().HaveConversion<PostulacionIdConverter>();
+        configuracion.Properties<PostulanteId>().HaveConversion<PostulanteIdConverter>();
         configuracion.Properties<EvaluacionId>().HaveConversion<EvaluacionIdConverter>();
         configuracion.Properties<CriterioId>().HaveConversion<CriterioIdConverter>();
     }
@@ -78,6 +79,11 @@ public sealed class EvaluacionDbContext : DbContext
             evaluacion.Property<uint>(Version).IsRowVersion();
             evaluacion.Ignore(e => e.EventosPendientes);
             evaluacion.Ignore(e => e.EsValida);
+            // RD-50: un evaluador no tiene dos evaluaciones de la misma postulación, aunque una esté Anulada.
+            // También resuelve dos asignaciones simultáneas del mismo par (la segunda falla → 409).
+            evaluacion.HasIndex(e => new { e.PostulacionId, e.EvaluadorId }).IsUnique();
+            // RD-52: conflictos de un postulante en el ciclo.
+            evaluacion.HasIndex(e => new { e.CicloId, e.PostulanteId });
             evaluacion.HasIndex(e => new { e.EvaluadorId, e.ProgramaId, e.Estado });
             evaluacion.HasIndex(e => new { e.ProgramaId, e.Estado });
         });
@@ -128,6 +134,8 @@ public sealed class EvaluacionDbContext : DbContext
         ciclo.Property(c => c.AperturaDelCiclo);
         ciclo.Property<uint>(Version).IsRowVersion();
         ciclo.Ignore(c => c.EventosPendientes);
+        ciclo.Ignore(c => c.EsPrimeraAsignacion);
+        ciclo.Ignore(c => c.RevisionAbierta);
         ciclo.HasIndex(c => new { c.ProgramaId, c.AperturaDelCiclo });
 
         ciclo.OwnsOne(c => c.Rubrica, rubrica =>
@@ -163,5 +171,31 @@ public sealed class EvaluacionDbContext : DbContext
             rubrica.Navigation(r => r.Criterios).HasField("_criterios").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
         ciclo.Navigation(c => c.Rubrica).IsRequired();
+
+        // HU-16: periodo de revisión en la misma tabla del ciclo (owned 1:1), con la fecha límite como VO anidado.
+        ciclo.OwnsOne(c => c.Periodo, periodo =>
+        {
+            periodo.Property(p => p.Estado).HasColumnName("estado_periodo").HasConversion<string>().HasMaxLength(20);
+            periodo.Property(p => p.FechaDeCierre).HasColumnName("fecha_de_cierre_revision");
+            periodo.Ignore(p => p.EstaAbierto);
+            periodo.Ignore(p => p.EstaCerrado);
+            periodo.OwnsOne(p => p.FechaLimite, fecha =>
+                fecha.Property(f => f.Valor).HasColumnName("fecha_limite_revision"));
+        });
+        ciclo.Navigation(c => c.Periodo).IsRequired();
+
+        // HU-16 FA-1, RD-53: una excepción de evaluador único por postulación y ciclo.
+        ciclo.OwnsMany(c => c.Excepciones, excepcion =>
+        {
+            excepcion.ToTable("excepcion_evaluador_unico");
+            excepcion.WithOwner().HasForeignKey("CicloId");
+            excepcion.HasKey("CicloId", nameof(ExcepcionDeEvaluadorUnico.PostulacionId));
+            excepcion.Property(e => e.PostulacionId).ValueGeneratedNever();
+            excepcion.Property(e => e.Justificacion).HasMaxLength(1000).IsRequired()
+                .HasConversion(j => j.Texto, texto => Justificacion.Crear(texto).Valor);
+            excepcion.Property(e => e.CoordinadorId);
+            excepcion.Property(e => e.AutorizadaEn);
+        });
+        ciclo.Navigation(c => c.Excepciones).HasField("_excepciones").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
