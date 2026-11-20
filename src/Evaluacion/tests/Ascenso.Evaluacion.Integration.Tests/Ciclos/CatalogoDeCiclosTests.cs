@@ -88,7 +88,8 @@ public class CatalogoDeCiclosTests
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=evaluacion",
-                ["Keycloak:UsarDirectorioSimulado"] = "true"
+                ["Keycloak:UsarDirectorioSimulado"] = "true",
+                ["CatalogoDePostulaciones:UsarSimulado"] = "true" // HU-16: aquí solo se prueba el catálogo de ciclos
             }.Concat(valores.Select(v => new KeyValuePair<string, string?>(v.Clave, v.Valor)))).Build();
 
     [Fact]

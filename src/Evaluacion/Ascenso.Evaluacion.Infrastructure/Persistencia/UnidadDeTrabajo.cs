@@ -2,6 +2,7 @@ using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Infrastructure.Mensajeria;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Ascenso.Evaluacion.Infrastructure.Persistencia;
@@ -82,6 +83,12 @@ internal sealed class UnidadDeTrabajo : IUnidadDeTrabajo
         }
         catch (DbUpdateConcurrencyException ex)
         {
+            throw new ConflictoDeConcurrenciaException(ex);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Otra persona creó lo mismo al mismo tiempo, p. ej. dos asignaciones simultáneas del mismo
+            // evaluador a la misma postulación (RD-50, índice único): gana la primera, la segunda recibe 409.
             throw new ConflictoDeConcurrenciaException(ex);
         }
 

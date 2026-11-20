@@ -60,4 +60,6 @@ Asignada ──GuardarBorrador──► EnBorrador ──Enviar──► Enviada
    └──── DeclararConflicto / AnularPorDesactivacion ────┴─► Anulada   (Enviada→Anulada solo por conflicto y con periodo abierto)
 ```
 
-- **Fábrica:** `Evaluacion.Asignar(...)` y `Evaluacion.AsignarAdicional(..., fechaLimite)`.
+- **Fábrica:** `Evaluacion.Asignar(cicloId, programaId, postulacionId, postulanteId, evaluadorId, fechaLimite, ahora)` (HU-16: nace Asignada → `EvaluadorAsignado` con la fecha límite) y `Evaluacion.AsignarAdicional(..., fechaLimite)` (HU-22).
+- La regla de qué evaluadores pueden asignarse (activos, sin conflicto en el ciclo, sin una evaluación previa de la postulación, mínimo o excepción) vive en `ServicioDeAsignacion` (12), no en este agregado.
+- Por D-A2-02, los `…Exception` de este archivo se implementan como `Error` dentro de un `Result`, y los métodos reciben `ahora`, no `IReloj` (17).

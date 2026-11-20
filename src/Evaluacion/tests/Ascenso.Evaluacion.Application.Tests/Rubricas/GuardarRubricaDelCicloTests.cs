@@ -103,7 +103,7 @@ public class GuardarRubricaDelCicloTests
         var existente = CicloDeEvaluacion.Abrir(_ciclo, _programa, Apertura);
         existente.GuardarRubrica(new DefinicionDeRubrica(
             new[] { new DefinicionDeCriterio("Ensayo", "Descripción", 100m, 0m, 10m) }, 20m, null), RelojFijo.Momento);
-        existente.RegistrarAsignacion(RelojFijo.Momento);
+        existente.RegistrarAsignacion(FechaLimite.Crear(RelojFijo.Momento.AddDays(15), RelojFijo.Momento).Valor, RelojFijo.Momento);
         existente.LimpiarEventos();
         _ciclos.Obtener(_ciclo, Arg.Any<CancellationToken>()).Returns(existente);
 

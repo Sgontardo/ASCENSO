@@ -11,3 +11,4 @@ internal sealed class CicloIdConverter() : ValueConverter<CicloId, Guid>(id => i
 internal sealed class PostulacionIdConverter() : ValueConverter<PostulacionId, Guid>(id => id.Valor, valor => new PostulacionId(valor));
 internal sealed class EvaluacionIdConverter() : ValueConverter<EvaluacionId, Guid>(id => id.Valor, valor => new EvaluacionId(valor));
 internal sealed class CriterioIdConverter() : ValueConverter<CriterioId, Guid>(id => id.Valor, valor => new CriterioId(valor));
+internal sealed class PostulanteIdConverter() : ValueConverter<PostulanteId, Guid>(id => id.Valor, valor => new PostulanteId(valor));

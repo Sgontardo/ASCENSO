@@ -13,4 +13,18 @@ public interface IEvaluacionRepository
     /// </summary>
     Task<IReadOnlyList<Evaluacion>> ObtenerPendientesDelMiembro(
         UsuarioId miembroId, ProgramaId programaId, CancellationToken ct = default);
+
+    /// <summary>Todas las evaluaciones (en cualquier estado) de las postulaciones indicadas (HU-16, RD-07, RD-50).</summary>
+    Task<IReadOnlyList<Evaluacion>> ObtenerDeLasPostulaciones(
+        IReadOnlyCollection<PostulacionId> postulaciones, CancellationToken ct = default);
+
+    /// <summary>
+    /// Evaluadores que declararon conflicto con el postulante en el ciclo: sus evaluaciones del postulante quedaron
+    /// Anuladas por conflicto (HU-17, CA-17.5, RD-52).
+    /// </summary>
+    Task<IReadOnlySet<UsuarioId>> MiembrosConConflictoCon(
+        PostulanteId postulanteId, CicloId cicloId, CancellationToken ct = default);
+
+    /// <summary>Registra una evaluación nueva; se guarda al confirmar la unidad de trabajo.</summary>
+    void Agregar(Evaluacion evaluacion);
 }

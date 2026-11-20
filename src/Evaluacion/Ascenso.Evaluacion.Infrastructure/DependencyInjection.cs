@@ -4,6 +4,7 @@ using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Infrastructure.Identidad;
 using Ascenso.Evaluacion.Infrastructure.Mensajeria;
 using Ascenso.Evaluacion.Infrastructure.Persistencia;
+using Ascenso.Evaluacion.Infrastructure.Postulaciones;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,9 @@ public static class DependencyInjection
 
     /// <summary>Clave de configuración de la URL base del ciclo de postulación del Área 1 (HU-03).</summary>
     public const string ClaveCatalogoDeCiclos = "AREA1_CICLOS_URL";
+
+    /// <summary>Clave de configuración de la URL base de las postulaciones del Área 1 (HU-16).</summary>
+    public const string ClaveCatalogoDePostulaciones = "AREA1_POSTULACIONES_URL";
 
     /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
     public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
@@ -42,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<ILecturaDelComite, LecturaDelComite>();
         services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
         services.AddScoped<ILecturaDeRubricas, LecturaDeRubricas>();
+        services.AddScoped<ILecturaDeAsignaciones, LecturaDeAsignaciones>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
@@ -54,6 +59,7 @@ public static class DependencyInjection
         AgregarMensajeria(services, configuracion, cadena);
         AgregarDirectorioDeEvaluadores(services, configuracion);
         AgregarCatalogoDeCiclos(services, configuracion);
+        AgregarCatalogoDePostulaciones(services, configuracion);
 
         return services;
     }
@@ -96,6 +102,28 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDeCiclosSimulado.ClaveUsar}=true.");
 
         services.AddHttpClient<ICatalogoDeCiclos, CatalogoDeCiclosHttp>(http =>
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+    }
+
+    /// <summary>
+    /// Postulaciones En evaluación del Área 1 por HTTP si está configurado; el simulado solo si se pide explícitamente
+    /// (la API lo permite únicamente en Development). Sin ninguno de los dos, el servicio no arranca (D-A2-08).
+    /// </summary>
+    private static void AgregarCatalogoDePostulaciones(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(CatalogoDePostulacionesSimulado.ClaveUsar))
+        {
+            services.AddSingleton<ICatalogoDePostulaciones>(CatalogoDePostulacionesSimulado.Desde(configuracion));
+            return;
+        }
+
+        var url = configuracion[ClaveCatalogoDePostulaciones];
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException(
+                $"Falta la variable de entorno {ClaveCatalogoDePostulaciones} con la URL de las postulaciones del Área 1 " +
+                $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDePostulacionesSimulado.ClaveUsar}=true.");
+
+        services.AddHttpClient<ICatalogoDePostulaciones, CatalogoDePostulacionesHttp>(http =>
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
     }
 

@@ -18,12 +18,15 @@ public class CicloDeEvaluacion : RaizDeAgregado
     //   Borrador → Vigente: RubricaGuardada · Vigente con cambios: RubricaModificada · sin cambios: nada (RD-44)
     //   si falla, el agregado no cambia (RD-40)
 
-    // HU-16 (la HU-15 implementa la versión mínima RegistrarAsignacion(ahora), solo con el congelamiento)
-    public Result RegistrarAsignacion(FechaLimite fechaLimiteSiEsPrimera, DateTimeOffset ahora);
-    //   exige rúbrica Vigente (Ciclo.RubricaNoVigente, RD-41); en la primera: abre el periodo y congela → RubricaCongelada
-    public void AutorizarEvaluadorUnico(PostulacionId postulacionId, Justificacion justificacion,
-                                        UsuarioId coordinadorId, IReloj reloj); // → ExcepcionDeEvaluadorUnicoAutorizada
+    // HU-16 (la HU-15 implementó la versión mínima, solo con el congelamiento)
+    public Result RegistrarAsignacion(FechaLimite? fechaLimiteSiEsPrimera, DateTimeOffset ahora);
+    //   Borrador → Ciclo.RubricaNoVigente (RD-41) · Cerrado → Ciclo.PeriodoDeRevisionCerrado (RD-55)
+    //   primera: sin fecha → Ciclo.FechaLimiteRequerida; con fecha → abre el periodo y congela → RubricaCongelada (RD-06, RD-47)
+    //   siguientes: éxito sin cambios; la fecha no cambia
+    public Result AutorizarEvaluadorUnico(PostulacionId postulacionId, Justificacion justificacion,
+                                          UsuarioId coordinadorId, DateTimeOffset ahora); // → ExcepcionDeEvaluadorUnicoAutorizada (una por postulación, RD-53)
     public int MinimoDeEvaluacionesPara(PostulacionId postulacionId);           // 2, o 1 con excepción
+    public bool EsPrimeraAsignacion => Periodo.Estado == EstadoPeriodo.NoIniciado;
 
     // HU-19
     public void CerrarPeriodoDeRevision(AvanceDeRevision avance, UsuarioId coordinadorId, IReloj reloj);
