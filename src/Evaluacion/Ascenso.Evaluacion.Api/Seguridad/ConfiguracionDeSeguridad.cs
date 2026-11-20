@@ -33,10 +33,18 @@ public static class ConfiguracionDeSeguridad
             });
 
         services.AddAuthorization(autorizacion =>
+        {
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorDelPrograma, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolCoordinador)
-                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User))));
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
+            // HU-17: el alcance no es un programa sino el dueño de la evaluación, que verifica cada handler (RD-56).
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaEvaluadorDelComite, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolMiembroDelComite)
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+        });
 
         return services;
     }

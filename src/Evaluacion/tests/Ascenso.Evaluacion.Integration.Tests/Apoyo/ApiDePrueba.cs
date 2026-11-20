@@ -39,6 +39,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
         builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
         builder.UseSetting("CatalogoDePostulaciones:UsarSimulado", "true");
+        builder.UseSetting("ConsultaDeExpediente:UsarSimulada", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
 
         builder.ConfigureTestServices(services =>

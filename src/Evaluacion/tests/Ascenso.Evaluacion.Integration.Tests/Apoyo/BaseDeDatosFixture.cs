@@ -47,7 +47,7 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
 
     public IConfiguration Configuracion() => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true" })
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true", ["ConsultaDeExpediente:UsarSimulada"] = "true" })
         .Build();
 
     /// <summary>Aplicación + infraestructura reales, con el directorio de evaluadores simulado.</summary>
@@ -96,6 +96,15 @@ internal static class ExtensionesDePrueba
         var alcance = servicios.CreateAsyncScope();
         alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>()
             .EstablecerUsuario(UsuarioId.Nuevo(), "Coordinador", programas, tiene2FA: true);
+        return alcance;
+    }
+
+    /// <summary>Crea un alcance (como una solicitud HTTP) con el Miembro del comité indicado, con 2FA (HU-17).</summary>
+    public static AsyncServiceScope ComoEvaluador(this ServiceProvider servicios, UsuarioId evaluador)
+    {
+        var alcance = servicios.CreateAsyncScope();
+        alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>()
+            .EstablecerUsuario(evaluador, "MiembroDelComite", Array.Empty<ProgramaId>(), tiene2FA: true);
         return alcance;
     }
 }

@@ -14,6 +14,9 @@ public interface IEvaluacionRepository
     Task<IReadOnlyList<Evaluacion>> ObtenerPendientesDelMiembro(
         UsuarioId miembroId, ProgramaId programaId, CancellationToken ct = default);
 
+    /// <summary>La evaluación completa, o null si no existe (HU-17).</summary>
+    Task<Evaluacion?> ObtenerPorId(EvaluacionId evaluacionId, CancellationToken ct = default);
+
     /// <summary>Todas las evaluaciones (en cualquier estado) de las postulaciones indicadas (HU-16, RD-07, RD-50).</summary>
     Task<IReadOnlyList<Evaluacion>> ObtenerDeLasPostulaciones(
         IReadOnlyCollection<PostulacionId> postulaciones, CancellationToken ct = default);

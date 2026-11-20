@@ -28,19 +28,21 @@ internal sealed class CatalogoDePostulacionesHttp : ICatalogoDePostulaciones
             .Where(p => p.CicloId == cicloId.Valor)
             .Select(p => new PostulacionEnEvaluacion(
                 new PostulacionId(p.Id), new PostulanteId(p.PostulanteId), new CicloId(p.CicloId),
-                new ProgramaId(p.ProgramaId), p.NombreDelPostulante ?? string.Empty, p.RecibidaEn.ToUniversalTime()))
+                new ProgramaId(p.ProgramaId), p.NombreDelPostulante ?? string.Empty, p.RecibidaEn.ToUniversalTime(),
+                p.Universidad ?? string.Empty, p.Carrera ?? string.Empty))
             .ToList();
     }
 
     private sealed record PostulacionDelArea1(
-        Guid Id, Guid PostulanteId, Guid CicloId, Guid ProgramaId, string? NombreDelPostulante, DateTimeOffset RecibidaEn);
+        Guid Id, Guid PostulanteId, Guid CicloId, Guid ProgramaId, string? NombreDelPostulante, DateTimeOffset RecibidaEn,
+        string? Universidad, string? Carrera);
 }
 
 /// <summary>
 /// Postulaciones en memoria, para desarrollo local y pruebas mientras el Área 1 no publique su API.
 /// Se registra solo con CatalogoDePostulaciones:UsarSimulado = true, y la API lo permite únicamente en Development
 /// (D-A2-08). Lee CatalogoDePostulacionesSimulado:Postulaciones (Id, PostulanteId, CicloId, ProgramaId,
-/// NombreDelPostulante, RecibidaEn).
+/// NombreDelPostulante, RecibidaEn, Universidad, Carrera).
 /// </summary>
 internal sealed class CatalogoDePostulacionesSimulado : ICatalogoDePostulaciones
 {
@@ -59,7 +61,9 @@ internal sealed class CatalogoDePostulacionesSimulado : ICatalogoDePostulaciones
             new CicloId(Guid.Parse(p["CicloId"]!)),
             new ProgramaId(Guid.Parse(p["ProgramaId"]!)),
             p["NombreDelPostulante"] ?? string.Empty,
-            DateTimeOffset.Parse(p["RecibidaEn"]!, CultureInfo.InvariantCulture).ToUniversalTime())));
+            DateTimeOffset.Parse(p["RecibidaEn"]!, CultureInfo.InvariantCulture).ToUniversalTime(),
+            p["Universidad"] ?? string.Empty,
+            p["Carrera"] ?? string.Empty)));
 
     public Task<IReadOnlyList<PostulacionEnEvaluacion>> ObtenerEnEvaluacion(
         CicloId cicloId, CancellationToken ct = default) =>

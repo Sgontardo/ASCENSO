@@ -12,7 +12,7 @@
 | `Discrepancia` | `decimal Valor` | `≥ 0` | `static Entre(IEnumerable<Puntaje>)` = máx − mín; con una sola evaluación no hay discrepancia (HU-21 FA-2) |
 | `NotaDeCriterio` | `CriterioId`, `decimal Valor`, `Comentario` | comentario no vacío | — |
 | `Comentario` / `Justificacion` | `string Texto` | no nulo, no vacío, no solo espacios (HU-16 FA-2, HU-22 FA-2, HU-23 FA-3) | — |
-| `DeclaracionDeConflicto` | `bool TieneConflicto`, `CausaDeConflicto?`, `Justificacion?`, `DateTimeOffset Fecha` | con conflicto exige causa y explicación (HU-17 FA-3) | `static SinConflicto(fecha)`, `static ConConflicto(causa, explicacion, fecha)` |
+| `DeclaracionDeConflicto` | `bool TieneConflicto`, `CausaDeConflicto?`, `Justificacion? Explicacion`, `DateTimeOffset DeclaradaEn` | con conflicto exige causa y explicación no vacía para cualquier causa (HU-17 FA-3, RD-59) | `static SinConflicto(fecha)`, `static ConConflicto(causa, explicacion, fecha)` |
 | `CausaDeConflicto` (enum) | `Parentesco`, `RelacionAcademica`, `RelacionLaboral`, `RelacionPersonal`, `Otra` | — | — |
 | `PeriodoDeRevision` | `EstadoPeriodo`, `FechaLimite?`, `DateTimeOffset? FechaDeCierre` | — | `EstaAbierto`, `Abrir(fechaLimite)`, `Cerrar(fecha)` |
 | `FechaLimite` | `DateTimeOffset` | futura al crearse | `NoVencida(IReloj)` |

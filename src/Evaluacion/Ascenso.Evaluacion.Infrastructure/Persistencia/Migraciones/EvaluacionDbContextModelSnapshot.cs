@@ -533,6 +533,44 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
 
                     b.Navigation("Miembros");
                 });
+
+            modelBuilder.Entity("Ascenso.Evaluacion.Domain.Evaluaciones.Evaluacion", b =>
+                {
+                    b.OwnsOne("Ascenso.Evaluacion.Domain.Evaluaciones.DeclaracionDeConflicto", "Declaracion", b1 =>
+                        {
+                            b1.Property<Guid>("EvaluacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Causa")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("causa_conflicto");
+
+                            b1.Property<DateTimeOffset>("DeclaradaEn")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("declarada_en");
+
+                            b1.Property<string>("Explicacion")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)")
+                                .HasColumnName("explicacion_conflicto");
+
+                            b1.Property<bool>("TieneConflicto")
+                                .HasColumnType("boolean")
+                                .HasColumnName("tiene_conflicto");
+
+                            b1.HasKey("EvaluacionId");
+
+                            b1.ToTable("evaluacion", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EvaluacionId")
+                                .HasConstraintName("fk_evaluacion_evaluacion_id");
+                        });
+
+                    b.Navigation("Declaracion");
+                });
 #pragma warning restore 612, 618
         }
     }

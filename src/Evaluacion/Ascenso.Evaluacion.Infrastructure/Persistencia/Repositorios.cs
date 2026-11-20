@@ -48,6 +48,9 @@ internal sealed class EvaluacionRepository : IEvaluacionRepository
                         (e.Estado == EstadoEvaluacion.Asignada || e.Estado == EstadoEvaluacion.EnBorrador))
             .ToListAsync(ct);
 
+    public Task<Evaluacion?> ObtenerPorId(EvaluacionId evaluacionId, CancellationToken ct = default) =>
+        _db.Evaluaciones.SingleOrDefaultAsync(e => e.Id == evaluacionId, ct);
+
     public async Task<IReadOnlyList<Evaluacion>> ObtenerDeLasPostulaciones(
         IReadOnlyCollection<PostulacionId> postulaciones, CancellationToken ct = default) =>
         await _db.Evaluaciones.Where(e => postulaciones.Contains(e.PostulacionId)).ToListAsync(ct);

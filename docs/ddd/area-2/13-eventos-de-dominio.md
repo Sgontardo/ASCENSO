@@ -13,9 +13,9 @@
 | `RubricaCongelada` | CicloDeEvaluacion | CicloId, fecha | Auditoría |
 | `EvaluadorAsignado` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones (aviso + fecha límite; agrupa por evaluador, decisión 38 de 18), Auditoría |
 | `ExcepcionDeEvaluadorUnicoAutorizada` | CicloDeEvaluacion | CicloId, ProgramaId, PostulacionId, Justificacion, CoordinadorId | Auditoría |
-| `DeclaracionSinConflictoRegistrada` | Evaluacion | EvaluacionId, EvaluadorId, PostulacionId, fecha | Auditoría |
-| `ConflictoDeInteresDeclarado` | Evaluacion | EvaluacionId, EvaluadorId, PostulanteId, Causa, Explicacion | Comunicaciones (alerta de reasignación al coordinador), Auditoría |
-| `EvaluacionAnulada` | Evaluacion | EvaluacionId, PostulacionId, Motivo (`Conflicto` / `MiembroDesactivado`) | **Este contexto**: bandeja "Requiere reasignación" · Auditoría |
+| `DeclaracionSinConflictoRegistrada` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, fecha | Auditoría |
+| `ConflictoDeInteresDeclarado` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, PostulanteId, EvaluadorId, Causa, Explicacion | Solo **Auditoría**: la causa y la explicación no van en la alerta al coordinador (RD-61) |
+| `EvaluacionAnulada` | Evaluacion | EvaluacionId, ProgramaId, PostulacionId, EvaluadorId, Motivo (`Conflicto` / `MiembroDesactivado`) — sin explicación | **Comunicaciones** (alerta "requiere reasignación" al coordinador, RD-61) · **Este contexto**: bandeja "Requiere reasignación" · Auditoría |
 | `EvaluacionEnviada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, Puntaje, fecha (**sin notas**) | Auditoría |
 | `PeriodoDeRevisionCerrado` | CicloDeEvaluacion | CicloId, CoordinadorId, fecha | Comunicaciones (aviso a evaluadores), Auditoría |
 | `RankingConsolidado` | Ranking | CicloId, cantidad de posiciones, línea de corte propuesta | Auditoría |

@@ -2,7 +2,7 @@
 
 | Regla | Enunciado | Dónde vive |
 |---|---|---|
-| RN-02 | Quien tiene conflicto no evalúa ni decide; la declaración es previa | `Evaluacion.PuedeVerExpediente`, `ServicioDeAsignacion`, `Ranking.ResolverCasoLimite` / `ResolverDiscrepanciaPorDecision` con `ConflictosDelDecisor` |
+| RN-02 | Quien tiene conflicto no evalúa ni decide; la declaración es previa | `Evaluacion.PuedeVerExpediente` / `DeclararConflicto` (HU-17), `ServicioDeAsignacion`, `Ranking.ResolverCasoLimite` / `ResolverDiscrepanciaPorDecision` con `ConflictosDelDecisor` |
 | RN-03 | Toda decisión queda en bitácora con actor, fecha, justificación; no se edita | Cada método registra su evento; la unidad de trabajo escribe la bitácora del servicio (solo inserción) en la misma transacción, y el Área 6 la consolida (D-A2-03). `Justificacion` obligatoria en excepciones, discrepancias y casos límite |
 | RN-06a | Pesos suman exactamente 100 | `CicloDeEvaluacion.GuardarRubrica` (`Rubrica.PesosNoSumanCien`) + `Peso` |
 | RN-06b | Rúbrica no se modifica iniciada la evaluación | `CicloDeEvaluacion.GuardarRubrica` falla con `Rubrica.Congelada` si está Congelada |
@@ -33,6 +33,13 @@
 | RD-53 | La excepción de evaluador único se pide solo si la postulación quedaría con una válida; es una por postulación y ciclo; con ella el mínimo es 1 (HU-16 FA-1) | `ServicioDeAsignacion.Asignar` + `CicloDeEvaluacion.AutorizarEvaluadorUnico` / `MinimoDeEvaluacionesPara` |
 | RD-54 | "Requiere reasignación" marca la postulación con alguna Anulada y válidas por debajo de su mínimo; desaparece al reasignar (HU-16 FA-3) | consulta `ObtenerBandejaDeAsignacion` y `ILecturaDeEvaluaciones.QueRequierenReasignacion` |
 | RD-55 | No se asigna con el periodo de revisión Cerrado (HU-16 precondiciones) | `CicloDeEvaluacion.RegistrarAsignacion` (`Ciclo.PeriodoDeRevisionCerrado`) |
+| RD-56 | Solo el evaluador asignado declara sobre su evaluación y ve su expediente; para otros usuarios la evaluación no existe (404) (HU-17) | handlers del evaluador (`Evaluacion.NoEncontrado`) + política `EvaluadorDelComite` |
+| RD-57 | La declaración sin conflicto se registra una sola vez; repetirla no cambia la fecha ni registra otro evento (HU-17) | `Evaluacion.DeclararSinConflicto` |
+| RD-58 | La declaración con conflicto es definitiva: la evaluación Anulada no admite nuevas declaraciones (HU-17) | `Evaluacion.DeclararSinConflicto / DeclararConflicto` (`Evaluacion.Anulada`) |
+| RD-59 | La explicación del conflicto es obligatoria para cualquier causa, hasta 1000 caracteres (HU-17 FA-3) | `Justificacion` + handler `DeclararConflictoDeInteres` (`Evaluacion.ExplicacionRequerida`) |
+| RD-60 | La bandeja del evaluador muestra sus evaluaciones no Anuladas de todos sus programas; antes de declarar solo nombre, universidad y carrera (HU-17) | consulta `ObtenerMiBandeja` (`ILecturaDeEvaluaciones.DelEvaluador`) |
+| RD-61 | La alerta de reasignación al Coordinador no incluye la causa ni la explicación del conflicto; quedan solo en la bitácora (HU-17) | la alerta sale de `EvaluacionAnulada` (sin explicación); `ConflictoDeInteresDeclarado` es solo de auditoría |
+| RD-62 | El vencimiento de la fecha límite no impide declarar; solo el periodo de revisión cerrado (HU-17 FA-5) | `Evaluacion.DeclararSinConflicto / DeclararConflicto` (`Evaluacion.RevisionCerrada`) |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -54,6 +61,12 @@
 | CA-16.4 | Miembro con evaluación Anulada por conflicto del mismo postulante en el ciclo → no está en `EvaluadoresDisponibles` |
 | CA-16.5 | Rúbrica Vigente + primera `RegistrarAsignacion(fecha)` → Congelada y periodo Abierto con esa fecha |
 | CA-16.6 | Una Anulada por conflicto y una válida → `RequiereReasignacion` = true en la bandeja |
+| CA-17.1 | Asignada sin declaración → `PuedeVerExpediente` = false; el expediente responde `Evaluacion.DeclaracionPendiente` |
+| CA-17.2 | `DeclararSinConflicto` → `PuedeVerExpediente` y `DeclaracionSinConflictoRegistrada` (bitácora con evaluador, postulación, fecha) |
+| CA-17.3 | `DeclararConflicto` por parentesco → Anulada (motivo Conflicto) + `ConflictoDeInteresDeclarado` + `EvaluacionAnulada` |
+| CA-17.4 | Enviada + `DeclararConflicto` con periodo abierto → Anulada, `EsValida` = false |
+| CA-17.5 | Tras el conflicto persistido, `MiembrosConConflictoCon` incluye al miembro y no aparece en `EvaluadoresDisponibles` |
+| CA-17.6 | `UPDATE`/`DELETE` sobre la fila de bitácora de la declaración → rechazado (prueba de integración) |
 | CA-18.1 | Notas 8, 6, 10 (rango 0–10, pesos 40-40-20) → `Puntaje` 76,00 |
 | CA-20.1 | 76,00 y 82,00 Enviadas + 40,00 Anulada → consolidado 79,00 |
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |

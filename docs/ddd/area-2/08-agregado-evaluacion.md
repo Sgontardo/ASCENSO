@@ -20,9 +20,12 @@ public class Evaluacion : RaizDeAgregado
     public bool PuedeVerExpediente => Declaracion is { TieneConflicto: false } && Estado != EstadoEvaluacion.Anulada;
     public bool EsValida => Estado != EstadoEvaluacion.Anulada;   // RD-07
 
-    public void DeclararSinConflicto(IReloj reloj);                         // → DeclaracionSinConflictoRegistrada
-    public void DeclararConflicto(CausaDeConflicto causa, Justificacion explicacion,
-                                  PeriodoDeRevision periodo, IReloj reloj); // → ConflictoDeInteresDeclarado + EvaluacionAnulada
+    // HU-17 (Result + ahora, D-A2-02): Anulada → Evaluacion.Anulada (RD-58) · periodo cerrado → Evaluacion.RevisionCerrada (FA-5)
+    public Result DeclararSinConflicto(PeriodoDeRevision periodo, DateTimeOffset ahora);
+    //   ya declarada → éxito sin evento (RD-57); si no → DeclaracionSinConflictoRegistrada
+    public Result DeclararConflicto(CausaDeConflicto causa, Justificacion explicacion,
+                                    PeriodoDeRevision periodo, DateTimeOffset ahora);
+    //   desde Asignada, EnBorrador o Enviada (FA-2) → Anulada (motivo Conflicto) + ConflictoDeInteresDeclarado + EvaluacionAnulada
     public void GuardarBorrador(IEnumerable<NotaDeCriterio> notas, PeriodoDeRevision periodo, IReloj reloj);
     public void Enviar(IEnumerable<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, IReloj reloj);
     public void AnularPorDesactivacionDelMiembro(IReloj reloj);            // solo si Asignada o EnBorrador → EvaluacionAnulada
