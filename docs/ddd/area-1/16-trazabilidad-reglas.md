@@ -1,0 +1,34 @@
+# 16 – Trazabilidad de reglas
+
+| Regla | Descripción | Garantía en el modelo |
+|---|---|---|
+| RN-01 | No dos coberturas completas vigentes | `PoliticaDobleBeneficio` (Regla B) |
+| RN-02 | Conflicto de interés excluye | `ConflictoInteresPort` en HU-08, HU-11 |
+| RN-03 | Bitácora inmutable | Eventos a bitácora append-only |
+| RN-13 | Archivos en Firebase | `AlmacenArchivos` |
+| RN-14 | Fechas límite no se extienden | `CicloPostulacion` inmutable si Abierto; subsanación fija |
+| RN-15 | Sin obligatorio no pasa a evaluación | `enviar`, `resolverCompletitud` |
+| RN-16 | Rechazo con motivo y reemplazo antes del límite | `rechazarDocumento`, `reemplazarDocumento` |
+| RN-26 | Un estado, sin saltos | Máquina de estados de `Postulacion` |
+| RD-01 | PDF/JPG/PNG y tamaño | `ValidadorArchivo` |
+| RD-02 | Una postulación vigente por ciclo | Índice único + fábrica |
+| RD-03 | Copia del perfil al enviar | `CopiaPerfil` |
+| RD-04 | Ciclo Abierto inmutable | `CicloPostulacion.modificar` |
+| RD-05 | Definición de beca vigente | `BecasVigentesPort` |
+
+## Criterios de aceptación clave
+| CA | Dónde se cubre |
+|---|---|
+| CA-01.1–01.6 | `Postulante`, `PostulanteFactory`, `CopiaPerfil`, proyección por permiso |
+| CA-02.1–02.6 | `PoliticaDobleBeneficio` (Suspendida cuenta; Concluida y Revocada no) |
+| CA-03.1–03.9 | `CicloPostulacionFactory`, procesos de apertura/cierre, `ProgramaPort` |
+| CA-04.1–04.4 | `ConvocatoriaAbiertaView` |
+| CA-05.1–05.7 | `Postulacion.enviar`, `RelojPort`, notificación |
+| CA-06.1–06.6 | `ValidadorArchivo`, versiones, control de acceso |
+| CA-07.1–07.5 | Proceso 1 (idempotente) |
+| CA-08.1–08.6 | `aprobarDocumento`, `rechazarDocumento`, permisos |
+| CA-09.1–09.5 | `reemplazarDocumento`, historial de versiones |
+| CA-10.1–10.7 | Proceso 2, `PoliticaCompletitudDocumental` |
+| CA-11.1–11.5 | `anularNoElegible`, `RankingPort` |
+| CA-12.1–12.5 | `EstadoPostulacionView` (sin puntuaciones ni evaluadores) |
+| CA-13.1–13.5 | `retirar`, concurrencia, historial |
