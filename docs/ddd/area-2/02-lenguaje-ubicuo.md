@@ -14,10 +14,15 @@
 | Requiere reasignación | Situación de una evaluación Anulada (por conflicto o por desactivación del miembro) cuya postulación necesita otro evaluador (HU-16). | consulta `ObtenerEvaluacionesQueRequierenReasignacion` | columna `motivo_anulacion` |
 | Evaluador | **Papel** de un miembro frente a una postulación que tiene asignada. No es una clase: es el `EvaluadorId` de una `Evaluacion`. | `Evaluacion.EvaluadorId` | columna `evaluador_id` |
 | Ciclo de evaluación | La evaluación de **un ciclo de postulación**: su rúbrica, su periodo de revisión y sus excepciones. Comparte identificador con el ciclo de postulación del Área 1 (mismo ciclo, otro modelo). *Término del equipo.* | `CicloDeEvaluacion` | `ciclo_de_evaluacion` |
+| Ciclo de postulación | Convocatoria de un programa con fechas de apertura y cierre (HU-03, Área 1). Aquí solo se **consulta** si existe, de qué programa es y cuándo abre. | `CicloDePostulacion` (DTO del puerto `ICatalogoDeCiclos`) | — |
+| Apertura del ciclo | Fecha de apertura del ciclo de postulación. Ordena los ciclos de un programa para saber cuál es el anterior (RD-45). | `CicloDeEvaluacion.AperturaDelCiclo` | `apertura_del_ciclo` |
 | Rúbrica | Criterios de evaluación de un programa para un ciclo, con su peso y su rango (RF-07). Estados: Borrador, Vigente, Congelada. | `Rubrica`, `EstadoRubrica` | `rubrica` |
-| Criterio | Aspecto que se puntúa (mérito académico, necesidad socioeconómica, ensayo…). Tiene nombre, descripción para el evaluador, peso y rango. | `Criterio` | `criterio` |
-| Peso | Porcentaje de un criterio dentro de la rúbrica. Mayor que 0; la suma de todos es exactamente 100. | `Peso` (VO) | `peso` |
-| Rango de puntuación | Mínimo y máximo permitidos para la nota de un criterio. | `RangoDePuntuacion` (VO) | `rango_min`, `rango_max` |
+| Rúbrica en Borrador / Vigente / Congelada | Borrador: aún no se guardó una versión válida. Vigente: guardada y válida; puede modificarse. Congelada: desde la primera asignación del ciclo, ya no cambia (RD-06, RN-06b). | `EstadoRubrica` | columna `estado` |
+| Definición de la rúbrica | Lo que el Coordinador envía al guardar (criterios, umbral, mínimo), **sin validar**. El agregado la valida y, si es correcta, la convierte en la rúbrica. | `DefinicionDeRubrica`, `DefinicionDeCriterio` | — |
+| Rúbrica del ciclo anterior | Rúbrica Vigente o Congelada del ciclo más reciente del mismo programa, que se ofrece copiar como punto de partida; copiarla no cambia nada hasta guardar (RD-45). | consulta `ObtenerRubricaDelCicloAnterior` | — |
+| Criterio | Aspecto que se puntúa (mérito académico, necesidad socioeconómica, ensayo…). Tiene nombre (único en la rúbrica, RD-42), descripción para el evaluador, peso y rango. | `Criterio`, `CriterioId` | `criterio` |
+| Peso | Porcentaje de un criterio dentro de la rúbrica. Mayor que 0, con hasta 2 decimales (RD-43); la suma de todos es exactamente 100. | `Peso` (VO) | `peso` |
+| Rango de puntuación | Mínimo y máximo permitidos para la nota de un criterio. Mínimo ≥ 0 y máximo > mínimo. | `RangoDePuntuacion` (VO) | `rango_min`, `rango_max` |
 | Umbral de discrepancia | Diferencia máxima (sobre 100) tolerada entre el mayor y el menor puntaje de evaluador de una postulación. | `UmbralDeDiscrepancia` (VO) | `umbral_discrepancia` |
 | Puntaje mínimo de aprobación | Opcional. Debajo de él la postulación se rechaza al emitir el ranking y no entra en la lista de espera (RD-08). | `PuntajeMinimoDeAprobacion` (VO) | `puntaje_minimo` |
 | Periodo de revisión | Tiempo entre la primera asignación y el cierre que declara el coordinador; durante él las puntuaciones son ciegas entre evaluadores. | `PeriodoDeRevision` (VO dentro de `CicloDeEvaluacion`) | columnas en `ciclo_de_evaluacion` |

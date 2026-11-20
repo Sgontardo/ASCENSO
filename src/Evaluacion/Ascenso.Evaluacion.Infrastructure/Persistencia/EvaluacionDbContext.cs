@@ -1,6 +1,8 @@
+using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Ascenso.Evaluacion.Infrastructure.Persistencia;
 
@@ -20,6 +22,7 @@ public sealed class EvaluacionDbContext : DbContext
     public EvaluacionDbContext(DbContextOptions<EvaluacionDbContext> options) : base(options) { }
 
     public DbSet<ComiteEvaluador> Comites => Set<ComiteEvaluador>();
+    public DbSet<CicloDeEvaluacion> Ciclos => Set<CicloDeEvaluacion>();
     public DbSet<Evaluacion> Evaluaciones => Set<Evaluacion>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
@@ -32,6 +35,7 @@ public sealed class EvaluacionDbContext : DbContext
         configuracion.Properties<CicloId>().HaveConversion<CicloIdConverter>();
         configuracion.Properties<PostulacionId>().HaveConversion<PostulacionIdConverter>();
         configuracion.Properties<EvaluacionId>().HaveConversion<EvaluacionIdConverter>();
+        configuracion.Properties<CriterioId>().HaveConversion<CriterioIdConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelo)
@@ -61,6 +65,8 @@ public sealed class EvaluacionDbContext : DbContext
             });
             comite.Navigation(c => c.Miembros).HasField("_miembros").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
+
+        modelo.Entity<CicloDeEvaluacion>(MapearCiclo);
 
         modelo.Entity<Evaluacion>(evaluacion =>
         {
@@ -107,5 +113,55 @@ public sealed class EvaluacionDbContext : DbContext
             procesado.HasKey(p => new { p.EventoId, p.Manejador });
             procesado.Property(p => p.Manejador).HasMaxLength(200);
         });
+    }
+
+    /// <summary>
+    /// Ciclo de evaluación (HU-15): la rúbrica es una entidad interna en su propia tabla (1:1) y los criterios
+    /// otra (1:N). Los Value Objects se guardan como numeric(5,2) (RD-43). La versión (xmin) es la de la raíz:
+    /// la unidad de trabajo la chequea aunque solo cambie la rúbrica.
+    /// </summary>
+    private static void MapearCiclo(EntityTypeBuilder<CicloDeEvaluacion> ciclo)
+    {
+        ciclo.ToTable("ciclo_de_evaluacion");
+        ciclo.HasKey(c => c.Id);
+        ciclo.Property(c => c.Id).HasColumnName("ciclo_id").ValueGeneratedNever();
+        ciclo.Property(c => c.AperturaDelCiclo);
+        ciclo.Property<uint>(Version).IsRowVersion();
+        ciclo.Ignore(c => c.EventosPendientes);
+        ciclo.HasIndex(c => new { c.ProgramaId, c.AperturaDelCiclo });
+
+        ciclo.OwnsOne(c => c.Rubrica, rubrica =>
+        {
+            rubrica.ToTable("rubrica");
+            rubrica.WithOwner().HasForeignKey("CicloId");
+            rubrica.HasKey("CicloId");
+            rubrica.Property(r => r.Estado).HasConversion<string>().HasMaxLength(20);
+            rubrica.Property(r => r.Umbral).HasColumnName("umbral_discrepancia").HasPrecision(5, 2)
+                .HasConversion(u => u!.Puntos, v => UmbralDeDiscrepancia.Crear(v).Valor);
+            rubrica.Property(r => r.PuntajeMinimo).HasColumnName("puntaje_minimo").HasPrecision(5, 2)
+                .HasConversion(m => m!.Valor, v => PuntajeMinimoDeAprobacion.Crear(v).Valor);
+            rubrica.Ignore(r => r.EstaCongelada);
+
+            rubrica.OwnsMany(r => r.Criterios, criterio =>
+            {
+                criterio.ToTable("criterio");
+                criterio.WithOwner().HasForeignKey("CicloId");
+                criterio.HasKey("CicloId", nameof(Criterio.Id));
+                criterio.Property(k => k.Id).HasColumnName("criterio_id").ValueGeneratedNever();
+                criterio.Property(k => k.Orden);
+                criterio.Property(k => k.Nombre).HasMaxLength(100).IsRequired();
+                criterio.Property(k => k.Descripcion).HasMaxLength(1000).IsRequired();
+                criterio.Property(k => k.Peso).HasPrecision(5, 2)
+                    .HasConversion(p => p.Valor, v => Peso.Crear(v).Valor);
+                criterio.OwnsOne(k => k.Rango, rango =>
+                {
+                    rango.Property(r => r.Minimo).HasColumnName("rango_min").HasPrecision(5, 2);
+                    rango.Property(r => r.Maximo).HasColumnName("rango_max").HasPrecision(5, 2);
+                });
+                criterio.Navigation(k => k.Rango).IsRequired();
+            });
+            rubrica.Navigation(r => r.Criterios).HasField("_criterios").UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+        ciclo.Navigation(c => c.Rubrica).IsRequired();
     }
 }

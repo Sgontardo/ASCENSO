@@ -31,3 +31,9 @@ public readonly record struct EvaluacionId(Guid Valor)
     public static EvaluacionId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+public readonly record struct CriterioId(Guid Valor)
+{
+    public static CriterioId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}

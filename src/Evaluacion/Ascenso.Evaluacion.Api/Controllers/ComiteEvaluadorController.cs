@@ -20,7 +20,7 @@ namespace Ascenso.Evaluacion.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/evaluacion/programas/{programaId:guid}")]
-[Authorize(Policy = ClaimsDeAscenso.PoliticaCoordinadorDelComite)]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaCoordinadorDelPrograma)]
 [Produces("application/json")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

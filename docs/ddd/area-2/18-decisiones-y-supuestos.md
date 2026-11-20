@@ -22,6 +22,15 @@ Nuevas de este modelo de dominio:
 15. **RD-37 (HU-14):** agregar a un miembro ya activo no lo duplica; agregar a un miembro inactivo lo reactiva conservando su historial. Regla implícita; confirmar.
 16. **RD-38 (HU-14):** desactivar al miembro que es la jefatura deja el comité sin jefatura (la jefatura siempre es un miembro activo). Regla implícita; confirmar.
 17. **RD-39 (HU-14):** desactivar a un miembro solo anula sus evaluaciones Asignadas o En borrador del programa de ese comité; las de otros programas y las Enviadas no cambian. Regla implícita; confirmar.
+18. **RD-40 (HU-15):** una modificación inválida de una rúbrica Vigente se rechaza completa y la rúbrica conserva su versión Vigente anterior (no vuelve a Borrador). Regla implícita; confirmar.
+19. **RD-41 (HU-15):** no se puede registrar la primera asignación del ciclo si la rúbrica no está Vigente, y la rúbrica se congela una sola vez. Regla implícita (el modelo ya lo suponía en 07); confirmar.
+20. **RD-42 (HU-15):** nombre y descripción de cada criterio son obligatorios, y el nombre es único en la rúbrica sin distinguir mayúsculas ni espacios de los extremos. Regla implícita; confirmar.
+21. **RD-43 (HU-15):** peso, límites del rango, umbral y puntaje mínimo admiten hasta 2 decimales; la suma de los pesos se compara exacta, sin tolerancia (p. ej. 33,33 + 33,33 + 33,34). Acordado con Sergio el 2026-11-19; confirmar con el grupo.
+22. **RD-44 (HU-15):** guardar una rúbrica Vigente sin cambios no registra `RubricaModificada`. Regla implícita; confirmar.
+23. **RD-45 (HU-15):** la copia del ciclo anterior es una **consulta**: toma la rúbrica Vigente o Congelada del ciclo más reciente del mismo programa (por fecha de apertura) e incluye criterios, pesos, rangos, umbral y **puntaje mínimo**. No crea un Borrador ni registra eventos hasta que el Coordinador guarda. Reemplaza `RubricaFactory.CopiarDe` y el comando `CopiarRubricaDelCicloAnterior` del modelo original. Acordado con Sergio el 2026-11-19.
+24. **RD-46 (HU-15):** el ciclo debe pertenecer al programa de la ruta; si no, se responde como si no existiera (404), sin revelar ciclos de otros programas. Regla implícita de seguridad.
+25. **Ciclo de postulación por ACL (HU-15):** Evaluación conoce el ciclo de postulación del Área 1 (existencia, programa y fecha de apertura) mediante el puerto `ICatalogoDeCiclos`, con un adaptador HTTP (`AREA1_CICLOS_URL`) y uno simulado solo en desarrollo y pruebas. Acordar el contrato `GET /ciclos/{id}` con el Área 1.
+26. **`GuardarRubrica` atómico (HU-15):** se reemplazan `DefinirCriterios` + `GuardarRubrica` del modelo original por un solo `GuardarRubrica(DefinicionDeRubrica, ahora) → Result`, porque la HU guarda en un único paso y los errores esperados son `Result` (D-A2-02).
 
 ## Decisiones técnicas transversales del Área 2 (aplican a HU-14 a HU-25)
 
