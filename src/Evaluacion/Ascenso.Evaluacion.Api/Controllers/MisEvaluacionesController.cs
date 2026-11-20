@@ -3,6 +3,7 @@ using Ascenso.Evaluacion.Api.Seguridad;
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones.Consultas;
 using Ascenso.Evaluacion.Application.MisEvaluaciones.Declarar;
+using Ascenso.Evaluacion.Application.MisEvaluaciones.Registrar;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Evaluacion.Api.Controllers;
 
 /// <summary>
-/// Evaluaciones del Miembro del comité que inicia sesión (HU-17, RF-06): su bandeja, la declaración de conflicto de
+/// Evaluaciones del Miembro del comité que inicia sesión (HU-17 y HU-18, RF-06 y RF-08): su bandeja, la declaración de conflicto de
 /// interés y el expediente, que solo se entrega después de declarar sin conflicto (CA-17.1). Exige el rol de Miembro
 /// del comité y verificación en dos pasos; una evaluación ajena o inexistente responde 404 (RD-56).
 /// </summary>
@@ -73,7 +74,43 @@ public sealed class MisEvaluacionesController : ControllerBase
         Guid evaluacionId, [FromBody] DeclaracionDeConflictoSolicitud solicitud, CancellationToken ct) =>
         (await _sender.Send(new DeclararConflictoDeInteres(evaluacionId, solicitud.Causa, solicitud.Explicacion), ct))
         .ARespuesta();
+
+    /// <summary>
+    /// Guarda el borrador de la evaluación sin exigir completitud (HU-18 FA-1); reemplaza el anterior (RD-65). Toda
+    /// puntuación ingresada debe estar en el rango de su criterio (RD-64). 422 si ya fue enviada, está anulada, falta
+    /// la declaración o la revisión del ciclo terminó.
+    /// </summary>
+    [HttpPut("{evaluacionId:guid}/borrador")]
+    [ProducesResponseType(typeof(NotasDeMiEvaluacionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GuardarBorrador(
+        Guid evaluacionId, [FromBody] NotasDeLaEvaluacionSolicitud solicitud, CancellationToken ct) =>
+        (await _sender.Send(new GuardarBorradorDeEvaluacion(evaluacionId, solicitud.Notas), ct)).ARespuesta();
+
+    /// <summary>
+    /// Envía la evaluación (HU-18 pasos 4 a 9): todos los criterios puntuados en su rango y comentados; queda Enviada con
+    /// su puntaje e inmodificable (CA-18.1, CA-18.5). Un segundo envío responde 422 "ya fue enviada" (FA-5). La
+    /// confirmación previa la hace la interfaz.
+    /// </summary>
+    [HttpPost("{evaluacionId:guid}/envio")]
+    [ProducesResponseType(typeof(EvaluacionEnviadaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Enviar(
+        Guid evaluacionId, [FromBody] NotasDeLaEvaluacionSolicitud solicitud, CancellationToken ct) =>
+        (await _sender.Send(new EnviarEvaluacion(evaluacionId, solicitud.Notas), ct)).ARespuesta();
 }
+
+/// <summary>
+/// Notas por criterio: <c>criterioId</c>, <c>puntuacion</c> (hasta 2 decimales) y <c>comentario</c> (hasta 2000
+/// caracteres). En el borrador ambos pueden faltar; para enviar, todos los criterios los llevan.
+/// </summary>
+public sealed record NotasDeLaEvaluacionSolicitud(IReadOnlyList<NotaSolicitada>? Notas);
 
 /// <summary>
 /// Causa: Parentesco, RelacionAcademica, RelacionLaboral, RelacionPersonal u Otra. La explicación es obligatoria

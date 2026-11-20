@@ -17,6 +17,12 @@ public interface IEvaluacionRepository
     /// <summary>La evaluación completa, o null si no existe (HU-17).</summary>
     Task<Evaluacion?> ObtenerPorId(EvaluacionId evaluacionId, CancellationToken ct = default);
 
+    /// <summary>
+    /// La evaluación completa, tomada con <c>SELECT … FOR UPDATE</c> hasta el fin de la transacción: dos comandos sobre
+    /// la misma evaluación se serializan y el segundo ve lo que dejó el primero (HU-18 FA-5, RD-70, decisión 58 de 18).
+    /// </summary>
+    Task<Evaluacion?> ObtenerParaModificar(EvaluacionId evaluacionId, CancellationToken ct = default);
+
     /// <summary>Todas las evaluaciones (en cualquier estado) de las postulaciones indicadas (HU-16, RD-07, RD-50).</summary>
     Task<IReadOnlyList<Evaluacion>> ObtenerDeLasPostulaciones(
         IReadOnlyCollection<PostulacionId> postulaciones, CancellationToken ct = default);

@@ -37,8 +37,45 @@ public static class EvaluacionErrors
         "Expediente.NoEncontrado",
         "No se encontró el expediente de la postulación.");
 
-    /// <summary>CA-17.1: el expediente y la rúbrica se muestran solo después de declarar sin conflicto.</summary>
+    /// <summary>
+    /// CA-17.1 y RD-63: el expediente y la rúbrica se muestran, y la evaluación se guarda o se envía, solo después de
+    /// declarar sin conflicto.
+    /// </summary>
     public static readonly Error DeclaracionPendiente = new(
         "Evaluacion.DeclaracionPendiente",
         "Debe declarar si tiene conflicto de interés con el postulante antes de ver el expediente.");
+
+    // ── HU-18: borrador y envío ──
+
+    public const string CodigoNotasIncompletas = "Evaluacion.NotasIncompletas";
+    public const string CodigoPuntuacionFueraDeRango = "Evaluacion.PuntuacionFueraDeRango";
+    public const string CodigoCriterioDesconocido = "Evaluacion.CriterioDesconocido";
+
+    /// <summary>CA-18.5, FA-5: una evaluación Enviada no se modifica ni se vuelve a enviar.</summary>
+    public static readonly Error YaEnviada = new(
+        "Evaluacion.YaEnviada",
+        "La evaluación ya fue enviada y no se puede modificar.");
+
+    /// <summary>HU-18 FA-4: el mismo código que <see cref="RevisionCerrada"/>, con el mensaje de la HU-18.</summary>
+    public static readonly Error RevisionCerradaParaEvaluar = new(
+        RevisionCerrada.Codigo,
+        "La revisión del ciclo terminó: ya no se puede guardar ni enviar la evaluación.");
+
+    /// <summary>HU-18 FA-2: señala los criterios sin puntuación o sin comentario.</summary>
+    public static Error NotasIncompletas(IEnumerable<string> criterios) => new(
+        CodigoNotasIncompletas,
+        $"Debe puntuar y comentar todos los criterios antes de enviar. Criterios incompletos: {string.Join(", ", criterios)}.");
+
+    /// <summary>HU-18 FA-3, CA-18.3: indica el rango permitido del criterio.</summary>
+    public static Error PuntuacionFueraDeRango(string criterio, decimal minimo, decimal maximo) => new(
+        CodigoPuntuacionFueraDeRango,
+        $"La puntuación de «{criterio}» debe estar entre {Numero(minimo)} y {Numero(maximo)}.");
+
+    /// <summary>RD-64: la nota es de un criterio que no pertenece a la rúbrica del ciclo.</summary>
+    public static Error CriterioDesconocido(CriterioId criterioId) => new(
+        CodigoCriterioDesconocido,
+        $"El criterio {criterioId} no pertenece a la rúbrica del ciclo.");
+
+    private static string Numero(decimal valor) =>
+        valor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }

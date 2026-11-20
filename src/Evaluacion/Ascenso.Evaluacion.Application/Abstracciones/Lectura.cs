@@ -1,5 +1,6 @@
 using Ascenso.Evaluacion.Application.Comites;
 using Ascenso.Evaluacion.Application.Evaluaciones;
+using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Domain.Comun;
 
 namespace Ascenso.Evaluacion.Application.Abstracciones;
@@ -24,5 +25,12 @@ public interface ILecturaDeEvaluaciones
 
     /// <summary>Una evaluación del evaluador en cualquier estado, o null si no existe o es de otro (RD-56).</summary>
     Task<EvaluacionDelEvaluador?> UnaDelEvaluador(
+        UsuarioId evaluadorId, EvaluacionId evaluacionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Las notas y el puntaje de una evaluación del evaluador, o null si no existe o es de otro (HU-18, RD-56). Nunca
+    /// devuelve notas ajenas (RN-08, RD-69).
+    /// </summary>
+    Task<NotasDeMiEvaluacionDto?> NotasDe(
         UsuarioId evaluadorId, EvaluacionId evaluacionId, CancellationToken ct = default);
 }

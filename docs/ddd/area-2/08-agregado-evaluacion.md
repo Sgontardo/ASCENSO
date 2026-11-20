@@ -26,13 +26,16 @@ public class Evaluacion : RaizDeAgregado
     public Result DeclararConflicto(CausaDeConflicto causa, Justificacion explicacion,
                                     PeriodoDeRevision periodo, DateTimeOffset ahora);
     //   desde Asignada, EnBorrador o Enviada (FA-2) → Anulada (motivo Conflicto) + ConflictoDeInteresDeclarado + EvaluacionAnulada
-    public void GuardarBorrador(IEnumerable<NotaDeCriterio> notas, PeriodoDeRevision periodo, IReloj reloj);
-    public void Enviar(IEnumerable<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, IReloj reloj);
+    // HU-18 (Result + ahora, D-A2-02; ambos reciben la rúbrica porque el borrador también valida el rango, RD-64)
+    public Result GuardarBorrador(IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora);
+    //   reemplaza las notas, → EnBorrador, BorradorGuardadoEn = ahora; sin evento (RD-65)
+    public Result Enviar(IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora);
+    //   notas completas → Puntaje, Enviada, EnviadaEn = ahora + EvaluacionEnviada (sin notas); si falla no cambia nada (RD-66)
     public void AnularPorDesactivacionDelMiembro(IReloj reloj);            // solo si Asignada o EnBorrador → EvaluacionAnulada
 }
 ```
 
-La regla vive en la raíz:
+La regla vive en la raíz. *Boceto original; la versión implementada (HU-18) devuelve `Result` (`Evaluacion.Anulada`, `Evaluacion.YaEnviada`, `Evaluacion.DeclaracionPendiente`, `Evaluacion.RevisionCerrada`, y los de `Rubrica.VerificarNotas`), recibe `ahora` y no tiene todavía `PuedeRecibirEnvio`, que llega con la evaluación adicional (HU-22):*
 
 ```csharp
 public void Enviar(IEnumerable<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, IReloj reloj)

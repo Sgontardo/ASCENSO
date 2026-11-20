@@ -32,6 +32,17 @@ internal sealed class CicloDeEvaluacionRepository : ICicloDeEvaluacionRepository
     public Task<CicloDeEvaluacion?> Obtener(CicloId cicloId, CancellationToken ct = default) =>
         _db.Ciclos.SingleOrDefaultAsync(c => c.Id == cicloId, ct);
 
+    /// <summary>
+    /// Toma la fila del ciclo con FOR SHARE dentro de la transacción en curso y luego carga el agregado: el cierre del
+    /// periodo (FOR UPDATE, HU-19) espera a los evaluadores que guardan, envían o declaran (decisión 59 de 18).
+    /// </summary>
+    public async Task<CicloDeEvaluacion?> ObtenerConPeriodoBloqueado(CicloId cicloId, CancellationToken ct = default)
+    {
+        await _db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM evaluacion.ciclo_de_evaluacion WHERE ciclo_id = {cicloId.Valor} FOR SHARE", ct);
+        return await Obtener(cicloId, ct);
+    }
+
     public void Agregar(CicloDeEvaluacion ciclo) => _db.Ciclos.Add(ciclo);
 }
 
@@ -50,6 +61,17 @@ internal sealed class EvaluacionRepository : IEvaluacionRepository
 
     public Task<Evaluacion?> ObtenerPorId(EvaluacionId evaluacionId, CancellationToken ct = default) =>
         _db.Evaluaciones.SingleOrDefaultAsync(e => e.Id == evaluacionId, ct);
+
+    /// <summary>
+    /// Toma la fila de la evaluación con FOR UPDATE dentro de la transacción en curso y luego la carga: un segundo
+    /// comando sobre la misma evaluación espera y ve lo que dejó el primero (HU-18 FA-5, RD-70, decisión 58 de 18).
+    /// </summary>
+    public async Task<Evaluacion?> ObtenerParaModificar(EvaluacionId evaluacionId, CancellationToken ct = default)
+    {
+        await _db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM evaluacion.evaluacion WHERE id = {evaluacionId.Valor} FOR UPDATE", ct);
+        return await ObtenerPorId(evaluacionId, ct);
+    }
 
     public async Task<IReadOnlyList<Evaluacion>> ObtenerDeLasPostulaciones(
         IReadOnlyCollection<PostulacionId> postulaciones, CancellationToken ct = default) =>

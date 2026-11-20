@@ -9,6 +9,12 @@ public interface ICicloDeEvaluacionRepository
 {
     Task<CicloDeEvaluacion?> Obtener(CicloId cicloId, CancellationToken ct = default);
 
+    /// <summary>
+    /// El ciclo leído con <c>SELECT … FOR SHARE</c> hasta el fin de la transacción: el periodo de revisión no puede
+    /// cerrarse mientras un evaluador guarda, envía o declara (15, decisión 59 de 18). Varios evaluadores lo leen a la vez.
+    /// </summary>
+    Task<CicloDeEvaluacion?> ObtenerConPeriodoBloqueado(CicloId cicloId, CancellationToken ct = default);
+
     /// <summary>Registra un ciclo nuevo; se guarda al confirmar la unidad de trabajo.</summary>
     void Agregar(CicloDeEvaluacion ciclo);
 }

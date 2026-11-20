@@ -10,8 +10,8 @@
 | `PuntajeMinimoDeAprobacion` | `decimal Valor` | `0 ≤ Valor ≤ 100` | `Aprueba(Puntaje)` |
 | `Puntaje` | `decimal Valor` | `0 ≤ Valor ≤ 100`; redondeo a 2 decimales `MidpointRounding.AwayFromZero` | `static Promedio(IEnumerable<Puntaje>)`, comparación |
 | `Discrepancia` | `decimal Valor` | `≥ 0` | `static Entre(IEnumerable<Puntaje>)` = máx − mín; con una sola evaluación no hay discrepancia (HU-21 FA-2) |
-| `NotaDeCriterio` | `CriterioId`, `decimal Valor`, `Comentario` | comentario no vacío | — |
-| `Comentario` / `Justificacion` | `string Texto` | no nulo, no vacío, no solo espacios (HU-16 FA-2, HU-22 FA-2, HU-23 FA-3) | — |
+| `NotaDeCriterio` | `CriterioId`, `decimal? Puntuacion`, `Comentario? Comentario` | admite datos parciales para el borrador (HU-18 FA-1); la completitud y el rango los verifica `Rubrica.VerificarNotas` (RD-64) | `EstaCompleta` (puntuación y comentario) |
+| `Comentario` / `Justificacion` | `string Texto` | no nulo, no vacío, no solo espacios, recortado (HU-16 FA-2, HU-18 FA-2, HU-22 FA-2, HU-23 FA-3); el comentario admite hasta 2000 caracteres (RD-67, lo controla el validador) | — |
 | `DeclaracionDeConflicto` | `bool TieneConflicto`, `CausaDeConflicto?`, `Justificacion? Explicacion`, `DateTimeOffset DeclaradaEn` | con conflicto exige causa y explicación no vacía para cualquier causa (HU-17 FA-3, RD-59) | `static SinConflicto(fecha)`, `static ConConflicto(causa, explicacion, fecha)` |
 | `CausaDeConflicto` (enum) | `Parentesco`, `RelacionAcademica`, `RelacionLaboral`, `RelacionPersonal`, `Otra` | — | — |
 | `PeriodoDeRevision` | `EstadoPeriodo`, `FechaLimite?`, `DateTimeOffset? FechaDeCierre` | — | `EstaAbierto`, `Abrir(fechaLimite)`, `Cerrar(fecha)` |

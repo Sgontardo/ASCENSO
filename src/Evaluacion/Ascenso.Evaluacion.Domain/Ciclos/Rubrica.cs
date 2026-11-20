@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Domain.Evaluaciones;
 
 namespace Ascenso.Evaluacion.Domain.Ciclos;
 
@@ -59,6 +60,46 @@ public sealed class Rubrica
     }
 
     internal void Congelar() => Estado = EstadoRubrica.Congelada;
+
+    /// <summary>
+    /// Verifica las notas de una evaluación contra los criterios (HU-18): cada nota es de un criterio de la rúbrica
+    /// (RD-64), toda puntuación ingresada está en su rango (FA-3, CA-18.3) y, si <paramref name="exigirCompletas"/>,
+    /// todos los criterios tienen puntuación y comentario (FA-2). Las notas parciales valen para el borrador.
+    /// </summary>
+    public Result VerificarNotas(IReadOnlyCollection<NotaDeCriterio> notas, bool exigirCompletas)
+    {
+        var porId = _criterios.ToDictionary(c => c.Id);
+
+        foreach (var nota in notas)
+        {
+            if (!porId.TryGetValue(nota.CriterioId, out var criterio))
+                return EvaluacionErrors.CriterioDesconocido(nota.CriterioId);
+            if (nota.Puntuacion is { } puntuacion && !criterio.Rango.Contiene(puntuacion))
+                return EvaluacionErrors.PuntuacionFueraDeRango(criterio.Nombre, criterio.Rango.Minimo, criterio.Rango.Maximo);
+        }
+
+        if (!exigirCompletas)
+            return Result.Exito();
+
+        var completos = notas.Where(n => n.EstaCompleta).Select(n => n.CriterioId).ToHashSet();
+        var incompletos = _criterios.OrderBy(c => c.Orden).Where(c => !completos.Contains(c.Id)).Select(c => c.Nombre).ToList();
+        return incompletos.Count == 0 ? Result.Exito() : EvaluacionErrors.NotasIncompletas(incompletos);
+    }
+
+    /// <summary>
+    /// Puntaje del evaluador con la fórmula de las convenciones del Área 2: Σ (nota − mín) / (máx − mín) · peso,
+    /// sobre 100, redondeado solo al final (CA-18.1, decisión 13). Exige notas ya verificadas y completas.
+    /// </summary>
+    public Puntaje CalcularPuntaje(IReadOnlyCollection<NotaDeCriterio> notas)
+    {
+        var puntuaciones = notas.ToDictionary(n => n.CriterioId, n => n.Puntuacion
+            ?? throw new InvalidOperationException("Se calculó el puntaje con una nota sin puntuación."));
+
+        var total = _criterios.Sum(c =>
+            (puntuaciones[c.Id] - c.Rango.Minimo) / (c.Rango.Maximo - c.Rango.Minimo) * c.Peso.Valor);
+
+        return Puntaje.Crear(total).Valor;
+    }
 }
 
 /// <summary>Aspecto que se puntúa, con su peso y su rango (RF-07).</summary>

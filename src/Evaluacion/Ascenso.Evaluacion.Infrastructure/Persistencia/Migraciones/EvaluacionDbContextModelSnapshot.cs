@@ -88,9 +88,17 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("asignada_en");
 
+                    b.Property<DateTimeOffset?>("BorradorGuardadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("borrador_guardado_en");
+
                     b.Property<Guid>("CicloId")
                         .HasColumnType("uuid")
                         .HasColumnName("ciclo_id");
+
+                    b.Property<DateTimeOffset?>("EnviadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviada_en");
 
                     b.Property<string>("Estado")
                         .IsRequired()
@@ -118,6 +126,11 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid>("ProgramaId")
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
+
+                    b.Property<decimal?>("Puntaje")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("puntaje");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
@@ -569,7 +582,39 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasConstraintName("fk_evaluacion_evaluacion_id");
                         });
 
+                    b.OwnsMany("Ascenso.Evaluacion.Domain.Evaluaciones.NotaDeCriterio", "Notas", b1 =>
+                        {
+                            b1.Property<Guid>("EvaluacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("evaluacion_id");
+
+                            b1.Property<Guid>("CriterioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("criterio_id");
+
+                            b1.Property<string>("Comentario")
+                                .HasMaxLength(2000)
+                                .HasColumnType("character varying(2000)")
+                                .HasColumnName("comentario");
+
+                            b1.Property<decimal?>("Puntuacion")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasColumnName("puntuacion");
+
+                            b1.HasKey("EvaluacionId", "CriterioId")
+                                .HasName("pk_nota_de_criterio");
+
+                            b1.ToTable("nota_de_criterio", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EvaluacionId")
+                                .HasConstraintName("fk_nota_de_criterio_evaluacion_evaluacion_id");
+                        });
+
                     b.Navigation("Declaracion");
+
+                    b.Navigation("Notas");
                 });
 #pragma warning restore 612, 618
         }

@@ -90,6 +90,26 @@ public sealed class EvaluacionDbContext : DbContext
                     .HasConversion(j => j!.Texto, texto => Justificacion.Crear(texto).Valor);
                 declaracion.Property(d => d.DeclaradaEn).HasColumnName("declarada_en");
             });
+            // HU-18: puntaje del evaluador (numeric(5,2), 0–100) y fechas del borrador y del envío.
+            evaluacion.Property(e => e.Puntaje).HasColumnName("puntaje").HasPrecision(5, 2)
+                .HasConversion(p => p!.Valor, v => Puntaje.Crear(v).Valor);
+            evaluacion.Property(e => e.BorradorGuardadoEn).HasColumnName("borrador_guardado_en");
+            evaluacion.Property(e => e.EnviadaEn).HasColumnName("enviada_en");
+
+            // HU-18: notas por criterio (1:N). Cada guardado las reemplaza; la versión (xmin) es la de la raíz.
+            evaluacion.OwnsMany(e => e.Notas, nota =>
+            {
+                nota.ToTable("nota_de_criterio");
+                nota.WithOwner().HasForeignKey("EvaluacionId");
+                nota.HasKey("EvaluacionId", nameof(Domain.Evaluaciones.NotaDeCriterio.CriterioId));
+                nota.Property(n => n.CriterioId).HasColumnName("criterio_id").ValueGeneratedNever();
+                nota.Property(n => n.Puntuacion).HasColumnName("puntuacion").HasPrecision(5, 2);
+                nota.Property(n => n.Comentario).HasColumnName("comentario").HasMaxLength(Comentario.LargoMaximo)
+                    .HasConversion(c => c!.Texto, texto => Comentario.Crear(texto).Valor);
+                nota.Ignore(n => n.EstaCompleta);
+            });
+            evaluacion.Navigation(e => e.Notas).HasField("_notas").UsePropertyAccessMode(PropertyAccessMode.Field);
+
             // La bandeja del evaluador (HU-17) usa el índice (evaluador_id, programa_id, estado) de la HU-14.
             // RD-50: un evaluador no tiene dos evaluaciones de la misma postulación, aunque una esté Anulada.
             // También resuelve dos asignaciones simultáneas del mismo par (la segunda falla → 409).

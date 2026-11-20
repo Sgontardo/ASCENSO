@@ -118,10 +118,13 @@ public sealed class ObtenerExpedienteDeMiEvaluacionHandler
             return EvaluacionErrors.ExpedienteNoEncontrado;
 
         var rubrica = await _rubricas.ObtenerRubrica(fila.CicloId, ct);
+        // HU-18: solo las notas propias (RD-69); la lectura filtra por el evaluador del token.
+        var misNotas = await _lectura.NotasDe(_usuario.Id, fila.EvaluacionId, ct);
         return new ExpedienteParaEvaluarDto(
             fila.EvaluacionId.Valor,
             new ExpedienteDto(expediente.PostulacionId.Valor, expediente.Datos, expediente.Documentos),
-            rubrica);
+            rubrica,
+            misNotas);
     }
 }
 

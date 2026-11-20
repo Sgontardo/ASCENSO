@@ -165,4 +165,55 @@ public class ConsultasDelEvaluadorTests
         (await Expediente().Handle(new ObtenerExpedienteDeMiEvaluacion(declarada.Id.Valor), default))
             .Error.Should().Be(EvaluacionErrors.ExpedienteNoEncontrado);
     }
+
+    // ── Notas propias (HU-18) ──
+
+    private void ConExpediente(EvaluacionDelEvaluador fila)
+    {
+        ConFila(fila);
+        _e.Expedientes.Obtener(_e.Postulacion, Arg.Any<CancellationToken>()).Returns(new ExpedienteDeEvaluacion(
+            _e.Postulacion, Array.Empty<DatoDelExpediente>(), Array.Empty<DocumentoDelExpediente>()));
+        _e.Rubricas.ObtenerRubrica(_e.CicloId, Arg.Any<CancellationToken>()).Returns(Rubrica);
+    }
+
+    [Fact]
+    public async Task FA_1_ElExpediente_DevuelveElBorradorGuardado()
+    {
+        var borrador = _e.Declarada(EstadoEvaluacion.EnBorrador);
+        ConExpediente(_e.Fila(borrador));
+        var notas = new NotasDeMiEvaluacionDto(borrador.Id.Valor, "EnBorrador",
+            new[] { new NotaDto(_e.Merito.Valor, 7m, null) }, null, Ahora, null);
+        _e.Lectura.NotasDe(_e.Evaluador.Id, borrador.Id, Arg.Any<CancellationToken>()).Returns(notas);
+
+        var resultado = await Expediente().Handle(new ObtenerExpedienteDeMiEvaluacion(borrador.Id.Valor), default);
+
+        resultado.Valor.MiEvaluacion.Should().Be(notas);
+    }
+
+    [Fact]
+    public async Task UnaEnviada_DevuelveSuPuntaje()
+    {
+        var enviada = _e.Declarada(EstadoEvaluacion.Enviada);
+        ConExpediente(_e.Fila(enviada));
+        _e.Lectura.NotasDe(_e.Evaluador.Id, enviada.Id, Arg.Any<CancellationToken>()).Returns(
+            new NotasDeMiEvaluacionDto(enviada.Id.Valor, "Enviada",
+                new[] { new NotaDto(_e.Merito.Valor, 7.6m, "Bien") }, 76.00m, null, Ahora));
+
+        var resultado = await Expediente().Handle(new ObtenerExpedienteDeMiEvaluacion(enviada.Id.Valor), default);
+
+        resultado.Valor.MiEvaluacion!.Puntaje.Should().Be(76.00m);
+    }
+
+    [Fact]
+    public async Task RD_69_LasNotasSePidenSoloConElEvaluadorDelToken()
+    {
+        var propia = _e.Declarada(EstadoEvaluacion.EnBorrador);
+        ConExpediente(_e.Fila(propia));
+
+        await Expediente().Handle(new ObtenerExpedienteDeMiEvaluacion(propia.Id.Valor), default);
+
+        await _e.Lectura.Received(1).NotasDe(_e.Evaluador.Id, propia.Id, Arg.Any<CancellationToken>());
+        await _e.Lectura.DidNotReceive().NotasDe(
+            Arg.Is<UsuarioId>(u => u != _e.Evaluador.Id), Arg.Any<EvaluacionId>(), Arg.Any<CancellationToken>());
+    }
 }
