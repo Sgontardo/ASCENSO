@@ -38,8 +38,16 @@ public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion
         EstablecerUsuario(IdDelSistema, RolDelSistema, Array.Empty<ProgramaId>(), tiene2FA: false, correlacion);
 }
 
-/// <summary>Reloj real de la aplicación (UTC).</summary>
+/// <summary>
+/// Reloj real de la aplicación (UTC), recortado a microsegundos: la precisión de <c>timestamptz</c> en PostgreSQL.
+/// Así la fecha que devuelve un comando es idéntica a la que se lee después (decisión 60 de 18).
+/// </summary>
 public sealed class RelojDelSistema : IReloj
 {
-    public DateTimeOffset Ahora => DateTimeOffset.UtcNow;
+    private const long TicksPorMicrosegundo = TimeSpan.TicksPerMillisecond / 1000;
+
+    public DateTimeOffset Ahora => RecortarAMicrosegundos(DateTimeOffset.UtcNow);
+
+    public static DateTimeOffset RecortarAMicrosegundos(DateTimeOffset momento) =>
+        momento.AddTicks(-(momento.Ticks % TicksPorMicrosegundo));
 }

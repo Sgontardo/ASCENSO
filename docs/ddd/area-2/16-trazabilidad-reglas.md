@@ -40,6 +40,14 @@
 | RD-60 | La bandeja del evaluador muestra sus evaluaciones no Anuladas de todos sus programas; antes de declarar solo nombre, universidad y carrera (HU-17) | consulta `ObtenerMiBandeja` (`ILecturaDeEvaluaciones.DelEvaluador`) |
 | RD-61 | La alerta de reasignación al Coordinador no incluye la causa ni la explicación del conflicto; quedan solo en la bitácora (HU-17) | la alerta sale de `EvaluacionAnulada` (sin explicación); `ConflictoDeInteresDeclarado` es solo de auditoría |
 | RD-62 | El vencimiento de la fecha límite no impide declarar; solo el periodo de revisión cerrado (HU-17 FA-5) | `Evaluacion.DeclararSinConflicto / DeclararConflicto` (`Evaluacion.RevisionCerrada`) |
+| RD-63 | Guardar o enviar la evaluación exige la declaración sin conflicto, igual que ver el expediente (HU-18 precondiciones) | `Evaluacion.GuardarBorrador / Enviar` (`Evaluacion.DeclaracionPendiente`) |
+| RD-64 | El borrador admite notas parciales, pero toda puntuación ingresada debe estar en el rango de su criterio y ser de un criterio de la rúbrica (HU-18 FA-1, CA-18.3) | `Rubrica.VerificarNotas(exigirCompletas: false)` (`Evaluacion.PuntuacionFueraDeRango`, `Evaluacion.CriterioDesconocido`) |
+| RD-65 | Cada guardado reemplaza el borrador completo y pasa a En borrador; no registra evento en la bitácora del negocio (HU-18 FA-1) | `Evaluacion.GuardarBorrador` |
+| RD-66 | El envío lleva todas las notas y puede hacerse desde Asignada; un envío rechazado no guarda nada (HU-18 FA-2, CA-18.2) | `Evaluacion.Enviar` (valida todo antes de cambiar) + `TransaccionBehavior` |
+| RD-67 | La puntuación admite hasta 2 decimales; el comentario se recorta, no puede ser solo espacios y admite hasta 2000 caracteres (HU-18) | `Comentario` + validador de `GuardarBorradorDeEvaluacion` / `EnviarEvaluacion` |
+| RD-68 | La fecha límite vencida no impide guardar ni enviar; solo el periodo de revisión cerrado (HU-18 FA-4) | `Evaluacion.GuardarBorrador / Enviar` (`Evaluacion.RevisionCerrada`) |
+| RD-69 | El evaluador ve solo sus notas y su puntaje; con la revisión abierta nunca los de otros evaluadores; `EvaluacionEnviada` no lleva notas (RN-08, CA-18.4) | consultas del evaluador filtradas por dueño (`ILecturaDeEvaluaciones.NotasDe`) + `EvaluacionEnviada` |
+| RD-70 | Dos envíos de la misma evaluación se serializan: el segundo responde "ya fue enviada" (HU-18 FA-5) | `IEvaluacionRepository.ObtenerParaModificar` (`FOR UPDATE`) + `Evaluacion.Enviar` (`Evaluacion.YaEnviada`) |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -68,6 +76,11 @@
 | CA-17.5 | Tras el conflicto persistido, `MiembrosConConflictoCon` incluye al miembro y no aparece en `EvaluadoresDisponibles` |
 | CA-17.6 | `UPDATE`/`DELETE` sobre la fila de bitácora de la declaración → rechazado (prueba de integración) |
 | CA-18.1 | Notas 8, 6, 10 (rango 0–10, pesos 40-40-20) → `Puntaje` 76,00 |
+| CA-18.2 | Envío con un criterio sin puntuar → `Evaluacion.NotasIncompletas`; sigue En borrador o Asignada con su borrador anterior |
+| CA-18.3 | 12 en un criterio 0–10 → `Evaluacion.PuntuacionFueraDeRango`, también en el borrador |
+| CA-18.4 | Con una Enviada, el otro evaluador no ve sus notas ni su puntaje en ningún endpoint (prueba de API) |
+| CA-18.5 | Enviada + `GuardarBorrador` o `Enviar` → `Evaluacion.YaEnviada`, sin cambios |
+| CA-18.6 | Dos evaluadores de la misma postulación envían en paralelo → ambas Enviadas (prueba de API) |
 | CA-20.1 | 76,00 y 82,00 Enviadas + 40,00 Anulada → consolidado 79,00 |
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |
 | CA-21.1 / 21.2 / 21.3 | Umbral 20: 85-60 marca (25,00); 80-60 no marca; 70-75-95 marca (25,00) |

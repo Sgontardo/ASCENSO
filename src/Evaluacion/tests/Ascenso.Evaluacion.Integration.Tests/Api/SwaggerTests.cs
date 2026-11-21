@@ -41,8 +41,13 @@ public sealed class SwaggerTests : IDisposable
             "GET /api/evaluacion/mis-evaluaciones/{evaluacionId}",
             "GET /api/evaluacion/mis-evaluaciones/{evaluacionId}/expediente",
             "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-sin-conflicto",
-            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-de-conflicto"
+            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-de-conflicto",
+            "PUT /api/evaluacion/mis-evaluaciones/{evaluacionId}/borrador",
+            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/envio"
         });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/mis-evaluaciones/{evaluacionId}/envio")
+            .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-de-conflicto")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "403", "404", "409", "422" });

@@ -54,7 +54,10 @@ public class Rubrica
 
     internal void Congelar() => Estado = EstadoRubrica.Congelada;
 
-    // Fórmula de las convenciones del Área 2:  P = Σ (nota_i − min_i) / (max_i − min_i) · w_i
+    // HU-18: criterio ajeno, fuera de rango y, si exigirCompletas, criterios sin puntuación o comentario (RD-64)
+    public Result VerificarNotas(IReadOnlyCollection<NotaDeCriterio> notas, bool exigirCompletas);
+
+    // Fórmula de las convenciones del Área 2:  P = Σ (nota_i − min_i) / (max_i − min_i) · w_i  (redondeo solo al final)
     public Puntaje CalcularPuntaje(IReadOnlyCollection<NotaDeCriterio> notas) { ... }
 }
 ```

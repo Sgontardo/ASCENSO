@@ -8,11 +8,13 @@ namespace Ascenso.Evaluacion.Domain.Evaluaciones;
 /// (docs/ddd/area-2/08-agregado-evaluacion.md).
 /// <para>
 /// HU-14: anulación por desactivación del miembro (CA-14.4). HU-16: nace Asignada con <see cref="Asignar"/>.
-/// HU-17: declaración de conflicto de interés antes de ver el expediente. La HU-18 agrega el borrador y el envío.
+/// HU-17: declaración de conflicto de interés antes de ver el expediente. HU-18: borrador y envío con el puntaje.
 /// </para>
 /// </summary>
 public sealed class Evaluacion : RaizDeAgregado
 {
+    private readonly List<NotaDeCriterio> _notas = new();
+
     private Evaluacion() { } // EF Core
 
     private Evaluacion(
@@ -45,6 +47,18 @@ public sealed class Evaluacion : RaizDeAgregado
 
     /// <summary>Declaración de conflicto de interés del evaluador; null mientras no declare (HU-17).</summary>
     public DeclaracionDeConflicto? Declaracion { get; private set; }
+
+    /// <summary>Puntuación y comentario por criterio: el borrador (HU-18 FA-1) o lo enviado.</summary>
+    public IReadOnlyList<NotaDeCriterio> Notas => _notas.AsReadOnly();
+
+    /// <summary>Puntaje del evaluador, calculado al enviar (CA-18.1); null mientras no se envíe.</summary>
+    public Puntaje? Puntaje { get; private set; }
+
+    /// <summary>Último guardado del borrador (RD-65). Cambia la fila raíz en cada guardado (y su xmin).</summary>
+    public DateTimeOffset? BorradorGuardadoEn { get; private set; }
+
+    /// <summary>Momento del envío; desde entonces la evaluación no se modifica (CA-18.5).</summary>
+    public DateTimeOffset? EnviadaEn { get; private set; }
 
     /// <summary>Una evaluación Anulada no cuenta para el mínimo ni para el consolidado (RD-07).</summary>
     public bool EsValida => Estado != EstadoEvaluacion.Anulada;
@@ -84,12 +98,17 @@ public sealed class Evaluacion : RaizDeAgregado
         EvaluacionId id, CicloId cicloId, ProgramaId programaId, PostulacionId postulacionId,
         UsuarioId evaluadorId, EstadoEvaluacion estado,
         PostulanteId postulanteId = default, MotivoDeAnulacion? motivoDeAnulacion = null,
-        DeclaracionDeConflicto? declaracion = null) =>
-        new(id, cicloId, programaId, postulacionId, postulanteId, evaluadorId, estado)
+        DeclaracionDeConflicto? declaracion = null, IReadOnlyCollection<NotaDeCriterio>? notas = null)
+    {
+        var evaluacion = new Evaluacion(id, cicloId, programaId, postulacionId, postulanteId, evaluadorId, estado)
         {
             MotivoDeAnulacion = motivoDeAnulacion,
             Declaracion = declaracion
         };
+        if (notas is not null)
+            evaluacion._notas.AddRange(notas);
+        return evaluacion;
+    }
 
     /// <summary>
     /// El evaluador declara que no tiene conflicto con el postulante (HU-17 pasos 3 y 4, CA-17.2). Anulada →
@@ -142,6 +161,76 @@ public sealed class Evaluacion : RaizDeAgregado
         if (periodo.EstaCerrado)
             return EvaluacionErrors.RevisionCerrada;
         return Result.Exito();
+    }
+
+    /// <summary>
+    /// Guarda lo ingresado sin exigir completitud (HU-18 FA-1): reemplaza el borrador anterior (RD-65) y deja la
+    /// evaluación En borrador. Toda puntuación ingresada debe estar en el rango de su criterio (RD-64). No registra
+    /// eventos: el borrador no es una decisión y no va a la bitácora del negocio.
+    /// </summary>
+    public Result GuardarBorrador(
+        IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora)
+    {
+        var admite = AdmiteRegistrarNotas(periodo);
+        if (admite.EsFallo)
+            return admite;
+
+        var verificacion = rubrica.VerificarNotas(notas, exigirCompletas: false);
+        if (verificacion.EsFallo)
+            return verificacion;
+
+        ReemplazarNotas(notas);
+        Estado = EstadoEvaluacion.EnBorrador;
+        BorradorGuardadoEn = ahora;
+        return Result.Exito();
+    }
+
+    /// <summary>
+    /// Envía la evaluación (HU-18 pasos 5 a 8): exige todos los criterios puntuados en su rango y comentados (FA-2,
+    /// FA-3), calcula el puntaje (CA-18.1), la deja Enviada e inmodificable (CA-18.5) y registra
+    /// <see cref="EvaluacionEnviada"/> sin las notas (RD-69). Si algo falla, no cambia nada (RD-66).
+    /// </summary>
+    public Result Enviar(
+        IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora)
+    {
+        var admite = AdmiteRegistrarNotas(periodo);
+        if (admite.EsFallo)
+            return admite;
+
+        var verificacion = rubrica.VerificarNotas(notas, exigirCompletas: true);
+        if (verificacion.EsFallo)
+            return verificacion;
+
+        ReemplazarNotas(notas);
+        Puntaje = rubrica.CalcularPuntaje(notas);
+        Estado = EstadoEvaluacion.Enviada;
+        EnviadaEn = ahora;
+
+        Registrar(new EvaluacionEnviada(Id, ProgramaId, CicloId, PostulacionId, EvaluadorId, Puntaje.Valor, ahora));
+        return Result.Exito();
+    }
+
+    /// <summary>
+    /// Anulada (FA-6), Enviada (FA-5, CA-18.5), sin declaración sin conflicto (RD-63) o con la revisión no abierta
+    /// (FA-4) no se guarda ni se envía. La fecha límite vencida no lo impide (RD-68).
+    /// </summary>
+    private Result AdmiteRegistrarNotas(PeriodoDeRevision periodo)
+    {
+        if (Estado == EstadoEvaluacion.Anulada)
+            return EvaluacionErrors.Anulada;
+        if (Estado == EstadoEvaluacion.Enviada)
+            return EvaluacionErrors.YaEnviada;
+        if (!PuedeVerExpediente)
+            return EvaluacionErrors.DeclaracionPendienteParaEvaluar;
+        if (!periodo.EstaAbierto)
+            return EvaluacionErrors.RevisionCerradaParaEvaluar;
+        return Result.Exito();
+    }
+
+    private void ReemplazarNotas(IEnumerable<NotaDeCriterio> notas)
+    {
+        _notas.Clear();
+        _notas.AddRange(notas);
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.Comites;
 using Ascenso.Evaluacion.Application.Evaluaciones;
 using Ascenso.Evaluacion.Application.Rubricas;
@@ -51,6 +52,23 @@ internal sealed class LecturaDeEvaluaciones : ILecturaDeEvaluaciones
 
     public Task<IReadOnlyList<EvaluacionDelEvaluador>> DelEvaluador(UsuarioId evaluadorId, CancellationToken ct = default) =>
         new LecturaDeEvaluacionesDelEvaluador(_db).Consultar(evaluadorId, null, incluirAnuladas: false, ct);
+
+    /// <summary>Las notas de la evaluación propia; el filtro por evaluador impide leer las de otros (RD-56, RD-69).</summary>
+    public async Task<NotasDeMiEvaluacionDto?> NotasDe(
+        UsuarioId evaluadorId, EvaluacionId evaluacionId, CancellationToken ct = default)
+    {
+        var evaluacion = await _db.Evaluaciones.AsNoTracking()
+            .SingleOrDefaultAsync(e => e.Id == evaluacionId && e.EvaluadorId == evaluadorId, ct);
+        return evaluacion is null
+            ? null
+            : new NotasDeMiEvaluacionDto(
+                evaluacion.Id.Valor,
+                evaluacion.Estado.ToString(),
+                evaluacion.Notas.Select(n => new NotaDto(n.CriterioId.Valor, n.Puntuacion, n.Comentario?.Texto)).ToList(),
+                evaluacion.Puntaje?.Valor,
+                evaluacion.BorradorGuardadoEn,
+                evaluacion.EnviadaEn);
+    }
 
     public async Task<EvaluacionDelEvaluador?> UnaDelEvaluador(
         UsuarioId evaluadorId, EvaluacionId evaluacionId, CancellationToken ct = default) =>

@@ -37,9 +37,9 @@ public sealed class DeclararSinConflictoHandler : IRequestHandler<DeclararSinCon
         var propia = await _evaluaciones.Obtener(c.EvaluacionId, ct);
         if (propia.EsFallo)
             return propia.Error;
-        var (evaluacion, periodo) = propia.Valor;
+        var (evaluacion, ciclo) = propia.Valor;
 
-        var resultado = evaluacion.DeclararSinConflicto(periodo, _reloj.Ahora);
+        var resultado = evaluacion.DeclararSinConflicto(EvaluacionDelUsuario.PeriodoDe(ciclo), _reloj.Ahora);
         return resultado.EsFallo ? resultado.Error : EvaluacionDelUsuario.Dto(evaluacion);
     }
 }
@@ -86,14 +86,14 @@ public sealed class DeclararConflictoDeInteresHandler
         var propia = await _evaluaciones.Obtener(c.EvaluacionId, ct);
         if (propia.EsFallo)
             return propia.Error;
-        var (evaluacion, periodo) = propia.Valor;
+        var (evaluacion, ciclo) = propia.Valor;
 
         var explicacion = Justificacion.Crear(c.Explicacion);
         if (explicacion.EsFallo)
             return EvaluacionErrors.ExplicacionRequerida;
 
         var resultado = evaluacion.DeclararConflicto(
-            Causas.Interpretar(c.Causa)!.Value, explicacion.Valor, periodo, _reloj.Ahora);
+            Causas.Interpretar(c.Causa)!.Value, explicacion.Valor, EvaluacionDelUsuario.PeriodoDe(ciclo), _reloj.Ahora);
         return resultado.EsFallo ? resultado.Error : EvaluacionDelUsuario.Dto(evaluacion);
     }
 }
@@ -106,42 +106,4 @@ internal static class Causas
         Enum.TryParse<CausaDeConflicto>(causa.Trim(), ignoreCase: true, out var valor) && Enum.IsDefined(valor)
             ? valor
             : null;
-}
-
-/// <summary>
-/// Carga la evaluación solo si es del usuario actual (RD-56): si no existe o es de otro evaluador responde
-/// <see cref="EvaluacionErrors.NoEncontrado"/>, sin distinguir los casos. Junto con ella, el periodo de revisión de su ciclo.
-/// </summary>
-internal sealed class EvaluacionDelUsuario
-{
-    private readonly IEvaluacionRepository _evaluaciones;
-    private readonly ICicloDeEvaluacionRepository _ciclos;
-    private readonly IUsuarioActual _usuario;
-
-    public EvaluacionDelUsuario(
-        IEvaluacionRepository evaluaciones, ICicloDeEvaluacionRepository ciclos, IUsuarioActual usuario)
-    {
-        _evaluaciones = evaluaciones;
-        _ciclos = ciclos;
-        _usuario = usuario;
-    }
-
-    public async Task<Result<(Evaluacion Evaluacion, PeriodoDeRevision Periodo)>> Obtener(
-        Guid evaluacionId, CancellationToken ct)
-    {
-        var evaluacion = await _evaluaciones.ObtenerPorId(new EvaluacionId(evaluacionId), ct);
-        if (evaluacion is null || evaluacion.EvaluadorId != _usuario.Id)
-            return EvaluacionErrors.NoEncontrado;
-
-        // La HU-19 leerá el ciclo con FOR SHARE para no cruzarse con el cierre (decisión 48 de 18).
-        var ciclo = await _ciclos.Obtener(evaluacion.CicloId, ct);
-        return (evaluacion, ciclo?.Periodo ?? PeriodoDeRevision.NoIniciado());
-    }
-
-    public static DeclaracionRegistradaDto Dto(Evaluacion evaluacion) => new(
-        evaluacion.Id.Valor,
-        evaluacion.Estado.ToString(),
-        EstadoDeLaDeclaracion.Desde(evaluacion.Declaracion?.TieneConflicto),
-        evaluacion.Declaracion?.DeclaradaEn,
-        evaluacion.PuedeVerExpediente);
 }
