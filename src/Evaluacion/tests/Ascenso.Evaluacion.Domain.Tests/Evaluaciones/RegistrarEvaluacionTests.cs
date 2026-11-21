@@ -187,9 +187,9 @@ public class RegistrarEvaluacionTests
         var evaluacion = EnEstado(EstadoEvaluacion.Asignada, declarada: false);
 
         evaluacion.GuardarBorrador(Completas(), Rubrica, Abierto, Ahora).Error
-            .Should().Be(EvaluacionErrors.DeclaracionPendiente);
+            .Should().Be(EvaluacionErrors.DeclaracionPendienteParaEvaluar);
         evaluacion.Enviar(Completas(), Rubrica, Abierto, Ahora).Error
-            .Should().Be(EvaluacionErrors.DeclaracionPendiente);
+            .Should().Be(EvaluacionErrors.DeclaracionPendienteParaEvaluar);
         evaluacion.Estado.Should().Be(EstadoEvaluacion.Asignada);
     }
 

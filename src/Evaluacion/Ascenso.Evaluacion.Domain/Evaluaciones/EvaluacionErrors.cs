@@ -56,6 +56,11 @@ public static class EvaluacionErrors
         "Evaluacion.YaEnviada",
         "La evaluación ya fue enviada y no se puede modificar.");
 
+    /// <summary>RD-63: el mismo código que <see cref="DeclaracionPendiente"/>, con un mensaje para guardar o enviar.</summary>
+    public static readonly Error DeclaracionPendienteParaEvaluar = new(
+        DeclaracionPendiente.Codigo,
+        "Debe declarar si tiene conflicto de interés con el postulante antes de evaluar la postulación.");
+
     /// <summary>HU-18 FA-4: el mismo código que <see cref="RevisionCerrada"/>, con el mensaje de la HU-18.</summary>
     public static readonly Error RevisionCerradaParaEvaluar = new(
         RevisionCerrada.Codigo,

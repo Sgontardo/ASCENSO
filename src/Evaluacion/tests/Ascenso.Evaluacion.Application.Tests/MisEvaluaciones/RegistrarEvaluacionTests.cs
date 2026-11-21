@@ -101,7 +101,7 @@ public class RegistrarEvaluacionTests
         var resultado = await Envio().Handle(
             new EnviarEvaluacion(_e.Evaluacion.Id.Valor, new[] { Nota(7m, "x") }), default);
 
-        resultado.Error.Should().Be(EvaluacionErrors.DeclaracionPendiente);
+        resultado.Error.Should().Be(EvaluacionErrors.DeclaracionPendienteParaEvaluar);
     }
 
     [Fact]

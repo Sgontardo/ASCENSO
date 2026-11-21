@@ -246,7 +246,9 @@ public sealed class RegistrarEvaluacionApiTests : IDisposable
         var borrador = await GuardarBorrador(_comoAna, p.DeAna, Cuerpo(criterio, (5m, null)));
 
         borrador.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        (await Problema(borrador)).Title.Should().Be(EvaluacionErrors.DeclaracionPendiente.Codigo);
+        var problema = await Problema(borrador);
+        problema.Title.Should().Be(EvaluacionErrors.DeclaracionPendiente.Codigo);
+        problema.Detail.Should().Be(EvaluacionErrors.DeclaracionPendienteParaEvaluar.Descripcion);
     }
 
     [Fact]

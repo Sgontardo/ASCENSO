@@ -63,6 +63,7 @@ Value Objects:
 `EvaluacionErrors` gana:
 - `YaEnviada`: "La evaluación ya fue enviada y no se puede modificar".
 - `NotasIncompletas(criterios)`, `PuntuacionFueraDeRango(criterio, rango)` y `CriterioDesconocido(id)`. Son fábricas con un código fijo y un mensaje con los datos.
+- `DeclaracionPendienteParaEvaluar`: mismo código `Evaluacion.DeclaracionPendiente`, con el mensaje "Debe declarar si tiene conflicto de interés con el postulante antes de evaluar la postulación" (RD-63).
 - `RevisionCerradaParaEvaluar`: mismo código `Evaluacion.RevisionCerrada`, con el mensaje de FA-4, "La revisión del ciclo terminó: ya no se puede guardar ni enviar la evaluación".
 
 La rúbrica la recibe la evaluación como parámetro de solo lectura. La regla "todos los criterios, en rango, con comentario" es de la rúbrica; la transición de estado es de la evaluación. Así cada agregado protege lo suyo.

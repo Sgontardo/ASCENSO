@@ -221,7 +221,7 @@ public sealed class Evaluacion : RaizDeAgregado
         if (Estado == EstadoEvaluacion.Enviada)
             return EvaluacionErrors.YaEnviada;
         if (!PuedeVerExpediente)
-            return EvaluacionErrors.DeclaracionPendiente;
+            return EvaluacionErrors.DeclaracionPendienteParaEvaluar;
         if (!periodo.EstaAbierto)
             return EvaluacionErrors.RevisionCerradaParaEvaluar;
         return Result.Exito();
