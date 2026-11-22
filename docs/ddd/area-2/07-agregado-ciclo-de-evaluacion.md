@@ -29,8 +29,12 @@ public class CicloDeEvaluacion : RaizDeAgregado
     public bool EsPrimeraAsignacion => Periodo.Estado == EstadoPeriodo.NoIniciado;
 
     // HU-19
-    public void CerrarPeriodoDeRevision(AvanceDeRevision avance, UsuarioId coordinadorId, IReloj reloj);
-    //   falla si hay evaluaciones válidas pendientes o postulaciones bajo el mínimo → PeriodoDeRevisionCerrado
+    public Result CerrarPeriodoDeRevision(AvanceDeRevision avance, UsuarioId coordinadorId, DateTimeOffset ahora);
+    //   NoIniciado → Ciclo.RevisionNoIniciada · Cerrado → Ciclo.PeriodoDeRevisionCerrado (RD-74)
+    //   pendientes → Ciclo.EvaluacionesPendientes (FA-1, RD-72) · Enviadas < mínimo o sin evaluaciones → Ciclo.PostulacionesBajoMinimo (FA-2, RD-73)
+    //   si no: Periodo Cerrado + PeriodoDeRevisionCerrado con los evaluadores a notificar (RD-79)
+    public Result RegistrarVencimientoDeLaRevision(int pendientes, DateTimeOffset ahora);
+    //   abierto, vencido, con pendientes y sin alerta previa → VencimientoNotificadoEn + FechaLimiteDeRevisionVencida (FA-3, RD-78)
 
     public bool RevisionAbierta => Periodo.EstaAbierto;
 }

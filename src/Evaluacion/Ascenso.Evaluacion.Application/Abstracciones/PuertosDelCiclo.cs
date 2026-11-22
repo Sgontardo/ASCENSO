@@ -15,6 +15,19 @@ public interface ICicloDeEvaluacionRepository
     /// </summary>
     Task<CicloDeEvaluacion?> ObtenerConPeriodoBloqueado(CicloId cicloId, CancellationToken ct = default);
 
+    /// <summary>
+    /// El ciclo leído con <c>SELECT … FOR UPDATE</c> hasta el fin de la transacción: serializa el cierre del periodo
+    /// y la asignación de evaluadores con los comandos de los evaluadores (HU-19, RD-77).
+    /// </summary>
+    Task<CicloDeEvaluacion?> ObtenerParaModificar(CicloId cicloId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Ciclos con el periodo Abierto, fecha límite vencida (&lt;= ahora) y sin alerta de vencimiento registrada,
+    /// tomados para modificar (HU-19 FA-3, RF-26, RD-78).
+    /// </summary>
+    Task<IReadOnlyList<CicloDeEvaluacion>> ConRevisionVencidaSinAlerta(
+        DateTimeOffset ahora, CancellationToken ct = default);
+
     /// <summary>Registra un ciclo nuevo; se guarda al confirmar la unidad de trabajo.</summary>
     void Agregar(CicloDeEvaluacion ciclo);
 }

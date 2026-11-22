@@ -1,5 +1,6 @@
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones.Declarar;
+using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Application.Tests.Apoyo;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
@@ -89,7 +90,7 @@ public class DeclararTests
     [Fact]
     public async Task FA_5_ConLaRevisionCerrada_SeRechaza()
     {
-        _e.Ciclo.CerrarPeriodo(Ahora);
+        _e.Ciclo.CerrarPeriodoDeRevision(AvanceDeRevision.Vacio, UsuarioId.Nuevo(), Ahora).EsExito.Should().BeTrue();
 
         var sin = await SinConflicto().Handle(new DeclararSinConflicto(_e.Evaluacion.Id.Valor), default);
         var con = await ConConflicto().Handle(

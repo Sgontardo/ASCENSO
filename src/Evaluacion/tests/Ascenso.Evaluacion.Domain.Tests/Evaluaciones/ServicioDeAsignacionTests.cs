@@ -258,7 +258,8 @@ public class ServicioDeAsignacionTests
     [Fact]
     public void ConElPeriodoCerrado_SeRechaza()
     {
-        _p.Ciclo.CerrarPeriodo(AsignacionDePrueba.Ahora.AddDays(16));
+        _p.Ciclo.CerrarPeriodoDeRevision(AvanceDeRevision.Vacio, _p.Coordinador, AsignacionDePrueba.Ahora.AddDays(16))
+            .EsExito.Should().BeTrue();
 
         _p.Asignar(null, _p.Ana, _p.Luis).Error.Should().Be(CicloErrors.PeriodoDeRevisionCerrado);
     }

@@ -43,6 +43,43 @@ internal sealed class CicloDeEvaluacionRepository : ICicloDeEvaluacionRepository
         return await Obtener(cicloId, ct);
     }
 
+    /// <summary>
+    /// Toma la fila del ciclo con FOR UPDATE dentro de la transacción en curso y luego carga el agregado: serializa
+    /// el cierre del periodo y la asignación de evaluadores con los comandos de los evaluadores (HU-19, RD-77).
+    /// </summary>
+    public async Task<CicloDeEvaluacion?> ObtenerParaModificar(CicloId cicloId, CancellationToken ct = default)
+    {
+        await _db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM evaluacion.ciclo_de_evaluacion WHERE ciclo_id = {cicloId.Valor} FOR UPDATE", ct);
+        return await Obtener(cicloId, ct);
+    }
+
+    /// <summary>
+    /// Ciclos abiertos con fecha límite vencida (&lt;= ahora) y sin alerta previa, tomados con FOR UPDATE para
+    /// garantizar una sola alerta por ciclo incluso bajo concurrencia (HU-19 FA-3, RD-78).
+    /// </summary>
+    public async Task<IReadOnlyList<CicloDeEvaluacion>> ConRevisionVencidaSinAlerta(
+        DateTimeOffset ahora, CancellationToken ct = default)
+    {
+        var estadoAbierto = EstadoPeriodo.Abierto.ToString();
+        await _db.Database.ExecuteSqlAsync(
+            $"""
+            SELECT 1 FROM evaluacion.ciclo_de_evaluacion
+            WHERE estado_periodo = {estadoAbierto}
+              AND fecha_limite_revision IS NOT NULL
+              AND fecha_limite_revision <= {ahora}
+              AND vencimiento_notificado_en IS NULL
+            FOR UPDATE
+            """, ct);
+
+        return await _db.Ciclos
+            .Where(c => c.Periodo.Estado == EstadoPeriodo.Abierto
+                        && c.Periodo.FechaLimite != null
+                        && c.Periodo.FechaLimite.Valor <= ahora
+                        && c.VencimientoNotificadoEn == null)
+            .ToListAsync(ct);
+    }
+
     public void Agregar(CicloDeEvaluacion ciclo) => _db.Ciclos.Add(ciclo);
 }
 

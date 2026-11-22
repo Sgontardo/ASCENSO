@@ -231,3 +231,29 @@ internal sealed class LecturaDeRubricas : ILecturaDeRubricas
             && c.AperturaDelCiclo < aperturaDelCicloActual
             && c.Rubrica.Estado != EstadoRubrica.Borrador);
 }
+
+/// <summary>Lectura de las evaluaciones de un ciclo para el cierre, el avance, la alerta y el comité (HU-19).</summary>
+internal sealed class LecturaDeRevision : ILecturaDeRevision
+{
+    private readonly EvaluacionDbContext _db;
+
+    public LecturaDeRevision(EvaluacionDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<EvaluacionEnRevision>> EvaluacionesDelCiclo(
+        CicloId cicloId, CancellationToken ct = default)
+    {
+        var filas = await _db.Evaluaciones.AsNoTracking()
+            .Where(e => e.CicloId == cicloId)
+            .ToListAsync(ct);
+
+        return filas
+            .Select(e => new EvaluacionEnRevision(
+                e.Id,
+                e.PostulacionId,
+                e.EvaluadorId,
+                e.Estado,
+                e.Puntaje?.Valor,
+                e.Notas.Select(n => new NotaEnRevision(n.CriterioId, n.Puntuacion, n.Comentario?.Texto)).ToList()))
+            .ToList();
+    }
+}

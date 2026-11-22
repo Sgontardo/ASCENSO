@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
         services.AddScoped<ILecturaDeRubricas, LecturaDeRubricas>();
         services.AddScoped<ILecturaDeAsignaciones, LecturaDeAsignaciones>();
+        services.AddScoped<ILecturaDeRevision, LecturaDeRevision>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
@@ -157,6 +158,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
+        services.AddTransient<TrabajoAlertarRevisionesVencidas>();
 
         var destino = configuracion[ClaveDestinoDeEventos];
         if (string.IsNullOrWhiteSpace(destino))
@@ -190,6 +192,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
     public Task StartAsync(CancellationToken ct)
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoAlertarRevisionesVencidas>(
+            TrabajoAlertarRevisionesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
         return Task.CompletedTask;
     }
 

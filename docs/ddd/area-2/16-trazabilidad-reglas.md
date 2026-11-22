@@ -48,6 +48,15 @@
 | RD-68 | La fecha límite vencida no impide guardar ni enviar; solo el periodo de revisión cerrado (HU-18 FA-4) | `Evaluacion.GuardarBorrador / Enviar` (`Evaluacion.RevisionCerrada`) |
 | RD-69 | El evaluador ve solo sus notas y su puntaje; con la revisión abierta nunca los de otros evaluadores; `EvaluacionEnviada` no lleva notas (RN-08, CA-18.4) | consultas del evaluador filtradas por dueño (`ILecturaDeEvaluaciones.NotasDe`) + `EvaluacionEnviada` |
 | RD-70 | Dos envíos de la misma evaluación se serializan: el segundo responde "ya fue enviada" (HU-18 FA-5) | `IEvaluacionRepository.ObtenerParaModificar` (`FOR UPDATE`) + `Evaluacion.Enviar` (`Evaluacion.YaEnviada`) |
+| RD-71 | Solo cuentan las postulaciones En evaluación del ciclo según el Área 1; las evaluaciones de las demás no impiden el cierre (HU-19) | handler `CerrarPeriodoDeRevision` / `ObtenerAvanceDeRevision` con `ICatalogoDePostulaciones` |
+| RD-72 | Pendientes = Asignadas o En borrador (no Anuladas); se informan antes que los mínimos, con postulación y evaluador (HU-19 FA-1) | `CicloDeEvaluacion.CerrarPeriodoDeRevision` (`Ciclo.EvaluacionesPendientes`) |
+| RD-73 | Una postulación En evaluación sin evaluaciones impide el cierre y se marca Sin evaluaciones asignadas (HU-19 FA-2) | `CicloDeEvaluacion.CerrarPeriodoDeRevision` (`Ciclo.PostulacionesBajoMinimo`) + `AvanceDePostulacion.SinEvaluaciones` |
+| RD-74 | El cierre es definitivo; cerrar otra vez o sin haber iniciado se rechaza (HU-19) | `CicloDeEvaluacion.CerrarPeriodoDeRevision` (`Ciclo.PeriodoDeRevisionCerrado`, `Ciclo.RevisionNoIniciada`) |
+| RD-75 | Tras el cierre, el evaluador con su evaluación Enviada ve con nombre las demás Enviadas de esa postulación; propia Anulada → 403; ajena → 404 (HU-19 CA-19.3, CA-19.4) | `PoliticaDeVisibilidad.PuedeVerPuntuacionesCruzadas` + consulta `ObtenerPuntuacionesDelComite` |
+| RD-76 | El Coordinador ve solo cantidades por estado hasta el cierre y todas las puntuaciones después (HU-19 CA-19.6) | `PoliticaDeVisibilidad.CoordinadorPuedeVerPuntuaciones` + consulta `ObtenerAvanceDeRevision` |
+| RD-77 | El cierre y la asignación toman el ciclo con FOR UPDATE; el cierre nunca ve un avance desactualizado (HU-19) | `ICicloDeEvaluacionRepository.ObtenerParaModificar` en `CerrarPeriodoDeRevision` y `AsignarEvaluadores` |
+| RD-78 | La alerta de fecha límite vencida con pendientes se registra una vez por ciclo; el periodo no se cierra solo (HU-19 FA-3) | `CicloDeEvaluacion.RegistrarVencimientoDeLaRevision` + proceso `AlertarRevisionesVencidas` (Hangfire) |
+| RD-79 | El cierre notifica a los evaluadores con evaluaciones Enviadas en el ciclo (HU-19 paso 9) | `PeriodoDeRevisionCerrado.Evaluadores` → Área 6 |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -81,6 +90,12 @@
 | CA-18.4 | Con una Enviada, el otro evaluador no ve sus notas ni su puntaje en ningún endpoint (prueba de API) |
 | CA-18.5 | Enviada + `GuardarBorrador` o `Enviar` → `Evaluacion.YaEnviada`, sin cambios |
 | CA-18.6 | Dos evaluadores de la misma postulación envían en paralelo → ambas Enviadas (prueba de API) |
+| CA-19.1 | Todas con dos Enviadas → Cerrado y `PeriodoDeRevisionCerrado` con los evaluadores |
+| CA-19.2 | Una En borrador → `Ciclo.EvaluacionesPendientes` ("Existen 1 evaluaciones pendientes de envío"), sigue Abierto |
+| CA-19.3 | Cerrado → el evaluador ve con nombre las demás Enviadas de su postulación (prueba de API) |
+| CA-19.4 | Cerrado → evaluación ajena 404; propia Anulada 403 (prueba de API) |
+| CA-19.5 | Cerrado + `Enviar` → `Evaluacion.RevisionCerrada` |
+| CA-19.6 | Abierto → el avance trae cantidades por estado y ninguna puntuación (prueba de API) |
 | CA-20.1 | 76,00 y 82,00 Enviadas + 40,00 Anulada → consolidado 79,00 |
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |
 | CA-21.1 / 21.2 / 21.3 | Umbral 20: 85-60 marca (25,00); 80-60 no marca; 70-75-95 marca (25,00) |

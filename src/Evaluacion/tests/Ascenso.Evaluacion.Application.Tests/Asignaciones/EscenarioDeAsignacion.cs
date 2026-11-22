@@ -35,6 +35,7 @@ internal sealed class EscenarioDeAsignacion
         CatalogoDeCiclos.Obtener(CicloId, Arg.Any<CancellationToken>())
             .Returns(new CicloDePostulacion(CicloId, Programa, Apertura));
         Ciclos.Obtener(CicloId, Arg.Any<CancellationToken>()).Returns(_ => Ciclo);
+        Ciclos.ObtenerParaModificar(CicloId, Arg.Any<CancellationToken>()).Returns(_ => Ciclo);
         Postulaciones.ObtenerEnEvaluacion(CicloId, Arg.Any<CancellationToken>()).Returns(new[]
         {
             new PostulacionEnEvaluacion(P1, Postulante1, CicloId, Programa, "María Rodríguez", Apertura.AddDays(1)),

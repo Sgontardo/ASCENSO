@@ -81,6 +81,21 @@ public static class EvaluacionErrors
         CodigoCriterioDesconocido,
         $"El criterio {criterioId} no pertenece a la rúbrica del ciclo.");
 
+    // ── HU-19: visibilidad cruzada ──
+
+    /// <summary>RN-08, HU-19: con el periodo abierto no se muestran puntuaciones de otros evaluadores.</summary>
+    public static readonly Error RevisionAbierta = new(
+        "Evaluacion.RevisionAbierta",
+        "Las puntuaciones de los demás evaluadores se muestran al cerrar la revisión.");
+
+    /// <summary>
+    /// RN-02, RN-08, HU-19 CA-19.4, RD-75: solo evaluadores con evaluación Enviada pueden ver las puntuaciones
+    /// del comité. El código termina en "AccesoDenegado" para que la API responda 403.
+    /// </summary>
+    public static readonly Error PuntuacionesAccesoDenegado = new(
+        "Evaluacion.PuntuacionesAccesoDenegado",
+        "Solo los evaluadores con evaluación enviada en esta postulación pueden ver las puntuaciones del comité.");
+
     private static string Numero(decimal valor) =>
         valor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
