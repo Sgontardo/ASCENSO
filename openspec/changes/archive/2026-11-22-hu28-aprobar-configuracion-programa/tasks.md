@@ -61,7 +61,7 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## 6. Verificación de la HU
 
-- [x] 6.1 Recorrer los escenarios de `specs/revision-estados-bitacora.spec.md` y comprobar que cada uno (CA-28.1 a CA-28.5, FA-1 a FA-3, RN-03, RN-12) está cubierto por al menos una prueba. Verificar `dotnet test` en los tres proyectos en verde.
+- [x] 6.1 Recorrer los escenarios de `specs/programas-y-fondos/spec.md` y comprobar que cada uno (CA-28.1 a CA-28.5, FA-1 a FA-3, RN-03, RN-12) está cubierto por al menos una prueba. Verificar `dotnet test` en los tres proyectos en verde.
 - [x] 6.2 Medir la cobertura de Dominio y Aplicación de la HU (≥ 90 % de líneas y ramas).
 - [x] 6.3 Validar el change con `openspec validate 2026-11-13-hu-28-aprobar-configuracion-programa --strict` si el CLI está instalado; si no, revisión manual de estructura y rutas como en la HU-27. *(Validada manualmente el 2026-11-22: el CLI de `openspec` sigue sin estar instalado. El proposal y el design tienen todas sus secciones; el spec empieza con `## ADDED Requirements`, y sus 8 requisitos tienen MUST y escenarios con WHEN/THEN (19 en total); todas las tareas están bien formadas y todas las rutas citadas existen.)*
 
