@@ -103,7 +103,7 @@ public class AsignarEvaluadoresTests
         var resultado = await Handler().Handle(comando, default);
 
         resultado.Error.Should().Be(CicloErrors.NoEncontrado);
-        await _e.Ciclos.DidNotReceiveWithAnyArgs().Obtener(default);
+        await _e.Ciclos.DidNotReceiveWithAnyArgs().ObtenerParaModificar(default);
         _e.Agregadas.Should().BeEmpty();
     }
 

@@ -46,3 +46,25 @@ public sealed record RubricaCongelada(
     CicloId CicloId,
     ProgramaId ProgramaId,
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>
+/// El Coordinador cerró el periodo de revisión del ciclo (HU-19 CA-19.1, RN-03, RD-79).
+/// Incluye los evaluadores con evaluaciones Enviadas (sin repetir) para notificarles.
+/// </summary>
+public sealed record PeriodoDeRevisionCerrado(
+    CicloId CicloId,
+    ProgramaId ProgramaId,
+    UsuarioId CoordinadorId,
+    IReadOnlyList<UsuarioId> Evaluadores,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>
+/// Venció la fecha límite de revisión con evaluaciones pendientes; alerta única por ciclo al Coordinador
+/// (HU-19 FA-3, RF-26, RD-78).
+/// </summary>
+public sealed record FechaLimiteDeRevisionVencida(
+    CicloId CicloId,
+    ProgramaId ProgramaId,
+    DateTimeOffset FechaLimite,
+    int Pendientes,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);

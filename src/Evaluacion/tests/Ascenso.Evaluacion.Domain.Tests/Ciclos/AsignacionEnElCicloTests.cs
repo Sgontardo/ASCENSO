@@ -93,7 +93,8 @@ public class AsignacionEnElCicloTests
     public void RD_55_ConElPeriodoDeRevisionCerrado_SeRechaza()
     {
         var ciclo = ConRubricaCongelada();
-        ciclo.CerrarPeriodo(Ahora.AddDays(16));
+        ciclo.CerrarPeriodoDeRevision(AvanceDeRevision.Vacio, Coordinador, Ahora.AddDays(16)).EsExito.Should().BeTrue();
+        ciclo.LimpiarEventos();
 
         var resultado = ciclo.RegistrarAsignacion(null, Ahora.AddDays(17));
 

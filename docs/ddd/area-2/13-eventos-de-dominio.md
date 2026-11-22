@@ -17,7 +17,8 @@
 | `ConflictoDeInteresDeclarado` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, PostulanteId, EvaluadorId, Causa, Explicacion | Solo **Auditoría**: la causa y la explicación no van en la alerta al coordinador (RD-61) |
 | `EvaluacionAnulada` | Evaluacion | EvaluacionId, ProgramaId, PostulacionId, EvaluadorId, Motivo (`Conflicto` / `MiembroDesactivado`) — sin explicación | **Comunicaciones** (alerta "requiere reasignación" al coordinador, RD-61) · **Este contexto**: bandeja "Requiere reasignación" · Auditoría |
 | `EvaluacionEnviada` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, Puntaje, fecha (**sin notas ni comentarios**, RN-08, RD-69) | Auditoría. Guardar el borrador no registra evento (RD-65) |
-| `PeriodoDeRevisionCerrado` | CicloDeEvaluacion | CicloId, CoordinadorId, fecha | Comunicaciones (aviso a evaluadores), Auditoría |
+| `PeriodoDeRevisionCerrado` | CicloDeEvaluacion | CicloId, ProgramaId, CoordinadorId, Evaluadores (los que tienen Enviadas en el ciclo, RD-79), fecha | Comunicaciones (aviso a cada evaluador), Auditoría |
+| `FechaLimiteDeRevisionVencida` | CicloDeEvaluacion | CicloId, ProgramaId, FechaLimite, Pendientes, fecha — una vez por ciclo (RD-78), actor Sistema | Comunicaciones (alerta al coordinador, HU-19 FA-3), Auditoría |
 | `RankingConsolidado` | Ranking | CicloId, cantidad de posiciones, línea de corte propuesta | Auditoría |
 | `DiscrepanciaDetectada` | Ranking | PostulacionId, puntajes, discrepancia, umbral | Comunicaciones (alerta al coordinador), Auditoría |
 | `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones, Auditoría |

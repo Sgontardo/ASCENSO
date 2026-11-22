@@ -84,7 +84,8 @@ public sealed class AsignarEvaluadoresHandler : IRequestHandler<AsignarEvaluador
             return cicloDePostulacion.Error;
 
         // Sin ciclo de evaluación, la rúbrica nunca se guardó: sigue en Borrador (FA-5, RD-41).
-        var ciclo = await _ciclos.Obtener(cicloDePostulacion.Valor.CicloId, ct);
+        // RD-77: toma el ciclo con FOR UPDATE para serializar con el cierre de revisión y otras asignaciones.
+        var ciclo = await _ciclos.ObtenerParaModificar(cicloDePostulacion.Valor.CicloId, ct);
         if (ciclo is null)
             return CicloErrors.RubricaNoVigente;
 

@@ -164,6 +164,7 @@ public sealed class EvaluacionDbContext : DbContext
         ciclo.HasKey(c => c.Id);
         ciclo.Property(c => c.Id).HasColumnName("ciclo_id").ValueGeneratedNever();
         ciclo.Property(c => c.AperturaDelCiclo);
+        ciclo.Property(c => c.VencimientoNotificadoEn).HasColumnName("vencimiento_notificado_en");
         ciclo.Property<uint>(Version).IsRowVersion();
         ciclo.Ignore(c => c.EventosPendientes);
         ciclo.Ignore(c => c.EsPrimeraAsignacion);

@@ -37,6 +37,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
 
+                    b.Property<DateTimeOffset?>("VencimientoNotificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vencimiento_notificado_en");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()

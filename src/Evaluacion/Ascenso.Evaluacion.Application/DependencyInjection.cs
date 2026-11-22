@@ -3,6 +3,7 @@ using Ascenso.Evaluacion.Application.Comportamientos;
 using Ascenso.Evaluacion.Application.Evaluaciones.AnularPorDesactivacion;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
+using Ascenso.Evaluacion.Domain.Visibilidad;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,8 +33,9 @@ public static class DependencyInjection
 
         services.AddScoped<IManejadorDeEvento<MiembroDesactivadoDelComite>, AnularEvaluacionesDelMiembroDesactivado>();
 
-        // Servicio de dominio sin estado de la HU-16 (12-servicios-fabricas-y-repositorios).
+        // Servicios de dominio sin estado (12-servicios-fabricas-y-repositorios).
         services.AddSingleton<ServicioDeAsignacion>();
+        services.AddSingleton<PoliticaDeVisibilidad>();
 
         return services;
     }

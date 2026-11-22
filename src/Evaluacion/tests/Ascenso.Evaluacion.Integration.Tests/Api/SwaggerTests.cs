@@ -43,8 +43,17 @@ public sealed class SwaggerTests : IDisposable
             "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-sin-conflicto",
             "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/declaracion-de-conflicto",
             "PUT /api/evaluacion/mis-evaluaciones/{evaluacionId}/borrador",
-            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/envio"
+            "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/envio",
+            "GET /api/evaluacion/mis-evaluaciones/{evaluacionId}/puntuaciones-del-comite",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre"
         });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre")
+            .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/mis-evaluaciones/{evaluacionId}/puntuaciones-del-comite")
+            .GetProperty("get").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "401", "403", "404", "422" });
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/mis-evaluaciones/{evaluacionId}/envio")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });

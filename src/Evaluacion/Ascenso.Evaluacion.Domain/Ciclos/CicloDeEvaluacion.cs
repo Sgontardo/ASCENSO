@@ -42,6 +42,9 @@ public sealed class CicloDeEvaluacion : RaizDeAgregado
     /// <summary>Periodo de revisión: NoIniciado hasta la primera asignación, que lo abre con su fecha límite.</summary>
     public PeriodoDeRevision Periodo { get; private set; } = PeriodoDeRevision.NoIniciado();
 
+    /// <summary>Momento en que se registró la alerta única de vencimiento de fecha límite (HU-19 FA-3, RD-78).</summary>
+    public DateTimeOffset? VencimientoNotificadoEn { get; private set; }
+
     /// <summary>Excepciones de evaluador único autorizadas en el ciclo, una por postulación (RD-53).</summary>
     public IReadOnlyList<ExcepcionDeEvaluadorUnico> Excepciones => _excepciones.AsReadOnly();
 
@@ -156,10 +159,77 @@ public sealed class CicloDeEvaluacion : RaizDeAgregado
         TieneExcepcion(postulacionId) ? MinimoConExcepcion : MinimoDeEvaluaciones;
 
     /// <summary>
-    /// Cierra el periodo de revisión. Interno: solo para pruebas hasta que la HU-19 agregue
-    /// <c>CerrarPeriodoDeRevision</c> con sus reglas.
+    /// Especificación del cierre: el periodo está abierto, no hay evaluaciones pendientes y cada postulación
+    /// En evaluación tiene al menos su mínimo de evaluaciones Enviadas (HU-19, CA-19.1, FA-1, FA-2, RD-72, RD-73).
     /// </summary>
-    internal void CerrarPeriodo(DateTimeOffset ahora) => Periodo = Periodo.Cerrar(ahora);
+    public bool PuedeCerrarse(AvanceDeRevision avance) =>
+        Periodo.EstaAbierto
+        && avance.Pendientes == 0
+        && avance.Postulaciones.All(p => p.Enviadas >= MinimoDeEvaluacionesPara(p.PostulacionId));
+
+    /// <summary>
+    /// Cierra definitivamente el periodo de revisión del ciclo (HU-19, CA-19.1, FA-1, FA-2, RD-72 a RD-74, RD-79).
+    /// Comprobaciones en orden: NoIniciado → Cerrado → pendientes → mínimos → cierre + <see cref="PeriodoDeRevisionCerrado"/>.
+    /// </summary>
+    public Result CerrarPeriodoDeRevision(AvanceDeRevision avance, UsuarioId coordinadorId, DateTimeOffset ahora)
+    {
+        if (Periodo.Estado == EstadoPeriodo.NoIniciado)
+            return CicloErrors.RevisionNoIniciada;
+
+        if (Periodo.EstaCerrado)
+            return CicloErrors.PeriodoDeRevisionCerrado;
+
+        if (avance.Pendientes > 0)
+        {
+            var detallePendientes = avance.Postulaciones
+                .Where(p => p.Pendientes > 0)
+                .Select(p => $"{p.Nombre} ({string.Join(", ", p.EvaluadoresPendientes)})");
+            return CicloErrors.EvaluacionesPendientes(avance.Pendientes, detallePendientes);
+        }
+
+        var bajoMinimo = avance.Postulaciones
+            .Where(p => p.Enviadas < MinimoDeEvaluacionesPara(p.PostulacionId))
+            .Select(p =>
+            {
+                var motivo = p.SinEvaluaciones
+                    ? "Sin evaluaciones asignadas"
+                    : p.Anuladas > 0
+                        ? "Requiere reasignación"
+                        : $"{p.Enviadas} de {MinimoDeEvaluacionesPara(p.PostulacionId)} enviadas";
+                return $"{p.Nombre} ({motivo})";
+            })
+            .ToList();
+
+        if (bajoMinimo.Count > 0)
+            return CicloErrors.PostulacionesBajoMinimo(bajoMinimo);
+
+        var evaluadores = avance.Postulaciones
+            .SelectMany(p => p.EvaluadoresConEnviada)
+            .Distinct()
+            .ToList();
+
+        Periodo = Periodo.Cerrar(ahora);
+        Registrar(new PeriodoDeRevisionCerrado(Id, ProgramaId, coordinadorId, evaluadores, ahora));
+        return Result.Exito();
+    }
+
+    /// <summary>
+    /// Registra la alerta única de vencimiento cuando el periodo sigue abierto, la fecha límite venció y
+    /// existen evaluaciones pendientes (HU-19 FA-3, RF-26, RD-78). Idempotente; nunca cierra el periodo.
+    /// </summary>
+    public Result RegistrarVencimientoDeLaRevision(int pendientes, DateTimeOffset ahora)
+    {
+        if (!Periodo.EstaAbierto
+            || Periodo.FechaLimite is not { } limite
+            || limite.Valor > ahora
+            || pendientes <= 0
+            || VencimientoNotificadoEn is not null)
+            return Result.Exito();
+
+        VencimientoNotificadoEn = ahora;
+        Registrar(new FechaLimiteDeRevisionVencida(Id, ProgramaId, limite.Valor, pendientes, ahora));
+        return Result.Exito();
+    }
 
     private bool TieneExcepcion(PostulacionId postulacionId) =>
         _excepciones.Any(e => e.PostulacionId == postulacionId);

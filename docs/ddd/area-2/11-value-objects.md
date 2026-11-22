@@ -23,6 +23,6 @@
 | `Decisor` | `UsuarioId`, `RolDecisor` (`Coordinador` / `JefaturaDelComite`) | — | — |
 | `ConflictosDelDecisor` | `IReadOnlySet<PostulanteId>` | — | `TieneConflictoCon(PostulanteId)` |
 | `VigenciaDeListaDeEspera` | `DateOnly Hasta` | futura al emitir | `Vencio(IReloj)` |
-| `AvanceDeRevision` | por postulación: cantidad de válidas pendientes y de Enviadas | — | `Pendientes`, `PostulacionesBajoMinimo(Func<PostulacionId,int> minimo)` |
+| `AvanceDeRevision` | por postulación (`AvanceDePostulacion`): nombre, Asignadas, En borrador, Enviadas, Anuladas, evaluadores pendientes (nombres) y evaluadores con Enviada (HU-19) | — | `Pendientes`; por postulación `Pendientes`, `SinEvaluaciones`, `Validas` |
 
 **Identificadores tipados** (para que el compilador no deje mezclar un `PostulacionId` con un `EvaluacionId`): `CicloId`, `ProgramaId`, `PostulacionId`, `PostulanteId`, `EvaluacionId`, `CriterioId`, `UsuarioId`, `CasoLimiteId` — todos `readonly record struct` sobre `Guid`.
