@@ -2,7 +2,7 @@
 
 ## Context
 
-Ver `proposal.md` (Why) y `specs/revision-estados-bitacora.spec.md` (requisitos). Estado actual de `src/Becas.*` (HU-26 y HU-27, rama `feature/hu27-configurar-programa`, PR #12):
+Ver `proposal.md` (Why) y `specs/programas-y-fondos/spec.md` (requisitos). Estado actual de `src/Becas.*` (HU-26 y HU-27, rama `feature/hu27-configurar-programa`, PR #12):
 
 - **`ProgramaDeBeca`:**
   - Estados `EnConfiguracion`, `PendienteDeAprobacion` y `Vigente` (enum).
