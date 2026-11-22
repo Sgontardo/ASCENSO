@@ -37,7 +37,7 @@
 | Reglas de renovación | Promedio mínimo para renovar, ventana de solicitud (días antes del cierre del periodo) y si hay excepción a la conclusión automática (RF-26). | `ReglasDeRenovacion` (VO) | columnas en `configuracion_del_programa` |
 | Plazos del programa | Días para responder la oferta, días para entregar el compromiso, duración máxima de una pausa, días para el reporte académico y antelación de recordatorios. | `PlazosDelPrograma` (VO) | columnas en `configuracion_del_programa` |
 | Texto de las obligaciones del compromiso | Texto que se imprime en el compromiso del becario. Solo si el programa exige compromiso. | `ConfiguracionDelPrograma.TextoDelCompromiso` | `texto_del_compromiso` |
-| Configuración completa | Al menos una universidad con al menos una carrera, al menos una condición de permanencia, reglas de renovación completas y plazos mayores que cero. | `ConfiguracionDelPrograma.VerificarCompletitud()` | — |
+| Configuración completa | Al menos una universidad con al menos una carrera, al menos una condición de permanencia, reglas de renovación completas y plazos mayores que cero. | `ProgramaDeBeca.VerificarCompletitud()` (con `VerificadorDeCompletitud`) | — |
 | Observaciones de la Dirección | Texto obligatorio con el que la Dirección devuelve el programa al Coordinador. | `Observaciones` (VO) | `observaciones` |
 
 ## Donantes, universidades y costos

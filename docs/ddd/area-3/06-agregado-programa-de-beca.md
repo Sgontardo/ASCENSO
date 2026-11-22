@@ -52,8 +52,8 @@ stateDiagram-v2
 | `Modificar` | datos del programa, `ahora` | `ProgramaDeBecaModificado` (valores anteriores y nuevos) | HU-26 FA-5 *(HU-26)* |
 | `AsignarCoordinador` | `nuevoCoordinadorId`, `ahora` | `CoordinadorDeProgramaAsignado` (anterior y nuevo) | HU-26 FA-6 *(HU-26)* |
 | `AumentarCupo` | `Cupo` | `CupoDelProgramaAumentado` | HU-26 FA-5b *(HU-26, sin evento todavía)* |
-| `GuardarConfiguracion` | `ConfiguracionDelPrograma` (sin validar completitud), `ahora` | `ConfiguracionDeProgramaGuardada` | HU-27 FA-1 |
-| `EnviarAAprobacion` | `ahora` | `ConfiguracionDeProgramaEnviada` | HU-27 |
+| `GuardarConfiguracion` | `ConfiguracionDelPrograma` (sin validar completitud), `actorId`, `ahora` | `ConfiguracionDeProgramaGuardada` | HU-27 FA-1 |
+| `EnviarAAprobacion` | `actorId`, `ahora` (si falta algo, `Configuracion.Incompleta` y el estado no cambia) | `ConfiguracionDeProgramaEnviada` | HU-27 |
 | `Aprobar` | `aprobadorId`, `ahora` | `ProgramaDeBecaAprobado` | HU-28 |
 | `Devolver` | `Observaciones`, `ahora` | `ProgramaDeBecaDevuelto` | HU-28 FA-1 |
 | `RegistrarAporte` | `DonanteId`, `PeriodoAcademicoId`, `Dinero`, fecha, referencia, `ahora` | `AporteRegistrado` | HU-29 (hoy `AgregarAporte`, HU-26) |
@@ -63,7 +63,8 @@ stateDiagram-v2
 | `ImputarDesembolso` | `becaId`, `Dinero`, `OperacionId` | `DesembolsoImputado` | Área 4 (`ConfirmarDesembolso`) |
 | `RevertirDesembolso` | `becaId`, `Dinero`, `OperacionId` | `DesembolsoRevertido` | Área 4 (`RevertirDesembolso`) |
 | `Liberar` | `origenId`, `OperacionId`, `ahora` | `PresupuestoLiberado` (programa, monto, operación de origen) | HU-33 FA-4, HU-35 FA-2, HU-36, Área 5 |
-| `PuedeConfigurar(usuarioId)` | — | — | CA-26.5, CA-27.6 |
+| `VerificarCompletitud()` | — | — (devuelve `ResultadoDeCompletitud` con todos los faltantes) | HU-27 paso 8 |
+| `EsResponsable(usuarioId)` | — | — | CA-26.5, CA-27.6 |
 
 Los métodos que reciben `OperacionId` son **idempotentes**: si la operación ya se aplicó, devuelven éxito sin repetir el efecto ni el evento (CA-36.4, reintentos del Área 4).
 
@@ -79,8 +80,9 @@ Los métodos que reciben `OperacionId` son **idempotentes**: si la operación ya
 | INV-PRG-06 | Solo se reserva en un programa Vigente. | HU-33 precondición | `Programa.NoVigente` |
 | INV-PRG-07 | Vigente solo admite aportes, ajustes y aumento de cupo; el cupo nunca baja por debajo de lo ocupado. | HU-26 FA-5b | `Programa.ModificacionNoPermitida`, `Programa.CupoNoAumenta` |
 | INV-PRG-08 | Solo se envía a aprobación con la configuración completa. | HU-27 paso 8, CA-27.1 | `Configuracion.Incompleta` (con la lista de faltantes) |
-| INV-PRG-09 | Cada condición de permanencia tiene consecuencia; la numérica tiene límite. | CA-27.4, HU-27 FA-3 | `Configuracion.CondicionInvalida` |
+| INV-PRG-09 | Cada condición de permanencia tiene consecuencia; la numérica tiene límite. | CA-27.4, HU-27 FA-3 | Faltantes `Configuracion.CondicionSinConsecuencia` y `Configuracion.CondicionNumericaSinLimite` dentro de `Configuracion.Incompleta`; al guardar, `Configuracion.LimitesInconsistentes` |
 | INV-PRG-10 | Si el programa no exige compromiso, la configuración no lleva días ni texto del compromiso. | CA-27.5 | (se ignoran) |
+| INV-PRG-16 | La configuración solo se guarda o envía con el programa En configuración; Pendiente de aprobación la rechaza y Vigente la rechaza pidiendo una nueva configuración desde el siguiente ciclo. | HU-27 FA-6, D-A3-09 | `Configuracion.ProgramaNoEditable`, `Configuracion.ProgramaVigente` |
 | INV-PRG-11 | Solo pasa a Vigente por `Aprobar` desde Pendiente de aprobación; devolver exige observaciones no vacías. | HU-28, CA-28.3 | `Programa.TransicionInvalida`, `Programa.ObservacionesObligatorias` |
 | INV-PRG-12 | Un ajuste referencia un aporte existente del mismo programa y tiene justificación. | HU-29 FA-4 | `Aporte.Inexistente`, `Ajuste.SinJustificacion` |
 | INV-PRG-13 | Una reserva se libera una sola vez; liberar devuelve solo lo no desembolsado. | CA-33.5, CA-36.4 | — (idempotente) |

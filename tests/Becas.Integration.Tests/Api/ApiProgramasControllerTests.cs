@@ -9,11 +9,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Becas.Integration.Tests.Api;
 
-public class ApiProgramasControllerTests : IClassFixture<WebApplicationFactory<Program>>
+public class ApiProgramasControllerTests : IClassFixture<ApiDePrueba>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ApiProgramasControllerTests(WebApplicationFactory<Program> factory)
+    public ApiProgramasControllerTests(ApiDePrueba factory)
     {
         _factory = factory;
     }

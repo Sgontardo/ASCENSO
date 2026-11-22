@@ -1,3 +1,4 @@
+using Becas.Application.Autorizacion;
 using Becas.Application.Abstractions;
 using Becas.Application.Programas.Abstractions;
 using Becas.Application.Programas.Registrar;
@@ -7,6 +8,7 @@ using MediatR;
 
 namespace Becas.Application.Programas.Modificar;
 
+[RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
 public sealed record ModificarProgramaCommand(
     Guid ProgramaId,
     string Nombre,

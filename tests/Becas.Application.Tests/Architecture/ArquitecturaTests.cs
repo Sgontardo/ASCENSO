@@ -35,6 +35,22 @@ public class ArquitecturaTests
     }
 
     [Fact]
+    public void HU27_TodoRequestDeAplicacion_DeclaraSuTipoDeUsuario()
+    {
+        // Seguro por defecto (design HU-27, decisión 5): un request sin atributo nunca se ejecuta.
+        var sinAtributo = typeof(RegistrarProgramaCommand).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false })
+            .Where(t => t.GetInterfaces().Any(i => i == typeof(MediatR.IRequest) ||
+                (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(MediatR.IRequest<>))))
+            .Where(t => !System.Reflection.CustomAttributeExtensions
+                .IsDefined(t, typeof(Becas.Application.Autorizacion.RequiereTipoDeUsuarioAttribute), inherit: true))
+            .Select(t => t.FullName)
+            .ToList();
+
+        sinAtributo.Should().BeEmpty("todo comando y consulta debe declarar [RequiereTipoDeUsuario]");
+    }
+
+    [Fact]
     public void Aplicacion_NoDebeTenerDependenciaHacia_Infraestructura()
     {
         var result = Types.InAssembly(typeof(RegistrarProgramaCommand).Assembly)

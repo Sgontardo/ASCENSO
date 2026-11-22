@@ -1,3 +1,4 @@
+using Becas.Infrastructure.Persistence.Conversiones;
 using System.Text.Json;
 using Becas.Domain.Programas;
 using Becas.Infrastructure.Persistence.Entities;
@@ -76,6 +77,12 @@ public class BecasDbContext : DbContext
             // PresupuestoTotal es un getter derivado: ignorar en BD
             builder.Ignore(p => p.PresupuestoTotal);
             builder.Ignore(p => p.EventosDominio);
+
+            // HU-27 (tarea 4.2): configuración como documento JSON reconstruido con las fábricas del dominio.
+            builder.Property(p => p.Configuracion)
+                .HasColumnName("Configuracion")
+                .HasConversion(ConfiguracionDelProgramaJson.Convertidor, ConfiguracionDelProgramaJson.Comparador)
+                .IsRequired(false);
 
             // Cobertura (Strategy) con discriminador y serialización de parámetros
             builder.Property(p => p.Cobertura)

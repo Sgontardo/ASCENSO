@@ -7,6 +7,7 @@ namespace Becas.Application.Tests.Behaviors;
 public class BehaviorsTests
 {
     // Comando dummy para pruebas de decoradores
+    [Becas.Application.Autorizacion.RequiereTipoDeUsuario(Becas.Application.Autorizacion.TiposDeUsuario.Direccion)]
     public sealed record DummyCommand : IRequest<Result>, ICommand;
 
     // ── 2.5.1 / 2.5.2 / 2.5.3: AutorizacionBehavior ──────────────────────────

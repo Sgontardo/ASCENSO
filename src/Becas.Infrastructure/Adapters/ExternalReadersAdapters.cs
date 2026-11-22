@@ -77,3 +77,36 @@ public sealed class UsuarioReader : IUsuarioReader
         return Task.FromResult(esCoordinador);
     }
 }
+
+/// <summary>
+/// HU-27 (design decisión 4, tarea 4.3): catálogo simulado de universidades con convenio Vigente hasta que la HU-30
+/// registre universidades aliadas reales. Se registra <b>solo</b> en Development y pruebas
+/// (<see cref="DependencyInjection.AddUniversidadesElegiblesSimuladas"/>); en Production no existe (D-A2-08).
+/// </summary>
+public sealed class UniversidadesElegiblesSimuladas : IUniversidadesElegiblesReader
+{
+    // Datos sembrados con identificadores fijos para pruebas manuales y de integración.
+    public static readonly Guid UniversidadCatolica = Guid.Parse("a1a1a1a1-0000-4000-8000-000000000001");
+    public static readonly Guid UniversidadCentral = Guid.Parse("a1a1a1a1-0000-4000-8000-000000000002");
+    public static readonly Guid IngenieriaInformatica = Guid.Parse("c0c0c0c0-0000-4000-8000-000000000001");
+    public static readonly Guid Derecho = Guid.Parse("c0c0c0c0-0000-4000-8000-000000000002");
+    public static readonly Guid Medicina = Guid.Parse("c0c0c0c0-0000-4000-8000-000000000003");
+
+    private readonly List<UniversidadConConvenioVigente> _vigentes;
+
+    public UniversidadesElegiblesSimuladas()
+    {
+        _vigentes =
+        [
+            new(UniversidadCatolica, "Universidad Católica (simulada)",
+                [new(IngenieriaInformatica, "Ingeniería Informática"), new(Derecho, "Derecho")]),
+            new(UniversidadCentral, "Universidad Central (simulada)",
+                [new(Medicina, "Medicina")])
+        ];
+    }
+
+    public void RegistrarConvenioVigente(UniversidadConConvenioVigente universidad) => _vigentes.Add(universidad);
+
+    public Task<IReadOnlyList<UniversidadConConvenioVigente>> ObtenerAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<UniversidadConConvenioVigente>>(_vigentes.ToList());
+}

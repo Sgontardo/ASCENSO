@@ -1,3 +1,4 @@
+using Becas.Application.Autorizacion;
 using Becas.Application.Abstractions;
 using Becas.Domain.Programas;
 using Becas.Domain.Shared;
@@ -24,6 +25,7 @@ public sealed record AporteDto(
 /// Comando de registro de un programa de becas (2.2.1).
 /// No incluye presupuestoTotal ni estado (calculados exclusivamente por el servidor - RD-09).
 /// </summary>
+[RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
 public record RegistrarProgramaCommand(
     string Nombre,
     string? Descripcion,

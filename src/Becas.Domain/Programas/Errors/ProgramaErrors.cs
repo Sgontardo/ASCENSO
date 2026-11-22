@@ -37,7 +37,11 @@ public static class ProgramaErrors
 
     // ── Acceso ────────────────────────────────────────────────────────────────
     public static readonly Error AccesoDenegado = new("Programa.AccesoDenegado",
-        "Solo un usuario con rol Dirección y verificación en dos pasos puede ejecutar esta acción.");
+        "El usuario no tiene el tipo de usuario, la verificación en dos pasos o el alcance requeridos para esta acción.");
+
+    // ── Existencia (HU-27: alcance del Coordinador responsable) ──────────────
+    public static readonly Error NoEncontrado = new("Programa.NoEncontrado",
+        "El programa de becas indicado no existe.");
 
     // ── Cupo ──────────────────────────────────────────────────────────────────
     public static readonly Error CupoNoAumenta = new("Programa.CupoNoAumenta",

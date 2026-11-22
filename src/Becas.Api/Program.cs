@@ -31,6 +31,7 @@ builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(RegistrarProgramaCommand).Assembly);
     cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(AutorizacionBehavior<,>));
+    cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(AlcanceDelProgramaBehavior<,>)); // HU-27: alcance del Coordinador
     cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ValidacionBehavior<,>));
     cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(TransaccionBehavior<,>));
 });
@@ -40,6 +41,14 @@ builder.Services.AddValidatorsFromAssemblyContaining<RegistrarProgramaValidator>
 
 // ── Infraestructura y Persistencia ──────────────────────────────────────────
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// HU-27 (tarea 5.2): el usuario actual se lee de los claims del JWT (reemplaza los valores fijos de Infraestructura).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Becas.Application.Abstractions.IUsuarioActual, Becas.Api.Seguridad.UsuarioActualDesdeClaims>();
+
+// HU-27 (tarea 4.3): universidades simuladas solo fuera de Production, hasta la HU-30 (D-A2-08).
+if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddUniversidadesElegiblesSimuladas();
 
 // ── Autenticación y Autorización (3.3.4, RN-12) ─────────────────────────────
 builder.Services.AddAuthentication("TestScheme")
@@ -52,6 +61,15 @@ builder.Services.AddAuthorization(options =>
     {
         policy.RequireAuthenticatedUser();
         policy.RequireClaim(ClaimTypes.Role, "Direccion");
+        policy.RequireClaim("2fa", "true");
+    });
+
+    // HU-27 (tarea 5.3): Coordinador de programa con verificación en dos pasos (RN-12).
+    // Que sea el responsable del programa lo verifica AlcanceDelProgramaBehavior.
+    options.AddPolicy("RequiereCoordinador2FA", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(ClaimTypes.Role, "Coordinador");
         policy.RequireClaim("2fa", "true");
     });
 });
@@ -104,7 +122,8 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
 
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+            // X-Test-UserId fija el usuario (necesario para probar el alcance del Coordinador, CA-27.6)
+            new(ClaimTypes.NameIdentifier, Request.Headers["X-Test-UserId"].FirstOrDefault() ?? Guid.NewGuid().ToString()),
             new(ClaimTypes.Role, role),
             new("2fa", has2Fa)
         };

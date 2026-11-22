@@ -1,3 +1,4 @@
+using Becas.Application.Autorizacion;
 using Becas.Application.Abstractions;
 using Becas.Application.Programas.Abstractions;
 using Becas.Domain.Programas;
@@ -6,6 +7,7 @@ using MediatR;
 
 namespace Becas.Application.Programas.CambiarCoordinador;
 
+[RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
 public sealed record CambiarCoordinadorCommand(
     Guid ProgramaId,
     Guid NuevoCoordinadorId,

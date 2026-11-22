@@ -30,3 +30,22 @@ public sealed record CoordinadorDeProgramaAsignado(
     Guid CoordinadorAnteriorId,
     Guid CoordinadorNuevoId,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
+/// Evento de dominio levantado cuando el Coordinador responsable guarda la configuración sin enviarla (HU-27 FA-1).
+/// Lleva el resumen de apartados modificados para la bitácora (configuracion-completitud.spec.md §4).
+/// </summary>
+public sealed record ConfiguracionDeProgramaGuardada(
+    Guid ProgramaId,
+    Guid ActorId,
+    IReadOnlyList<string> ApartadosModificados,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
+/// Evento de dominio levantado cuando el Coordinador envía la configuración completa a aprobación (CA-27.1).
+/// El programa queda Pendiente de aprobación y se notifica a la Dirección.
+/// </summary>
+public sealed record ConfiguracionDeProgramaEnviada(
+    Guid ProgramaId,
+    Guid ActorId,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
