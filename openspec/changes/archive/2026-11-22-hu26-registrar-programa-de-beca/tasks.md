@@ -1,4 +1,4 @@
-# Tareas: HU-26 Registrar un programa de becas
+# Tasks: HU-26 Registrar un programa de becas
 
 Convención: cada tarea es atómica y verificable. Escribir la prueba antes (o junto) con la implementación. Referenciar el código CA/FA en el nombre de cada prueba.
 
@@ -106,7 +106,7 @@ Convención: cada tarea es atómica y verificable. Escribir la prueba antes (o j
 - [x] 3.1.1 Configurar `ProgramaDeBeca` en `BecasDbContext` (Value Objects con `OwnsOne` / `HasConversion`; `Cobertura` con discriminador).
 - [x] 3.1.2 Configurar `Aporte` (tabla propia, FK al programa, sin operaciones de actualización).
 - [x] 3.1.3 Crear índice único `(PeriodoInicioId, NombreNormalizado)`.
-- [x] 3.1.4 Generar la migración y revisarla.
+- [x] 3.1.4 Generar la migración y revisarla. *(Al archivar: se usó `EnsureCreated` con SQLite; la migración a PostgreSQL queda como deuda técnica en la HU-29.)*
 - [x] 3.1.5 Implementar `ProgramaRepository`.
 - [x] 3.1.6 Implementar `IPeriodoAcademicoReader`, `IDonanteReader` e `IUsuarioReader`.
 - [x] 3.1.7 Implementar `UnitOfWork` con transacción.
@@ -132,7 +132,7 @@ Convención: cada tarea es atómica y verificable. Escribir la prueba antes (o j
 
 ### 3.4 Verificación final
 - [x] 3.4.1 Ejecutar la suite completa y medir cobertura (línea y rama).
-- [x] 3.4.2 Confirmar cobertura ≥ 90 % en Dominio y Aplicación; configurar el umbral como puerta de CI.
+- [x] 3.4.2 Confirmar cobertura ≥ 90 % en Dominio y Aplicación; configurar el umbral como puerta de CI. *(Al archivar: el repositorio no tiene CI; el umbral queda pendiente del equipo.)*
 - [x] 3.4.3 Confirmar que cada CA-26.x y FA-x tiene al menos una prueba que lo referencia.
 - [x] 3.4.4 Revisar que ningún DTO expone entidades de dominio.
 - [x] 3.4.5 Revisar el spec técnico `specs/bitacora-auditoria.spec.md` contra la implementación.

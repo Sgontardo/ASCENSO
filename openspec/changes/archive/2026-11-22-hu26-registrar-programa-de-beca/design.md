@@ -1,12 +1,23 @@
-# Diseño: HU-26 Registrar un programa de becas
+# Design: HU-26 Registrar un programa de becas
 
-- **Stack:** C# / .NET, EF Core, MediatR (Mediator), FluentValidation
-- **Estilo:** Clean Architecture + DDD
+## Context
+
+- **Stack:** C# / .NET 8, EF Core, MediatR (Mediator), FluentValidation, NetArchTest
+- **Estilo:** Clean Architecture + DDD (agregado `ProgramaDeBeca`)
 - **Reglas:** RN-12, RD-09, RN-03 (y RD-10 para los aportes)
+- **Modelo de dominio completo del área:** `docs/ddd/area-3/` (en especial `06-agregado-programa-de-beca.md` y `12-value-objects.md`).
 
----
+Esta es la primera HU implementada del Área 3 y la plantilla técnica del repositorio (4 proyectos + pruebas de dominio, aplicación, arquitectura e integración).
 
-## 1. Estructura de Capas
+## Goals / Non-Goals
+
+**Goals:** registrar, modificar y cambiar el Coordinador de un programa con presupuesto derivado de aportes; acceso solo para Dirección con 2FA; bitácora atómica.
+
+**Non-Goals:** configuración de elegibilidad, permanencia y plazos (HU-27), aprobación (HU-28), alta de donantes y aportes posteriores (HU-29), publicación de ciclos (HU-03).
+
+## Decisions
+
+### 1. Estructura de Capas
 
 La dependencia apunta siempre hacia adentro: **Infraestructura → Aplicación → Dominio**. El Dominio no referencia ningún paquete de infraestructura.
 
@@ -49,7 +60,7 @@ src/
     └── Endpoints/ProgramasEndpoints.cs
 ```
 
-### 1.1 Capa de Dominio
+#### 1.1 Capa de Dominio
 
 **Responsabilidad:** reglas de negocio puras e invariantes.
 
@@ -64,7 +75,7 @@ src/
   5. El programa nace en estado `EnConfiguracion`.
 - **Eventos de dominio:** `ProgramaDeBecaRegistrado`, `ProgramaDeBecaModificado`, `CoordinadorDeProgramaAsignado`.
 
-### 1.2 Capa de Aplicación
+#### 1.2 Capa de Aplicación
 
 **Responsabilidad:** orquestar casos de uso, sin lógica de negocio propia.
 
@@ -82,7 +93,7 @@ src/
   - `IReloj` (para fecha/hora en bitácora)
   - `IUsuarioActual` (actor y verificación en dos pasos)
 
-### 1.3 Capa de Infraestructura
+#### 1.3 Capa de Infraestructura
 
 **Responsabilidad:** detalles técnicos que implementan los puertos.
 
@@ -93,13 +104,13 @@ src/
 - **Notificaciones:** adaptador de correo / bandeja interna con reintento en segundo plano.
 - **Autorización:** política `RequiereDireccion2FA` en la API (RN-12).
 
-### 1.4 Capa API
+#### 1.4 Capa API
 
 Un endpoint `POST /api/programas` y `PUT /api/programas/{id}` y `PUT /api/programas/{id}/coordinador`. Los endpoints solo mapean HTTP ↔ Mediator; no contienen lógica.
 
 ---
 
-## 2. Principios SOLID
+### 2. Principios SOLID
 
 | Principio | Aplicación en HU-26 |
 |---|---|
@@ -109,22 +120,22 @@ Un endpoint `POST /api/programas` y `PUT /api/programas/{id}` y `PUT /api/progra
 | **I** – Segregación de interfaces | Puertos pequeños y específicos (`IDonanteReader` solo lee, `IBitacora` solo registra) en lugar de un repositorio genérico enorme. |
 | **D** – Inversión de dependencias | La Aplicación define los puertos; la Infraestructura los implementa. Los handlers reciben interfaces por constructor y nunca instancian EF Core. |
 
-### 2.1 Inversión de Dependencias (DIP)
+#### 2.1 Inversión de Dependencias (DIP)
 
 - El proyecto `Becas.Domain` **no** referencia EF Core, MediatR ni ASP.NET.
 - El proyecto `Becas.Application` solo referencia `Becas.Domain`.
 - `Becas.Infrastructure` referencia a Aplicación y Dominio, y se registra en el contenedor de DI en `Becas.Api`.
 - Una prueba de arquitectura (NetArchTest o ArchUnitNET) **MUST** fallar si se viola esta dirección.
 
-### 2.2 Invariantes de Dominio
+#### 2.2 Invariantes de Dominio
 
 Las invariantes se protegen con **constructores privados + fábricas estáticas** que devuelven `Result<T>`, de modo que no pueda existir un `ProgramaDeBeca` en estado inválido. Los setters son privados y toda mutación pasa por métodos con nombre de negocio (`AgregarAporte`, `AumentarCupo`, `AsignarCoordinador`).
 
 ---
 
-## 3. Patrones de Diseño
+### 3. Patrones de Diseño
 
-### 3.1 Mediator (MediatR)
+#### 3.1 Mediator (MediatR)
 
 Desacopla el endpoint del caso de uso.
 
@@ -151,7 +162,7 @@ app.MapPost("/api/programas", async (
 }).RequireAuthorization("RequiereDireccion2FA");
 ```
 
-### 3.2 Strategy (tipos de cobertura)
+#### 3.2 Strategy (tipos de cobertura)
 
 Cada tipo de cobertura encapsula su validación y su cálculo de monto por periodo. El cálculo se usará en HU-34.
 
@@ -194,7 +205,7 @@ public sealed record CoberturaMontoFijo(Dinero Monto) : Cobertura
 }
 ```
 
-### 3.3 Factory (Factory Method en el agregado)
+#### 3.3 Factory (Factory Method en el agregado)
 
 Garantiza que el programa solo se crea válido y emite el evento de dominio.
 
@@ -276,7 +287,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
 }
 ```
 
-### 3.4 Decorator (Pipeline Behaviors de MediatR)
+#### 3.4 Decorator (Pipeline Behaviors de MediatR)
 
 Las preocupaciones transversales envuelven el caso de uso sin ensuciarlo: validación, autorización, transacción y bitácora.
 
@@ -301,7 +312,7 @@ public sealed class TransaccionBehavior<TRequest, TResponse>
 
 Orden del pipeline: `Autorizacion → Validacion → Transaccion → Handler`.
 
-### 3.5 Handler del caso de uso (sin lógica de negocio)
+#### 3.5 Handler del caso de uso (sin lógica de negocio)
 
 ```csharp
 internal sealed class RegistrarProgramaHandler
@@ -348,7 +359,7 @@ Los eventos de dominio se despachan tras el commit: un manejador escribe `Bitaco
 
 ---
 
-## 4. Decisiones y riesgos
+## Risks / Trade-offs
 
 | Decisión | Motivo |
 |---|---|
@@ -364,3 +375,16 @@ Los eventos de dominio se despachan tras el commit: un manejador escribe `Bitaco
 1. Comparación de nombres: se propone ignorar mayúsculas y espacios sobrantes.
 2. Moneda: el documento no define moneda; se asume una moneda única de la Fundación.
 3. Si el programa Vigente puede reducir el cupo: el documento solo permite aumentarlo.
+
+
+## Estado real de la implementación (al archivar, 2026-11-22)
+
+Diferencias entre este diseño y el código entregado, registradas como deuda técnica en `docs/ddd/area-3/19-decisiones-y-supuestos.md` y corregidas en la HU-29:
+
+| Diseño | Implementado |
+|---|---|
+| Minimal API `ProgramasEndpoints.cs` | `ProgramasDeBecaController` (MVC) con las mismas rutas y la política `RequiereDireccion2FA` |
+| PostgreSQL con migración revisada (tarea 3.1.4) | SQLite con `EnsureCreated`; **no hay migraciones** |
+| Eventos despachados tras el commit a manejadores de bitácora | Cada handler escribe la bitácora con `IBitacora` dentro de la transacción; los manejadores de eventos existen pero no se publican |
+| Notificación con reintento en segundo plano | Reintento en proceso (3 intentos) en `NotificadorAdapter`, sin outbox |
+| Umbral de cobertura como puerta de CI (tarea 3.4.2) | Cobertura medida localmente con coverlet; el repositorio no tiene CI |
