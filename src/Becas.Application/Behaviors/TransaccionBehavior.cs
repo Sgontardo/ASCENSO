@@ -39,6 +39,12 @@ public sealed class TransaccionBehavior<TRequest, TResponse> : IPipelineBehavior
 
             return response;
         }
+        catch (ConflictoDeConcurrenciaException)
+        {
+            // HU-28: dos decisiones simultáneas sobre la misma versión → solo una se aplica; la otra recibe 409.
+            await tx.RollbackAsync(ct);
+            return FabricaDeRespuestas.Fallo<TResponse>(ConflictoDeConcurrenciaException.Conflicto);
+        }
         catch
         {
             await tx.RollbackAsync(ct);

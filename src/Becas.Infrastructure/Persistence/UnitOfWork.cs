@@ -28,7 +28,15 @@ public sealed class UnitOfWork : IUnitOfWork
 
     public async Task SaveChangesAsync(CancellationToken ct = default)
     {
-        await _context.SaveChangesAsync(ct);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // HU-28: otra operación cambió el mismo agregado (token VersionDeRevision); TransaccionBehavior → 409.
+            throw new ConflictoDeConcurrenciaException("Otra operación modificó el mismo programa al mismo tiempo.", ex);
+        }
     }
 
     private sealed class EfTransaction : ITransaction

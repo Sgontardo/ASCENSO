@@ -41,7 +41,8 @@ public sealed record ConfiguracionDelProgramaDto(
     ReglasDeRenovacionDto? Renovacion,
     PlazosDelProgramaDto? Plazos,
     string? TextoDelCompromiso,
-    IReadOnlyList<FaltanteDto> Faltantes)
+    IReadOnlyList<FaltanteDto> Faltantes,
+    string? UltimasObservaciones = null)
 {
     public static ConfiguracionDelProgramaDto Desde(ProgramaDeBeca programa)
     {
@@ -61,7 +62,9 @@ public sealed record ConfiguracionDelProgramaDto(
                     p.DuracionMaximaDePausaEnDias, p.DiasParaReporteAcademico, p.DiasDeAntelacionDeRecordatorios)
                 : null,
             c?.TextoDelCompromiso,
-            programa.VerificarCompletitud().Faltantes.Select(f => new FaltanteDto(f.Codigo, f.Elemento)).ToList());
+            programa.VerificarCompletitud().Faltantes.Select(f => new FaltanteDto(f.Codigo, f.Elemento)).ToList(),
+            // HU-28 (tarea 5.3): el Coordinador ve por qué la Dirección devolvió el programa.
+            programa.UltimasObservaciones?.Valor);
     }
 }
 

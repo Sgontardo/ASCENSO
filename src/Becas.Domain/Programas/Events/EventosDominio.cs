@@ -49,3 +49,27 @@ public sealed record ConfiguracionDeProgramaEnviada(
     Guid ProgramaId,
     Guid ActorId,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
+/// Evento de dominio levantado cuando la Dirección aprueba un programa Pendiente de aprobación (CA-28.1).
+/// El programa queda Vigente; se avisa al Coordinador que ya puede publicar convocatorias.
+/// </summary>
+public sealed record ProgramaDeBecaAprobado(
+    Guid ProgramaId,
+    Guid DecisorId,
+    Guid CoordinadorId,
+    int VersionRevisada,
+    string? Comentario,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
+/// Evento de dominio levantado cuando la Dirección devuelve un programa con observaciones (CA-28.2).
+/// El programa vuelve a En configuración; el Coordinador recibe las observaciones.
+/// </summary>
+public sealed record ProgramaDeBecaDevuelto(
+    Guid ProgramaId,
+    Guid DecisorId,
+    Guid CoordinadorId,
+    int VersionRevisada,
+    string Observaciones,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);

@@ -20,7 +20,8 @@
 | `Cobertura` *(HU-26)* | Jerarquía Strategy: `CoberturaTotal` (monto = costo), `CoberturaParcial(1..99)` (monto = costo × %), `CoberturaMontoFijo(> 0)` (monto fijo). `EsCompleta` es verdadero solo para `CoberturaTotal` (regla B de no doble beneficio). | HU-26, HU-34 (`CalcularMonto`), RN-01 |
 | `Cupo` *(HU-26)* | Entero > 0. | HU-26, HU-33 |
 | `DuracionEnPeriodos` *(HU-26)* | Entero > 0. | HU-26, HU-34 |
-| `Observaciones` | Texto no vacío, máximo 2.000 caracteres. | HU-28 FA-1 |
+| `Observaciones` | Se recorta; no vacío; máximo 2.000 caracteres (`Revision.ObservacionesRequeridas`, `Revision.ObservacionesDemasiadoLargas`). | HU-28 FA-1, CA-28.3 |
+| `DecisionDeRevision` | `Tipo` (`Aprobado`, `Devuelto`), `DecisorId`, `Fecha`, `VersionRevisada`, `Texto?` (observaciones o comentario). Elemento del historial de revisiones. | HU-28 spec §7 |
 | `Justificacion` | Texto no vacío, máximo 1.000 caracteres. Igual que el VO del Área 2. | Ajustes (HU-29 FA-4), corrección de costos (HU-31 FA-1) |
 
 ## Configuración

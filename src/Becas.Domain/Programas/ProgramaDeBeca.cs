@@ -19,6 +19,8 @@ public sealed class ProgramaDeBeca : AggregateRoot
 {
     // ── Estado interno ────────────────────────────────────────────────────────
     private readonly List<Aporte> _aportes = new();
+    // No readonly: Infraestructura reconstruye la lista al leer (columna JSON). Solo se modifica con Aprobar/Devolver.
+    private List<DecisionDeRevision> _historialDeRevisiones = new();
 
     // ── Propiedades públicas de solo lectura ──────────────────────────────────
     public Guid Id { get; private set; }
@@ -40,6 +42,28 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// Solo cambia por <see cref="GuardarConfiguracion"/>.
     /// </summary>
     public ConfiguracionDelPrograma? Configuracion { get; private set; }
+
+    // ── HU-28: revisión de la Dirección ───────────────────────────────────────
+
+    /// <summary>
+    /// Versión de lo que la Dirección ve en el resumen. Nace en 1 y sube con cada cambio del agregado;
+    /// la decisión debe indicar la versión revisada (design HU-28, decisión 3).
+    /// </summary>
+    public int VersionDeRevision { get; private set; }
+
+    /// <summary>Fecha del último envío a aprobación: ordena la bandeja de pendientes.</summary>
+    public DateTimeOffset? EnviadoAAprobacionEn { get; private set; }
+
+    /// <summary>Observaciones de la devolución más reciente; las ve el Coordinador al corregir (HU-28 FA-1).</summary>
+    public Observaciones? UltimasObservaciones { get; private set; }
+
+    /// <summary>Todas las decisiones de la Dirección, en orden (spec HU-28 §7).</summary>
+    public IReadOnlyList<DecisionDeRevision> HistorialDeRevisiones => _historialDeRevisiones.AsReadOnly();
+
+    /// <summary>CA-28.4: solo un programa Vigente admite ciclos de postulación (lo consulta la HU-03).</summary>
+    public bool PuedePublicarCiclos => EstadoActual.PuedePublicarCiclos;
+
+    private EstadoDelPrograma EstadoActual => EstadoDelPrograma.Desde(Estado);
 
     /// <summary>
     /// RD-09: presupuesto derivado de la suma de aportes. Sin setter.
@@ -95,7 +119,8 @@ public sealed class ProgramaDeBeca : AggregateRoot
             PermiteAcumulacion = permiteAcumulacion,
             ExigeCompromiso = exigeCompromiso,
             CoordinadorId = coordinadorId,
-            Estado = EstadoPrograma.EnConfiguracion
+            Estado = EstadoPrograma.EnConfiguracion,
+            VersionDeRevision = 1
         };
 
         // Agregar aportes validando cada uno (monto > 0)
@@ -129,6 +154,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
             return Result.Failure(resultAporte.Error);
 
         _aportes.Add(resultAporte.Valor);
+        RegistrarCambio();
         return Result.Success();
     }
 
@@ -142,6 +168,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
             return Result.Failure(ProgramaErrors.CupoNoAumenta);
 
         Cupo = nuevoCupo;
+        RegistrarCambio();
         return Result.Success();
     }
 
@@ -176,6 +203,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
         PermiteAcumulacion = permiteAcumulacion;
         ExigeCompromiso = exigeCompromiso;
 
+        RegistrarCambio();
         Raise(new ProgramaDeBecaModificado(Id, nombreAnterior, nuevoNombre.Valor, ahora));
         return Result.Success();
     }
@@ -192,6 +220,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
 
         var anterior = CoordinadorId;
         CoordinadorId = nuevoCoordinadorId;
+        RegistrarCambio();
         Raise(new CoordinadorDeProgramaAsignado(Id, anterior, nuevoCoordinadorId, ahora));
         return Result.Success();
     }
@@ -220,6 +249,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
 
         var apartados = configuracion.ApartadosDistintosDe(Configuracion);
         Configuracion = configuracion;
+        RegistrarCambio();
         Raise(new ConfiguracionDeProgramaGuardada(Id, actorId, apartados, ahora));
         return Result.Success();
     }
@@ -236,23 +266,83 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// </summary>
     public Result EnviarAAprobacion(Guid actorId, DateTimeOffset ahora)
     {
-        var editable = VerificarQueLaConfiguracionEsEditable();
-        if (editable.EsFallo)
-            return editable;
+        var transicion = EstadoActual.EnviarAAprobacion();
+        if (transicion.EsFallo)
+            return Result.Failure(transicion.Error);
 
         var completitud = VerificarCompletitud();
         if (!completitud.EstaCompleta)
             return Result.Failure(ConfiguracionErrors.Incompleta(completitud));
 
-        Estado = EstadoPrograma.PendienteDeAprobacion;
+        Estado = transicion.Valor;
+        EnviadoAAprobacionEn = ahora;
+        RegistrarCambio();
         Raise(new ConfiguracionDeProgramaEnviada(Id, actorId, ahora));
         return Result.Success();
     }
 
-    private Result VerificarQueLaConfiguracionEsEditable() => Estado switch
+    private Result VerificarQueLaConfiguracionEsEditable()
+        => EstadoActual.ErrorAlEditarConfiguracion is { } error ? Result.Failure(error) : Result.Success();
+
+    // ── HU-28: decisión de la Dirección ───────────────────────────────────────
+
+    /// <summary>
+    /// CA-28.1: la Dirección aprueba un programa Pendiente de aprobación → Vigente.
+    /// Verifica la versión revisada, luego la transición y luego el comentario opcional.
+    /// Que el decisor sea de la Dirección lo verifica Aplicación (CA-28.5).
+    /// Levanta <see cref="ProgramaDeBecaAprobado"/>.
+    /// </summary>
+    public Result Aprobar(Guid decisorId, int versionRevisada, string? comentario, DateTimeOffset ahora)
     {
-        EstadoPrograma.EnConfiguracion => Result.Success(),
-        EstadoPrograma.Vigente => Result.Failure(ConfiguracionErrors.ProgramaVigente),       // FA-6, D-A3-09
-        _ => Result.Failure(ConfiguracionErrors.ProgramaNoEditable)                          // Pendiente de aprobación
-    };
+        var version = VerificarVersionRevisada(versionRevisada);
+        if (version.EsFallo)
+            return version;
+
+        var transicion = EstadoActual.Aprobar();
+        if (transicion.EsFallo)
+            return Result.Failure(transicion.Error);
+
+        var texto = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
+        if (texto is { Length: > Observaciones.LargoMaximo })
+            return Result.Failure(RevisionErrors.ComentarioDemasiadoLargo);
+
+        Estado = transicion.Valor;
+        _historialDeRevisiones.Add(new DecisionDeRevision(TipoDeDecision.Aprobado, decisorId, ahora, versionRevisada, texto));
+        RegistrarCambio();
+        Raise(new ProgramaDeBecaAprobado(Id, decisorId, CoordinadorId, versionRevisada, texto, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// CA-28.2: la Dirección devuelve un programa Pendiente de aprobación con observaciones → En configuración.
+    /// Las observaciones ya vienen validadas (<see cref="Observaciones"/>, CA-28.3).
+    /// Levanta <see cref="ProgramaDeBecaDevuelto"/>.
+    /// </summary>
+    public Result Devolver(Guid decisorId, int versionRevisada, Observaciones observaciones, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(observaciones);
+
+        var version = VerificarVersionRevisada(versionRevisada);
+        if (version.EsFallo)
+            return version;
+
+        var transicion = EstadoActual.Devolver();
+        if (transicion.EsFallo)
+            return Result.Failure(transicion.Error);
+
+        Estado = transicion.Valor;
+        UltimasObservaciones = observaciones;
+        _historialDeRevisiones.Add(new DecisionDeRevision(TipoDeDecision.Devuelto, decisorId, ahora, versionRevisada, observaciones.Valor));
+        RegistrarCambio();
+        Raise(new ProgramaDeBecaDevuelto(Id, decisorId, CoordinadorId, versionRevisada, observaciones.Valor, ahora));
+        return Result.Success();
+    }
+
+    private Result VerificarVersionRevisada(int versionRevisada)
+        => versionRevisada == VersionDeRevision
+            ? Result.Success()
+            : Result.Failure(RevisionErrors.VersionDesactualizada(versionRevisada, VersionDeRevision));
+
+    /// <summary>Cada cambio del agregado cambia lo que la Dirección revisa: sube la versión.</summary>
+    private void RegistrarCambio() => VersionDeRevision++;
 }
