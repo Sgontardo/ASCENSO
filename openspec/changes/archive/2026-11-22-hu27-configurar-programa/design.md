@@ -2,7 +2,7 @@
 
 ## Context
 
-Ver `proposal.md` (Why) y `specs/configuracion-completitud.spec.md` (requisitos). Estado actual de `src/Becas.*` (HU-26, en `develop`):
+Ver `proposal.md` (Why) y `specs/programas-y-fondos/spec.md` (requisitos). Estado actual de `src/Becas.*` (HU-26, en `develop`):
 
 - **`ProgramaDeBeca`:** registro, modificación, cambio de Coordinador y aumento de cupo. Estados `EnConfiguracion`, `PendienteDeAprobacion` y `Vigente` (enum), pero ningún método pasa de En configuración a otro estado. No tiene configuración.
 - **Autorización:**
