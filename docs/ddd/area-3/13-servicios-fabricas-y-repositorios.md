@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `CalculadoraDeMontoDeOferta` | Monto del primer periodo según la cobertura y el costo de matrícula de referencia del periodo (HU-34 paso 3). Si la cobertura es total o parcial y no hay costo, no calcula (HU-31 FA-3). | `Cobertura`, `CostoDeMatriculaDeReferencia?` | `Result<MontoDeOferta>` (`Costo.FaltanteParaElPeriodo`) |
 | `ServicioDeNoDobleBeneficio` | Reglas A (beca vigente en el mismo periodo y programa sin acumulación) y B (cobertura completa vigente + destino de cobertura completa), igual que HU-02 del Área 1. | becas vigentes del postulante (`BecaVigenteResumen[]`), programa destino (cobertura, acumulación), periodo | `VerificacionDeDobleBeneficio` |
-| `VerificadorDeCompletitud` | Reglas de completitud de la configuración (HU-27 paso 8), aplicadas como Specification compuesta: `TieneUniversidadConCarrera`, `TieneCondicionDePermanencia`, `CondicionesValidas`, `ReglasDeRenovacionCompletas`, `PlazosMayoresQueCero`, `CompromisoCoherente`. | `ConfiguracionDelPrograma`, `exigeCompromiso` | `ResultadoDeCompletitud` |
+| `VerificadorDeCompletitud` | Reglas de completitud de la configuración (HU-27 paso 8), aplicadas como Specification compuesta: `TieneUniversidadesConCarreras`, `TieneCondiciones`, `TieneUnaCondicionBase`, `CondicionesValidas`, `RenovacionCompleta`, `PlazosValidos`, `CompromisoCoherente` (cada una implementa `IReglaDeCompletitud` y devuelve todos sus faltantes). | `ConfiguracionDelPrograma`, `exigeCompromiso` | `ResultadoDeCompletitud` |
 | `PoliticaDeVisibilidadDelHistorial` | HU-39 FA-2 y FA-3: el Coordinador ve detalle completo de sus programas y, de otros, solo programa, periodo, estado y cobertura; nadie ve datos socioeconómicos; el comité no ve nada. | usuario (tipo, programas a cargo), filas del historial | filas filtradas |
 
 Ejemplo, el cálculo del monto (comprobable con CA-34.1, CA-31.3 y CA-31.5):
@@ -72,7 +72,7 @@ public sealed class CalculadoraDeMontoDeOferta
 | `IGeneradorDeCartaDeOtorgamiento` | Infraestructura (PDF) | Carta con todos los datos de CA-34.2. |
 | `IAlmacenDeDocumentos` | Firebase | Guardar y borrar cartas, convenios y compromisos (RN-13). |
 | `IDirectorioDeUsuarios` | Área 7 (Keycloak) | Asignar el rol fijo Becario/a. |
-| `INotificador` *(HU-26)* | Área 6 por outbox | Notificaciones con reintento. |
+| `INotificador` *(HU-26; HU-27 agrega `NotificarDireccionAsync`)* | Área 6 por outbox | Notificaciones con reintento. |
 | `IBitacora` *(HU-26)* | Bitácora del servicio | Escritura de solo inserción en la misma transacción. |
 | `IReloj`, `IUsuarioActual`, `IUnitOfWork` *(HU-26)* | Infraestructura | Hora del servidor, actor y 2FA, transacción. |
 

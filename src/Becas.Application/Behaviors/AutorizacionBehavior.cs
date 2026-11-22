@@ -1,16 +1,18 @@
 using System.Reflection;
 using Becas.Application.Abstractions;
+using Becas.Application.Autorizacion;
 using Becas.Domain.Programas;
-using Becas.Domain.Shared;
 using MediatR;
 
 namespace Becas.Application.Behaviors;
 
 /// <summary>
-/// Decorador de autorización que exige rol Dirección y 2FA para todo comando que modifique estado (2.5.1, RN-12).
+/// Decorador AOP (primer eslabón del pipeline): exige el tipo de usuario y la verificación en dos pasos
+/// que declara el request con <see cref="RequiereTipoDeUsuarioAttribute"/> (RN-12, CA-26.6, CA-27.6).
+/// Aplica a comandos y consultas. Un request sin atributo se rechaza (seguro por defecto).
 /// </summary>
 public sealed class AutorizacionBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : ICommand
+    where TRequest : notnull
 {
     private readonly IUsuarioActual _actual;
 
@@ -24,35 +26,11 @@ public sealed class AutorizacionBehavior<TRequest, TResponse> : IPipelineBehavio
         RequestHandlerDelegate<TResponse> next,
         CancellationToken ct)
     {
-        var esDireccion = string.Equals(_actual.Rol, "Direccion", StringComparison.OrdinalIgnoreCase);
+        var requisito = typeof(TRequest).GetCustomAttribute<RequiereTipoDeUsuarioAttribute>(inherit: true);
 
-        if (!esDireccion || !_actual.Tiene2FA)
-        {
-            return CrearRespuestaFallo(ProgramaErrors.AccesoDenegado);
-        }
+        if (requisito is null || !requisito.Permite(_actual.Rol) || (requisito.Requiere2FA && !_actual.Tiene2FA))
+            return FabricaDeRespuestas.Fallo<TResponse>(ProgramaErrors.AccesoDenegado);
 
         return await next();
-    }
-
-    private static TResponse CrearRespuestaFallo(Error error)
-    {
-        if (typeof(TResponse) == typeof(Result))
-        {
-            return (TResponse)(object)Result.Failure(error);
-        }
-
-        if (typeof(TResponse).IsGenericType &&
-            typeof(TResponse).GetGenericTypeDefinition() == typeof(Result<>))
-        {
-            var tipoValor = typeof(TResponse).GetGenericArguments()[0];
-            var metodo = typeof(Result)
-                .GetMethods(BindingFlags.Public | BindingFlags.Static)
-                .First(m => m.Name == nameof(Result.Failure) && m.IsGenericMethod)
-                .MakeGenericMethod(tipoValor);
-
-            return (TResponse)metodo.Invoke(null, new object[] { error })!;
-        }
-
-        throw new InvalidOperationException($"El tipo de respuesta {typeof(TResponse).Name} no es compatible con Result.");
     }
 }

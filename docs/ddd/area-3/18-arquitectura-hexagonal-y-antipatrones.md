@@ -41,8 +41,8 @@ El dominio no conoce el reloj del sistema: los métodos reciben `DateTimeOffset 
 
 | Orden | Behavior | Qué hace | Estado en la HU-26 |
 |---|---|---|---|
-| 1 | `AutorizacionBehavior` | Lee el atributo del comando (`[RequiereTipoDeUsuario(Direccion, Requiere2FA = true)]`) y lo compara con `IUsuarioActual`. Sin atributo, el comando no se ejecuta (seguro por defecto). | Existe, pero exige Dirección para **todos** los comandos (deuda técnica). |
-| 2 | `AlcanceDelProgramaBehavior` | Para comandos `IComandoDelPrograma`, exige que el Coordinador sea el responsable (`ProgramaDeBeca.CoordinadorId`); para `IComandoDelPostulante` / `IComandoDelBecario`, que el recurso sea del usuario. | No existe. |
+| 1 | `AutorizacionBehavior` | Lee el atributo del request (`[RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]`, 2FA por defecto) y lo compara con `IUsuarioActual`. Aplica a comandos y consultas. Sin atributo, el request no se ejecuta (seguro por defecto). | Corregido en la HU-27. |
+| 2 | `AlcanceDelProgramaBehavior` | Para requests `IOperacionDelPrograma`, exige que el programa exista y que el Coordinador sea el responsable (`ProgramaDeBeca.EsResponsable`). El alcance del Postulante y del Becario sobre su oferta o compromiso se agrega con las HU-35 y HU-37. | Creado en la HU-27. |
 | 3 | `ValidacionBehavior` | FluentValidation; acumula todos los errores en una respuesta. | Existe. |
 | 4 | `TransaccionBehavior` | Abre la transacción, ejecuta, guarda (bitácora + outbox por cada evento registrado), confirma; si el `Result` es fallo o hay excepción, revierte. | Existe (sin outbox). |
 

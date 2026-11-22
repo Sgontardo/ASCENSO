@@ -20,13 +20,29 @@ public sealed class NotificadorAdapter : INotificador
 
     public IReadOnlyCollection<NotificacionEnviada> NotificacionesEnviadas => _historial.ToList();
 
-    public async Task NotificarCoordinadorAsync(
+    public Task NotificarCoordinadorAsync(
         Guid coordinadorId,
         string nombrePrograma,
         string accionRequerida,
         CancellationToken ct = default)
+        => EnviarConReintentoAsync(coordinadorId, "Coordinador", nombrePrograma, accionRequerida, ct);
+
+    /// <summary>HU-27 (tarea 4.4): aviso a la Dirección de un programa pendiente de aprobación.</summary>
+    public Task NotificarDireccionAsync(
+        Guid programaId,
+        string nombrePrograma,
+        string accionRequerida,
+        CancellationToken ct = default)
+        => EnviarConReintentoAsync(programaId, "Direccion", nombrePrograma, accionRequerida, ct);
+
+    private Task EnviarConReintentoAsync(
+        Guid destinoId,
+        string destinatario,
+        string nombrePrograma,
+        string accionRequerida,
+        CancellationToken ct)
     {
-        // Se ejecuta en segundo plano con política de reintentos
+        // Se ejecuta en segundo plano con política de reintentos, fuera de la transacción de negocio
         _ = Task.Run(async () =>
         {
             const int maxReintentos = 3;
@@ -38,18 +54,18 @@ public sealed class NotificadorAdapter : INotificador
                 intento++;
                 try
                 {
-                    _historial.Add(new NotificacionEnviada(coordinadorId, nombrePrograma, accionRequerida, DateTimeOffset.UtcNow));
+                    _historial.Add(new NotificacionEnviada(destinoId, nombrePrograma, accionRequerida, DateTimeOffset.UtcNow, destinatario));
                     _logger?.LogInformation(
-                        "Notificación enviada al Coordinador {CoordinadorId} para el programa '{Programa}' (Intento {Intento}).",
-                        coordinadorId, nombrePrograma, intento);
+                        "Notificación enviada a {Destinatario} ({DestinoId}) para el programa '{Programa}' (Intento {Intento}).",
+                        destinatario, destinoId, nombrePrograma, intento);
                     enviado = true;
                 }
                 catch (Exception ex)
                 {
                     _logger?.LogWarning(
                         ex,
-                        "Fallo al enviar notificación al Coordinador {CoordinadorId}. Reintento {Intento}/{Max}.",
-                        coordinadorId, intento, maxReintentos);
+                        "Fallo al enviar notificación a {Destinatario} ({DestinoId}). Reintento {Intento}/{Max}.",
+                        destinatario, destinoId, intento, maxReintentos);
 
                     if (intento < maxReintentos)
                     {
@@ -59,7 +75,7 @@ public sealed class NotificadorAdapter : INotificador
             }
         }, ct);
 
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 }
 
@@ -67,4 +83,5 @@ public sealed record NotificacionEnviada(
     Guid CoordinadorId,
     string NombrePrograma,
     string AccionRequerida,
-    DateTimeOffset FechaEnvio);
+    DateTimeOffset FechaEnvio,
+    string Destinatario = "Coordinador");

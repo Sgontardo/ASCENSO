@@ -12,8 +12,8 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `ProgramaDeBecaModificado` | ProgramaDeBeca | ProgramaId, valores anteriores y nuevos | Auditoría |
 | `CoordinadorDeProgramaAsignado` | ProgramaDeBeca | ProgramaId, anterior, nuevo | Área 7 (alcance del Coordinador), Comunicaciones, Auditoría |
 | `CupoDelProgramaAumentado` | ProgramaDeBeca | ProgramaId, cupo anterior y nuevo | Modelo de lectura (HU-32), Área 2 (lista de espera), Auditoría |
-| `ConfiguracionDeProgramaGuardada` | ProgramaDeBeca | ProgramaId, resumen de la configuración | Auditoría |
-| `ConfiguracionDeProgramaEnviada` | ProgramaDeBeca | ProgramaId, CoordinadorId | Comunicaciones (aviso a la Dirección), Auditoría |
+| `ConfiguracionDeProgramaGuardada` | ProgramaDeBeca | ProgramaId, ActorId, apartados modificados | Auditoría |
+| `ConfiguracionDeProgramaEnviada` | ProgramaDeBeca | ProgramaId, ActorId (Coordinador) | Comunicaciones (aviso a la Dirección), Auditoría |
 | `ProgramaDeBecaAprobado` | ProgramaDeBeca | ProgramaId, aprobador | **Área 1** (habilita publicar ciclos), Comunicaciones (aviso al Coordinador), Auditoría |
 | `ProgramaDeBecaDevuelto` | ProgramaDeBeca | ProgramaId, Observaciones | Comunicaciones (observaciones al Coordinador), Auditoría |
 | `AporteRegistrado` | ProgramaDeBeca | ProgramaId, AporteId, DonanteId, periodo, monto, nuevo total, nuevo disponible | Modelo de lectura (HU-32), Reportería (Área 6), Auditoría |

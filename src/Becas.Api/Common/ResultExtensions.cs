@@ -4,8 +4,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Becas.Api.Common;
 
+/// <summary>
+/// Mapeo uniforme de <see cref="Result"/> fallido a <see cref="ProblemDetails"/> (HU-26 3.3.5; HU-27 design decisión 8).
+/// </summary>
 public static class ResultExtensions
 {
+    // HU-27: errores de formato de la configuración (al guardar) → 400.
+    private static readonly HashSet<string> ErroresDeFormatoDeConfiguracion =
+    [
+        ConfiguracionErrors.NombreDeCondicionInvalido.Codigo,
+        ConfiguracionErrors.LimitesSoloParaNumeros.Codigo,
+        ConfiguracionErrors.LimitesInconsistentes.Codigo,
+        ConfiguracionErrors.CondicionBaseInvalida.Codigo,
+        ConfiguracionErrors.CondicionRepetida.Codigo,
+        ConfiguracionErrors.UniversidadInvalida.Codigo,
+        ConfiguracionErrors.UniversidadRepetida.Codigo,
+        ConfiguracionErrors.CarreraRepetida.Codigo,
+        ConfiguracionErrors.RenovacionInvalida.Codigo,
+        ConfiguracionErrors.TextoDelCompromisoDemasiadoLargo.Codigo,
+        ConfiguracionErrors.CodigoPlazoInvalido
+    ];
+
     public static ActionResult ToProblemDetails(this Result result)
     {
         if (result.EsExito)
@@ -20,6 +39,8 @@ public static class ResultExtensions
             "Validacion.Error" or "NombrePrograma.Vacio" or "NombrePrograma.DemasiadoCorto" or "NombrePrograma.DemasiadoLargo"
                 => StatusCodes.Status400BadRequest,
             "Programa.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Configuracion.ProgramaNoEditable" or "Configuracion.ProgramaVigente" => StatusCodes.Status409Conflict,
+            var codigo when ErroresDeFormatoDeConfiguracion.Contains(codigo) => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status422UnprocessableEntity
         };
 
@@ -30,6 +51,12 @@ public static class ResultExtensions
             Detail = error.Descripcion,
             Type = $"https://httpstatuses.com/{statusCode}"
         };
+
+        // HU-27: todos los faltantes de completitud juntos (configuracion-completitud.spec.md §1).
+        if (error.Detalles is { Count: > 0 })
+            problemDetails.Extensions["faltantes"] = error.Detalles
+                .Select(d => new { codigo = d.Codigo, elemento = d.Elemento })
+                .ToList();
 
         return new ObjectResult(problemDetails)
         {

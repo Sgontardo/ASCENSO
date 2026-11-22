@@ -36,6 +36,12 @@ public sealed class ProgramaDeBeca : AggregateRoot
     public IReadOnlyCollection<Aporte> Aportes => _aportes.AsReadOnly();
 
     /// <summary>
+    /// HU-27: elegibilidad, permanencia, renovación y plazos. Null hasta el primer guardado.
+    /// Solo cambia por <see cref="GuardarConfiguracion"/>.
+    /// </summary>
+    public ConfiguracionDelPrograma? Configuracion { get; private set; }
+
+    /// <summary>
     /// RD-09: presupuesto derivado de la suma de aportes. Sin setter.
     /// Si no hay aportes devuelve cero (Dinero vacío).
     /// </summary>
@@ -189,4 +195,64 @@ public sealed class ProgramaDeBeca : AggregateRoot
         Raise(new CoordinadorDeProgramaAsignado(Id, anterior, nuevoCoordinadorId, ahora));
         return Result.Success();
     }
+
+    // ── HU-27: configuración del programa ─────────────────────────────────────
+
+    private static readonly VerificadorDeCompletitud Verificador = VerificadorDeCompletitud.PorDefecto();
+
+    /// <summary>
+    /// Insumo de CA-27.6: solo el Coordinador responsable configura el programa.
+    /// La verificación del usuario actual la hace Aplicación (AlcanceDelProgramaBehavior).
+    /// </summary>
+    public bool EsResponsable(Guid usuarioId) => CoordinadorId == usuarioId;
+
+    /// <summary>
+    /// FA-1: guarda la configuración sin exigir completitud; el programa sigue En configuración.
+    /// Solo con el programa En configuración (FA-6). Levanta <see cref="ConfiguracionDeProgramaGuardada"/>.
+    /// </summary>
+    public Result GuardarConfiguracion(ConfiguracionDelPrograma configuracion, Guid actorId, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+
+        var editable = VerificarQueLaConfiguracionEsEditable();
+        if (editable.EsFallo)
+            return editable;
+
+        var apartados = configuracion.ApartadosDistintosDe(Configuracion);
+        Configuracion = configuracion;
+        Raise(new ConfiguracionDeProgramaGuardada(Id, actorId, apartados, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Todos los faltantes de la configuración actual, evaluados con el valor actual de
+    /// <see cref="ExigeCompromiso"/>. Aplicación los usa para responder la lista completa (422).
+    /// </summary>
+    public ResultadoDeCompletitud VerificarCompletitud() => Verificador.Verificar(Configuracion, ExigeCompromiso);
+
+    /// <summary>
+    /// CA-27.1 / INV-PRG-08: pasa a Pendiente de aprobación solo con la configuración completa.
+    /// Si falta algo, no cambia el estado. Levanta <see cref="ConfiguracionDeProgramaEnviada"/>.
+    /// </summary>
+    public Result EnviarAAprobacion(Guid actorId, DateTimeOffset ahora)
+    {
+        var editable = VerificarQueLaConfiguracionEsEditable();
+        if (editable.EsFallo)
+            return editable;
+
+        var completitud = VerificarCompletitud();
+        if (!completitud.EstaCompleta)
+            return Result.Failure(ConfiguracionErrors.Incompleta(completitud));
+
+        Estado = EstadoPrograma.PendienteDeAprobacion;
+        Raise(new ConfiguracionDeProgramaEnviada(Id, actorId, ahora));
+        return Result.Success();
+    }
+
+    private Result VerificarQueLaConfiguracionEsEditable() => Estado switch
+    {
+        EstadoPrograma.EnConfiguracion => Result.Success(),
+        EstadoPrograma.Vigente => Result.Failure(ConfiguracionErrors.ProgramaVigente),       // FA-6, D-A3-09
+        _ => Result.Failure(ConfiguracionErrors.ProgramaNoEditable)                          // Pendiente de aprobación
+    };
 }

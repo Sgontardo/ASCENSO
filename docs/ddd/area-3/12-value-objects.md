@@ -27,11 +27,12 @@
 
 | VO | Regla | Usado en |
 |---|---|---|
-| `UniversidadElegible` | `UniversidadId` + al menos una `CarreraId`. | HU-27, CA-27.1 |
-| `CondicionDePermanencia` | Nombre; `TipoDeDato` (`Numero`, `SiNo`, `Archivo`, `Texto`); límite mínimo o máximo **obligatorio si es número**; si es obligatoria; `Consecuencia` (`LlamadoDeAtencion`, `Suspension`, `Revocacion`) obligatoria. `EsPromedioMinimo` marca la condición base. Es el mismo VO que consume el Área 5 (lenguaje publicado). | HU-27, CA-27.4, Área 5 |
-| `ReglasDeRenovacion` | Promedio mínimo (0–20), ventana de solicitud en días (> 0), `ExcepcionAConclusionAutomatica` (bool). | HU-27 paso 5, RF-26 |
-| `PlazosDelPrograma` | Días para responder la oferta, días para entregar el compromiso (solo si se exige), duración máxima de pausa (RF-27), días para el reporte académico, días de antelación de recordatorios (RF-30). Todos > 0. | HU-27 paso 6, CA-27.5 |
-| `ResultadoDeCompletitud` | Lista de faltantes con su campo (universidad sin carreras, condición sin consecuencia, plazo en cero…). Vacía = completa. | HU-27 paso 8, FA-2 a FA-4 |
+| `UniversidadElegible` | `UniversidadId` + `CarreraIds` sin repetir. Al guardar puede no tener carreras; el envío exige al menos una (`TieneUniversidadesConCarreras`). | HU-27, CA-27.1 |
+| `CondicionDePermanencia` | Nombre; `TipoDeDato` (`Numero`, `SiNo`, `Archivo`, `Texto`); nombre de 3 a 100 caracteres; mínimo o máximo solo si es número y mínimo ≤ máximo; si es obligatoria; `Consecuencia?` (`LlamadoDeAtencion`, `Suspension`, `Revocacion`). Al guardar, la consecuencia y el límite pueden faltar; el envío exige consecuencia en toda condición y límite en las numéricas. `EsPromedioMinimo` marca la condición base: numérica, con mínimo entre 0 y 20, exactamente una al enviar. Es el mismo VO que consume el Área 5 (lenguaje publicado). | HU-27, CA-27.4, Área 5 |
+| `ReglasDeRenovacion` | Promedio mínimo opcional en (0, 20], ventana de solicitud en días opcional y ≥ 0, `ExcepcionAConclusionAutomatica` (bool). `EstaCompleta` (promedio y ventana > 0) lo exige el envío. | HU-27 paso 5, RF-26 |
+| `PlazosDelPrograma` | Días para responder la oferta, días para entregar el compromiso (solo si se exige), duración máxima de pausa (RF-27), días para el reporte académico, días de antelación de recordatorios (RF-30). Opcionales y ≥ 0 al guardar; el envío exige cada plazo aplicable > 0. `SinCompromiso()` descarta los días del compromiso (CA-27.5). | HU-27 paso 6, CA-27.5 |
+| `BorradorDeConfiguracion` | Universidades, condiciones, renovación, plazos y texto del compromiso ya convertidos a VO, sin verificar completitud. Entrada de `ConfiguracionDelPrograma.Crear`. | HU-27 FA-1 |
+| `ResultadoDeCompletitud` | Lista de `Faltante(Codigo, Elemento)` (universidad sin carreras, condición sin consecuencia, plazo en cero…). Vacía = completa. | HU-27 paso 8, FA-2 a FA-4 |
 
 ## Donantes y universidades
 

@@ -1,4 +1,5 @@
 using Becas.Application.Abstractions;
+using Becas.Application.Programas.Abstractions;
 using Becas.Domain.Programas.Events;
 using Becas.Domain.Shared;
 using MediatR;
@@ -92,5 +93,93 @@ public sealed class CoordinadorDeProgramaAsignadoBitacoraHandler
             AgregadoId: ev.ProgramaId,
             Justificacion: notif.Justificacion,
             Datos: new { ev.ProgramaId, ev.CoordinadorAnteriorId, ev.CoordinadorNuevoId }), ct);
+    }
+}
+
+/// <summary>
+/// HU-27: registra en bitácora ConfiguracionDeProgramaGuardada con los apartados modificados (RN-03).
+/// </summary>
+public sealed class ConfiguracionDeProgramaGuardadaBitacoraHandler
+    : INotificationHandler<DomainEventNotification<ConfiguracionDeProgramaGuardada>>
+{
+    private readonly IBitacora _bitacora;
+
+    public ConfiguracionDeProgramaGuardadaBitacoraHandler(IBitacora bitacora)
+    {
+        _bitacora = bitacora;
+    }
+
+    public async Task Handle(DomainEventNotification<ConfiguracionDeProgramaGuardada> notif, CancellationToken ct)
+    {
+        var ev = notif.DomainEvent;
+        await _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(ConfiguracionDeProgramaGuardada),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: ev.OcurridoEn,
+            AgregadoId: ev.ProgramaId,
+            Justificacion: notif.Justificacion,
+            Datos: new { ev.ProgramaId, ev.ApartadosModificados }), ct);
+    }
+}
+
+/// <summary>
+/// HU-27: registra en bitácora ConfiguracionDeProgramaEnviada (cambio a Pendiente de aprobación, RN-03).
+/// </summary>
+public sealed class ConfiguracionDeProgramaEnviadaBitacoraHandler
+    : INotificationHandler<DomainEventNotification<ConfiguracionDeProgramaEnviada>>
+{
+    private readonly IBitacora _bitacora;
+
+    public ConfiguracionDeProgramaEnviadaBitacoraHandler(IBitacora bitacora)
+    {
+        _bitacora = bitacora;
+    }
+
+    public async Task Handle(DomainEventNotification<ConfiguracionDeProgramaEnviada> notif, CancellationToken ct)
+    {
+        var ev = notif.DomainEvent;
+        await _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(ConfiguracionDeProgramaEnviada),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: ev.OcurridoEn,
+            AgregadoId: ev.ProgramaId,
+            Justificacion: notif.Justificacion,
+            Datos: new { ev.ProgramaId, EstadoAnterior = "EnConfiguracion", EstadoNuevo = "PendienteDeAprobacion" }), ct);
+    }
+}
+
+/// <summary>
+/// HU-27 (CA-27.1): avisa a la Dirección que hay un programa pendiente de aprobación.
+/// Una falla del aviso no se propaga: no revierte el envío; el adaptador reintenta en segundo plano.
+/// </summary>
+public sealed class ConfiguracionDeProgramaEnviadaNotificacionHandler
+    : INotificationHandler<DomainEventNotification<ConfiguracionDeProgramaEnviada>>
+{
+    private readonly IProgramaRepository _programas;
+    private readonly INotificador _notificador;
+
+    public ConfiguracionDeProgramaEnviadaNotificacionHandler(IProgramaRepository programas, INotificador notificador)
+    {
+        _programas = programas;
+        _notificador = notificador;
+    }
+
+    public async Task Handle(DomainEventNotification<ConfiguracionDeProgramaEnviada> notif, CancellationToken ct)
+    {
+        try
+        {
+            var programa = await _programas.ObtenerPorIdAsync(notif.DomainEvent.ProgramaId, ct);
+            await _notificador.NotificarDireccionAsync(
+                notif.DomainEvent.ProgramaId,
+                programa?.Nombre.Valor ?? string.Empty,
+                "Revisar el programa pendiente de aprobación y aprobarlo o devolverlo (HU-28).",
+                ct);
+        }
+        catch (Exception)
+        {
+            // La notificación no forma parte de la decisión de negocio.
+        }
     }
 }

@@ -40,4 +40,14 @@ public static class DependencyInjection
 
         return services;
     }
+
+    /// <summary>
+    /// HU-27 (tarea 4.3): catálogo simulado de universidades con convenio Vigente. Llamar solo en Development y
+    /// pruebas; la HU-30 lo reemplaza por la lectura del agregado UniversidadAliada.
+    /// </summary>
+    public static IServiceCollection AddUniversidadesElegiblesSimuladas(this IServiceCollection services)
+    {
+        services.AddSingleton<IUniversidadesElegiblesReader, UniversidadesElegiblesSimuladas>();
+        return services;
+    }
 }
