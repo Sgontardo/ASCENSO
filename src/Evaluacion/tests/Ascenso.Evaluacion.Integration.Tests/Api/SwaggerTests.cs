@@ -46,8 +46,14 @@ public sealed class SwaggerTests : IDisposable
             "POST /api/evaluacion/mis-evaluaciones/{evaluacionId}/envio",
             "GET /api/evaluacion/mis-evaluaciones/{evaluacionId}/puntuaciones-del-comite",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision",
-            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre"
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/consolidacion",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision"
         });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision")
+            .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });

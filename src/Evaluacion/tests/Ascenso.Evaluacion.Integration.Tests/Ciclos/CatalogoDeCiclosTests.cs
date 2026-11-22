@@ -90,7 +90,8 @@ public class CatalogoDeCiclosTests
                 ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=evaluacion",
                 ["Keycloak:UsarDirectorioSimulado"] = "true",
                 ["CatalogoDePostulaciones:UsarSimulado"] = "true", // HU-16: aquí solo se prueba el catálogo de ciclos
-                ["ConsultaDeExpediente:UsarSimulada"] = "true"
+                ["ConsultaDeExpediente:UsarSimulada"] = "true",
+                ["CondicionesDelPrograma:UsarSimulado"] = "true"
             }.Concat(valores.Select(v => new KeyValuePair<string, string?>(v.Clave, v.Valor)))).Build();
 
     [Fact]

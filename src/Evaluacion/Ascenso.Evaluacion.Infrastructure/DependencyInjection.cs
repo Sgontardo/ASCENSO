@@ -5,6 +5,7 @@ using Ascenso.Evaluacion.Infrastructure.Identidad;
 using Ascenso.Evaluacion.Infrastructure.Mensajeria;
 using Ascenso.Evaluacion.Infrastructure.Persistencia;
 using Ascenso.Evaluacion.Infrastructure.Postulaciones;
+using Ascenso.Evaluacion.Infrastructure.Programas;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,9 @@ public static class DependencyInjection
     /// <summary>Clave de configuración de la URL base de los expedientes del Área 1 (HU-17).</summary>
     public const string ClaveConsultaDeExpediente = "AREA1_EXPEDIENTES_URL";
 
+    /// <summary>Clave de configuración de la URL base de condiciones de otorgamiento del Área 3 (HU-20).</summary>
+    public const string ClaveCondicionesDelPrograma = "AREA3_PROGRAMAS_URL";
+
     /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
     public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
 
@@ -46,11 +50,13 @@ public static class DependencyInjection
         services.AddScoped<IComiteEvaluadorRepository, ComiteEvaluadorRepository>();
         services.AddScoped<IEvaluacionRepository, EvaluacionRepository>();
         services.AddScoped<ICicloDeEvaluacionRepository, CicloDeEvaluacionRepository>();
+        services.AddScoped<IRankingRepository, RankingRepository>();
         services.AddScoped<ILecturaDelComite, LecturaDelComite>();
         services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
         services.AddScoped<ILecturaDeRubricas, LecturaDeRubricas>();
         services.AddScoped<ILecturaDeAsignaciones, LecturaDeAsignaciones>();
         services.AddScoped<ILecturaDeRevision, LecturaDeRevision>();
+        services.AddScoped<ILecturaDeRanking, LecturaDeRanking>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
@@ -65,6 +71,7 @@ public static class DependencyInjection
         AgregarCatalogoDeCiclos(services, configuracion);
         AgregarCatalogoDePostulaciones(services, configuracion);
         AgregarConsultaDeExpediente(services, configuracion);
+        AgregarCondicionesDelPrograma(services, configuracion);
 
         return services;
     }
@@ -151,6 +158,24 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {ConsultaDeExpedienteSimulada.ClaveUsar}=true.");
 
         services.AddHttpClient<IConsultaDeExpediente, ConsultaDeExpedienteHttp>(http =>
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+    }
+
+    private static void AgregarCondicionesDelPrograma(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(CondicionesDelProgramaSimulado.ClaveUsar))
+        {
+            services.AddSingleton<ICondicionesDelPrograma>(CondicionesDelProgramaSimulado.Desde(configuracion));
+            return;
+        }
+
+        var url = configuracion[ClaveCondicionesDelPrograma];
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException(
+                $"Falta la variable de entorno {ClaveCondicionesDelPrograma} con la URL de condiciones de otorgamiento del Área 3 " +
+                $"(ver .env.example). Solo en desarrollo puede usarse {CondicionesDelProgramaSimulado.ClaveUsar}=true.");
+
+        services.AddHttpClient<ICondicionesDelPrograma, CondicionesDelProgramaHttp>(http =>
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
     }
 

@@ -110,6 +110,7 @@ public class CatalogoDePostulacionesTests
             ["Keycloak:UsarDirectorioSimulado"] = "true",
             ["CatalogoDeCiclos:UsarSimulado"] = "true",
             ["ConsultaDeExpediente:UsarSimulada"] = "true",
+            ["CondicionesDelPrograma:UsarSimulado"] = "true",
             [DependencyInjection.ClaveCatalogoDePostulaciones] = "http://area1.local/api/postulaciones"
         }).Build();
 

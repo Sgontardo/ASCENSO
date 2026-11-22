@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Domain.Rankings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Ascenso.Evaluacion.Infrastructure.Persistencia;
@@ -24,6 +27,7 @@ public sealed class EvaluacionDbContext : DbContext
     public DbSet<ComiteEvaluador> Comites => Set<ComiteEvaluador>();
     public DbSet<CicloDeEvaluacion> Ciclos => Set<CicloDeEvaluacion>();
     public DbSet<Evaluacion> Evaluaciones => Set<Evaluacion>();
+    public DbSet<Ranking> Rankings => Set<Ranking>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
@@ -37,6 +41,7 @@ public sealed class EvaluacionDbContext : DbContext
         configuracion.Properties<PostulanteId>().HaveConversion<PostulanteIdConverter>();
         configuracion.Properties<EvaluacionId>().HaveConversion<EvaluacionIdConverter>();
         configuracion.Properties<CriterioId>().HaveConversion<CriterioIdConverter>();
+        configuracion.Properties<CasoLimiteId>().HaveConversion<CasoLimiteIdConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelo)
@@ -68,6 +73,7 @@ public sealed class EvaluacionDbContext : DbContext
         });
 
         modelo.Entity<CicloDeEvaluacion>(MapearCiclo);
+        modelo.Entity<Ranking>(MapearRanking);
 
         modelo.Entity<Evaluacion>(evaluacion =>
         {
@@ -230,5 +236,95 @@ public sealed class EvaluacionDbContext : DbContext
             excepcion.Property(e => e.AutorizadaEn);
         });
         ciclo.Navigation(c => c.Excepciones).HasField("_excepciones").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    /// <summary>Ranking del ciclo (HU-20): PK ciclo_id, posiciones y casos límite en tablas propias.</summary>
+    private static void MapearRanking(EntityTypeBuilder<Ranking> ranking)
+    {
+        ranking.ToTable("ranking");
+        ranking.HasKey(r => r.CicloId);
+        ranking.Property(r => r.CicloId).HasColumnName("ciclo_id").ValueGeneratedNever();
+        ranking.Property(r => r.ProgramaId).HasColumnName("programa_id");
+        ranking.Property(r => r.Estado).HasConversion<string>().HasMaxLength(20);
+        ranking.Property(r => r.PuntajeMinimoAplicado).HasPrecision(5, 2);
+        ranking.Property(r => r.Alerta).HasMaxLength(500);
+        ranking.Property<uint>(Version).IsRowVersion();
+
+        ranking.Ignore(r => r.EventosPendientes);
+        ranking.Ignore(r => r.Seleccionadas);
+        ranking.Ignore(r => r.ParaListaDeEspera);
+        ranking.Ignore(r => r.BajoPuntajeMinimo);
+        ranking.Ignore(r => r.PuedeEmitirse);
+
+        ranking.OwnsOne(r => r.Condiciones, cond =>
+        {
+            cond.Property(c => c.CupoDelCiclo).HasColumnName("cupo_del_ciclo");
+            cond.Property(c => c.PresupuestoDisponible).HasColumnName("presupuesto_disponible").HasPrecision(12, 2)
+                .HasConversion(d => d.Valor, v => Dinero.Crear(v).Valor);
+        });
+        ranking.Navigation(r => r.Condiciones).IsRequired();
+
+        ranking.OwnsOne(r => r.LineaDeCorte, corte =>
+        {
+            corte.Property(l => l.UltimaPosicionDentro).HasColumnName("ultima_posicion_dentro");
+            corte.Property(l => l.CupoUsado).HasColumnName("cupo_usado");
+            corte.Property(l => l.PresupuestoUsado).HasColumnName("presupuesto_usado").HasPrecision(12, 2)
+                .HasConversion(d => d.Valor, v => Dinero.Crear(v).Valor);
+        });
+        ranking.Navigation(r => r.LineaDeCorte).IsRequired();
+
+        ranking.OwnsOne(r => r.VigenciaListaDeEspera, vig =>
+            vig.Property(v => v.Hasta).HasColumnName("vigencia_lista_de_espera"));
+
+        ranking.OwnsMany(r => r.Posiciones, pos =>
+        {
+            pos.ToTable("posicion_en_ranking");
+            pos.WithOwner().HasForeignKey("CicloId");
+            pos.HasKey("CicloId", nameof(PosicionEnRanking.PostulacionId));
+            pos.Property(p => p.PostulacionId).HasColumnName("postulacion_id").ValueGeneratedNever();
+            pos.Property(p => p.PostulanteId).HasColumnName("postulante_id");
+            pos.Property(p => p.NombreDelPostulante).HasMaxLength(200).IsRequired();
+            pos.Property(p => p.PuntajeConsolidado).HasPrecision(5, 2)
+                .HasConversion(p => p.Valor, v => Puntaje.Crear(v).Valor);
+            pos.Property(p => p.MontoEstimado).HasPrecision(12, 2)
+                .HasConversion(d => d.Valor, v => Dinero.Crear(v).Valor);
+            pos.Property(p => p.Ubicacion).HasConversion<string>().HasMaxLength(30);
+            pos.Ignore(p => p.TieneDiscrepanciaSinResolver);
+
+            pos.OwnsOne(p => p.Discrepancia, disc =>
+            {
+                disc.Property(d => d.Diferencia).HasColumnName("discrepancia_diferencia").HasPrecision(5, 2);
+                disc.Property(d => d.Resuelta).HasColumnName("discrepancia_resuelta");
+                disc.Property(d => d.FormaDeResolucion).HasColumnName("discrepancia_forma").HasMaxLength(40);
+                disc.Property(d => d.Justificacion).HasColumnName("discrepancia_justificacion").HasMaxLength(1000);
+            });
+        });
+        ranking.Navigation(r => r.Posiciones).HasField("_posiciones").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        var comparadorIds = new ValueComparer<IReadOnlyList<PostulacionId>>(
+            (a, b) => a != null && b != null && a.SequenceEqual(b),
+            c => c.Aggregate(0, (h, v) => HashCode.Combine(h, v.GetHashCode())),
+            c => c.ToList());
+
+        ranking.OwnsMany(r => r.CasosLimite, caso =>
+        {
+            caso.ToTable("caso_limite");
+            caso.WithOwner().HasForeignKey("CicloId");
+            caso.HasKey("CicloId", nameof(CasoLimite.Id));
+            caso.Property(c => c.Id).HasColumnName("caso_limite_id").ValueGeneratedNever();
+            caso.Property(c => c.Tipo).HasConversion<string>().HasMaxLength(40);
+            caso.Property(c => c.PostulacionesInvolucradas)
+                .HasColumnName("postulaciones_involucradas")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    ids => JsonSerializer.Serialize(ids.Select(x => x.Valor).ToList(), (JsonSerializerOptions?)null),
+                    json => (IReadOnlyList<PostulacionId>)(JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new List<Guid>())
+                        .Select(g => new PostulacionId(g)).ToList())
+                .Metadata.SetValueComparer(comparadorIds);
+            caso.Property(c => c.PresupuestoRestante).HasPrecision(12, 2)
+                .HasConversion(d => d!.Valor, v => Dinero.Crear(v).Valor);
+            caso.Ignore(c => c.BloqueaEmision);
+        });
+        ranking.Navigation(r => r.CasosLimite).HasField("_casosLimite").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
