@@ -64,6 +64,14 @@ builder.Services.AddAuthorization(options =>
         policy.RequireClaim("2fa", "true");
     });
 
+    // HU-28 (tarea 5.2): personal interno que publica o supervisa ciclos (Coordinador o Dirección) con 2FA.
+    options.AddPolicy("RequiereUsuarioInterno2FA", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(ClaimTypes.Role, "Coordinador", "Direccion");
+        policy.RequireClaim("2fa", "true");
+    });
+
     // HU-27 (tarea 5.3): Coordinador de programa con verificación en dos pasos (RN-12).
     // Que sea el responsable del programa lo verifica AlcanceDelProgramaBehavior.
     options.AddPolicy("RequiereCoordinador2FA", policy =>

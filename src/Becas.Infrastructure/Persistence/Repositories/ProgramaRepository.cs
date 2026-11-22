@@ -29,6 +29,20 @@ public class ProgramaRepository : IProgramaDeBecaRepository
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    /// <summary>
+    /// HU-28: bandeja de la Dirección. Filtra en la base por estado y ordena por fecha de envío en memoria,
+    /// porque SQLite no ordena columnas DateTimeOffset en SQL (en PostgreSQL se podrá ordenar en la consulta).
+    /// </summary>
+    public async Task<IReadOnlyList<ProgramaDeBeca>> ObtenerPendientesDeAprobacionAsync(CancellationToken ct = default)
+    {
+        var pendientes = await _context.Programas
+            .Include(p => p.Aportes)
+            .Where(p => p.Estado == EstadoPrograma.PendienteDeAprobacion)
+            .ToListAsync(ct);
+
+        return pendientes.OrderBy(p => p.EnviadoAAprobacionEn).ToList();
+    }
+
     public async Task<bool> ExisteNombreAsync(
         Guid periodoInicioId,
         string nombre,

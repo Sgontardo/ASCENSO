@@ -78,6 +78,28 @@ public class BecasDbContext : DbContext
             builder.Ignore(p => p.PresupuestoTotal);
             builder.Ignore(p => p.EventosDominio);
 
+            // ── HU-28 (tarea 4.2): revisión de la Dirección ─────────────────────
+            // La versión de revisión es el token de concurrencia: dos decisiones (o guardados) sobre la misma
+            // versión → la segunda falla con DbUpdateConcurrencyException (design HU-28, decisión 3).
+            builder.Property(p => p.VersionDeRevision)
+                .IsConcurrencyToken()
+                .IsRequired();
+
+            builder.Property(p => p.EnviadoAAprobacionEn);
+
+            builder.Property(p => p.UltimasObservaciones)
+                .HasConversion(HistorialDeRevisionesJson.ConvertidorDeObservaciones)
+                .HasMaxLength(Observaciones.LargoMaximo)
+                .IsRequired(false);
+
+            // HistorialDeRevisiones es una vista de solo lectura; lo que se persiste es su lista interna, como JSON.
+            builder.Ignore(p => p.HistorialDeRevisiones);
+            builder.Property<List<DecisionDeRevision>>("_historialDeRevisiones")
+                .HasColumnName("HistorialDeRevisiones")
+                .HasConversion(HistorialDeRevisionesJson.Convertidor, HistorialDeRevisionesJson.Comparador)
+                .UsePropertyAccessMode(PropertyAccessMode.Field)
+                .IsRequired();
+
             // HU-27 (tarea 4.2): configuración como documento JSON reconstruido con las fábricas del dominio.
             builder.Property(p => p.Configuracion)
                 .HasColumnName("Configuracion")

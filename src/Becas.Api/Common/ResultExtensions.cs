@@ -40,6 +40,11 @@ public static class ResultExtensions
                 => StatusCodes.Status400BadRequest,
             "Programa.NoEncontrado" => StatusCodes.Status404NotFound,
             "Configuracion.ProgramaNoEditable" or "Configuracion.ProgramaVigente" => StatusCodes.Status409Conflict,
+            // HU-28: decisión sobre un programa que ya no está pendiente, versión revisada vieja o decisión simultánea.
+            RevisionErrors.CodigoNoEstaPendiente or RevisionErrors.CodigoVersionDesactualizada or "Concurrencia.Conflicto"
+                => StatusCodes.Status409Conflict,
+            "Revision.ObservacionesRequeridas" or "Revision.ObservacionesDemasiadoLargas" or "Revision.ComentarioDemasiadoLargo"
+                => StatusCodes.Status400BadRequest,
             var codigo when ErroresDeFormatoDeConfiguracion.Contains(codigo) => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status422UnprocessableEntity
         };

@@ -38,6 +38,8 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | INV-PRG-06 / 11 máquina de estados del programa | CA-28.1, CA-28.2, CA-28.3, CA-28.4 |
 | INV-PRG-08 / 09 / 10 configuración completa | CA-27.1, CA-27.4, CA-27.5 |
 | INV-PRG-16 configuración solo En configuración | HU-27 FA-6 (Pendiente de aprobación y Vigente) |
+| INV-PRG-17 versión revisada | HU-28 versión desactualizada y decisiones simultáneas |
+| INV-PRG-18 historial de revisiones | HU-28 historial de dos devoluciones y una aprobación |
 | INV-PRG-13 liberar una sola vez | CA-33.5, CA-35.3, CA-36.1, CA-36.4 |
 | Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (prueba de integración con PostgreSQL, dos transacciones) |
 | Cálculo de comprometido y disponible | CA-32.1, CA-32.3 |

@@ -183,3 +183,134 @@ public sealed class ConfiguracionDeProgramaEnviadaNotificacionHandler
         }
     }
 }
+
+/// <summary>
+/// HU-28: registra en bitácora ProgramaDeBecaAprobado con versión revisada y estados (RN-03, spec §5).
+/// La justificación es el comentario de la Dirección o un texto estándar.
+/// </summary>
+public sealed class ProgramaDeBecaAprobadoBitacoraHandler
+    : INotificationHandler<DomainEventNotification<ProgramaDeBecaAprobado>>
+{
+    private readonly IBitacora _bitacora;
+
+    public ProgramaDeBecaAprobadoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public async Task Handle(DomainEventNotification<ProgramaDeBecaAprobado> notif, CancellationToken ct)
+    {
+        var ev = notif.DomainEvent;
+        await _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(ProgramaDeBecaAprobado),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: ev.OcurridoEn,
+            AgregadoId: ev.ProgramaId,
+            Justificacion: notif.Justificacion,
+            Datos: new
+            {
+                ev.ProgramaId,
+                ev.VersionRevisada,
+                EstadoAnterior = "PendienteDeAprobacion",
+                EstadoNuevo = "Vigente",
+                ev.Comentario
+            }), ct);
+    }
+}
+
+/// <summary>
+/// HU-28: registra en bitácora ProgramaDeBecaDevuelto; la justificación son las observaciones (spec §5).
+/// </summary>
+public sealed class ProgramaDeBecaDevueltoBitacoraHandler
+    : INotificationHandler<DomainEventNotification<ProgramaDeBecaDevuelto>>
+{
+    private readonly IBitacora _bitacora;
+
+    public ProgramaDeBecaDevueltoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public async Task Handle(DomainEventNotification<ProgramaDeBecaDevuelto> notif, CancellationToken ct)
+    {
+        var ev = notif.DomainEvent;
+        await _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(ProgramaDeBecaDevuelto),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: ev.OcurridoEn,
+            AgregadoId: ev.ProgramaId,
+            Justificacion: notif.Justificacion,
+            Datos: new
+            {
+                ev.ProgramaId,
+                ev.VersionRevisada,
+                EstadoAnterior = "PendienteDeAprobacion",
+                EstadoNuevo = "EnConfiguracion",
+                ev.Observaciones
+            }), ct);
+    }
+}
+
+/// <summary>
+/// HU-28 (CA-28.1): avisa al Coordinador responsable que el programa está Vigente y ya puede publicar convocatorias.
+/// Una falla del aviso no se propaga: la decisión ya está tomada y el adaptador reintenta en segundo plano.
+/// </summary>
+public sealed class ProgramaDeBecaAprobadoNotificacionHandler
+    : INotificationHandler<DomainEventNotification<ProgramaDeBecaAprobado>>
+{
+    private readonly IProgramaRepository _programas;
+    private readonly INotificador _notificador;
+
+    public ProgramaDeBecaAprobadoNotificacionHandler(IProgramaRepository programas, INotificador notificador)
+    {
+        _programas = programas;
+        _notificador = notificador;
+    }
+
+    public async Task Handle(DomainEventNotification<ProgramaDeBecaAprobado> notif, CancellationToken ct)
+    {
+        try
+        {
+            var programa = await _programas.ObtenerPorIdAsync(notif.DomainEvent.ProgramaId, ct);
+            await _notificador.NotificarCoordinadorAsync(
+                notif.DomainEvent.CoordinadorId,
+                programa?.Nombre.Valor ?? string.Empty,
+                "El programa fue aprobado y está Vigente: ya puede publicar convocatorias (HU-03).",
+                ct);
+        }
+        catch (Exception)
+        {
+            // La notificación no forma parte de la decisión de negocio.
+        }
+    }
+}
+
+/// <summary>
+/// HU-28 (CA-28.2): envía al Coordinador responsable las observaciones de la devolución.
+/// Una falla del aviso no se propaga.
+/// </summary>
+public sealed class ProgramaDeBecaDevueltoNotificacionHandler
+    : INotificationHandler<DomainEventNotification<ProgramaDeBecaDevuelto>>
+{
+    private readonly IProgramaRepository _programas;
+    private readonly INotificador _notificador;
+
+    public ProgramaDeBecaDevueltoNotificacionHandler(IProgramaRepository programas, INotificador notificador)
+    {
+        _programas = programas;
+        _notificador = notificador;
+    }
+
+    public async Task Handle(DomainEventNotification<ProgramaDeBecaDevuelto> notif, CancellationToken ct)
+    {
+        try
+        {
+            var programa = await _programas.ObtenerPorIdAsync(notif.DomainEvent.ProgramaId, ct);
+            await _notificador.NotificarCoordinadorAsync(
+                notif.DomainEvent.CoordinadorId,
+                programa?.Nombre.Valor ?? string.Empty,
+                $"La Dirección devolvió la configuración con observaciones: {notif.DomainEvent.Observaciones}. Corríjala y vuelva a enviarla (HU-27).",
+                ct);
+        }
+        catch (Exception)
+        {
+            // La notificación no forma parte de la decisión de negocio.
+        }
+    }
+}

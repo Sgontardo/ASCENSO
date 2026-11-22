@@ -6,7 +6,9 @@ Ya implementado en parte por la HU-26 (`src/Becas.Domain/Programas/ProgramaDeBec
 
 ## Estado
 
-`ProgramaId`, `NombrePrograma`, `Descripcion`, `PeriodoInicioId`, `Cobertura`, `Cupo`, `DuracionEnPeriodos`, `PermiteAcumulacion`, `ExigeCompromiso`, `CoordinadorId`, `EstadoPrograma` *(HU-26)* · `Aportes[]` *(HU-26)*, `Ajustes[]`, `Configuracion`, `UltimasObservaciones`, `Reservas[]`, `Version`.
+`ProgramaId`, `NombrePrograma`, `Descripcion`, `PeriodoInicioId`, `Cobertura`, `Cupo`, `DuracionEnPeriodos`, `PermiteAcumulacion`, `ExigeCompromiso`, `CoordinadorId`, `EstadoPrograma` *(HU-26)* · `Aportes[]` *(HU-26)*, `Ajustes[]`, `Configuracion` *(HU-27)*, `VersionDeRevision`, `EnviadoAAprobacionEn`, `UltimasObservaciones`, `HistorialDeRevisiones[]` *(HU-28)*, `Reservas[]`.
+
+El estado se guarda como el enum `EstadoPrograma`, pero las transiciones las decide un objeto de estado interno (`EstadoDelPrograma`, patrón State, HU-28): cada estado define si permite enviar, aprobar, devolver, editar la configuración y publicar ciclos.
 
 | Entidad hija | Atributos | Estados |
 |---|---|---|
@@ -54,8 +56,9 @@ stateDiagram-v2
 | `AumentarCupo` | `Cupo` | `CupoDelProgramaAumentado` | HU-26 FA-5b *(HU-26, sin evento todavía)* |
 | `GuardarConfiguracion` | `ConfiguracionDelPrograma` (sin validar completitud), `actorId`, `ahora` | `ConfiguracionDeProgramaGuardada` | HU-27 FA-1 |
 | `EnviarAAprobacion` | `actorId`, `ahora` (si falta algo, `Configuracion.Incompleta` y el estado no cambia) | `ConfiguracionDeProgramaEnviada` | HU-27 |
-| `Aprobar` | `aprobadorId`, `ahora` | `ProgramaDeBecaAprobado` | HU-28 |
-| `Devolver` | `Observaciones`, `ahora` | `ProgramaDeBecaDevuelto` | HU-28 FA-1 |
+| `Aprobar` | `decisorId`, `versionRevisada`, `comentario?`, `ahora` | `ProgramaDeBecaAprobado` | HU-28 (CA-28.1) |
+| `Devolver` | `decisorId`, `versionRevisada`, `Observaciones`, `ahora` | `ProgramaDeBecaDevuelto` | HU-28 FA-1 (CA-28.2) |
+| `PuedePublicarCiclos` | — | — (verdadero solo en Vigente) | HU-28 (CA-28.4), consulta de la HU-03 |
 | `RegistrarAporte` | `DonanteId`, `PeriodoAcademicoId`, `Dinero`, fecha, referencia, `ahora` | `AporteRegistrado` | HU-29 (hoy `AgregarAporte`, HU-26) |
 | `RegistrarAjuste` | `AporteOriginalId`, `Dinero` (±), `Justificacion`, `ahora` | `AporteAjustado` | HU-29 FA-4 |
 | `Reservar` | `SolicitudDeReserva` (origen, id, periodo, monto, ocupa cupo, `OperacionId`), `ahora` | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-33 |
@@ -82,8 +85,10 @@ Los métodos que reciben `OperacionId` son **idempotentes**: si la operación ya
 | INV-PRG-08 | Solo se envía a aprobación con la configuración completa. | HU-27 paso 8, CA-27.1 | `Configuracion.Incompleta` (con la lista de faltantes) |
 | INV-PRG-09 | Cada condición de permanencia tiene consecuencia; la numérica tiene límite. | CA-27.4, HU-27 FA-3 | Faltantes `Configuracion.CondicionSinConsecuencia` y `Configuracion.CondicionNumericaSinLimite` dentro de `Configuracion.Incompleta`; al guardar, `Configuracion.LimitesInconsistentes` |
 | INV-PRG-10 | Si el programa no exige compromiso, la configuración no lleva días ni texto del compromiso. | CA-27.5 | (se ignoran) |
+| INV-PRG-17 | Aprobar y devolver solo sobre la versión revisada: `VersionDeRevision` nace en 1 y sube con cada cambio del agregado; una versión distinta se rechaza antes que la transición. | HU-28, design decisión 3 | `Revision.VersionDesactualizada` |
+| INV-PRG-18 | Cada decisión de la Dirección queda en `HistorialDeRevisiones` (tipo, decisor, fecha, versión y texto), sin edición. | HU-28 spec §7, RN-03 | — |
 | INV-PRG-16 | La configuración solo se guarda o envía con el programa En configuración; Pendiente de aprobación la rechaza y Vigente la rechaza pidiendo una nueva configuración desde el siguiente ciclo. | HU-27 FA-6, D-A3-09 | `Configuracion.ProgramaNoEditable`, `Configuracion.ProgramaVigente` |
-| INV-PRG-11 | Solo pasa a Vigente por `Aprobar` desde Pendiente de aprobación; devolver exige observaciones no vacías. | HU-28, CA-28.3 | `Programa.TransicionInvalida`, `Programa.ObservacionesObligatorias` |
+| INV-PRG-11 | Solo pasa a Vigente por `Aprobar` desde Pendiente de aprobación; devolver exige observaciones no vacías. | HU-28, CA-28.3 | `Revision.NoEstaPendiente` (con el estado actual), `Revision.ObservacionesRequeridas`, `Revision.ObservacionesDemasiadoLargas` |
 | INV-PRG-12 | Un ajuste referencia un aporte existente del mismo programa y tiene justificación. | HU-29 FA-4 | `Aporte.Inexistente`, `Ajuste.SinJustificacion` |
 | INV-PRG-13 | Una reserva se libera una sola vez; liberar devuelve solo lo no desembolsado. | CA-33.5, CA-36.4 | — (idempotente) |
 | INV-PRG-14 | La unicidad del nombre por periodo la garantiza el índice único `(periodo_inicio_id, nombre_normalizado)`; el agregado no ve a otros programas. | CA-26.3 | `Programa.NombreRepetido` |

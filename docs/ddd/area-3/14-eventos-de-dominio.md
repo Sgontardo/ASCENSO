@@ -14,8 +14,8 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `CupoDelProgramaAumentado` | ProgramaDeBeca | ProgramaId, cupo anterior y nuevo | Modelo de lectura (HU-32), Área 2 (lista de espera), Auditoría |
 | `ConfiguracionDeProgramaGuardada` | ProgramaDeBeca | ProgramaId, ActorId, apartados modificados | Auditoría |
 | `ConfiguracionDeProgramaEnviada` | ProgramaDeBeca | ProgramaId, ActorId (Coordinador) | Comunicaciones (aviso a la Dirección), Auditoría |
-| `ProgramaDeBecaAprobado` | ProgramaDeBeca | ProgramaId, aprobador | **Área 1** (habilita publicar ciclos), Comunicaciones (aviso al Coordinador), Auditoría |
-| `ProgramaDeBecaDevuelto` | ProgramaDeBeca | ProgramaId, Observaciones | Comunicaciones (observaciones al Coordinador), Auditoría |
+| `ProgramaDeBecaAprobado` | ProgramaDeBeca | ProgramaId, DecisorId, CoordinadorId, VersionRevisada, Comentario? | **Área 1** (habilita publicar ciclos), Comunicaciones (aviso al Coordinador), Auditoría |
+| `ProgramaDeBecaDevuelto` | ProgramaDeBeca | ProgramaId, DecisorId, CoordinadorId, VersionRevisada, Observaciones | Comunicaciones (observaciones al Coordinador), Auditoría |
 | `AporteRegistrado` | ProgramaDeBeca | ProgramaId, AporteId, DonanteId, periodo, monto, nuevo total, nuevo disponible | Modelo de lectura (HU-32), Reportería (Área 6), Auditoría |
 | `AporteAjustado` | ProgramaDeBeca | ProgramaId, AjusteId, AporteOriginalId, monto (±), Justificacion | Modelo de lectura, Reportería, Auditoría |
 | `PresupuestoReservado` | ProgramaDeBeca | ProgramaId, ReservaId, origen, OrigenId, monto, cupo ocupado, disponible resultante | Modelo de lectura (HU-32, en vivo por SignalR), Auditoría |

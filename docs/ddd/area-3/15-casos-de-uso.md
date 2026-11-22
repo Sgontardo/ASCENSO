@@ -12,7 +12,7 @@
 |---|---|---|---|
 | HU-26 | `RegistrarPrograma`, `ModificarPrograma`, `CambiarCoordinador`, `AumentarCupo` | Dirección + 2FA | `ProgramaDeBeca.Registrar / Modificar / AsignarCoordinador / AumentarCupo` |
 | HU-27 | `GuardarConfiguracionDelPrograma`, `EnviarConfiguracionAAprobacion`; consultas `ObtenerUniversidadesElegibles`, `ObtenerConfiguracion` | Coordinador responsable + 2FA | `IUniversidadesElegiblesReader` → `ProgramaDeBeca.GuardarConfiguracion / EnviarAAprobacion` (con `VerificadorDeCompletitud`) |
-| HU-28 | `AprobarPrograma`, `DevolverPrograma`; consulta `ObtenerProgramasPendientesDeAprobacion` | Dirección + 2FA | `ProgramaDeBeca.Aprobar / Devolver` |
+| HU-28 | `AprobarPrograma`, `DevolverPrograma`; consultas `ObtenerProgramasPendientesDeAprobacion`, `ObtenerResumenDeRevision` y `ConsultarSiPuedePublicarCiclos` (esta última también para el Coordinador) | Dirección + 2FA | `ProgramaDeBeca.Aprobar / Devolver / PuedePublicarCiclos` |
 | HU-29 | `RegistrarDonante`, `ActualizarContactoDelDonante`, `DesactivarDonante`, `RegistrarAporte`, `RegistrarAjusteDeAporte`; consultas `BuscarDonantes`, `AportesPorDonante`, `AportesPorPrograma` | Finanzas o Dirección + 2FA | `Donante.*` · `IDonanteReader` → `ProgramaDeBeca.RegistrarAporte / RegistrarAjuste` |
 | HU-30 | `RegistrarUniversidadAliada`, `RenovarConvenio`, `AgregarCarreraAlConvenio`, `RetirarCarreraDelConvenio`, `CambiarDatosBancariosDeLaUniversidad` (+ OTP); proceso `VencerConveniosCumplidos` | Dirección + 2FA (Sistema en el proceso) | `IAlmacenDeDocumentos` → `UniversidadAliada.*` |
 | HU-31 | `RegistrarCostosDeMatricula`, `CorregirCostoDeMatricula`; consulta `HistorialDeCostos` | Dirección + 2FA | `IUsoDeCostosDeMatricula` → `UniversidadAliada.RegistrarCostos / CorregirCosto` |

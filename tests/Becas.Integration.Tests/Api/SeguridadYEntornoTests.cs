@@ -76,14 +76,14 @@ public class SeguridadYEntornoTests
     // ── 4.3 Lector simulado de universidades ──────────────────────────────────
 
     [Fact]
-    public void Development_RegistraLasUniversidadesSimuladasConDatosSembrados()
+    public async Task Development_RegistraLasUniversidadesSimuladasConDatosSembrados()
     {
         using var api = new ApiDePrueba();
 
         var lector = api.Services.GetRequiredService<IUniversidadesElegiblesReader>();
 
         lector.Should().BeOfType<UniversidadesElegiblesSimuladas>();
-        lector.ObtenerAsync().Result.Should().Contain(u => u.UniversidadId == UniversidadesElegiblesSimuladas.UniversidadCatolica);
+        (await lector.ObtenerAsync()).Should().Contain(u => u.UniversidadId == UniversidadesElegiblesSimuladas.UniversidadCatolica);
     }
 
     [Fact]
