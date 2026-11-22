@@ -161,6 +161,52 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                     b.ToTable("evaluacion", "evaluacion");
                 });
 
+            modelBuilder.Entity("Ascenso.Evaluacion.Domain.Rankings.Ranking", b =>
+                {
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<string>("Alerta")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("alerta");
+
+                    b.Property<DateTimeOffset>("ConsolidadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consolidado_en");
+
+                    b.Property<DateTimeOffset?>("EmitidoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("emitido_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<decimal?>("PuntajeMinimoAplicado")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("puntaje_minimo_aplicado");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("CicloId")
+                        .HasName("pk_ranking");
+
+                    b.ToTable("ranking", "evaluacion");
+                });
+
             modelBuilder.Entity("Ascenso.Evaluacion.Infrastructure.Persistencia.EventoProcesado", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -619,6 +665,230 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                     b.Navigation("Declaracion");
 
                     b.Navigation("Notas");
+                });
+
+            modelBuilder.Entity("Ascenso.Evaluacion.Domain.Rankings.Ranking", b =>
+                {
+                    b.OwnsMany("Ascenso.Evaluacion.Domain.Rankings.CasoLimite", "CasosLimite", b1 =>
+                        {
+                            b1.Property<Guid>("CicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("caso_limite_id");
+
+                            b1.Property<int?>("CuposEnDisputa")
+                                .HasColumnType("integer")
+                                .HasColumnName("cupos_en_disputa");
+
+                            b1.Property<string>("PostulacionesInvolucradas")
+                                .IsRequired()
+                                .HasColumnType("jsonb")
+                                .HasColumnName("postulaciones_involucradas");
+
+                            b1.Property<decimal?>("PresupuestoRestante")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("presupuesto_restante");
+
+                            b1.Property<bool>("Resuelto")
+                                .HasColumnType("boolean")
+                                .HasColumnName("resuelto");
+
+                            b1.Property<string>("Tipo")
+                                .IsRequired()
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("tipo");
+
+                            b1.HasKey("CicloId", "Id")
+                                .HasName("pk_caso_limite");
+
+                            b1.ToTable("caso_limite", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CicloId")
+                                .HasConstraintName("fk_caso_limite_ranking_ciclo_id");
+                        });
+
+                    b.OwnsMany("Ascenso.Evaluacion.Domain.Rankings.PosicionEnRanking", "Posiciones", b1 =>
+                        {
+                            b1.Property<Guid>("CicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<Guid>("PostulacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("postulacion_id");
+
+                            b1.Property<decimal>("MontoEstimado")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("monto_estimado");
+
+                            b1.Property<string>("NombreDelPostulante")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("nombre_del_postulante");
+
+                            b1.Property<int>("Posicion")
+                                .HasColumnType("integer")
+                                .HasColumnName("posicion");
+
+                            b1.Property<Guid>("PostulanteId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("postulante_id");
+
+                            b1.Property<decimal>("PuntajeConsolidado")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasColumnName("puntaje_consolidado");
+
+                            b1.Property<DateTimeOffset>("RecibidaEn")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("recibida_en");
+
+                            b1.Property<string>("Ubicacion")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("ubicacion");
+
+                            b1.HasKey("CicloId", "PostulacionId")
+                                .HasName("pk_posicion_en_ranking");
+
+                            b1.ToTable("posicion_en_ranking", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CicloId")
+                                .HasConstraintName("fk_posicion_en_ranking_ranking_ciclo_id");
+
+                            b1.OwnsOne("Ascenso.Evaluacion.Domain.Rankings.Discrepancia", "Discrepancia", b2 =>
+                                {
+                                    b2.Property<Guid>("PosicionEnRankingCicloId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("ciclo_id");
+
+                                    b2.Property<Guid>("PosicionEnRankingPostulacionId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("postulacion_id");
+
+                                    b2.Property<decimal>("Diferencia")
+                                        .HasPrecision(5, 2)
+                                        .HasColumnType("numeric(5,2)")
+                                        .HasColumnName("discrepancia_diferencia");
+
+                                    b2.Property<string>("FormaDeResolucion")
+                                        .HasMaxLength(40)
+                                        .HasColumnType("character varying(40)")
+                                        .HasColumnName("discrepancia_forma");
+
+                                    b2.Property<string>("Justificacion")
+                                        .HasMaxLength(1000)
+                                        .HasColumnType("character varying(1000)")
+                                        .HasColumnName("discrepancia_justificacion");
+
+                                    b2.Property<bool>("Resuelta")
+                                        .HasColumnType("boolean")
+                                        .HasColumnName("discrepancia_resuelta");
+
+                                    b2.HasKey("PosicionEnRankingCicloId", "PosicionEnRankingPostulacionId");
+
+                                    b2.ToTable("posicion_en_ranking", "evaluacion");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PosicionEnRankingCicloId", "PosicionEnRankingPostulacionId")
+                                        .HasConstraintName("fk_posicion_en_ranking_posicion_en_ranking_ciclo_id_postulacio");
+                                });
+
+                            b1.Navigation("Discrepancia");
+                        });
+
+                    b.OwnsOne("Ascenso.Evaluacion.Domain.Rankings.CondicionesDeOtorgamiento", "Condiciones", b1 =>
+                        {
+                            b1.Property<Guid>("RankingCicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<int>("CupoDelCiclo")
+                                .HasColumnType("integer")
+                                .HasColumnName("cupo_del_ciclo");
+
+                            b1.Property<decimal>("PresupuestoDisponible")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("presupuesto_disponible");
+
+                            b1.HasKey("RankingCicloId");
+
+                            b1.ToTable("ranking", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RankingCicloId")
+                                .HasConstraintName("fk_ranking_ranking_ciclo_id");
+                        });
+
+                    b.OwnsOne("Ascenso.Evaluacion.Domain.Rankings.LineaDeCorte", "LineaDeCorte", b1 =>
+                        {
+                            b1.Property<Guid>("RankingCicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<int>("CupoUsado")
+                                .HasColumnType("integer")
+                                .HasColumnName("cupo_usado");
+
+                            b1.Property<decimal>("PresupuestoUsado")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("presupuesto_usado");
+
+                            b1.Property<int>("UltimaPosicionDentro")
+                                .HasColumnType("integer")
+                                .HasColumnName("ultima_posicion_dentro");
+
+                            b1.HasKey("RankingCicloId");
+
+                            b1.ToTable("ranking", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RankingCicloId")
+                                .HasConstraintName("fk_ranking_ranking_ciclo_id");
+                        });
+
+                    b.OwnsOne("Ascenso.Evaluacion.Domain.Rankings.VigenciaDeListaDeEspera", "VigenciaListaDeEspera", b1 =>
+                        {
+                            b1.Property<Guid>("RankingCicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<DateOnly>("Hasta")
+                                .HasColumnType("date")
+                                .HasColumnName("vigencia_lista_de_espera");
+
+                            b1.HasKey("RankingCicloId");
+
+                            b1.ToTable("ranking", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RankingCicloId")
+                                .HasConstraintName("fk_ranking_ranking_ciclo_id");
+                        });
+
+                    b.Navigation("CasosLimite");
+
+                    b.Navigation("Condiciones")
+                        .IsRequired();
+
+                    b.Navigation("LineaDeCorte")
+                        .IsRequired();
+
+                    b.Navigation("Posiciones");
+
+                    b.Navigation("VigenciaListaDeEspera");
                 });
 #pragma warning restore 612, 618
         }

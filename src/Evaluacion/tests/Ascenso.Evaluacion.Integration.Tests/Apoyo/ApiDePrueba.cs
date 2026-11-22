@@ -40,6 +40,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
         builder.UseSetting("CatalogoDePostulaciones:UsarSimulado", "true");
         builder.UseSetting("ConsultaDeExpediente:UsarSimulada", "true");
+        builder.UseSetting("CondicionesDelPrograma:UsarSimulado", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
 
         builder.ConfigureTestServices(services =>
@@ -50,6 +51,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             services.AddSingleton(_bd.Catalogo);
             services.RemoveAll<ICatalogoDePostulaciones>();
             services.AddSingleton<ICatalogoDePostulaciones>(_bd.Postulaciones);
+            services.RemoveAll<ICondicionesDelPrograma>();
+            services.AddSingleton<ICondicionesDelPrograma>(_bd.Condiciones);
 
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {

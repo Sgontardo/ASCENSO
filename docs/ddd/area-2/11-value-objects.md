@@ -17,7 +17,7 @@
 | `PeriodoDeRevision` | `EstadoPeriodo`, `FechaLimite?`, `DateTimeOffset? FechaDeCierre` | — | `EstaAbierto`, `Abrir(fechaLimite)`, `Cerrar(fecha)` |
 | `FechaLimite` | `DateTimeOffset` | futura al crearse | `NoVencida(IReloj)` |
 | `ExcepcionDeEvaluadorUnico` | `PostulacionId`, `Justificacion`, `UsuarioId`, fecha | — | — |
-| `Dinero` | `decimal Cantidad`, `string Moneda` | `Cantidad ≥ 0`, moneda ISO de 3 letras | `Sumar`, `Restar`, `CabeEn(Dinero)`. **Shared Kernel** con Áreas 3 y 4. |
+| `Dinero` | `decimal Valor` | `Valor ≥ 0`, máximo 2 decimales (`MidpointRounding.AwayFromZero`); **moneda única de la Fundación** (alineado con `D-A3-11` del Área 3, RD-80). | `Cero`, `Sumar`, `Restar`, `CabeEn(Dinero)`. |
 | `CondicionesDeOtorgamiento` | `int CupoDelCiclo`, `Dinero PresupuestoDisponible` | cupo ≥ 0 | — |
 | `LineaDeCorte` | `int UltimaPosicionDentro` (0 = nadie), `int CupoUsado`, `Dinero PresupuestoUsado` | — | — |
 | `Decisor` | `UsuarioId`, `RolDecisor` (`Coordinador` / `JefaturaDelComite`) | — | — |

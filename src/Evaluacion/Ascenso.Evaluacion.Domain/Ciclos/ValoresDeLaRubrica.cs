@@ -50,6 +50,9 @@ public sealed record UmbralDeDiscrepancia
         puntos >= 0m && puntos <= 100m && Decimales.HastaDos(puntos)
             ? new UmbralDeDiscrepancia(puntos)
             : RubricaErrors.UmbralInvalido;
+
+    /// <summary>Hay discrepancia cuando la diferencia supera estrictamente el umbral (CA-21.2).</summary>
+    public bool EsSuperadoPor(decimal diferencia) => diferencia > Puntos;
 }
 
 /// <summary>Opcional. Debajo de él la postulación no entra en la lista de espera (RD-08): entre 0 y 100.</summary>
@@ -63,6 +66,9 @@ public sealed record PuntajeMinimoDeAprobacion
         valor >= 0m && valor <= 100m && Decimales.HastaDos(valor)
             ? new PuntajeMinimoDeAprobacion(valor)
             : RubricaErrors.PuntajeMinimoInvalido;
+
+    /// <summary>La postulación aprueba si su puntaje consolidado es mayor o igual al mínimo (RD-08, RD-82).</summary>
+    public bool Aprueba(Puntaje puntaje) => puntaje.Valor >= Valor;
 }
 
 internal static class Decimales

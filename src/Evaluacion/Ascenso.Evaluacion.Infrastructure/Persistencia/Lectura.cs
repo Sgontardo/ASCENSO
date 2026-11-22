@@ -2,6 +2,7 @@ using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.Comites;
 using Ascenso.Evaluacion.Application.Evaluaciones;
+using Ascenso.Evaluacion.Application.Rankings;
 using Ascenso.Evaluacion.Application.Rubricas;
 using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comun;
@@ -255,5 +256,19 @@ internal sealed class LecturaDeRevision : ILecturaDeRevision
                 e.Puntaje?.Valor,
                 e.Notas.Select(n => new NotaEnRevision(n.CriterioId, n.Puntuacion, n.Comentario?.Texto)).ToList()))
             .ToList();
+    }
+}
+
+/// <summary>Lectura del ranking del ciclo sin tracking (HU-20, CQRS).</summary>
+internal sealed class LecturaDeRanking : ILecturaDeRanking
+{
+    private readonly EvaluacionDbContext _db;
+
+    public LecturaDeRanking(EvaluacionDbContext db) => _db = db;
+
+    public async Task<RankingDto?> Obtener(CicloId cicloId, CancellationToken ct = default)
+    {
+        var ranking = await _db.Rankings.AsNoTracking().SingleOrDefaultAsync(r => r.CicloId == cicloId, ct);
+        return ranking is null ? null : RankingDto.Desde(ranking);
     }
 }

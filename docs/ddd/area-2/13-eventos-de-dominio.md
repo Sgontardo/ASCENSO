@@ -19,12 +19,13 @@
 | `EvaluacionEnviada` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, Puntaje, fecha (**sin notas ni comentarios**, RN-08, RD-69) | Auditoría. Guardar el borrador no registra evento (RD-65) |
 | `PeriodoDeRevisionCerrado` | CicloDeEvaluacion | CicloId, ProgramaId, CoordinadorId, Evaluadores (los que tienen Enviadas en el ciclo, RD-79), fecha | Comunicaciones (aviso a cada evaluador), Auditoría |
 | `FechaLimiteDeRevisionVencida` | CicloDeEvaluacion | CicloId, ProgramaId, FechaLimite, Pendientes, fecha — una vez por ciclo (RD-78), actor Sistema | Comunicaciones (alerta al coordinador, HU-19 FA-3), Auditoría |
-| `RankingConsolidado` | Ranking | CicloId, cantidad de posiciones, línea de corte propuesta | Auditoría |
-| `DiscrepanciaDetectada` | Ranking | PostulacionId, puntajes, discrepancia, umbral | Comunicaciones (alerta al coordinador), Auditoría |
+| `RankingConsolidado` | Ranking | CicloId, ProgramaId, cantidad de posiciones, línea de corte propuesta, cantidad de discrepancias y casos límite | Auditoría |
+| `DiscrepanciaDetectada` | Ranking | CicloId, ProgramaId, PostulacionId, puntajes, diferencia, umbral | Comunicaciones (alerta al coordinador), Auditoría |
 | `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones, Auditoría |
 | `DiscrepanciaResuelta` | Ranking | PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, decisor | Auditoría |
 | `CasoLimiteResuelto` | Ranking | CasoLimiteId, Tipo, Decisor y rol, involucradas, seleccionadas, justificaciones | Auditoría |
-| `RankingEmitido` | Ranking | CicloId, línea de corte, cupo y presupuesto usados, seleccionadas, lista de espera (orden), rechazadas por mínimo, vigencia | **Otorgamiento** (seleccionadas) · **Postulación** (rechaza las bajo mínimo) · **este contexto** (conforma la lista) · Comunicaciones · Auditoría |
+| `RankingEmitido` | Ranking | CicloId, ProgramaId, CoordinadorId, línea de corte, cupo y presupuesto usados, seleccionadas, lista de espera (orden), rechazadas por mínimo, vigencia | **Otorgamiento** (seleccionadas) · **Postulación** (rechaza las bajo mínimo) · **este contexto** (conforma la lista) · Comunicaciones · Auditoría |
+| `PostulacionRechazada` | Ranking | CicloId, ProgramaId, PostulacionId, PostulanteId, puntaje consolidado, puntaje mínimo (HU-20 CA-20.6, RF-29) | **Postulación** (pasa a Rechazada) · **Comunicaciones** (aviso "resultado de evaluación" al postulante) · Auditoría |
 | `ListaDeEsperaConformada` | ListaDeEspera | CicloId, entradas con posición, vigencia | Comunicaciones (posición a cada postulante), Auditoría |
 | `PostulanteDeListaDeEsperaPropuesto` | ListaDeEspera | CicloId, PostulacionId, Posicion, Puntaje, Monto | Comunicaciones (aviso al coordinador), Otorgamiento (bandeja), Auditoría |
 | `ListaDeEsperaCerrada` | ListaDeEspera | CicloId, PostulacionIds que seguían en espera | **Postulación** (pasa cada una a Rechazada con motivo "No otorgada por falta de cupo o presupuesto") · Comunicaciones · Auditoría |

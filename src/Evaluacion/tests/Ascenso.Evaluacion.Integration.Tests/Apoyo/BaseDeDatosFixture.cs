@@ -34,6 +34,9 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     /// <summary>Postulaciones En evaluación del Área 1, compartidas: cada prueba registra las de sus ciclos (HU-16).</summary>
     public PostulacionesEnMemoria Postulaciones { get; } = new();
 
+    /// <summary>Condiciones de otorgamiento del Área 3, compartidas: cada prueba registra las de sus ciclos (HU-20).</summary>
+    public CondicionesEnMemoria Condiciones { get; } = new();
+
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -47,7 +50,7 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
 
     public IConfiguration Configuracion() => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true", ["ConsultaDeExpediente:UsarSimulada"] = "true" })
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true", ["ConsultaDeExpediente:UsarSimulada"] = "true", ["CondicionesDelPrograma:UsarSimulado"] = "true" })
         .Build();
 
     /// <summary>Aplicación + infraestructura reales, con el directorio de evaluadores simulado.</summary>
@@ -61,6 +64,8 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
         services.AddSingleton(Directorio);
         services.RemoveAll<ICatalogoDePostulaciones>();
         services.AddSingleton<ICatalogoDePostulaciones>(Postulaciones);
+        services.RemoveAll<ICondicionesDelPrograma>();
+        services.AddSingleton<ICondicionesDelPrograma>(Condiciones);
         ajustes?.Invoke(services);
         return services.BuildServiceProvider();
     }

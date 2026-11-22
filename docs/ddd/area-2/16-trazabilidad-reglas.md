@@ -57,6 +57,13 @@
 | RD-77 | El cierre y la asignación toman el ciclo con FOR UPDATE; el cierre nunca ve un avance desactualizado (HU-19) | `ICicloDeEvaluacionRepository.ObtenerParaModificar` en `CerrarPeriodoDeRevision` y `AsignarEvaluadores` |
 | RD-78 | La alerta de fecha límite vencida con pendientes se registra una vez por ciclo; el periodo no se cierra solo (HU-19 FA-3) | `CicloDeEvaluacion.RegistrarVencimientoDeLaRevision` + proceso `AlertarRevisionesVencidas` (Hangfire) |
 | RD-79 | El cierre notifica a los evaluadores con evaluaciones Enviadas en el ciclo (HU-19 paso 9) | `PeriodoDeRevisionCerrado.Evaluadores` → Área 6 |
+| RD-80 | `Dinero` usa moneda única de la Fundación (alineado con `D-A3-11`), `decimal` no-negativo con máximo 2 decimales (HU-20) | `Dinero` (`Domain/Comun`) |
+| RD-81 | La consolidación opera solo sobre postulaciones En evaluación del ciclo según Área 1, usando solo evaluaciones Enviadas (HU-20, RD-07) | `ConsolidarEvaluaciones` + `ServicioDeConsolidacion` |
+| RD-82 | Las postulaciones bajo el puntaje mínimo de aprobación se marcan `BajoPuntajeMinimo` antes de recorrer cupo y presupuesto; no consumen cupo ni entran a lista de espera (HU-20 CA-20.6, RD-08) | `PoliticaDeLineaDeCorte` + `Ranking.Emitir` |
+| RD-83 | Empates fuera de la línea de corte se ordenan de forma determinística por `RecibidaEn` ascendente; empates en el corte (2+ postulaciones) crean `CasoLimite` de tipo `Empate` que bloquea `Emitir` (HU-20 FA-3) | `ServicioDeConsolidacion` + `PoliticaDeLineaDeCorte` + `Ranking.Emitir` |
+| RD-84 | `PresupuestoInsuficiente` (FA-4) es un caso límite informativo/opcional que no bloquea `Emitir`; `SinCupoNiPresupuesto` (FA-5) ubica el corte en 0 con alerta sin crear caso límite bloqueante (HU-20) | `PoliticaDeLineaDeCorte` + `Ranking.PuedeEmitirse` |
+| RD-85 | Consolidar sobre `Preliminar` recalcula (FA-6) y sobre `Emitido` se rechaza (CA-20.7); la vigencia de la lista de espera al emitir debe ser futura (HU-20) | `Ranking.Recalcular` + `Ranking.Emitir` + `VigenciaDeListaDeEspera` |
+| RD-86 | Consolidación y emisión consultan Área 1 y Área 3 fuera del bloqueo y se serializan con `FOR UPDATE` sobre el ciclo (HU-20) | `ConsolidarEvaluaciones` + `EmitirRanking` |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:

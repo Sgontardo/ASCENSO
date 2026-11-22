@@ -18,5 +18,15 @@ public sealed record Puntaje
         return redondeado is >= 0m and <= 100m ? new Puntaje(redondeado) : Invalido;
     }
 
+    /// <summary>Promedio simple de los puntajes Enviados, redondeado a 2 decimales AwayFromZero (HU-20 CA-20.1, decisión 13).</summary>
+    public static Puntaje Promedio(IReadOnlyCollection<Puntaje> puntajes)
+    {
+        if (puntajes.Count == 0)
+            throw new ArgumentException("Se requiere al menos un puntaje para calcular el promedio.", nameof(puntajes));
+
+        var promedio = decimal.Round(puntajes.Average(p => p.Valor), 2, MidpointRounding.AwayFromZero);
+        return new Puntaje(promedio);
+    }
+
     public override string ToString() => Valor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }

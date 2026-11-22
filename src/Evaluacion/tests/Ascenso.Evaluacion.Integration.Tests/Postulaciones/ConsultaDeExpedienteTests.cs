@@ -95,7 +95,8 @@ public class ConsultaDeExpedienteTests
                 ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=evaluacion",
                 ["Keycloak:UsarDirectorioSimulado"] = "true",
                 ["CatalogoDeCiclos:UsarSimulado"] = "true",
-                ["CatalogoDePostulaciones:UsarSimulado"] = "true"
+                ["CatalogoDePostulaciones:UsarSimulado"] = "true",
+                ["CondicionesDelPrograma:UsarSimulado"] = "true"
             }.Concat(valores.Select(v => new KeyValuePair<string, string?>(v.Clave, v.Valor)))).Build();
 
     [Fact]

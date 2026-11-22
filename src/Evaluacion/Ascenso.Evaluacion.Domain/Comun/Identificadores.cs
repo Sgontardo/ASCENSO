@@ -44,3 +44,9 @@ public readonly record struct CriterioId(Guid Valor)
     public static CriterioId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+public readonly record struct CasoLimiteId(Guid Valor)
+{
+    public static CasoLimiteId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}
