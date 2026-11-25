@@ -31,18 +31,20 @@
 | D-A3-13 | **NetArchTest** para las pruebas de arquitectura, como la HU-26 y el Área 2. | ArchUnitNET: mismo objetivo, otro paquete; mezclar los dos complica la solución. | Bajo. Cambiar si el equipo prefiere ArchUnitNET. |
 | D-A3-14 | **Fecha límite de respuesta al final del día** (23:59:59, hora de Caracas) del día de emisión + días configurados, comparada en UTC con la hora del servidor. | Fecha y hora exactas de emisión + N×24 h: CA-35.4 usa "23:59". | Decidido. |
 
-## Deuda técnica de la HU-26 (se corrige dentro de la primera HU que toque cada pieza)
+## Deuda técnica de la HU-26
+
+La HU-29 corrigió lo que pertenece a su propio alcance (filas 2, 3, 4 y 8). Las piezas de infraestructura que cambian todas las HU del área (filas 1, 5 y 6) pasan a un **cambio técnico propio**, `chore/programas-postgresql-y-estructura` (design de la HU-29, decisión 9), para que el commit de cada HU se pueda revisar contra su spec.
 
 | # | Qué hay hoy | Qué debe haber | Se corrige en |
 |---|---|---|---|
-| 1 | `UseSqlite` y `EnsureCreated` en `DependencyInjection.cs` y `Program.cs`; la tarea 3.1.4 dice "migración" pero no hay migraciones. | PostgreSQL (Npgsql) con migraciones de EF Core y `xmin` (D-A2-05). | HU-29 |
-| 2 | `AutorizacionBehavior` exige Dirección para todos los `ICommand`. | Atributo por comando + `AlcanceDelProgramaBehavior`. | HU-29 (Administrador financiero) |
-| 3 | `Aporte` sin periodo académico, fecha del aporte ni referencia del acuerdo; `AgregarAporte` sin evento; el error de monto inválido reutiliza `SinAportes`. | `RegistrarAporte` completo con `AporteRegistrado` y `Aporte.MontoInvalido`. | HU-29 |
-| 4 | La bitácora se escribe en los handlers; los manejadores de `EventosBitacoraHandlers.cs` nunca se publican. | D-A3-01: la unidad de trabajo escribe bitácora y outbox. | HU-29 |
-| 5 | Notificación al Coordinador sin outbox. | Outbox + despachador Hangfire (D-A2-09). | HU-29 |
-| 6 | `src/Becas.*` en la raíz; Ids como `Guid`. | `src/Programas/Ascenso.Programas.*`, Ids tipados (D-A3-10). | HU-29 |
+| 1 | `UseSqlite` y `EnsureCreated` en `DependencyInjection.cs` y `Program.cs`; la tarea 3.1.4 dice "migración" pero no hay migraciones. | PostgreSQL (Npgsql) con migraciones de EF Core y `xmin` (D-A2-05). | `chore/programas-postgresql-y-estructura` |
+| 2 | `AutorizacionBehavior` exige Dirección para todos los `ICommand`. | Atributo por comando + `AlcanceDelProgramaBehavior`. | Hecho (HU-27 y HU-29: `[RequiereTipoDeUsuario]` con Administrador financiero) |
+| 3 | `Aporte` sin periodo académico, fecha del aporte ni referencia del acuerdo; `AgregarAporte` sin evento; el error de monto inválido reutiliza `SinAportes`. | `RegistrarAporte` completo con `AporteRegistrado` y `Aporte.MontoInvalido`. | Hecho (HU-29) |
+| 4 | La bitácora se escribe en los handlers; los manejadores de `EventosBitacoraHandlers.cs` nunca se publican. | D-A3-01: la unidad de trabajo escribe bitácora y outbox. | Bitácora hecha (HU-27 a HU-29: eventos publicados y manejadores en la misma transacción). Outbox: `chore/programas-postgresql-y-estructura` |
+| 5 | Notificación al Coordinador sin outbox. | Outbox + despachador Hangfire (D-A2-09). | `chore/programas-postgresql-y-estructura` |
+| 6 | `src/Becas.*` en la raíz; Ids como `Guid`. | `src/Programas/Ascenso.Programas.*`, Ids tipados (D-A3-10). | `chore/programas-postgresql-y-estructura` |
 | 7 | `AumentarCupo` no registra evento. | `CupoDelProgramaAumentado`. | HU-33 |
-| 8 | El change de la HU-26 está en `openspec/changes/area-3-programas-fondos/…`, sin `.openspec.yaml` y con `specs/bitacora-auditoria.spec.md`. | Formato del equipo: `openspec/changes/archive/2026-11-xx-hu26-…/` con `specs/programas-y-fondos/spec.md`. | Commit propio antes de la HU-29 |
+| 8 | El change de la HU-26 está en `openspec/changes/area-3-programas-fondos/…`, sin `.openspec.yaml` y con `specs/bitacora-auditoria.spec.md`. | Formato del equipo: `openspec/changes/archive/2026-11-xx-hu26-…/` con `specs/programas-y-fondos/spec.md`. | Hecho (PR #11) |
 
 ## Preguntas abiertas
 

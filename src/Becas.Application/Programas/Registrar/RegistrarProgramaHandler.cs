@@ -59,11 +59,15 @@ public class RegistrarProgramaHandler
         if (await _programas.ExisteNombreAsync(cmd.PeriodoInicioId, cmd.Nombre, ct))
             return Result.Failure<ProgramaRegistradoDto>(ProgramaErrors.NombreRepetido);
 
-        // 4. Validar que ninguno de los donantes esté inactivo (FA-3)
+        // 4. Validar que los donantes estén registrados y activos (FA-3; HU-29, design decisión 5)
         var donantesIds = cmd.Aportes.Select(a => a.DonanteId).Distinct().ToList();
         var inactivos = await _donantes.ObtenerInactivosAsync(donantesIds, ct);
         if (inactivos.Count > 0)
             return Result.Failure<ProgramaRegistradoDto>(ProgramaErrors.DonanteInactivo);
+
+        var activos = await _donantes.ObtenerActivosAsync(donantesIds, ct);
+        if (donantesIds.Except(activos).Any())
+            return Result.Failure<ProgramaRegistradoDto>(ProgramaErrors.DonanteNoRegistrado);
 
         // 5. Construcción de Value Objects
         var nombreResult = NombrePrograma.Crear(cmd.Nombre);

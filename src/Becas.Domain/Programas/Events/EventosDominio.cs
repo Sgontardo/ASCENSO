@@ -73,3 +73,26 @@ public sealed record ProgramaDeBecaDevuelto(
     int VersionRevisada,
     string Observaciones,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
+/// HU-29 (CA-29.2): se registró un aporte de un donante a un programa para un periodo. Lleva el presupuesto
+/// total resultante para el modelo de lectura del presupuesto (HU-32).
+/// </summary>
+public sealed record AporteRegistrado(
+    Guid ProgramaId,
+    Guid AporteId,
+    Guid DonanteId,
+    Guid PeriodoAcademicoId,
+    decimal Monto,
+    decimal PresupuestoTotal,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-29 (FA-4): se corrigió un aporte con un ajuste; la justificación va a la bitácora.</summary>
+public sealed record AporteAjustado(
+    Guid ProgramaId,
+    Guid AjusteId,
+    Guid AporteOriginalId,
+    decimal Monto,
+    string Justificacion,
+    decimal PresupuestoTotal,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);

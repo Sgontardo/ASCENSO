@@ -22,7 +22,8 @@
 | `DuracionEnPeriodos` *(HU-26)* | Entero > 0. | HU-26, HU-34 |
 | `Observaciones` | Se recorta; no vacío; máximo 2.000 caracteres (`Revision.ObservacionesRequeridas`, `Revision.ObservacionesDemasiadoLargas`). | HU-28 FA-1, CA-28.3 |
 | `DecisionDeRevision` | `Tipo` (`Aprobado`, `Devuelto`), `DecisorId`, `Fecha`, `VersionRevisada`, `Texto?` (observaciones o comentario). Elemento del historial de revisiones. | HU-28 spec §7 |
-| `Justificacion` | Texto no vacío, máximo 1.000 caracteres. Igual que el VO del Área 2. | Ajustes (HU-29 FA-4), corrección de costos (HU-31 FA-1) |
+| `Justificacion` | Texto recortado de 5 a 1.000 caracteres (`Ajuste.JustificacionInvalida`). Igual que el VO del Área 2. | Ajustes (HU-29 FA-4), corrección de costos (HU-31 FA-1) |
+| `MontoDeAjuste` *(HU-29)* | `decimal` distinto de cero, positivo o negativo, con 2 decimales como máximo (`Ajuste.MontoInvalido`). Separado de `Dinero` porque `Dinero` no admite negativos. | `AjusteDeAporte` |
 
 ## Configuración
 
@@ -39,9 +40,9 @@
 
 | VO | Regla | Usado en |
 |---|---|---|
-| `IdentificacionFiscal` | Strategy por tipo: `Rif` (`[JGVEP]-\d{8}-\d`) o `Cedula` (`[VE]-\d{6,9}`). Se guarda normalizada (mayúsculas, con guiones). | HU-29, CA-29.1 |
-| `NombreODenominacion` | 2 a 200 caracteres. | HU-29 |
-| `ContactoDelDonante` | Persona de contacto, correo válido, teléfono. | HU-29 FA-6 |
+| `IdentificacionFiscal` *(HU-29)* | Strategy por tipo de donante: empresa → RIF `[JGC]` + 9 dígitos; persona y egresado → cédula `[VE]` + 6 a 8 dígitos o RIF personal `[VEP]` + 9 dígitos. `Valor` con guiones (`J-12345678-9`), `Normalizada` sin guiones y en mayúsculas (`J123456789`, columna con índice único), `Enmascarada` para listados (`J-*****678-9`). Dos identificaciones son iguales si su forma normalizada lo es. | HU-29, CA-29.1 |
+| `NombreODenominacion` *(HU-29)* | 2 a 150 caracteres, recortado. | HU-29 |
+| `ContactoDelDonante` *(HU-29)* | Persona de contacto (2 a 150), correo válido en minúsculas (máximo 254), teléfono de 7 a 15 dígitos. Se reemplaza entero (FA-6). | HU-29 FA-6 |
 | `IdentificacionLegal` | RIF de la universidad (misma validación que `Rif`). | HU-30, CA-30.2 |
 | `VigenciaDelConvenio` | Inicio y fin, fin > inicio; `EstaVigenteEn(fecha)`. | HU-30, CA-30.1, CA-30.4 |
 | `ContactoDesignado` | Nombre, cargo, correo y teléfono del Enlace de universidad aliada. | HU-30 |

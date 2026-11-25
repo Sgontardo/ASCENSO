@@ -33,7 +33,7 @@ public class ApiConfiguracionDelProgramaTests : IClassFixture<ApiDePrueba>
             PermiteAcumulacion = false,
             ExigeCompromiso = exigeCompromiso,
             CoordinadorId = coordinador,
-            Aportes = new[] { new { DonanteId = Guid.NewGuid(), Monto = 50_000m } }
+            Aportes = new[] { new { DonanteId = await _api.RegistrarDonanteAsync(), Monto = 50_000m } }
         });
         respuesta.StatusCode.Should().Be(HttpStatusCode.Created);
         var programa = await respuesta.Content.ReadFromJsonAsync<ProgramaRegistradoDto>();

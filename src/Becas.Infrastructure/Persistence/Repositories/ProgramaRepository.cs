@@ -26,6 +26,7 @@ public class ProgramaRepository : IProgramaDeBecaRepository
     {
         return await _context.Programas
             .Include(p => p.Aportes)
+            .Include(p => p.Ajustes)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
@@ -37,6 +38,7 @@ public class ProgramaRepository : IProgramaDeBecaRepository
     {
         var pendientes = await _context.Programas
             .Include(p => p.Aportes)
+            .Include(p => p.Ajustes)
             .Where(p => p.Estado == EstadoPrograma.PendienteDeAprobacion)
             .ToListAsync(ct);
 

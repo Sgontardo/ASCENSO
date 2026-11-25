@@ -33,32 +33,6 @@ public sealed class PeriodoAcademicoReader : IPeriodoAcademicoReader
 }
 
 /// <summary>
-/// Adaptador de infraestructura para validación de donantes (3.1.6, HU-29).
-/// </summary>
-public sealed class DonanteReader : IDonanteReader
-{
-    private readonly HashSet<Guid> _donantesInactivos = new();
-
-    public void MarcarInactivo(Guid donanteId) => _donantesInactivos.Add(donanteId);
-
-    public Task<IReadOnlyList<Guid>> ObtenerInactivosAsync(
-        IEnumerable<Guid> donantesIds,
-        CancellationToken ct = default)
-    {
-        var inactivos = donantesIds.Where(id => _donantesInactivos.Contains(id)).ToList();
-        return Task.FromResult<IReadOnlyList<Guid>>(inactivos);
-    }
-
-    public Task<IReadOnlyList<Guid>> ObtenerActivosAsync(
-        IEnumerable<Guid> donantesIds,
-        CancellationToken ct = default)
-    {
-        var activos = donantesIds.Where(id => !_donantesInactivos.Contains(id)).ToList();
-        return Task.FromResult<IReadOnlyList<Guid>>(activos);
-    }
-}
-
-/// <summary>
 /// Adaptador de infraestructura para validación de usuarios y roles con Keycloak / JWT (3.1.6).
 /// </summary>
 public sealed class UsuarioReader : IUsuarioReader

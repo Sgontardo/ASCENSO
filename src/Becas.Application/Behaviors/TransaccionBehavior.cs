@@ -45,6 +45,12 @@ public sealed class TransaccionBehavior<TRequest, TResponse> : IPipelineBehavior
             await tx.RollbackAsync(ct);
             return FabricaDeRespuestas.Fallo<TResponse>(ConflictoDeConcurrenciaException.Conflicto);
         }
+        catch (IdentificacionDuplicadaException)
+        {
+            // HU-29: dos altas simultáneas con la misma identificación → la segunda recibe el duplicado (409).
+            await tx.RollbackAsync(ct);
+            return FabricaDeRespuestas.Fallo<TResponse>(Domain.Donantes.DonanteErrors.IdentificacionDuplicada(null));
+        }
         catch
         {
             await tx.RollbackAsync(ct);

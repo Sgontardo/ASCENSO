@@ -1,4 +1,6 @@
 using Becas.Application.Abstractions;
+using Becas.Application.Donantes;
+using Becas.Application.Programas.Aportes;
 using Becas.Application.Programas.Abstractions;
 using Becas.Infrastructure.Adapters;
 using Becas.Infrastructure.Auditing;
@@ -35,8 +37,13 @@ public static class DependencyInjection
         services.AddScoped<IUsuarioActual, UsuarioActualContext>();
 
         services.AddSingleton<IPeriodoAcademicoReader, PeriodoAcademicoReader>();
-        services.AddSingleton<IDonanteReader, DonanteReader>();
         services.AddSingleton<IUsuarioReader, UsuarioReader>();
+
+        // HU-29: el agregado Donante real reemplaza al lector simulado de la HU-26.
+        services.AddScoped<DonanteRepository>();
+        services.AddScoped<IDonanteRepository>(sp => sp.GetRequiredService<DonanteRepository>());
+        services.AddScoped<IDonanteReader>(sp => sp.GetRequiredService<DonanteRepository>());
+        services.AddScoped<IAportesReader, AportesReader>();
 
         return services;
     }

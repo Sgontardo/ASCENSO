@@ -1,3 +1,4 @@
+using Becas.Domain.Donantes;
 using Becas.Domain.Programas;
 using Becas.Domain.Shared;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +26,24 @@ public static class ResultExtensions
         ConfiguracionErrors.CodigoPlazoInvalido
     ];
 
+    // HU-29 (design decisión 7): datos con formato inválido del donante, del aporte o del ajuste → 400.
+    private static readonly HashSet<string> ErroresDeFormatoDeDonantesYAportes =
+    [
+        DonanteErrors.NombreInvalido.Codigo,
+        DonanteErrors.IdentificacionInvalida.Codigo,
+        DonanteErrors.ContactoPersonaInvalida.Codigo,
+        DonanteErrors.CorreoInvalido.Codigo,
+        DonanteErrors.TelefonoInvalido.Codigo,
+        AporteErrors.MontoInvalido.Codigo,
+        AporteErrors.PeriodoRequerido.Codigo,
+        AporteErrors.FechaRequerida.Codigo,
+        AporteErrors.FechaFutura.Codigo,
+        AporteErrors.ReferenciaInvalida.Codigo,
+        AporteErrors.AjusteMontoInvalido.Codigo,
+        AporteErrors.JustificacionInvalida.Codigo,
+        "Dinero.DecimalesExcesivos"
+    ];
+
     public static ActionResult ToProblemDetails(this Result result)
     {
         if (result.EsExito)
@@ -46,6 +65,11 @@ public static class ResultExtensions
             "Revision.ObservacionesRequeridas" or "Revision.ObservacionesDemasiadoLargas" or "Revision.ComentarioDemasiadoLargo"
                 => StatusCodes.Status400BadRequest,
             var codigo when ErroresDeFormatoDeConfiguracion.Contains(codigo) => StatusCodes.Status400BadRequest,
+            // HU-29: los demás (Donante.Inactivo, Programa.DisponibleInsuficiente, Aporte.Inexistente, Aporte.NetoNegativo,
+            // Programa.DonanteNoRegistrado, Programa.PeriodoInexistente) son reglas de negocio → 422 por defecto.
+            "Donante.NoEncontrado" => StatusCodes.Status404NotFound,
+            DonanteErrors.CodigoIdentificacionDuplicada => StatusCodes.Status409Conflict,
+            var codigo when ErroresDeFormatoDeDonantesYAportes.Contains(codigo) => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status422UnprocessableEntity
         };
 
@@ -57,8 +81,14 @@ public static class ResultExtensions
             Type = $"https://httpstatuses.com/{statusCode}"
         };
 
+        // HU-29 (CA-29.1): el id del donante ya registrado, para que el cliente ofrezca usarlo.
+        if (error.Codigo == DonanteErrors.CodigoIdentificacionDuplicada)
+        {
+            var existente = error.Detalles?.FirstOrDefault(d => d.Codigo == "donanteExistenteId")?.Elemento;
+            if (existente is not null) problemDetails.Extensions["donanteExistenteId"] = existente;
+        }
         // HU-27: todos los faltantes de completitud juntos (configuracion-completitud.spec.md §1).
-        if (error.Detalles is { Count: > 0 })
+        else if (error.Detalles is { Count: > 0 })
             problemDetails.Extensions["faltantes"] = error.Detalles
                 .Select(d => new { codigo = d.Codigo, elemento = d.Elemento })
                 .ToList();

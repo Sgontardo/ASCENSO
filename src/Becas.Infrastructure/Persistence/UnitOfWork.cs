@@ -37,7 +37,19 @@ public sealed class UnitOfWork : IUnitOfWork
             // HU-28: otra operación cambió el mismo agregado (token VersionDeRevision); TransaccionBehavior → 409.
             throw new ConflictoDeConcurrenciaException("Otra operación modificó el mismo programa al mismo tiempo.", ex);
         }
+        catch (DbUpdateException ex) when (EsIdentificacionDuplicada(ex))
+        {
+            // HU-29 (CA-29.1): dos altas simultáneas con la misma identificación; decide el índice único.
+            throw new IdentificacionDuplicadaException("Ya existe un donante con esa identificación.", ex);
+        }
     }
+
+    /// <summary>
+    /// SQLite informa la columna (<c>Donantes.IdentificacionNormalizada</c>) y PostgreSQL el índice
+    /// (<c>IX_Donantes_IdentificacionNormalizada</c>); ambos mensajes contienen el nombre de la columna.
+    /// </summary>
+    private static bool EsIdentificacionDuplicada(DbUpdateException ex)
+        => (ex.InnerException?.Message ?? ex.Message).Contains("IdentificacionNormalizada", StringComparison.Ordinal);
 
     private sealed class EfTransaction : ITransaction
     {
