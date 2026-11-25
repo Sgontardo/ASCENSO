@@ -314,3 +314,104 @@ public sealed class ProgramaDeBecaDevueltoNotificacionHandler
         }
     }
 }
+
+// ── HU-29: donantes y aportes. Sin datos personales: el donante se identifica por su id (spec, "Bitácora sin notificaciones"). ──
+
+/// <summary>HU-29: alta de donante (solo id y tipo).</summary>
+public sealed class DonanteRegistradoBitacoraHandler
+    : INotificationHandler<DomainEventNotification<Becas.Domain.Donantes.Events.DonanteRegistrado>>
+{
+    private readonly IBitacora _bitacora;
+
+    public DonanteRegistradoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public Task Handle(DomainEventNotification<Becas.Domain.Donantes.Events.DonanteRegistrado> notif, CancellationToken ct)
+        => _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(Becas.Domain.Donantes.Events.DonanteRegistrado),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: notif.DomainEvent.OcurridoEn,
+            AgregadoId: notif.DomainEvent.DonanteId,
+            Justificacion: notif.Justificacion,
+            Datos: new { notif.DomainEvent.DonanteId, Tipo = notif.DomainEvent.Tipo.ToString() }), ct);
+}
+
+/// <summary>HU-29 FA-6: cambio de contacto; solo los nombres de los campos que cambiaron.</summary>
+public sealed class DonanteActualizadoBitacoraHandler
+    : INotificationHandler<DomainEventNotification<Becas.Domain.Donantes.Events.DonanteActualizado>>
+{
+    private readonly IBitacora _bitacora;
+
+    public DonanteActualizadoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public Task Handle(DomainEventNotification<Becas.Domain.Donantes.Events.DonanteActualizado> notif, CancellationToken ct)
+        => _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(Becas.Domain.Donantes.Events.DonanteActualizado),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: notif.DomainEvent.OcurridoEn,
+            AgregadoId: notif.DomainEvent.DonanteId,
+            Justificacion: notif.Justificacion,
+            Datos: new { notif.DomainEvent.DonanteId, notif.DomainEvent.CamposModificados }), ct);
+}
+
+/// <summary>HU-29 FA-5: desactivación del donante.</summary>
+public sealed class DonanteDesactivadoBitacoraHandler
+    : INotificationHandler<DomainEventNotification<Becas.Domain.Donantes.Events.DonanteDesactivado>>
+{
+    private readonly IBitacora _bitacora;
+
+    public DonanteDesactivadoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public Task Handle(DomainEventNotification<Becas.Domain.Donantes.Events.DonanteDesactivado> notif, CancellationToken ct)
+        => _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(Becas.Domain.Donantes.Events.DonanteDesactivado),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: notif.DomainEvent.OcurridoEn,
+            AgregadoId: notif.DomainEvent.DonanteId,
+            Justificacion: notif.Justificacion,
+            Datos: new { notif.DomainEvent.DonanteId, EstadoNuevo = "Inactivo" }), ct);
+}
+
+/// <summary>HU-29 CA-29.2: aporte registrado (donante, periodo, monto y total resultante).</summary>
+public sealed class AporteRegistradoBitacoraHandler : INotificationHandler<DomainEventNotification<AporteRegistrado>>
+{
+    private readonly IBitacora _bitacora;
+
+    public AporteRegistradoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public Task Handle(DomainEventNotification<AporteRegistrado> notif, CancellationToken ct)
+    {
+        var ev = notif.DomainEvent;
+        return _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(AporteRegistrado),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: ev.OcurridoEn,
+            AgregadoId: ev.ProgramaId,
+            Justificacion: notif.Justificacion,
+            Datos: new { ev.ProgramaId, ev.AporteId, ev.DonanteId, ev.PeriodoAcademicoId, ev.Monto, ev.PresupuestoTotal }), ct);
+    }
+}
+
+/// <summary>HU-29 FA-4: ajuste de un aporte; la justificación de la bitácora es la del ajuste.</summary>
+public sealed class AporteAjustadoBitacoraHandler : INotificationHandler<DomainEventNotification<AporteAjustado>>
+{
+    private readonly IBitacora _bitacora;
+
+    public AporteAjustadoBitacoraHandler(IBitacora bitacora) => _bitacora = bitacora;
+
+    public Task Handle(DomainEventNotification<AporteAjustado> notif, CancellationToken ct)
+    {
+        var ev = notif.DomainEvent;
+        return _bitacora.RegistrarAsync(new BitacoraEntry(
+            Evento: nameof(AporteAjustado),
+            ActorId: notif.ActorId,
+            ActorRol: notif.ActorRol,
+            FechaHora: ev.OcurridoEn,
+            AgregadoId: ev.ProgramaId,
+            Justificacion: ev.Justificacion,
+            Datos: new { ev.ProgramaId, ev.AjusteId, ev.AporteOriginalId, ev.Monto, ev.PresupuestoTotal }), ct);
+    }
+}

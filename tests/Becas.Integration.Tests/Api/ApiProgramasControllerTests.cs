@@ -11,7 +11,7 @@ namespace Becas.Integration.Tests.Api;
 
 public class ApiProgramasControllerTests : IClassFixture<ApiDePrueba>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly ApiDePrueba _factory;
 
     public ApiProgramasControllerTests(ApiDePrueba factory)
     {
@@ -50,8 +50,8 @@ public class ApiProgramasControllerTests : IClassFixture<ApiDePrueba>
             CoordinadorId = Guid.NewGuid(),
             Aportes = new[]
             {
-                new { DonanteId = Guid.NewGuid(), Monto = 30000m },
-                new { DonanteId = Guid.NewGuid(), Monto = 20000m }
+                new { DonanteId = await _factory.RegistrarDonanteAsync(), Monto = 30000m },
+                new { DonanteId = await _factory.RegistrarDonanteAsync(), Monto = 20000m }
             }
         };
 
@@ -162,7 +162,7 @@ public class ApiProgramasControllerTests : IClassFixture<ApiDePrueba>
             Cupo = 10,
             DuracionPeriodos = 4,
             CoordinadorId = Guid.NewGuid(),
-            Aportes = new[] { new { DonanteId = Guid.NewGuid(), Monto = 20000m } }
+            Aportes = new[] { new { DonanteId = await _factory.RegistrarDonanteAsync(), Monto = 20000m } }
         };
 
         var postRes = await client.PostAsJsonAsync("/api/programas", postPayload);
@@ -198,7 +198,7 @@ public class ApiProgramasControllerTests : IClassFixture<ApiDePrueba>
             Cupo = 10,
             DuracionPeriodos = 4,
             CoordinadorId = Guid.NewGuid(),
-            Aportes = new[] { new { DonanteId = Guid.NewGuid(), Monto = 20000m } }
+            Aportes = new[] { new { DonanteId = await _factory.RegistrarDonanteAsync(), Monto = 20000m } }
         };
 
         var postRes = await client.PostAsJsonAsync("/api/programas", postPayload);

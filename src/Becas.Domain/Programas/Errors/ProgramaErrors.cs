@@ -39,6 +39,13 @@ public static class ProgramaErrors
     public static readonly Error AccesoDenegado = new("Programa.AccesoDenegado",
         "El usuario no tiene el tipo de usuario, la verificación en dos pasos o el alcance requeridos para esta acción.");
 
+    // ── Presupuesto (HU-29) ───────────────────────────────────────────────────
+    public static readonly Error DisponibleInsuficiente = new("Programa.DisponibleInsuficiente",
+        "La operación dejaría el presupuesto disponible del programa por debajo de cero.");
+
+    public static readonly Error DonanteNoRegistrado = new("Programa.DonanteNoRegistrado",
+        "El aporte es de un donante que no está registrado.");
+
     // ── Existencia (HU-27: alcance del Coordinador responsable) ──────────────
     public static readonly Error NoEncontrado = new("Programa.NoEncontrado",
         "El programa de becas indicado no existe.");

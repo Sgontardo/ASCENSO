@@ -1,5 +1,6 @@
 using Becas.Infrastructure.Persistence.Conversiones;
 using System.Text.Json;
+using Becas.Domain.Donantes;
 using Becas.Domain.Programas;
 using Becas.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,16 @@ public class BecasDbContext : DbContext
 
     public DbSet<ProgramaDeBeca> Programas => Set<ProgramaDeBeca>();
     public DbSet<Aporte> Aportes => Set<Aporte>();
+    public DbSet<AjusteDeAporte> AjustesDeAporte => Set<AjusteDeAporte>();
+    public DbSet<Donante> Donantes => Set<Donante>();
     public DbSet<BitacoraEntryEntity> Bitacora => Set<BitacoraEntryEntity>();
+
+    /// <summary>Índice único de la identificación del donante (CA-29.1); <see cref="UnitOfWork"/> traduce su violación.</summary>
+    public const string IndiceIdentificacionDelDonante = "IX_Donantes_IdentificacionNormalizada";
+
+    /// <summary>HU-29 (CA-29.4): los aportes y los ajustes no se modifican ni se borran, tampoco desde la persistencia.</summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        => optionsBuilder.AddInterceptors(InmutabilidadDeAportesInterceptor.Instancia);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -122,6 +132,15 @@ public class BecasDbContext : DbContext
 
             builder.Navigation(p => p.Aportes)
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            // HU-29 (tarea 4.2): los ajustes son filas propias, nunca cambios sobre el aporte original.
+            builder.HasMany(p => p.Ajustes)
+                .WithOne()
+                .HasForeignKey(a => a.ProgramaId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Navigation(p => p.Ajustes)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
         });
 
         // ── 3.1.2 Configuración de Aporte ──────────────────────────────────
@@ -129,6 +148,8 @@ public class BecasDbContext : DbContext
         {
             builder.ToTable("Aportes");
             builder.HasKey(a => a.Id);
+            // El id lo genera el dominio: un aporte nuevo descubierto en la colección se inserta, nunca se actualiza.
+            builder.Property(a => a.Id).ValueGeneratedNever();
 
             builder.Property(a => a.ProgramaId)
                 .IsRequired();
@@ -145,6 +166,88 @@ public class BecasDbContext : DbContext
 
             builder.Property(a => a.FechaRegistro)
                 .IsRequired();
+
+            // HU-29: datos completos del aporte (periodo, fecha del aporte, referencia del acuerdo y quién lo registró).
+            builder.Property(a => a.PeriodoAcademicoId)
+                .IsRequired();
+
+            builder.Property(a => a.FechaDelAporte)
+                .IsRequired();
+
+            builder.Property(a => a.ReferenciaDelAcuerdo)
+                .HasMaxLength(Aporte.LargoMaximoDeReferencia)
+                .IsRequired();
+
+            builder.Property(a => a.RegistradoPor)
+                .IsRequired();
+        });
+
+        // ── HU-29: AjusteDeAporte (inmutable, tabla propia) ─────────────────
+        modelBuilder.Entity<AjusteDeAporte>(builder =>
+        {
+            builder.ToTable("AjustesDeAporte");
+            builder.HasKey(a => a.Id);
+            builder.Property(a => a.Id).ValueGeneratedNever();
+
+            builder.Property(a => a.ProgramaId).IsRequired();
+            builder.Property(a => a.AporteOriginalId).IsRequired();
+
+            builder.HasOne<Aporte>()
+                .WithMany()
+                .HasForeignKey(a => a.AporteOriginalId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Property(a => a.Monto)
+                .HasConversion(v => v.Valor, d => MontoDeAjuste.Crear(d).Valor)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
+            builder.Property(a => a.Justificacion)
+                .HasConversion(v => v.Valor, s => Justificacion.Crear(s).Valor)
+                .HasMaxLength(1000)
+                .IsRequired();
+
+            builder.Property(a => a.RegistradoEn).IsRequired();
+            builder.Property(a => a.RegistradoPor).IsRequired();
+        });
+
+        // ── HU-29: Donante ──────────────────────────────────────────────────
+        modelBuilder.Entity<Donante>(builder =>
+        {
+            builder.ToTable("Donantes");
+            builder.HasKey(d => d.Id);
+            builder.Property(d => d.Id).ValueGeneratedNever();
+
+            builder.Property(d => d.Nombre)
+                .HasConversion(v => v.Valor, s => NombreODenominacion.Crear(s).Valor)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            builder.Property(d => d.Tipo).HasConversion<int>().IsRequired();
+            builder.Property(d => d.Estado).HasConversion<int>().IsRequired();
+            builder.Property(d => d.RegistradoEn).IsRequired();
+
+            // Identificación tal como se escribió, normalizada (única, CA-29.1) y su tipo.
+            builder.OwnsOne(d => d.Identificacion, id =>
+            {
+                id.Property(i => i.Valor).HasColumnName("Identificacion").HasMaxLength(20).IsRequired();
+                id.Property(i => i.Normalizada).HasColumnName("IdentificacionNormalizada").HasMaxLength(20).IsRequired();
+                id.Property(i => i.Tipo).HasColumnName("IdentificacionTipo").HasConversion<int>().IsRequired();
+                id.Ignore(i => i.Enmascarada);
+                id.HasIndex(i => i.Normalizada).IsUnique().HasDatabaseName(IndiceIdentificacionDelDonante);
+            });
+            builder.Navigation(d => d.Identificacion).IsRequired();
+
+            builder.OwnsOne(d => d.Contacto, c =>
+            {
+                c.Property(x => x.Persona).HasColumnName("ContactoPersona").HasMaxLength(150).IsRequired();
+                c.Property(x => x.Correo).HasColumnName("ContactoCorreo").HasMaxLength(254).IsRequired();
+                c.Property(x => x.Telefono).HasColumnName("ContactoTelefono").HasMaxLength(30).IsRequired();
+            });
+            builder.Navigation(d => d.Contacto).IsRequired();
+
+            builder.Ignore(d => d.EventosDominio);
+            builder.Ignore(d => d.PuedeAportar);
         });
 
         // ── Bitácora (specs/bitacora-auditoria.spec.md) ─────────────────────

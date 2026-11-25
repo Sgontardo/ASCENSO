@@ -34,6 +34,9 @@ public class RegistrarProgramaHandlerTests
         _programas.ExisteNombreAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
         _donantes.ObtenerInactivosAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
+        // HU-29: el lector real solo devuelve como activos a los donantes registrados y Activos.
+        _donantes.ObtenerActivosAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(ci => ci.Arg<IEnumerable<Guid>>().ToList());
 
         _handler = new RegistrarProgramaHandler(
             _programas, _periodos, _donantes, _usuarios, _actual, _reloj, _bitacora, _notificador);
@@ -116,6 +119,20 @@ public class RegistrarProgramaHandlerTests
     }
 
     // ── 2.3.5 Mock-test FA-3: Donante inactivo ────────────────────────────────
+
+    [Fact]
+    public async Task Handle_HU29_DonanteNoRegistrado_FallaYNoGuarda()
+    {
+        // HU-29 (design decisión 5): un aporte inicial solo puede venir de un donante registrado.
+        _donantes.ObtenerActivosAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { _donante1Id });
+
+        var resultado = await _handler.Handle(CrearComandoValido(), CancellationToken.None);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Codigo.Should().Be("Programa.DonanteNoRegistrado");
+        await _programas.DidNotReceive().AgregarAsync(Arg.Any<ProgramaDeBeca>(), Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task Handle_FA3_DonanteInactivo_FallaYNoGuarda()

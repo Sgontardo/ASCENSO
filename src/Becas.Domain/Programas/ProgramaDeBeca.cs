@@ -19,6 +19,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
 {
     // ── Estado interno ────────────────────────────────────────────────────────
     private readonly List<Aporte> _aportes = new();
+    private readonly List<AjusteDeAporte> _ajustes = new();
     // No readonly: Infraestructura reconstruye la lista al leer (columna JSON). Solo se modifica con Aprobar/Devolver.
     private List<DecisionDeRevision> _historialDeRevisiones = new();
 
@@ -36,6 +37,9 @@ public sealed class ProgramaDeBeca : AggregateRoot
     public bool ExigeCompromiso { get; private set; }
 
     public IReadOnlyCollection<Aporte> Aportes => _aportes.AsReadOnly();
+
+    /// <summary>HU-29 FA-4: correcciones de aportes, inmutables (RD-10).</summary>
+    public IReadOnlyCollection<AjusteDeAporte> Ajustes => _ajustes.AsReadOnly();
 
     /// <summary>
     /// HU-27: elegibilidad, permanencia, renovación y plazos. Null hasta el primer guardado.
@@ -70,9 +74,23 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// Si no hay aportes devuelve cero (Dinero vacío).
     /// </summary>
     public Dinero PresupuestoTotal =>
-        _aportes.Count == 0
-            ? Dinero.Crear(0m).Valor   // resultado seguro: 0 sin decimales excesivos
-            : Dinero.Sumar(_aportes.Select(a => a.Monto));
+        Dinero.Sumar(_aportes.Select(a => a.Monto)
+            .Concat(_ajustes.Select(a => Dinero.Crear(a.Monto.Valor).Valor)));   // RD-09: aportes + ajustes
+
+    /// <summary>
+    /// HU-29: presupuesto que queda para comprometer. Hoy no hay reservas ni desembolsos, así que es el total;
+    /// la HU-33 le restará el comprometido y el desembolsado (INV-PRG-04: nunca negativo).
+    /// </summary>
+    public Dinero Disponible => PresupuestoTotal;
+
+    /// <summary>Monto del aporte más sus ajustes.</summary>
+    public Dinero NetoDelAporte(Guid aporteId)
+    {
+        var aporte = _aportes.Single(a => a.Id == aporteId);
+        return Dinero.Sumar(_ajustes.Where(a => a.AporteOriginalId == aporteId)
+            .Select(a => Dinero.Crear(a.Monto.Valor).Valor)
+            .Prepend(aporte.Monto));
+    }
 
     // ── Constructor privado (solo la fábrica puede crear instancias) ──────────
     private ProgramaDeBeca() { }
@@ -123,10 +141,14 @@ public sealed class ProgramaDeBeca : AggregateRoot
             VersionDeRevision = 1
         };
 
-        // Agregar aportes validando cada uno (monto > 0)
+        // Agregar aportes validando cada uno (monto > 0, CA-26.2 / FA-2). Los datos que el registro no trae
+        // (periodo, fecha, referencia) se completan con los del programa (HU-29, design decisión 2).
         foreach (var nuevoAporte in listaAportes)
         {
-            var resultAporte = Aporte.Crear(programa.Id, nuevoAporte.DonanteId, nuevoAporte.Monto, ahora);
+            if (nuevoAporte.Monto.Valor <= 0)
+                return Result.Failure<ProgramaDeBeca>(ProgramaErrors.SinAportes);
+
+            var resultAporte = Aporte.Crear(programa.Id, programa.CompletarDatos(nuevoAporte, ahora), Guid.Empty, ahora);
             if (resultAporte.EsFallo)
                 return Result.Failure<ProgramaDeBeca>(resultAporte.Error);
 
@@ -148,15 +170,64 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// El monto debe ser > 0. PresupuestoTotal se recalcula automáticamente (CA-26.4).
     /// </summary>
     public Result AgregarAporte(NuevoAporte nuevoAporte, DateTimeOffset ahora)
+        => RegistrarAporte(CompletarDatos(nuevoAporte, ahora), Guid.Empty, ahora);
+
+    /// <summary>
+    /// HU-29 (CA-29.2): registra un aporte completo de un donante para un periodo; el presupuesto se recalcula.
+    /// Que el donante esté Activo y el periodo exista lo verifica Aplicación (INV-DON-03).
+    /// Permitido en cualquier estado (HU-26 FA-5b). Levanta <see cref="AporteRegistrado"/>.
+    /// </summary>
+    public Result RegistrarAporte(NuevoAporte nuevoAporte, Guid registradoPor, DateTimeOffset ahora)
     {
-        var resultAporte = Aporte.Crear(Id, nuevoAporte.DonanteId, nuevoAporte.Monto, ahora);
+        ArgumentNullException.ThrowIfNull(nuevoAporte);
+
+        var resultAporte = Aporte.Crear(Id, nuevoAporte, registradoPor, ahora);
         if (resultAporte.EsFallo)
             return Result.Failure(resultAporte.Error);
 
-        _aportes.Add(resultAporte.Valor);
+        var aporte = resultAporte.Valor;
+        _aportes.Add(aporte);
         RegistrarCambio();
+        Raise(new AporteRegistrado(Id, aporte.Id, aporte.DonanteId, aporte.PeriodoAcademicoId,
+            aporte.Monto.Valor, PresupuestoTotal.Valor, ahora));
         return Result.Success();
     }
+
+    /// <summary>
+    /// HU-29 FA-4: corrige un aporte con un ajuste nuevo (el aporte no cambia, RD-10). Verifica, en orden,
+    /// que el aporte sea del programa, que el disponible no quede negativo (CA-29.5) y que el neto del aporte
+    /// no quede negativo (regla implícita, design decisión 3). Levanta <see cref="AporteAjustado"/>.
+    /// </summary>
+    public Result RegistrarAjuste(Guid aporteOriginalId, MontoDeAjuste monto, Justificacion justificacion,
+        Guid registradoPor, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(monto);
+        ArgumentNullException.ThrowIfNull(justificacion);
+
+        if (_aportes.All(a => a.Id != aporteOriginalId))
+            return Result.Failure(AporteErrors.Inexistente);
+
+        if (Disponible.Valor + monto.Valor < 0)
+            return Result.Failure(ProgramaErrors.DisponibleInsuficiente);
+
+        if (NetoDelAporte(aporteOriginalId).Valor + monto.Valor < 0)
+            return Result.Failure(AporteErrors.NetoNegativo);
+
+        var ajuste = AjusteDeAporte.Crear(Id, aporteOriginalId, monto, justificacion, registradoPor, ahora);
+        _ajustes.Add(ajuste);
+        RegistrarCambio();
+        Raise(new AporteAjustado(Id, ajuste.Id, aporteOriginalId, monto.Valor, justificacion.Valor,
+            PresupuestoTotal.Valor, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>Completa los datos que no trae un aporte de la HU-26: periodo de inicio, fecha de hoy y referencia estándar.</summary>
+    private NuevoAporte CompletarDatos(NuevoAporte aporte, DateTimeOffset ahora) => aporte with
+    {
+        PeriodoAcademicoId = aporte.PeriodoAcademicoId ?? PeriodoInicioId,
+        FechaDelAporte = aporte.FechaDelAporte ?? ahora,
+        ReferenciaDelAcuerdo = aporte.ReferenciaDelAcuerdo ?? Aporte.ReferenciaDelRegistroInicial
+    };
 
     /// <summary>
     /// Aumenta el cupo del programa. El nuevo cupo debe ser mayor al actual (FA-5b).

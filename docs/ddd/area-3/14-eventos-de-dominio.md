@@ -16,13 +16,13 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `ConfiguracionDeProgramaEnviada` | ProgramaDeBeca | ProgramaId, ActorId (Coordinador) | Comunicaciones (aviso a la Dirección), Auditoría |
 | `ProgramaDeBecaAprobado` | ProgramaDeBeca | ProgramaId, DecisorId, CoordinadorId, VersionRevisada, Comentario? | **Área 1** (habilita publicar ciclos), Comunicaciones (aviso al Coordinador), Auditoría |
 | `ProgramaDeBecaDevuelto` | ProgramaDeBeca | ProgramaId, DecisorId, CoordinadorId, VersionRevisada, Observaciones | Comunicaciones (observaciones al Coordinador), Auditoría |
-| `AporteRegistrado` | ProgramaDeBeca | ProgramaId, AporteId, DonanteId, periodo, monto, nuevo total, nuevo disponible | Modelo de lectura (HU-32), Reportería (Área 6), Auditoría |
-| `AporteAjustado` | ProgramaDeBeca | ProgramaId, AjusteId, AporteOriginalId, monto (±), Justificacion | Modelo de lectura, Reportería, Auditoría |
+| `AporteRegistrado` *(HU-29)* | ProgramaDeBeca | ProgramaId, AporteId, DonanteId, PeriodoAcademicoId, Monto, PresupuestoTotal (nuevo) | Modelo de lectura (HU-32), Reportería (Área 6), Auditoría |
+| `AporteAjustado` *(HU-29)* | ProgramaDeBeca | ProgramaId, AjusteId, AporteOriginalId, Monto (±), Justificacion, PresupuestoTotal (nuevo) | Modelo de lectura, Reportería, Auditoría (la justificación de la bitácora es la del ajuste) |
 | `PresupuestoReservado` | ProgramaDeBeca | ProgramaId, ReservaId, origen, OrigenId, monto, cupo ocupado, disponible resultante | Modelo de lectura (HU-32, en vivo por SignalR), Auditoría |
 | `ReservaDePresupuestoRechazada` | ProgramaDeBeca | ProgramaId, origen, OrigenId, monto pedido, disponible, motivo | Auditoría |
 | `PresupuestoLiberado` | ProgramaDeBeca | ProgramaId, ReservaId, origen, OrigenId, monto liberado, cupo liberado | Modelo de lectura, **Área 2** (cupo liberado → propone al siguiente), Auditoría (actor Sistema si viene de un proceso) |
 | `DesembolsoImputado` / `DesembolsoRevertido` | ProgramaDeBeca | ProgramaId, BecaId, monto, OperacionId | Modelo de lectura, Auditoría |
-| `DonanteRegistrado` / `DonanteActualizado` / `DonanteDesactivado` | Donante | DonanteId, tipo, identificación (enmascarada), contacto anterior y nuevo | Reportería (contacto del donante), Auditoría |
+| `DonanteRegistrado` / `DonanteActualizado` / `DonanteDesactivado` *(HU-29)* | Donante | `DonanteRegistrado`: DonanteId, Tipo. `DonanteActualizado`: DonanteId, contacto anterior y nuevo (la bitácora solo guarda los nombres de los campos que cambiaron). `DonanteDesactivado`: DonanteId | Reportería (contacto del donante), Auditoría (sin identificación, correo ni teléfono) |
 | `UniversidadAliadaRegistrada` | UniversidadAliada | UniversidadId, nombre, vigencia, carreras | Área 1 (perfil del postulante), Auditoría |
 | `ConvenioRenovado` / `ConvenioVencido` | UniversidadAliada | UniversidadId, ConvenioId, fechas | Área 1 (oculta la universidad para nuevos perfiles), Comunicaciones (Dirección y Coordinadores), Auditoría |
 | `CarreraDelConvenioAgregada` / `CarreraDelConvenioRetirada` | UniversidadAliada | UniversidadId, CarreraId | Área 1, Auditoría |

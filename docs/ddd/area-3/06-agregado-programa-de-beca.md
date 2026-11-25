@@ -24,7 +24,7 @@ El estado se guarda como el enum `EstadoPrograma`, pero las transiciones las dec
 | `PresupuestoTotal` | Σ `Aporte.Monto` + Σ `AjusteDeAporte.Monto` | CA-26.1, CA-26.4, CA-29.2 |
 | `Comprometido` | Σ (`MontoReservado` − `MontoDesembolsado`) de las reservas Vigentes | CA-32.1, CA-32.3 |
 | `Desembolsado` | Σ `MontoDesembolsado` de todas las reservas (Vigentes y Liberadas) | CA-32.1 |
-| `Disponible` | `PresupuestoTotal` − `Comprometido` − `Desembolsado` | CA-32.1 (50.000 − 20.000 − 12.000 = 18.000) |
+| `Disponible` | `PresupuestoTotal` − `Comprometido` − `Desembolsado`. Hasta la HU-33 no hay reservas, así que hoy `Disponible` = `PresupuestoTotal`. | CA-32.1 (50.000 − 20.000 − 12.000 = 18.000), CA-29.5 |
 | `CupoOcupado` | cantidad de reservas Vigentes con `OcupaCupo` (ofertas Emitidas y becas que ocupan cupo) | CA-32.2 |
 | `CupoDisponible` | `Cupo` − `CupoOcupado` | CA-32.2 (10 − 2 − 6 = 2) |
 
@@ -59,8 +59,8 @@ stateDiagram-v2
 | `Aprobar` | `decisorId`, `versionRevisada`, `comentario?`, `ahora` | `ProgramaDeBecaAprobado` | HU-28 (CA-28.1) |
 | `Devolver` | `decisorId`, `versionRevisada`, `Observaciones`, `ahora` | `ProgramaDeBecaDevuelto` | HU-28 FA-1 (CA-28.2) |
 | `PuedePublicarCiclos` | — | — (verdadero solo en Vigente) | HU-28 (CA-28.4), consulta de la HU-03 |
-| `RegistrarAporte` | `DonanteId`, `PeriodoAcademicoId`, `Dinero`, fecha, referencia, `ahora` | `AporteRegistrado` | HU-29 (hoy `AgregarAporte`, HU-26) |
-| `RegistrarAjuste` | `AporteOriginalId`, `Dinero` (±), `Justificacion`, `ahora` | `AporteAjustado` | HU-29 FA-4 |
+| `RegistrarAporte` | `NuevoAporte(DonanteId, Dinero, PeriodoAcademicoId?, FechaDelAporte?, ReferenciaDelAcuerdo?)`, `registradoPor`, `ahora` | `AporteRegistrado` | HU-29. `AgregarAporte` (HU-26) delega aquí; los aportes iniciales de `Registrar` toman periodo = `PeriodoInicioId`, fecha = `ahora` y una referencia estándar |
+| `RegistrarAjuste` | `AporteOriginalId`, `MontoDeAjuste` (±, ≠ 0), `Justificacion`, `registradoPor`, `ahora` | `AporteAjustado` | HU-29 FA-4, CA-29.5 |
 | `Reservar` | `SolicitudDeReserva` (origen, id, periodo, monto, ocupa cupo, `OperacionId`), `ahora` | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-33 |
 | `TransferirReservaABeca` | `ofertaId`, `becaId`, `ahora` | — (sin cambio de cifras) | HU-35 |
 | `ImputarDesembolso` | `becaId`, `Dinero`, `OperacionId` | `DesembolsoImputado` | Área 4 (`ConfirmarDesembolso`) |
@@ -89,7 +89,8 @@ Los métodos que reciben `OperacionId` son **idempotentes**: si la operación ya
 | INV-PRG-18 | Cada decisión de la Dirección queda en `HistorialDeRevisiones` (tipo, decisor, fecha, versión y texto), sin edición. | HU-28 spec §7, RN-03 | — |
 | INV-PRG-16 | La configuración solo se guarda o envía con el programa En configuración; Pendiente de aprobación la rechaza y Vigente la rechaza pidiendo una nueva configuración desde el siguiente ciclo. | HU-27 FA-6, D-A3-09 | `Configuracion.ProgramaNoEditable`, `Configuracion.ProgramaVigente` |
 | INV-PRG-11 | Solo pasa a Vigente por `Aprobar` desde Pendiente de aprobación; devolver exige observaciones no vacías. | HU-28, CA-28.3 | `Revision.NoEstaPendiente` (con el estado actual), `Revision.ObservacionesRequeridas`, `Revision.ObservacionesDemasiadoLargas` |
-| INV-PRG-12 | Un ajuste referencia un aporte existente del mismo programa y tiene justificación. | HU-29 FA-4 | `Aporte.Inexistente`, `Ajuste.SinJustificacion` |
+| INV-PRG-12 | Un ajuste referencia un aporte existente del mismo programa y tiene justificación. | HU-29 FA-4 | `Aporte.Inexistente`, `Ajuste.JustificacionInvalida` |
+| INV-PRG-13 | El neto de un aporte (su monto más sus ajustes) nunca queda negativo: no se retira de un aporte más de lo que aportó. Regla implícita, documentada en el design de la HU-29. | HU-29 FA-4 (implícita) | `Aporte.NetoNegativo` |
 | INV-PRG-13 | Una reserva se libera una sola vez; liberar devuelve solo lo no desembolsado. | CA-33.5, CA-36.4 | — (idempotente) |
 | INV-PRG-14 | La unicidad del nombre por periodo la garantiza el índice único `(periodo_inicio_id, nombre_normalizado)`; el agregado no ve a otros programas. | CA-26.3 | `Programa.NombreRepetido` |
 | INV-PRG-15 | Un desembolso imputado no supera lo pendiente de las reservas Vigentes de esa beca: ningún desembolso supera lo aprobado. | RN-04 | `Programa.DesembolsoSinReserva` |

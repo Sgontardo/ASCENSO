@@ -72,6 +72,14 @@ builder.Services.AddAuthorization(options =>
         policy.RequireClaim("2fa", "true");
     });
 
+    // HU-29 (tarea 5.2): donantes, aportes y ajustes; Administrador Financiero o Dirección con 2FA (CA-29.6, RN-12).
+    options.AddPolicy("RequiereFinanzasODireccion2FA", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(ClaimTypes.Role, "AdministradorFinanciero", "Direccion");
+        policy.RequireClaim("2fa", "true");
+    });
+
     // HU-27 (tarea 5.3): Coordinador de programa con verificación en dos pasos (RN-12).
     // Que sea el responsable del programa lo verifica AlcanceDelProgramaBehavior.
     options.AddPolicy("RequiereCoordinador2FA", policy =>

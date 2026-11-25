@@ -34,7 +34,7 @@ public class ApiAprobacionDeProgramasTests : IClassFixture<ApiDePrueba>
             PermiteAcumulacion = false,
             ExigeCompromiso = false,
             CoordinadorId = coordinador,
-            Aportes = new[] { new { DonanteId = Guid.NewGuid(), Monto = 50_000m } }
+            Aportes = new[] { new { DonanteId = await _api.RegistrarDonanteAsync(), Monto = 50_000m } }
         });
         registro.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await registro.Content.ReadFromJsonAsync<ProgramaRegistradoDto>())!.Id;
