@@ -33,3 +33,6 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 .idea/
+
+# OpenCode (configuración local del agente, no versionar)
+.opencode/
