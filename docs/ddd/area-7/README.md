@@ -50,7 +50,7 @@ docs/ddd/area-7/
 
 ## Cómo usarlo con OpenSpec
 
-Las capabilities del Área 7 están, por ahora, en el change conjunto `openspec/changes/areas-6-7-comunicaciones-y-administracion/` (junto con las del Área 6). Su `design.md` y su `tasks.md` referencian estos archivos para que la IA los lea durante `/opsx:apply`. El modelo del Área 6 (Comunicaciones, Reportería, Auditoría) está en [`docs/ddd/area-6/`](../area-6/README.md).
+Las capabilities del Área 7 se especifican en un change de OpenSpec por historia de usuario (HU-73 a HU-80), cada uno en su rama `feature/huNN-...`; están todavía pendientes de subir. El `design.md` y el `tasks.md` de cada change deben referenciar estos archivos para que la IA los lea durante `/opsx:apply`. El modelo del Área 6 (Comunicaciones, Reportería, Auditoría) está en [`docs/ddd/area-6/`](../area-6/README.md).
 
 ## Resumen del modelo
 

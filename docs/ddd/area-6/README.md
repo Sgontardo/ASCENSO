@@ -52,7 +52,7 @@ docs/ddd/area-6/
 
 ## Cómo usarlo con OpenSpec
 
-Las capabilities del Área 6 están, por ahora, en el change conjunto `openspec/changes/areas-6-7-comunicaciones-y-administracion/` (junto con las del Área 7). Su `design.md` y su `tasks.md` referencian estos archivos para que la IA los lea durante `/opsx:apply`. El modelo del Área 7 (Identidad y Acceso, Calendario Académico, panel de indicadores) está en [`docs/ddd/area-7/`](../area-7/README.md).
+Las capabilities del Área 6 se especifican en un change de OpenSpec por historia de usuario (HU-62 a HU-72), cada uno en su rama `feature/huNN-...`; están todavía pendientes de subir. El `design.md` y el `tasks.md` de cada change deben referenciar estos archivos para que la IA los lea durante `/opsx:apply`. El modelo del Área 7 (Identidad y Acceso, Calendario Académico, panel de indicadores) está en [`docs/ddd/area-7/`](../area-7/README.md).
 
 ## Resumen del modelo
 

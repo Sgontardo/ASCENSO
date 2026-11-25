@@ -4,7 +4,7 @@ Cadena completa: **RF del PRD → HU del equipo → caso de uso (comando) → ag
 
 Los casos de uso viven en la capa de aplicación de cada módulo; solo orquestan: autorizan, cargan agregados, llaman a sus métodos, registran en la bitácora y guardan. Ninguna regla de negocio vive aquí.
 
-Ruta de los specs: `openspec/changes/areas-6-7-comunicaciones-y-administracion/specs/<capability>/spec.md`
+Ruta de los specs: los specs de OpenSpec se suben con un change por historia de usuario (HU-73 a HU-80), cada uno en su rama `feature/huNN-...` (como en el Área 2), en `openspec/changes/<change-de-la-HU>/specs/<capability>/spec.md`.
 
 ## 1. RF → HU → caso de uso → capability
 
