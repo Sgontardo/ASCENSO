@@ -15,8 +15,13 @@
 | RD-03 | Copia del perfil al enviar | `CopiaPerfil` |
 | RD-04 | Ciclo Abierto inmutable | `CicloPostulacion.modificar` |
 | RD-05 | Definición de beca vigente | `BecasVigentesPort` |
+| RD-101 | Un perfil por cuenta con correo verificado | Índice único `CuentaId` + política `Postulante` (`email_verified`) |
+| RD-102 | Identificación única normalizada | `Identificacion` + índice único `(tipo, numero_normalizado)` |
+| RD-103 | Confidencialidad de datos socioeconómicos | `ObtenerPerfil` + cifrado en reposo + exclusión en logs/eventos |
+| RD-104 | Evento de actualización sin valores sensibles ni evento vacío | `Postulante.Actualizar` |
+| RD-105 | Universidad aliada vigente y carrera elegible | `ValidadorDeElegibilidadAcademica` + `IConvenios` |
 
-## Criterios de aceptación clave
+## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |
 |---|---|
 | CA-01.1–01.6 | `Postulante`, `PostulanteFactory`, `CopiaPerfil`, proyección por permiso |

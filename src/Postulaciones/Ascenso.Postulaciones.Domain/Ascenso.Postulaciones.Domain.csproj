@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Dominio puro: sin referencias a EF Core, MediatR, ASP.NET ni librerías externas. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ascenso.Postulaciones.Infrastructure" />
+    <InternalsVisibleTo Include="Ascenso.Postulaciones.Domain.Tests" />
+    <InternalsVisibleTo Include="Ascenso.Postulaciones.Application.Tests" />
+    <InternalsVisibleTo Include="Ascenso.Postulaciones.Integration.Tests" />
+  </ItemGroup>
+
+</Project>

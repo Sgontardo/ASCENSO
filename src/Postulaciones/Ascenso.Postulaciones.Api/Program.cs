@@ -1,0 +1,54 @@
+using Ascenso.Postulaciones.Api.Http;
+using Ascenso.Postulaciones.Api.Seguridad;
+using Ascenso.Postulaciones.Application;
+using Ascenso.Postulaciones.Infrastructure;
+using Ascenso.Postulaciones.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.Diagnostics;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(
+    builder.Configuration,
+    usarAdaptadoresSimulados: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"));
+
+builder.Services.AddSeguridadKeycloak(builder.Configuration);
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        var ex = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+        if (ex is ExcepcionDeReglaDeNegocioEnPersistencia negocioEx)
+        {
+            var result = ResultadoHttp.MapearError(negocioEx.Error);
+            await result.ExecuteResultAsync(new Microsoft.AspNetCore.Mvc.ActionContext
+            {
+                HttpContext = context
+            });
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    });
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<ContextoDeUsuarioMiddleware>();
+app.MapControllers();
+
+app.Run();
+
+public partial class Program { }

@@ -1,0 +1,192 @@
+using System.Globalization;
+using System.Text.Json;
+using Ascenso.Postulaciones.Application.Abstracciones;
+using Ascenso.Postulaciones.Domain.Comun;
+using Ascenso.Postulaciones.Domain.Postulantes;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Ascenso.Postulaciones.Infrastructure.Persistencia;
+
+public interface ICifradorDeDatos
+{
+    string Cifrar(string textoPlano);
+    string Descifrar(string textoCifrado);
+}
+
+public sealed class CifradorBase64Simple : ICifradorDeDatos
+{
+    public string Cifrar(string textoPlano) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(textoPlano));
+
+    public string Descifrar(string textoCifrado) =>
+        System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(textoCifrado));
+}
+
+public sealed class RepositorioDePostulantes(
+    PostulacionesDbContext db,
+    ICifradorDeDatos cifrador,
+    IContextoDeUsuario usuario)
+    : IRepositorioDePostulantes
+{
+    public async Task<Postulante?> ObtenerPorCuentaAsync(CuentaId cuentaId, CancellationToken cancellationToken = default)
+    {
+        var reg = await db.Postulantes.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.CuentaId == cuentaId.Valor, cancellationToken);
+        return reg is null ? null : MapearADominio(reg);
+    }
+
+    public async Task<Postulante?> ObtenerPorIdAsync(PostulanteId id, CancellationToken cancellationToken = default)
+    {
+        var reg = await db.Postulantes.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id.Valor, cancellationToken);
+        return reg is null ? null : MapearADominio(reg);
+    }
+
+    public async Task<bool> ExisteIdentificacionAsync(
+        Identificacion identificacion,
+        PostulanteId? excluirId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var tipo = identificacion.Tipo.ToString();
+        var query = db.Postulantes.AsNoTracking()
+            .Where(x => x.TipoIdentificacion == tipo && x.NumeroIdentificacion == identificacion.NumeroNormalizado);
+
+        if (excluirId.HasValue)
+            query = query.Where(x => x.Id != excluirId.Value.Valor);
+
+        return await query.AnyAsync(cancellationToken);
+    }
+
+    public Task<bool> TienePostulacionEnviadaEnProgramasAsync(
+        PostulanteId postulanteId,
+        IReadOnlyCollection<Guid> programasIds,
+        CancellationToken cancellationToken = default)
+    {
+        // Se implementará cuando exista la tabla postulaciones en HU-05.
+        return Task.FromResult(false);
+    }
+
+    public async Task AgregarAsync(Postulante postulante, CancellationToken cancellationToken = default)
+    {
+        var reg = new PostulanteRegistro
+        {
+            Id = postulante.Id.Valor,
+            CuentaId = postulante.CuentaId.Valor,
+            TipoIdentificacion = postulante.Identificacion.Tipo.ToString(),
+            NumeroIdentificacion = postulante.Identificacion.NumeroNormalizado,
+            Correo = postulante.Contacto.Correo,
+            Telefono = postulante.Contacto.Telefono,
+            Direccion = postulante.Contacto.Direccion,
+            UniversidadId = postulante.Academicos.UniversidadId.Valor,
+            CarreraId = postulante.Academicos.CarreraId.Valor,
+            PeriodoAcademico = postulante.Academicos.PeriodoAcademico,
+            CondicionAcademica = postulante.Academicos.CondicionAcademica.ToString(),
+            IngresoFamiliarCifrado = cifrador.Cifrar(postulante.Socioeconomicos.IngresoFamiliar.ToString(CultureInfo.InvariantCulture)),
+            IntegrantesCifrado = cifrador.Cifrar(postulante.Socioeconomicos.Integrantes.ToString(CultureInfo.InvariantCulture)),
+            CreadoEn = postulante.CreadoEn,
+            ActualizadoEn = postulante.ActualizadoEn
+        };
+
+        await db.Postulantes.AddAsync(reg, cancellationToken);
+        RegistrarEventos(postulante);
+    }
+
+    public async Task ActualizarAsync(Postulante postulante, CancellationToken cancellationToken = default)
+    {
+        var reg = await db.Postulantes.FirstOrDefaultAsync(x => x.Id == postulante.Id.Valor, cancellationToken);
+        if (reg is null) return;
+
+        reg.TipoIdentificacion = postulante.Identificacion.Tipo.ToString();
+        reg.NumeroIdentificacion = postulante.Identificacion.NumeroNormalizado;
+        reg.Correo = postulante.Contacto.Correo;
+        reg.Telefono = postulante.Contacto.Telefono;
+        reg.Direccion = postulante.Contacto.Direccion;
+        reg.UniversidadId = postulante.Academicos.UniversidadId.Valor;
+        reg.CarreraId = postulante.Academicos.CarreraId.Valor;
+        reg.PeriodoAcademico = postulante.Academicos.PeriodoAcademico;
+        reg.CondicionAcademica = postulante.Academicos.CondicionAcademica.ToString();
+        reg.IngresoFamiliarCifrado = cifrador.Cifrar(postulante.Socioeconomicos.IngresoFamiliar.ToString(CultureInfo.InvariantCulture));
+        reg.IntegrantesCifrado = cifrador.Cifrar(postulante.Socioeconomicos.Integrantes.ToString(CultureInfo.InvariantCulture));
+        reg.ActualizadoEn = postulante.ActualizadoEn;
+
+        RegistrarEventos(postulante);
+    }
+
+    private void RegistrarEventos(Postulante postulante)
+    {
+        var actor = usuario.CuentaId ?? postulante.CuentaId.Valor;
+        foreach (var evento in postulante.ExtraerEventos())
+        {
+            var nombre = evento.GetType().Name;
+            var datosJson = JsonSerializer.Serialize(evento, evento.GetType());
+
+            db.Bitacora.Add(new BitacoraRegistro
+            {
+                Id = Guid.NewGuid(),
+                Actor = actor,
+                Evento = nombre,
+                Entidad = nameof(Postulante),
+                EntidadId = postulante.Id.Valor,
+                DatosJson = datosJson,
+                OcurridoEn = evento.OcurridoEn
+            });
+
+            db.Outbox.Add(new OutboxRegistro
+            {
+                EventoId = evento.EventoId,
+                Nombre = nombre,
+                Version = 1,
+                OcurridoEn = evento.OcurridoEn,
+                Actor = actor,
+                PersonaId = postulante.Id.Valor,
+                DatosJson = datosJson
+            });
+        }
+    }
+
+    private Postulante MapearADominio(PostulanteRegistro reg)
+    {
+        var tipoId = Enum.Parse<TipoIdentificacion>(reg.TipoIdentificacion);
+        var condicion = Enum.Parse<CondicionAcademica>(reg.CondicionAcademica);
+        var ingreso = decimal.Parse(cifrador.Descifrar(reg.IngresoFamiliarCifrado), CultureInfo.InvariantCulture);
+        var integrantes = int.Parse(cifrador.Descifrar(reg.IntegrantesCifrado), CultureInfo.InvariantCulture);
+
+        return Postulante.Restaurar(
+            PostulanteId.Desde(reg.Id),
+            new CuentaId(reg.CuentaId),
+            Identificacion.Restaurar(tipoId, reg.NumeroIdentificacion),
+            DatosDeContacto.Restaurar(reg.Correo, reg.Telefono, reg.Direccion),
+            DatosAcademicos.Restaurar(new UniversidadId(reg.UniversidadId), new CarreraId(reg.CarreraId), reg.PeriodoAcademico, condicion),
+            DatosSocioeconomicos.Restaurar(ingreso, integrantes),
+            reg.CreadoEn,
+            reg.ActualizadoEn);
+    }
+}
+
+public sealed class ExcepcionDeReglaDeNegocioEnPersistencia(Error error, Exception inner)
+    : Exception(error.Mensaje, inner)
+{
+    public Error Error { get; } = error;
+}
+
+public sealed class UnidadDeTrabajo(PostulacionesDbContext db) : IUnidadDeTrabajo
+{
+    public async Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            if (pg.ConstraintName?.Contains("identificacion", StringComparison.OrdinalIgnoreCase) == true)
+                throw new ExcepcionDeReglaDeNegocioEnPersistencia(PostulanteErrors.IdentificacionDuplicada, ex);
+
+            if (pg.ConstraintName?.Contains("cuenta", StringComparison.OrdinalIgnoreCase) == true)
+                throw new ExcepcionDeReglaDeNegocioEnPersistencia(PostulanteErrors.CuentaYaTienePerfil, ex);
+
+            throw;
+        }
+    }
+}
