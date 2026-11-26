@@ -58,6 +58,13 @@ public sealed class PosicionEnRanking
     internal static PosicionEnRanking Crear(int posicion, ResultadoDeConsolidacion r, UbicacionRespectoDelCorte ubicacion) =>
         new(posicion, r.PostulacionId, r.PostulanteId, r.NombreDelPostulante, r.RecibidaEn,
             r.PuntajeConsolidado, r.MontoEstimado, r.Discrepancia, ubicacion);
+
+    /// <summary>Ubica la posición en el nuevo orden al resolver un caso límite (HU-23 RD-98).</summary>
+    internal void Reubicar(int posicion, UbicacionRespectoDelCorte ubicacion)
+    {
+        Posicion = posicion;
+        Ubicacion = ubicacion;
+    }
 }
 
 /// <summary>Caso límite detectado en la línea de corte (entidad interna de <see cref="Ranking"/>, HU-20 FA-3/FA-4, HU-23).</summary>
@@ -87,8 +94,18 @@ public sealed class CasoLimite
     public Dinero? PresupuestoRestante { get; private set; }
     public bool Resuelto { get; private set; }
 
+    /// <summary>Decisión final registrada al resolverse; null mientras siga pendiente (HU-23 CA-23.6).</summary>
+    public ResolucionDeCasoLimite? Resolucion { get; private set; }
+
     /// <summary>Solo Empate sin resolver bloquea la emisión; PresupuestoInsuficiente es informativo/opcional (RD-84).</summary>
     public bool BloqueaEmision => Tipo == TipoDeCasoLimite.Empate && !Resuelto;
+
+    /// <summary>Marca el caso como resuelto conservando la decisión final (HU-23 RD-96 a RD-98).</summary>
+    internal void MarcarResuelto(ResolucionDeCasoLimite resolucion)
+    {
+        Resolucion = resolucion;
+        Resuelto = true;
+    }
 
     public static CasoLimite Empate(IReadOnlyList<PostulacionId> involucradas, int cuposEnDisputa, Dinero presupuestoRestante) =>
         new(CasoLimiteId.Nuevo(), TipoDeCasoLimite.Empate, involucradas, cuposEnDisputa, presupuestoRestante);
@@ -291,6 +308,234 @@ public sealed class Ranking : RaizDeAgregado
         RegistrarEventosDeConsolidacion(calculado.Valor, ciclo.Rubrica, ahora);
         return Result.Exito();
     }
+
+    /// <summary>
+    /// Resuelve un caso límite del ranking Preliminar (HU-23 CA-23.1 a CA-23.6, FA-1 a FA-5, RD-96 a RD-100):
+    /// exige caso pendiente, decisor sin conflicto con ningún involucrado, justificación por cada seleccionada,
+    /// selección exacta de <c>N</c> en un empate o posteriores que quepan en presupuesto insuficiente; reubica las
+    /// posiciones, renumera, recalcula la línea de corte y registra <see cref="CasoLimiteResuelto"/> (sin notificaciones).
+    /// </summary>
+    public Result ResolverCasoLimite(
+        CasoLimiteId casoId,
+        IReadOnlyList<SeleccionJustificada> seleccionadas,
+        IReadOnlyList<PostulacionId> ordenParaListaDeEspera,
+        string? justificacionGeneral,
+        Decisor decisor,
+        ConflictosDelDecisor conflictos,
+        DateTimeOffset ahora)
+    {
+        if (Estado == EstadoRanking.Emitido)
+            return RankingErrors.YaEmitido;
+
+        if (decisor.Rol is not (RolDecisor.Coordinador or RolDecisor.JefaturaDelComite))
+            return Error.AccesoDenegado;
+
+        var caso = _casosLimite.SingleOrDefault(c => c.Id == casoId);
+        if (caso is null)
+            return RankingErrors.CasoLimiteNoEncontrado;
+        if (caso.Resuelto)
+            return RankingErrors.CasoLimiteYaResuelto;
+
+        var idsSeleccionados = seleccionadas.Select(s => s.PostulacionId).ToList();
+        if (idsSeleccionados.Distinct().Count() != idsSeleccionados.Count)
+            return RankingErrors.SeleccionDeCasoLimiteInvalida;
+
+        // RD-100: el decisor no puede tener conflicto con ningún involucrado ni con lo que selecciona.
+        foreach (var id in caso.PostulacionesInvolucradas.Concat(idsSeleccionados).Distinct())
+        {
+            var posicion = _posiciones.SingleOrDefault(p => p.PostulacionId == id);
+            if (posicion is not null && conflictos.TieneConflictoCon(posicion.PostulanteId))
+                return Error.AccesoDenegado;
+        }
+
+        var cupoRestante = Math.Max(0, Condiciones.CupoDelCiclo - LineaDeCorte.CupoUsado);
+        var presupuestoRestante = caso.PresupuestoRestante ?? Dinero.Cero;
+        var general = string.IsNullOrWhiteSpace(justificacionGeneral) ? null : justificacionGeneral.Trim();
+
+        IReadOnlyList<PostulacionId> bloqueInicialDeEspera;
+
+        if (caso.Tipo == TipoDeCasoLimite.Empate)
+        {
+            if (seleccionadas.Count != (caso.CuposEnDisputa ?? 0))
+                return RankingErrors.CantidadDeSeleccionadasInvalida;
+
+            if (idsSeleccionados.Any(id => !caso.PostulacionesInvolucradas.Contains(id)))
+                return RankingErrors.SeleccionDeCasoLimiteInvalida;
+
+            if (seleccionadas.Count > cupoRestante)
+                return RankingErrors.CupoInsuficienteParaSeleccion;
+
+            var montoSeleccionado = Dinero.Sumar(_posiciones
+                .Where(p => idsSeleccionados.Contains(p.PostulacionId))
+                .Select(p => p.MontoEstimado));
+            if (!montoSeleccionado.CabeEn(presupuestoRestante))
+                return RankingErrors.PresupuestoInsuficienteParaSeleccion(presupuestoRestante.Valor);
+
+            var noSeleccionadas = _posiciones
+                .Where(p => caso.PostulacionesInvolucradas.Contains(p.PostulacionId)
+                            && !idsSeleccionados.Contains(p.PostulacionId))
+                .OrderBy(p => p.Posicion)
+                .Select(p => p.PostulacionId)
+                .ToList();
+
+            if (ordenParaListaDeEspera.Count == 0)
+            {
+                bloqueInicialDeEspera = noSeleccionadas;
+            }
+            else
+            {
+                if (!EsPermutacion(ordenParaListaDeEspera, noSeleccionadas))
+                    return RankingErrors.OrdenDeListaDeEsperaInvalido;
+
+                bloqueInicialDeEspera = ordenParaListaDeEspera.ToList();
+            }
+        }
+        else
+        {
+            // RD-97: dejar el cupo sin asignar (justificación general) o elegir posteriores de la lista de espera.
+            if (seleccionadas.Count == 0)
+            {
+                if (general is null)
+                    return RankingErrors.JustificacionDeDecisionFinalRequerida;
+            }
+            else
+            {
+                if (seleccionadas.Count > cupoRestante)
+                    return RankingErrors.CupoInsuficienteParaSeleccion;
+
+                foreach (var id in idsSeleccionados)
+                {
+                    if (caso.PostulacionesInvolucradas.Contains(id))
+                        return RankingErrors.SeleccionDeCasoLimiteInvalida;
+
+                    var posicion = _posiciones.SingleOrDefault(p => p.PostulacionId == id);
+                    if (posicion is null || posicion.Ubicacion != UbicacionRespectoDelCorte.ListaDeEspera)
+                        return RankingErrors.SeleccionDeCasoLimiteInvalida;
+                }
+
+                var montoSeleccionado = Dinero.Sumar(_posiciones
+                    .Where(p => idsSeleccionados.Contains(p.PostulacionId))
+                    .Select(p => p.MontoEstimado));
+                if (!montoSeleccionado.CabeEn(presupuestoRestante))
+                    return RankingErrors.PresupuestoInsuficienteParaSeleccion(presupuestoRestante.Valor);
+            }
+
+            bloqueInicialDeEspera = _posiciones
+                .Where(p => caso.PostulacionesInvolucradas.Contains(p.PostulacionId))
+                .OrderBy(p => p.Posicion)
+                .Select(p => p.PostulacionId)
+                .ToList();
+        }
+
+        ReubicarYResolver(caso, seleccionadas, bloqueInicialDeEspera, general, decisor, ahora);
+        return Result.Exito();
+    }
+
+    /// <summary>RD-98: reubica, renumera, recalcula la línea de corte, marca el caso y registra el evento.</summary>
+    private void ReubicarYResolver(
+        CasoLimite caso,
+        IReadOnlyList<SeleccionJustificada> seleccionadas,
+        IReadOnlyList<PostulacionId> bloqueInicialDeEspera,
+        string? justificacionGeneral,
+        Decisor decisor,
+        DateTimeOffset ahora)
+    {
+        var idsSeleccionados = seleccionadas.Select(s => s.PostulacionId).ToHashSet();
+        var bloque = bloqueInicialDeEspera.ToHashSet();
+        var ubicacionPrevia = _posiciones.ToDictionary(p => p.PostulacionId, p => p.Ubicacion);
+
+        var dentro = _posiciones
+            .Where(p => idsSeleccionados.Contains(p.PostulacionId)
+                        || ubicacionPrevia[p.PostulacionId] == UbicacionRespectoDelCorte.DentroDelCorte)
+            .OrderBy(p => p.Posicion)
+            .ToList();
+
+        var bloqueEnEspera = bloqueInicialDeEspera
+            .Select(id => _posiciones.Single(p => p.PostulacionId == id))
+            .ToList();
+
+        var restoEnEspera = _posiciones
+            .Where(p => ubicacionPrevia[p.PostulacionId] == UbicacionRespectoDelCorte.ListaDeEspera
+                        && !bloque.Contains(p.PostulacionId)
+                        && !idsSeleccionados.Contains(p.PostulacionId))
+            .OrderBy(p => p.Posicion)
+            .ToList();
+
+        var bajoMinimo = _posiciones
+            .Where(p => ubicacionPrevia[p.PostulacionId] == UbicacionRespectoDelCorte.BajoPuntajeMinimo)
+            .OrderBy(p => p.Posicion)
+            .ToList();
+
+        var dentroIds = dentro.Select(p => p.PostulacionId).ToHashSet();
+        var bajoIds = bajoMinimo.Select(p => p.PostulacionId).ToHashSet();
+        var ordenFinal = dentro.Concat(bloqueEnEspera).Concat(restoEnEspera).Concat(bajoMinimo).ToList();
+
+        for (var i = 0; i < ordenFinal.Count; i++)
+        {
+            var posicion = ordenFinal[i];
+            var ubicacion = dentroIds.Contains(posicion.PostulacionId)
+                ? UbicacionRespectoDelCorte.DentroDelCorte
+                : bajoIds.Contains(posicion.PostulacionId)
+                    ? UbicacionRespectoDelCorte.BajoPuntajeMinimo
+                    : UbicacionRespectoDelCorte.ListaDeEspera;
+            posicion.Reubicar(i + 1, ubicacion);
+        }
+
+        // Mantiene la lista interna en el nuevo orden: Seleccionadas/ParaListaDeEspera la exponen tal cual.
+        _posiciones.Clear();
+        _posiciones.AddRange(ordenFinal);
+
+        var dentroFinal = _posiciones
+            .Where(p => p.Ubicacion == UbicacionRespectoDelCorte.DentroDelCorte)
+            .OrderBy(p => p.Posicion)
+            .ToList();
+        LineaDeCorte = dentroFinal.Count == 0
+            ? LineaDeCorte.SinSeleccionados()
+            : new LineaDeCorte(
+                dentroFinal[^1].Posicion,
+                dentroFinal.Count,
+                Dinero.Sumar(dentroFinal.Select(p => p.MontoEstimado)));
+
+        var justificaciones = seleccionadas
+            .Select(s => new JustificacionDeDecision(s.PostulacionId, s.Justificacion.Texto))
+            .ToList();
+
+        var resolucion = new ResolucionDeCasoLimite(
+            decisor.UsuarioId,
+            decisor.Rol,
+            justificaciones.Select(j => j.PostulacionId).ToList(),
+            justificaciones.ToDictionary(j => j.PostulacionId, j => j.Justificacion),
+            justificacionGeneral,
+            ahora);
+        caso.MarcarResuelto(resolucion);
+
+        var ordenFinalListaDeEspera = _posiciones
+            .Where(p => p.Ubicacion == UbicacionRespectoDelCorte.ListaDeEspera)
+            .OrderBy(p => p.Posicion)
+            .Select(p => p.PostulacionId)
+            .ToList();
+
+        Registrar(new CasoLimiteResuelto(
+            CicloId,
+            ProgramaId,
+            caso.Id,
+            caso.Tipo,
+            decisor.UsuarioId,
+            decisor.Rol,
+            caso.PostulacionesInvolucradas.ToList(),
+            resolucion.Seleccionadas,
+            justificaciones,
+            justificacionGeneral,
+            ordenFinalListaDeEspera,
+            ahora));
+    }
+
+    private static bool EsPermutacion(
+        IReadOnlyList<PostulacionId> propuesta, IReadOnlyList<PostulacionId> esperadas) =>
+        propuesta.Count == esperadas.Count
+        && propuesta.Distinct().Count() == propuesta.Count
+        && propuesta.All(esperadas.Contains)
+        && esperadas.All(propuesta.Contains);
 
     /// <summary>Emite definitivamente el ranking del ciclo (HU-20 pasos 8 a 10, CA-20.5 a CA-20.7, RN-03, RF-29).</summary>
     public Result Emitir(VigenciaDeListaDeEspera vigencia, UsuarioId coordinadorId, DateTimeOffset ahora)

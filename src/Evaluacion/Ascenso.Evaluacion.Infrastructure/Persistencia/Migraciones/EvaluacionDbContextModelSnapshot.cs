@@ -743,6 +743,56 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                             b1.WithOwner()
                                 .HasForeignKey("CicloId")
                                 .HasConstraintName("fk_caso_limite_ranking_ciclo_id");
+
+                            b1.OwnsOne("Ascenso.Evaluacion.Domain.Rankings.ResolucionDeCasoLimite", "Resolucion", b2 =>
+                                {
+                                    b2.Property<Guid>("CasoLimiteCicloId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("ciclo_id");
+
+                                    b2.Property<Guid>("CasoLimiteId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("caso_limite_id");
+
+                                    b2.Property<Guid>("DecisorId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("decisor_id");
+
+                                    b2.Property<string>("JustificacionGeneral")
+                                        .HasMaxLength(1000)
+                                        .HasColumnType("character varying(1000)")
+                                        .HasColumnName("resolucion_justificacion_general");
+
+                                    b2.Property<string>("JustificacionesPorPostulacion")
+                                        .IsRequired()
+                                        .HasColumnType("jsonb")
+                                        .HasColumnName("resolucion_justificaciones");
+
+                                    b2.Property<DateTimeOffset>("ResueltoEn")
+                                        .HasColumnType("timestamp with time zone")
+                                        .HasColumnName("resuelto_en");
+
+                                    b2.Property<string>("Rol")
+                                        .IsRequired()
+                                        .HasMaxLength(40)
+                                        .HasColumnType("character varying(40)")
+                                        .HasColumnName("decisor_rol");
+
+                                    b2.Property<string>("Seleccionadas")
+                                        .IsRequired()
+                                        .HasColumnType("jsonb")
+                                        .HasColumnName("resolucion_seleccionadas");
+
+                                    b2.HasKey("CasoLimiteCicloId", "CasoLimiteId");
+
+                                    b2.ToTable("caso_limite", "evaluacion");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("CasoLimiteCicloId", "CasoLimiteId")
+                                        .HasConstraintName("fk_caso_limite_caso_limite_ciclo_id_caso_limite_id");
+                                });
+
+                            b1.Navigation("Resolucion");
                         });
 
                     b.OwnsMany("Ascenso.Evaluacion.Domain.Rankings.PosicionEnRanking", "Posiciones", b1 =>

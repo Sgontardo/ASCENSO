@@ -26,10 +26,11 @@ public class Ranking : RaizDeAgregado
     public void Recalcular(IReadOnlyList<ResultadoDeConsolidacion> resultados, PoliticaDeLineaDeCorte politica);
     //   solo Preliminar (CA-20.7); conserva sin reevaluar únicamente las resueltas por DecisionJustificada (HU-21 FA-3, RD-87)
 
-    // HU-23
-    public void ResolverCasoLimite(CasoLimiteId casoId, IReadOnlyList<SeleccionJustificada> seleccionadas,
-                                   IReadOnlyList<PostulacionId> ordenParaListaDeEspera,
-                                   Decisor decisor, ConflictosDelDecisor conflictos, IReloj reloj); // → CasoLimiteResuelto
+    // HU-23 (RD-96 a RD-101)
+    public Result ResolverCasoLimite(CasoLimiteId casoId, IReadOnlyList<SeleccionJustificada> seleccionadas,
+                                     IReadOnlyList<PostulacionId> ordenParaListaDeEspera,
+                                     string? justificacionGeneral, Decisor decisor,
+                                     ConflictosDelDecisor conflictos, DateTimeOffset ahora); // → CasoLimiteResuelto (sin notificaciones)
 
     // HU-20
     public void Emitir(VigenciaDeListaDeEspera vigencia, Decisor decisor, IReloj reloj);
@@ -43,12 +44,13 @@ public class Ranking : RaizDeAgregado
 
 **`PosicionEnRanking`** (entidad interna): `Posicion`, `PostulacionId`, `PostulanteId`, `PuntajeConsolidado`, `MontoEstimado` (`Dinero`), `Discrepancia?` (VO con `Resuelta`, `FormaDeResolucion`), `UbicacionRespectoDelCorte` (`DentroDelCorte | ListaDeEspera | BajoPuntajeMinimo`). Expone `TieneDiscrepanciaSinResolver` → `EnDiscrepancia` en lectura sin crear estado en Postulación (CA-21.5, RD-90).
 
-**`CasoLimite`** (entidad interna): `Tipo` (`Empate | PresupuestoInsuficiente`), postulaciones involucradas, `CuposEnDisputa` (N), `PresupuestoRestante`, `Resolucion?`.
+**`CasoLimite`** (entidad interna): `Tipo` (`Empate | PresupuestoInsuficiente`), postulaciones involucradas, `CuposEnDisputa` (N), `PresupuestoRestante`, `Resuelto`, `Resolucion?` (`ResolucionDeCasoLimite`).
 
-Reglas de `ResolverCasoLimite` (HU-23):
+Reglas de `ResolverCasoLimite` (HU-23, `RD-96` a `RD-100`):
 
-- El decisor no tiene conflicto con **ninguna** de las postulaciones involucradas → si no, `DecisorConConflictoException` (FA-4).
-- En empate, la cantidad de seleccionadas es **exactamente N** (CA-23.2).
-- Cada seleccionada lleva `Justificacion` (CA-23.3).
+- Solo ranking `Preliminar`, caso pendiente (`!Resuelto`), y decisor `Coordinador` responsable o `JefaturaDelComite` activa (RD-99).
+- El decisor no tiene conflicto con **ninguna** de las postulaciones involucradas ni seleccionadas → si no, `Error.AccesoDenegado` (FA-4, RD-100).
+- En empate, la cantidad de seleccionadas es **exactamente N** (CA-23.2, FA-2) y `N` cabe siempre en cupo y presupuesto restantes (`PoliticaDeLineaDeCorte`, RD-96).
+- Cada seleccionada lleva `Justificacion` no vacía (si falta → `"Es obligatorio justificar la decisión final"`, CA-23.3, FA-3).
 - La suma de montos cabe en el presupuesto restante (FA-5).
-- En presupuesto insuficiente se permite dejar el cupo sin asignar o elegir una posterior que sí cabe; la que no cabe queda primera en la lista de espera (CA-23.4).
+- En presupuesto insuficiente se permite dejar el cupo sin asignar (con justificación general no vacía, FA-1) o elegir una o más posteriores que sí caben; las seleccionadas pasan a `DentroDelCorte`, las que no cupieron (o empatadas no elegidas) encabezan `ListaDeEspera`, se renumeran posiciones y se recalcula `LineaDeCorte` (CA-23.4, RD-97, RD-98).
