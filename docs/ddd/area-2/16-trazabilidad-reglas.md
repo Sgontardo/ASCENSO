@@ -79,6 +79,12 @@
 | RD-99 | Solo el Coordinador responsable del programa o la Jefatura activa del comité (`JefaturaId` en HU-14), con JWT y `amr: otp`, pueden consultar `GET /ranking` y resolver casos límite; un miembro sin jefatura recibe 403 (HU-23 CA-23.5) | `CoordinadorOJefaturaDelComite` + `ResolutorDeDecisor` |
 | RD-100 | El decisor no puede tener conflicto con ninguno de los postulantes involucrados ni seleccionados (Área 7 para Coordinador; conflictos del ciclo en `Evaluacion` para Jefatura); con conflicto se rechaza con 403 para que decida el otro rol (HU-23 FA-4) | `ResolutorDeConflictosDelDecisor` + `Ranking.ResolverCasoLimite` |
 | RD-101 | `ResolverCasoLimite` consulta ciclo y conflictos externos fuera del bloqueo y toma `CicloDeEvaluacion` con `FOR UPDATE` en la misma transacción (HU-23) | `ResolverCasoLimiteHandler` |
+| RD-102 | `EmitirRanking` conforma atómicamente `ListaDeEspera` con `ParaListaDeEspera` (`1, 2, 3…`) y registra `ListaDeEsperaConformada` con entradas y vigencia para `CA-24.6`, sin cambiar el estado `En evaluación` (`CA-24.2`) | `EmitirRankingHandler` + `ListaDeEspera.Conformar` |
+| RD-103 | `ProponerSiguiente` solo evalúa entradas `EnEspera` por orden ascendente eligiendo la primera con `MontoEstimado <= montoLiberado`; una `Propuesta` no se salta ni se autoasigna (`CA-24.3`–`CA-24.5`, `FA-5`, `D-06`) | `ListaDeEspera.ProponerSiguiente` |
+| RD-104 | `RegistrarOfertaEmitida` pasa la entrada a `Llamada` conservando posiciones relativas de las restantes y es idempotente si la postulación no estaba en la lista (HU-24 paso 7) | `ListaDeEspera.RegistrarOfertaEmitida` |
+| RD-105 | Lista vencida/cerrada (`hoy > Vigencia.Hasta`) no propone (`FA-3`); sin `EnEspera` registra `CupoReintegradoPorListaVacia` (`FA-1`); sin entrada que quepa registra `PresupuestoLiberadoInsuficienteParaListaDeEspera` (`FA-2`) | `ListaDeEspera.ProponerSiguiente` |
+| RD-106 | `ProponerSiguienteAlLiberarseCupo` y `RetirarDeListaDeEsperaAlEmitirOferta` verifican `eventos_procesados` (`EventoId, Manejador`) y toman `FOR UPDATE` sobre el ciclo antes de mutar `ListaDeEspera` | `ProponerSiguienteAlLiberarseCupo` + `RetirarDeListaDeEsperaAlEmitirOferta` |
+| RD-107 | `GET /lista-de-espera` exige `Coordinador` + `amr: otp` + programa a cargo (`FA-4`, `RD-46`); `/api/evaluacion/integracion/eventos/...` exige política `IntegracionDeEventos` (`Integracion`, o `Coordinador` + `amr: otp`) | `ListaDeEsperaController` + `IntegracionEventosController` |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -129,4 +135,6 @@
 | CA-23.1 / 23.2 / 23.3 | Empate 3 de 78,50 y 1 cupo → 1 dentro y 2 primero en espera; elegir 2 o sin justificación (`"Es obligatorio justificar la decisión final"`) → rechazado |
 | CA-23.4 | Presupuesto 800, siguiente 1.000, posterior 700 elegida → 700 dentro, 1.000 primera en lista |
 | CA-23.5 / 23.6 | Jefatura activa habilitada (`JefaturaDelComite`), miembro sin jefatura → 403; conflicto del decisor → 403; bitácora `CasoLimiteResuelto` sin notificaciones |
-| CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 |
+| CA-24.1 / 24.2 / 24.6 | Corte 10 y 6 bajo corte → `ListaDeEspera` con 6 entradas (`1..6`), siguen `En evaluación`, outbox `ListaDeEsperaConformada` con posición y vigencia |
+| CA-24.3 / 24.5 | Expiración libera 1.000, 1.ª=1.000 → `Propuesta` + `PostulanteDeListaDeEsperaPropuesto`; segunda liberación no salta la `Propuesta` ni emite oferta |
+| CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 (salta la de 1.000 que sigue `EnEspera`) |

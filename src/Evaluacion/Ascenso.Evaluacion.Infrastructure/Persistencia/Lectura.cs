@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Application.ListasDeEspera;
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.Comites;
 using Ascenso.Evaluacion.Application.Evaluaciones;
@@ -7,6 +8,7 @@ using Ascenso.Evaluacion.Application.Rubricas;
 using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
+using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Evaluacion.Infrastructure.Persistencia;
@@ -272,5 +274,71 @@ internal sealed class LecturaDeRanking : ILecturaDeRanking
     {
         var ranking = await _db.Rankings.AsNoTracking().SingleOrDefaultAsync(r => r.CicloId == cicloId, ct);
         return ranking is null ? null : RankingDto.Desde(ranking);
+    }
+}
+
+/// <summary>
+/// Lectura de la lista de espera sin tracking (HU-24 FA-4, CQRS): posición, postulante, puntaje, monto, estado y
+/// vigencia; las entradas llamadas se separan para trazabilidad (RD-104).
+/// </summary>
+internal sealed class LecturaDeListaDeEspera : ILecturaDeListaDeEspera
+{
+    private readonly EvaluacionDbContext _db;
+
+    public LecturaDeListaDeEspera(EvaluacionDbContext db) => _db = db;
+
+    public async Task<ListaDeEsperaDto?> Obtener(CicloId cicloId, DateOnly hoy, CancellationToken ct = default)
+    {
+        var lista = await _db.ListasDeEspera.AsNoTracking()
+            .Where(l => l.CicloId == cicloId)
+            .Select(l => new
+            {
+                l.CicloId,
+                l.ProgramaId,
+                l.Vigencia,
+                l.EstaCerrada,
+                Entradas = l.Entradas
+                    .OrderBy(e => e.Posicion)
+                    .Select(e => new
+                    {
+                        e.PostulacionId,
+                        e.PostulanteId,
+                        e.NombreDelPostulante,
+                        e.Posicion,
+                        e.PuntajeConsolidado,
+                        e.MontoEstimado,
+                        e.Estado,
+                        e.PropuestaEn,
+                        e.MontoLiberadoPropuesta
+                    })
+                    .ToList()
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (lista is null)
+            return null;
+
+        var estado = lista.EstaCerrada
+            ? "Cerrada"
+            : lista.Vigencia.Vencio(hoy) ? "Vencida" : "Vigente";
+
+        var entradas = lista.Entradas.Select(e => new EntradaDeListaDeEsperaDto(
+            e.PostulacionId.Valor,
+            e.PostulanteId.Valor,
+            e.NombreDelPostulante,
+            e.Posicion,
+            e.PuntajeConsolidado.Valor,
+            e.MontoEstimado.Valor,
+            e.Estado.ToString(),
+            e.PropuestaEn,
+            e.MontoLiberadoPropuesta?.Valor)).ToList();
+
+        return new ListaDeEsperaDto(
+            lista.CicloId.Valor,
+            lista.ProgramaId.Valor,
+            lista.Vigencia.Hasta,
+            estado,
+            entradas.Where(e => e.Estado != nameof(EstadoDeEntradaEnListaDeEspera.Llamada)).ToList(),
+            entradas.Where(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Llamada)).ToList());
     }
 }

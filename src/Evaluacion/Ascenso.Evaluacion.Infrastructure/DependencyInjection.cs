@@ -54,12 +54,14 @@ public static class DependencyInjection
         services.AddScoped<IEvaluacionRepository, EvaluacionRepository>();
         services.AddScoped<ICicloDeEvaluacionRepository, CicloDeEvaluacionRepository>();
         services.AddScoped<IRankingRepository, RankingRepository>();
+        services.AddScoped<IListaDeEsperaRepository, ListaDeEsperaRepository>();
         services.AddScoped<ILecturaDelComite, LecturaDelComite>();
         services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
         services.AddScoped<ILecturaDeRubricas, LecturaDeRubricas>();
         services.AddScoped<ILecturaDeAsignaciones, LecturaDeAsignaciones>();
         services.AddScoped<ILecturaDeRevision, LecturaDeRevision>();
         services.AddScoped<ILecturaDeRanking, LecturaDeRanking>();
+        services.AddScoped<ILecturaDeListaDeEspera, LecturaDeListaDeEspera>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 

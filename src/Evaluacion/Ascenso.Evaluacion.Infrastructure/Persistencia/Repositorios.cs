@@ -3,6 +3,7 @@ using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
+using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Microsoft.EntityFrameworkCore;
 
@@ -168,6 +169,18 @@ internal sealed class RankingRepository : IRankingRepository
         _db.Rankings.SingleOrDefaultAsync(r => r.CicloId == cicloId, ct);
 
     public void Agregar(Ranking ranking) => _db.Rankings.Add(ranking);
+}
+
+internal sealed class ListaDeEsperaRepository : IListaDeEsperaRepository
+{
+    private readonly EvaluacionDbContext _db;
+
+    public ListaDeEsperaRepository(EvaluacionDbContext db) => _db = db;
+
+    public Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId, CancellationToken ct = default) =>
+        _db.ListasDeEspera.SingleOrDefaultAsync(l => l.CicloId == cicloId, ct);
+
+    public void Agregar(ListaDeEspera lista) => _db.ListasDeEspera.Add(lista);
 }
 
 /// <summary>Registro de idempotencia de los manejadores locales; se guarda con la unidad de trabajo.</summary>

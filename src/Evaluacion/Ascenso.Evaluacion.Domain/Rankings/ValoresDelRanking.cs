@@ -212,6 +212,12 @@ public sealed record VigenciaDeListaDeEspera
 
     public static Result<VigenciaDeListaDeEspera> Crear(DateOnly hasta, DateOnly hoy) =>
         hasta > hoy ? new VigenciaDeListaDeEspera(hasta) : RankingErrors.VigenciaNoFutura;
+
+    /// <summary>
+    /// La lista sigue vigente inclusive durante el día <see cref="Hasta"/> y pasa a vencida cuando hoy es posterior
+    /// (HU-24 FA-3, RD-105).
+    /// </summary>
+    public bool Vencio(DateOnly hoy) => hoy > Hasta;
 }
 
 /// <summary>Entrada de una postulación En evaluación para el servicio de consolidación (solo puntajes Enviados).</summary>

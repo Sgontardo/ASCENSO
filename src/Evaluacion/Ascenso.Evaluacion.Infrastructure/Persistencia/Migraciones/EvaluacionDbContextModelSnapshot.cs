@@ -172,6 +172,47 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("Ascenso.Evaluacion.Domain.ListasDeEspera.ListaDeEspera", b =>
+                {
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<DateTimeOffset?>("CerradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cerrada_en");
+
+                    b.Property<DateTimeOffset>("ConformadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("conformada_en");
+
+                    b.Property<bool>("EstaCerrada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("esta_cerrada");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("Vigencia")
+                        .HasColumnType("date")
+                        .HasColumnName("vigencia_hasta");
+
+                    b.HasKey("CicloId")
+                        .HasName("pk_lista_de_espera");
+
+                    b.HasIndex("EstaCerrada", "Vigencia")
+                        .HasDatabaseName("ix_lista_de_espera_esta_cerrada_vigencia_hasta");
+
+                    b.ToTable("lista_de_espera", "evaluacion");
+                });
+
             modelBuilder.Entity("Ascenso.Evaluacion.Domain.Rankings.Ranking", b =>
                 {
                     b.Property<Guid>("CicloId")
@@ -697,6 +738,78 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                     b.Navigation("FechaLimiteAdicional");
 
                     b.Navigation("Notas");
+                });
+
+            modelBuilder.Entity("Ascenso.Evaluacion.Domain.ListasDeEspera.ListaDeEspera", b =>
+                {
+                    b.OwnsMany("Ascenso.Evaluacion.Domain.ListasDeEspera.EntradaDeListaDeEspera", "Entradas", b1 =>
+                        {
+                            b1.Property<Guid>("CicloId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ciclo_id");
+
+                            b1.Property<Guid>("PostulacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("postulacion_id");
+
+                            b1.Property<string>("Estado")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("estado");
+
+                            b1.Property<DateTimeOffset?>("LlamadaEn")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("llamada_en");
+
+                            b1.Property<decimal>("MontoEstimado")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("monto_estimado");
+
+                            b1.Property<decimal?>("MontoLiberadoPropuesta")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("monto_liberado_propuesta");
+
+                            b1.Property<string>("NombreDelPostulante")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("nombre_del_postulante");
+
+                            b1.Property<int>("Posicion")
+                                .HasColumnType("integer")
+                                .HasColumnName("posicion");
+
+                            b1.Property<Guid>("PostulanteId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("postulante_id");
+
+                            b1.Property<DateTimeOffset?>("PropuestaEn")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("propuesta_en");
+
+                            b1.Property<decimal>("PuntajeConsolidado")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasColumnName("puntaje_consolidado");
+
+                            b1.HasKey("CicloId", "PostulacionId")
+                                .HasName("pk_entrada_de_lista_de_espera");
+
+                            b1.HasIndex("CicloId", "Posicion")
+                                .IsUnique()
+                                .HasDatabaseName("ix_entrada_de_lista_de_espera_ciclo_id_posicion");
+
+                            b1.ToTable("entrada_de_lista_de_espera", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CicloId")
+                                .HasConstraintName("fk_entrada_de_lista_de_espera_lista_de_espera_ciclo_id");
+                        });
+
+                    b.Navigation("Entradas");
                 });
 
             modelBuilder.Entity("Ascenso.Evaluacion.Domain.Rankings.Ranking", b =>

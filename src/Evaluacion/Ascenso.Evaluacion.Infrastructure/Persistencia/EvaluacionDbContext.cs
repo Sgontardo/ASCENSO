@@ -2,6 +2,7 @@ using System.Text.Json;
 using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -28,6 +29,7 @@ public sealed class EvaluacionDbContext : DbContext
     public DbSet<CicloDeEvaluacion> Ciclos => Set<CicloDeEvaluacion>();
     public DbSet<Evaluacion> Evaluaciones => Set<Evaluacion>();
     public DbSet<Ranking> Rankings => Set<Ranking>();
+    public DbSet<ListaDeEspera> ListasDeEspera => Set<ListaDeEspera>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
@@ -74,6 +76,7 @@ public sealed class EvaluacionDbContext : DbContext
 
         modelo.Entity<CicloDeEvaluacion>(MapearCiclo);
         modelo.Entity<Ranking>(MapearRanking);
+        modelo.Entity<ListaDeEspera>(MapearListaDeEspera);
 
         modelo.Entity<Evaluacion>(evaluacion =>
         {
@@ -369,5 +372,51 @@ public sealed class EvaluacionDbContext : DbContext
             });
         });
         ranking.Navigation(r => r.CasosLimite).HasField("_casosLimite").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    /// <summary>
+    /// Lista de espera del ciclo (HU-24, RD-102 a RD-105): PK ciclo_id, vigencia en la misma tabla y entradas en
+    /// su propia tabla con posición única por ciclo. El índice (esta_cerrada, vigencia_hasta) queda preparado para
+    /// el cierre automático de HU-25.
+    /// </summary>
+    private static void MapearListaDeEspera(EntityTypeBuilder<ListaDeEspera> lista)
+    {
+        lista.ToTable("lista_de_espera");
+        lista.HasKey(l => l.CicloId);
+        lista.Property(l => l.CicloId).HasColumnName("ciclo_id").ValueGeneratedNever();
+        lista.Property(l => l.ProgramaId).HasColumnName("programa_id");
+        lista.Property(l => l.Vigencia)
+            .HasColumnName("vigencia_hasta")
+            .HasConversion(v => v.Hasta, v => VigenciaDeListaDeEspera.Crear(v, DateOnly.MinValue).Valor);
+        lista.Property(l => l.EstaCerrada).HasColumnName("esta_cerrada");
+        lista.Property(l => l.ConformadaEn).HasColumnName("conformada_en");
+        lista.Property(l => l.CerradaEn).HasColumnName("cerrada_en");
+        lista.Property<uint>(Version).IsRowVersion();
+
+        lista.Ignore(l => l.EventosPendientes);
+        lista.HasIndex(l => new { l.EstaCerrada, l.Vigencia });
+
+        lista.OwnsMany(l => l.Entradas, entrada =>
+        {
+            entrada.ToTable("entrada_de_lista_de_espera");
+            entrada.WithOwner().HasForeignKey("CicloId");
+            entrada.HasKey("CicloId", nameof(EntradaDeListaDeEspera.PostulacionId));
+            entrada.Property(e => e.PostulacionId).HasColumnName("postulacion_id").ValueGeneratedNever();
+            entrada.Property(e => e.PostulanteId).HasColumnName("postulante_id");
+            entrada.Property(e => e.NombreDelPostulante).HasColumnName("nombre_del_postulante")
+                .HasMaxLength(200).IsRequired();
+            entrada.Property(e => e.Posicion).HasColumnName("posicion");
+            entrada.Property(e => e.PuntajeConsolidado).HasColumnName("puntaje_consolidado").HasPrecision(5, 2)
+                .HasConversion(p => p.Valor, v => Puntaje.Crear(v).Valor);
+            entrada.Property(e => e.MontoEstimado).HasColumnName("monto_estimado").HasPrecision(12, 2)
+                .HasConversion(d => d.Valor, v => Dinero.Crear(v).Valor);
+            entrada.Property(e => e.Estado).HasColumnName("estado").HasConversion<string>().HasMaxLength(20);
+            entrada.Property(e => e.PropuestaEn).HasColumnName("propuesta_en");
+            entrada.Property(e => e.MontoLiberadoPropuesta).HasColumnName("monto_liberado_propuesta").HasPrecision(12, 2)
+                .HasConversion(d => d!.Valor, v => Dinero.Crear(v).Valor);
+            entrada.Property(e => e.LlamadaEn).HasColumnName("llamada_en");
+            entrada.HasIndex("CicloId", nameof(EntradaDeListaDeEspera.Posicion)).IsUnique();
+        });
+        lista.Navigation(l => l.Entradas).HasField("_entradas").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
