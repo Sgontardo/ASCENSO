@@ -91,7 +91,7 @@ public class CatalogoDeCiclosTests
                 ["Keycloak:UsarDirectorioSimulado"] = "true",
                 ["CatalogoDePostulaciones:UsarSimulado"] = "true", // HU-16: aquí solo se prueba el catálogo de ciclos
                 ["ConsultaDeExpediente:UsarSimulada"] = "true",
-                ["CondicionesDelPrograma:UsarSimulado"] = "true"
+                ["CondicionesDelPrograma:UsarSimulado"] = "true", ["ConflictosDelCoordinador:UsarSimulado"] = "true"
             }.Concat(valores.Select(v => new KeyValuePair<string, string?>(v.Clave, v.Valor)))).Build();
 
     [Fact]

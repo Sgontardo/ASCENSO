@@ -76,6 +76,7 @@ Columnas: **Notif.** = genera notificación (catálogo de HU-62) · **Plazo** = 
 | `EvaluacionEnviada` | 2 | — | −1 RevisionDelComite | — |
 | `EvaluacionAnulada` | 2 | — | −1 RevisionDelComite | — |
 | `EvaluacionAdicionalSolicitada` | 2 | Miembro · evaluar antes de su fecha | A RevisionDelComite (fecha propia) | — |
+| `EvaluacionAdicionalVencida` | 2 | Coordinador responsable · pedir otra evaluación adicional o confirmar el puntaje con justificación (HU-22 FA-4, RD-94) | — | — |
 | `RankingConsolidado` | 2 | Coordinador responsable · resolver las discrepancias antes de emitir el ranking (solo si `Discrepancias` no está vacía; una alerta única con la lista, HU-21 CA-21.4, RD-88) | — | — |
 | `ListaDeEsperaConformada` | 2 | Postulante · ninguna, puede ser llamado | — | — |
 | `PostulacionRechazada` | 2, 3 | Postulante · ninguna | — | ✓ |

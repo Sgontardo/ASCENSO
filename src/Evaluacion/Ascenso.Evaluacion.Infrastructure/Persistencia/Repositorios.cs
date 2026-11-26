@@ -127,6 +127,35 @@ internal sealed class EvaluacionRepository : IEvaluacionRepository
         .ToHashSet();
 
     public void Agregar(Evaluacion evaluacion) => _db.Evaluaciones.Add(evaluacion);
+
+    /// <summary>
+    /// Adicionales Asignadas o En borrador con la fecha propia vencida (&lt;= ahora) y sin aviso previo, tomadas con
+    /// FOR UPDATE para que dos ejecuciones del proceso no avisen dos veces (HU-22 FA-4, RD-94).
+    /// </summary>
+    public async Task<IReadOnlyList<Evaluacion>> AdicionalesVencidasSinAlerta(
+        DateTimeOffset ahora, CancellationToken ct = default)
+    {
+        var estadoAsignada = EstadoEvaluacion.Asignada.ToString();
+        var estadoEnBorrador = EstadoEvaluacion.EnBorrador.ToString();
+        await _db.Database.ExecuteSqlAsync(
+            $"""
+            SELECT 1 FROM evaluacion.evaluacion
+            WHERE es_adicional = true
+              AND estado IN ({estadoAsignada}, {estadoEnBorrador})
+              AND fecha_limite_adicional IS NOT NULL
+              AND fecha_limite_adicional <= {ahora}
+              AND vencimiento_notificado_en IS NULL
+            FOR UPDATE
+            """, ct);
+
+        return await _db.Evaluaciones
+            .Where(e => e.EsAdicional
+                        && (e.Estado == EstadoEvaluacion.Asignada || e.Estado == EstadoEvaluacion.EnBorrador)
+                        && e.FechaLimiteAdicional != null
+                        && e.FechaLimiteAdicional.Valor <= ahora
+                        && e.VencimientoNotificadoEn == null)
+            .ToListAsync(ct);
+    }
 }
 
 internal sealed class RankingRepository : IRankingRepository

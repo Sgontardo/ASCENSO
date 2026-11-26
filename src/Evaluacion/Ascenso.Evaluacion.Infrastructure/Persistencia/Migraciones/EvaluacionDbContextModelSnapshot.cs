@@ -104,6 +104,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("enviada_en");
 
+                    b.Property<bool>("EsAdicional")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_adicional");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -136,6 +140,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("puntaje");
 
+                    b.Property<DateTimeOffset?>("VencimientoNotificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vencimiento_notificado_en");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -158,7 +166,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("EvaluadorId", "ProgramaId", "Estado")
                         .HasDatabaseName("ix_evaluacion_evaluador_id_programa_id_estado");
 
-                    b.ToTable("evaluacion", "evaluacion");
+                    b.ToTable("evaluacion", "evaluacion", t =>
+                        {
+                            t.HasCheckConstraint("ck_evaluacion_forma_adicional", "(es_adicional AND fecha_limite_adicional IS NOT NULL) OR (NOT es_adicional AND fecha_limite_adicional IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Ascenso.Evaluacion.Domain.Rankings.Ranking", b =>
@@ -632,6 +643,25 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasConstraintName("fk_evaluacion_evaluacion_id");
                         });
 
+                    b.OwnsOne("Ascenso.Evaluacion.Domain.Ciclos.FechaLimite", "FechaLimiteAdicional", b1 =>
+                        {
+                            b1.Property<Guid>("EvaluacionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("Valor")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("fecha_limite_adicional");
+
+                            b1.HasKey("EvaluacionId");
+
+                            b1.ToTable("evaluacion", "evaluacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EvaluacionId")
+                                .HasConstraintName("fk_evaluacion_evaluacion_id");
+                        });
+
                     b.OwnsMany("Ascenso.Evaluacion.Domain.Evaluaciones.NotaDeCriterio", "Notas", b1 =>
                         {
                             b1.Property<Guid>("EvaluacionId")
@@ -663,6 +693,8 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         });
 
                     b.Navigation("Declaracion");
+
+                    b.Navigation("FechaLimiteAdicional");
 
                     b.Navigation("Notas");
                 });

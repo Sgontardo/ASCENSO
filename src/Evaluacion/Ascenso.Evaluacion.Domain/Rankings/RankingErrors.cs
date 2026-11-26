@@ -47,4 +47,26 @@ public static class RankingErrors
     public static Error CondicionesNoDisponibles(string detalle) => new(
         CodigoCondicionesNoDisponibles,
         $"No se pudieron obtener las condiciones de otorgamiento del programa: {detalle}");
+
+    // ── HU-22: resolución de discrepancias ──
+
+    /// <summary>HU-22 FA-1/CA-22.3: la decisión justificada exige un texto no vacío.</summary>
+    public static readonly Error JustificacionDeDiscrepanciaRequerida = new(
+        "Ranking.JustificacionDeDiscrepanciaRequerida",
+        "Debe justificar la decisión sobre la discrepancia.");
+
+    /// <summary>HU-22: la postulación no tiene una discrepancia pendiente que resolver.</summary>
+    public static readonly Error SinDiscrepanciaPendiente = new(
+        "Ranking.SinDiscrepanciaPendiente",
+        "La postulación no tiene una discrepancia pendiente que resolver.");
+
+    /// <summary>RD-93: mientras una adicional esté vigente no se acepta otra solicitud ni una decisión justificada.</summary>
+    public static readonly Error EvaluacionAdicionalVigente = new(
+        "Ranking.EvaluacionAdicionalVigente",
+        "La postulación ya tiene una evaluación adicional vigente: espere su envío o su vencimiento.");
+
+    /// <summary>La postulación no está En evaluación en el ciclo indicado.</summary>
+    public static readonly Error PostulacionNoEncontrada = new(
+        "Ranking.PostulacionNoEncontrada",
+        "No se encontró la postulación En evaluación en este ciclo.");
 }

@@ -35,4 +35,18 @@ public sealed record EvaluacionDelEvaluador(
     bool? TieneConflicto,
     DateTimeOffset? DeclaradaEn,
     DateTimeOffset? FechaLimiteDeRevision,
-    bool RevisionCerrada);
+    bool RevisionCerrada,
+    bool EsAdicional = false,
+    DateTimeOffset? FechaLimiteAdicional = null)
+{
+    /// <summary>La fecha que aplica a la evaluación: la propia de una adicional o la de revisión del ciclo (RD-91).</summary>
+    public DateTimeOffset? FechaLimiteAplicable => FechaLimiteAdicional ?? FechaLimiteDeRevision;
+
+    /// <summary>
+    /// Aún admite declarar, guardar o enviar: no está Anulada ni Enviada y, si es adicional, no venció su fecha
+    /// propia (RD-91, RD-94).
+    /// </summary>
+    public bool PuedeActuar(DateTimeOffset ahora) =>
+        Estado is EstadoEvaluacion.Asignada or EstadoEvaluacion.EnBorrador
+        && (FechaLimiteAdicional is not { } fechaLimite || fechaLimite > ahora);
+}

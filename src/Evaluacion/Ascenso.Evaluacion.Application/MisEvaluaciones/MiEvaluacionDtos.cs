@@ -35,7 +35,10 @@ public sealed record MiEvaluacionDto(
     DateTimeOffset? DeclaradaEn,
     DateTimeOffset? FechaLimiteDeRevision,
     bool RevisionCerrada,
-    bool PuedeVerExpediente);
+    bool PuedeVerExpediente,
+    bool EsAdicional = false,
+    DateTimeOffset? FechaLimiteAdicional = null,
+    bool PuedeActuar = false);
 
 /// <summary>Resultado de una declaración (HU-17 pasos 3 y 4, FA-1).</summary>
 public sealed record DeclaracionRegistradaDto(

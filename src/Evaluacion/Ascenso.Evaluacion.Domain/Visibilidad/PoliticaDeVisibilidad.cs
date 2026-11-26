@@ -12,10 +12,14 @@ public sealed class PoliticaDeVisibilidad
 {
     /// <summary>
     /// Permite ver las puntuaciones del comité de una postulación solo con el periodo cerrado y cuando la
-    /// evaluación propia del evaluador está Enviada (no Anulada).
+    /// evaluación propia del evaluador está Enviada (no Anulada). Una evaluación adicional (HU-22 CA-22.5) nunca
+    /// obtiene puntuaciones previas, ni siquiera después de enviar.
     /// </summary>
     public Result PuedeVerPuntuacionesCruzadas(PeriodoDeRevision periodo, Evaluaciones.Evaluacion propia)
     {
+        if (propia.EsAdicional)
+            return EvaluacionErrors.PuntuacionesAccesoDenegado;
+
         if (!periodo.EstaCerrado)
             return EvaluacionErrors.RevisionAbierta;
 

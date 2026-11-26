@@ -80,8 +80,9 @@ public class RankingApplicationTests
     }
 
     private ConsolidarEvaluacionesHandler ConsolidarHandler() => new(
-        _catalogoDeCiclos, _ciclos, _postulaciones, _condiciones, _lecturaRevision, _rankings,
-        new ServicioDeConsolidacion(), new PoliticaDeLineaDeCorte(), new RelojFijo());
+        _ciclos, _lecturaRevision, _rankings,
+        new ServicioDeConsolidacion(), new PoliticaDeLineaDeCorte(),
+        new PreparacionDeLaConsolidacion(_catalogoDeCiclos, _postulaciones, _condiciones), new RelojFijo());
 
     private EmitirRankingHandler EmitirHandler() => new(
         _catalogoDeCiclos, _ciclos, _rankings, _usuario, new RelojFijo());
