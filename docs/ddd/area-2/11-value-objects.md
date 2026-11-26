@@ -20,8 +20,10 @@
 | `Dinero` | `decimal Valor` | `Valor ≥ 0`, máximo 2 decimales (`MidpointRounding.AwayFromZero`); **moneda única de la Fundación** (alineado con `D-A3-11` del Área 3, RD-80). | `Cero`, `Sumar`, `Restar`, `CabeEn(Dinero)`. |
 | `CondicionesDeOtorgamiento` | `int CupoDelCiclo`, `Dinero PresupuestoDisponible` | cupo ≥ 0 | — |
 | `LineaDeCorte` | `int UltimaPosicionDentro` (0 = nadie), `int CupoUsado`, `Dinero PresupuestoUsado` | — | — |
-| `Decisor` | `UsuarioId`, `RolDecisor` (`Coordinador` / `JefaturaDelComite`; HU-22 autoriza solo `Coordinador`) | — | — |
-| `ConflictosDelDecisor` | `IReadOnlySet<PostulanteId>` (permanente entre ciclos, Área 7) | — | `TieneConflictoCon(PostulanteId)` |
+| `Decisor` | `UsuarioId`, `RolDecisor` (`Coordinador` / `JefaturaDelComite`; HU-22 autoriza solo `Coordinador`; HU-23 habilita ambos, RD-99) | — | `EsCoordinador` |
+| `ConflictosDelDecisor` | `IReadOnlySet<PostulanteId>` (permanente Área 7 para Coordinador; del ciclo para Jefatura, RD-100) | — | `TieneConflictoCon(PostulanteId)` |
+| `SeleccionJustificada` | `PostulacionId`, `Justificacion` | justificación no vacía (`"Es obligatorio justificar la decisión final"`, HU-23 FA-3) | — |
+| `ResolucionDeCasoLimite` | `UsuarioId DecisorId`, `RolDecisor Rol`, `IReadOnlyList<PostulacionId> Seleccionadas`, `IReadOnlyDictionary<PostulacionId, string> JustificacionesPorPostulacion`, `string? JustificacionGeneral`, `DateTimeOffset ResueltoEn` | al menos justificación general si no hay seleccionadas (FA-1) o por cada seleccionada (RD-96, RD-97) | — |
 | `VigenciaDeListaDeEspera` | `DateOnly Hasta` | futura al emitir | `Vencio(IReloj)` |
 | `AvanceDeRevision` | por postulación (`AvanceDePostulacion`): nombre, Asignadas, En borrador, Enviadas, Anuladas, evaluadores pendientes (nombres) y evaluadores con Enviada (HU-19) | — | `Pendientes`; por postulación `Pendientes`, `SinEvaluaciones`, `Validas` |
 

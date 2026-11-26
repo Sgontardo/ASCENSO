@@ -72,6 +72,27 @@ public sealed record PostulacionRechazada(
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
 
 /// <summary>
+/// El Coordinador o la Jefatura del comité resolvió un caso límite (empate o presupuesto insuficiente) con
+/// justificación (HU-23 CA-23.6, RD-96 a RD-100). Solo alimenta la bitácora/auditoría: no emite notificaciones.
+/// </summary>
+public sealed record CasoLimiteResuelto(
+    CicloId CicloId,
+    ProgramaId ProgramaId,
+    CasoLimiteId CasoLimiteId,
+    TipoDeCasoLimite Tipo,
+    UsuarioId DecisorId,
+    RolDecisor RolDecisor,
+    IReadOnlyList<PostulacionId> PostulacionesInvolucradas,
+    IReadOnlyList<PostulacionId> Seleccionadas,
+    IReadOnlyList<JustificacionDeDecision> Justificaciones,
+    string? JustificacionGeneral,
+    IReadOnlyList<PostulacionId> OrdenListaDeEspera,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>Justificación de una postulación seleccionada al resolver un caso límite (HU-23 FA-3).</summary>
+public sealed record JustificacionDeDecision(PostulacionId PostulacionId, string Justificacion);
+
+/// <summary>
 /// El Coordinador resolvió la discrepancia sin cambiar el consolidado, o el envío de la evaluación adicional la
 /// resolvió en la misma operación (HU-22 CA-22.1, CA-22.2, RD-92). El actor es el Coordinador para una decisión
 /// justificada y el miembro que envió la adicional para esa forma.

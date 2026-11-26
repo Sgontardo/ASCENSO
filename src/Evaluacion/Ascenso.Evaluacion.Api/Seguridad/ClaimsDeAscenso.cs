@@ -29,6 +29,12 @@ public static class ClaimsDeAscenso
     /// <summary>Política: Coordinador de programa con verificación en dos pasos (D-A2-06).</summary>
     public const string PoliticaCoordinadorDelPrograma = "CoordinadorDelPrograma";
 
+    /// <summary>
+    /// Política: Coordinador responsable o Jefatura activa del comité, con verificación en dos pasos (HU-23
+    /// CA-23.5, RD-99). El alcance real por programa lo verifica el manejador con <c>ResolutorDeDecisor</c>.
+    /// </summary>
+    public const string PoliticaCoordinadorOJefaturaDelComite = "CoordinadorOJefaturaDelComite";
+
     /// <summary>Política: Miembro del comité evaluador con verificación en dos pasos (HU-17, D-A2-06).</summary>
     public const string PoliticaEvaluadorDelComite = "EvaluadorDelComite";
 }

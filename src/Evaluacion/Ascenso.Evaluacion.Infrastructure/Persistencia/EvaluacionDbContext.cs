@@ -316,6 +316,12 @@ public sealed class EvaluacionDbContext : DbContext
             c => c.Aggregate(0, (h, v) => HashCode.Combine(h, v.GetHashCode())),
             c => c.ToList());
 
+        var comparadorJustificaciones = new ValueComparer<IReadOnlyDictionary<PostulacionId, string>>(
+            (a, b) => a != null && b != null && a.Count == b.Count
+                      && a.All(kv => b.ContainsKey(kv.Key) && b[kv.Key] == kv.Value),
+            c => c.Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key.GetHashCode(), kv.Value.GetHashCode())),
+            c => (IReadOnlyDictionary<PostulacionId, string>)c.ToDictionary(kv => kv.Key, kv => kv.Value));
+
         ranking.OwnsMany(r => r.CasosLimite, caso =>
         {
             caso.ToTable("caso_limite");
@@ -334,6 +340,33 @@ public sealed class EvaluacionDbContext : DbContext
             caso.Property(c => c.PresupuestoRestante).HasPrecision(12, 2)
                 .HasConversion(d => d!.Valor, v => Dinero.Crear(v).Valor);
             caso.Ignore(c => c.BloqueaEmision);
+
+            // HU-23: resolución del caso límite, aditiva y nullable (CA-23.6, RD-96 a RD-98).
+            caso.OwnsOne(c => c.Resolucion, resolucion =>
+            {
+                resolucion.Property(r => r.DecisorId).HasColumnName("decisor_id");
+                resolucion.Property(r => r.Rol).HasColumnName("decisor_rol").HasConversion<string>().HasMaxLength(40);
+                resolucion.Property(r => r.Seleccionadas)
+                    .HasColumnName("resolucion_seleccionadas")
+                    .HasColumnType("jsonb")
+                    .HasConversion(
+                        ids => JsonSerializer.Serialize(ids.Select(x => x.Valor).ToList(), (JsonSerializerOptions?)null),
+                        json => (IReadOnlyList<PostulacionId>)(JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new List<Guid>())
+                            .Select(g => new PostulacionId(g)).ToList())
+                    .Metadata.SetValueComparer(comparadorIds);
+                resolucion.Property(r => r.JustificacionesPorPostulacion)
+                    .HasColumnName("resolucion_justificaciones")
+                    .HasColumnType("jsonb")
+                    .HasConversion(
+                        mapa => JsonSerializer.Serialize(
+                            mapa.ToDictionary(kv => kv.Key.Valor, kv => kv.Value), (JsonSerializerOptions?)null),
+                        json => (IReadOnlyDictionary<PostulacionId, string>)(JsonSerializer.Deserialize<Dictionary<Guid, string>>(json, (JsonSerializerOptions?)null) ?? new Dictionary<Guid, string>())
+                            .ToDictionary(kv => new PostulacionId(kv.Key), kv => kv.Value))
+                    .Metadata.SetValueComparer(comparadorJustificaciones);
+                resolucion.Property(r => r.JustificacionGeneral)
+                    .HasColumnName("resolucion_justificacion_general").HasMaxLength(1000);
+                resolucion.Property(r => r.ResueltoEn).HasColumnName("resuelto_en");
+            });
         });
         ranking.Navigation(r => r.CasosLimite).HasField("_casosLimite").UsePropertyAccessMode(PropertyAccessMode.Field);
     }

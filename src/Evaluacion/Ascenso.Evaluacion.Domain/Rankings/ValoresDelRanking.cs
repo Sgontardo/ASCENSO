@@ -101,6 +101,69 @@ public sealed record ConflictosDelDecisor
     public bool TieneConflictoCon(PostulanteId postulanteId) => _postulantes.Contains(postulanteId);
 }
 
+/// <summary>
+/// Selección de una postulación involucrada en un caso límite con la justificación de la decisión final
+/// (HU-23 RD-96 a RD-98). Solo se construye con una justificación válida.
+/// </summary>
+public sealed record SeleccionJustificada
+{
+    private SeleccionJustificada(PostulacionId postulacionId, Justificacion justificacion)
+    {
+        PostulacionId = postulacionId;
+        Justificacion = justificacion;
+    }
+
+    public PostulacionId PostulacionId { get; }
+    public Justificacion Justificacion { get; }
+
+    /// <summary>
+    /// Crea la selección validando el texto; vacío o solo espacios devuelve el mensaje exacto de FA-3
+    /// («Es obligatorio justificar la decisión final»).
+    /// </summary>
+    public static Result<SeleccionJustificada> Crear(PostulacionId postulacionId, string? justificacion)
+    {
+        var texto = Justificacion.Crear(justificacion);
+        return texto.EsFallo
+            ? RankingErrors.JustificacionDeDecisionFinalRequerida
+            : new SeleccionJustificada(postulacionId, texto.Valor);
+    }
+}
+
+/// <summary>
+/// Decisión final registrada sobre un caso límite: quién decidió, su rol, las seleccionadas y la justificación
+/// de cada una, con la justificación general opcional (HU-23 CA-23.6, RD-96 a RD-98).
+/// </summary>
+public sealed record ResolucionDeCasoLimite
+{
+    private ResolucionDeCasoLimite() { } // EF Core
+
+    public ResolucionDeCasoLimite(
+        UsuarioId decisorId,
+        RolDecisor rol,
+        IReadOnlyList<PostulacionId> seleccionadas,
+        IReadOnlyDictionary<PostulacionId, string> justificacionesPorPostulacion,
+        string? justificacionGeneral,
+        DateTimeOffset resueltoEn)
+    {
+        DecisorId = decisorId;
+        Rol = rol;
+        Seleccionadas = seleccionadas;
+        JustificacionesPorPostulacion = justificacionesPorPostulacion;
+        JustificacionGeneral = justificacionGeneral;
+        ResueltoEn = resueltoEn;
+    }
+
+    public UsuarioId DecisorId { get; private set; }
+    public RolDecisor Rol { get; private set; }
+    public IReadOnlyList<PostulacionId> Seleccionadas { get; private set; } = Array.Empty<PostulacionId>();
+
+    public IReadOnlyDictionary<PostulacionId, string> JustificacionesPorPostulacion { get; private set; } =
+        new Dictionary<PostulacionId, string>();
+
+    public string? JustificacionGeneral { get; private set; }
+    public DateTimeOffset ResueltoEn { get; private set; }
+}
+
 /// <summary>Snapshot del cupo del ciclo y presupuesto disponible consultados al Área 3 al consolidar.</summary>
 public sealed record CondicionesDeOtorgamiento
 {

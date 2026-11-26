@@ -24,7 +24,7 @@
 | `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones (aviso al miembro con fecha propia), Auditoría |
 | `EvaluacionAdicionalVencida` | Evaluacion | ProgramaId, CicloId, PostulacionId, EvaluacionId, EvaluadorId, FechaLimite — una vez por evaluación (RD-94), actor Sistema | Comunicaciones (alerta al coordinador, HU-22 FA-4), Auditoría |
 | `DiscrepanciaResuelta` | Ranking | CicloId, ProgramaId, PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, EvaluacionAdicionalId?, ActorId | Auditoría |
-| `CasoLimiteResuelto` | Ranking | CasoLimiteId, Tipo, Decisor y rol, involucradas, seleccionadas, justificaciones | Auditoría |
+| `CasoLimiteResuelto` | Ranking | CicloId, ProgramaId, CasoLimiteId, Tipo, DecisorId, RolDecisor, PostulacionesInvolucradas, Seleccionadas, Justificaciones, OrdenListaDeEspera, OcurridoEn | Auditoría (**sin notificaciones**, HU-23 CA-23.6) |
 | `RankingEmitido` | Ranking | CicloId, ProgramaId, CoordinadorId, línea de corte, cupo y presupuesto usados, seleccionadas, lista de espera (orden), rechazadas por mínimo, vigencia | **Otorgamiento** (seleccionadas) · **Postulación** (rechaza las bajo mínimo) · **este contexto** (conforma la lista) · Comunicaciones · Auditoría |
 | `PostulacionRechazada` | Ranking | CicloId, ProgramaId, PostulacionId, PostulanteId, puntaje consolidado, puntaje mínimo (HU-20 CA-20.6, RF-29) | **Postulación** (pasa a Rechazada) · **Comunicaciones** (aviso "resultado de evaluación" al postulante) · Auditoría |
 | `ListaDeEsperaConformada` | ListaDeEspera | CicloId, entradas con posición, vigencia | Comunicaciones (posición a cada postulante), Auditoría |

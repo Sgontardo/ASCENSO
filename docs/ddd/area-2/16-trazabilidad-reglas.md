@@ -73,6 +73,12 @@
 | RD-93 | Mientras haya una adicional vigente (`FechaLimiteAdicional > ahora`), no se permite otra adicional ni confirmación justificada; se valida en dominio con `FOR UPDATE` sobre el ciclo (HU-22) | `EvaluacionAdicionalVigente` + `Ranking.AsegurarResolucionPendiente` |
 | RD-94 | El vencimiento sin envío no crea un estado `Vencida` ni reabre la revisión: avisa una vez por evaluación (`EvaluacionAdicionalVencida`) y vuelve a habilitar ambas vías de resolución (HU-22 FA-4) | `Evaluacion.RegistrarVencimientoAdicional` + `AlertarEvaluacionesAdicionalesVencidas` |
 | RD-95 | En el envío adicional que recalcula y resuelve, `RankingConsolidado`, su resumen y `DiscrepanciaDetectada` se emiten tras resolver, sin alertar esa postulación (HU-22) | `Ranking.RecalcularYResolverPorEvaluacionAdicional` |
+| RD-96 | En `Empate`, `CuposEnDisputa` (`N`) nunca supera ni `cupoRestante` ni la cantidad máxima de empatados que caben juntos en `PresupuestoRestante`; el decisor elige exactamente `N` con justificación no vacía por cada una (HU-23 CA-23.1 a CA-23.3) | `PoliticaDeLineaDeCorte` + `Ranking.ResolverCasoLimite` |
+| RD-97 | En `PresupuestoInsuficiente`, el decisor puede dejar el cupo sin asignar (con justificación general) o elegir `1..cupoRestante` posteriores de `ListaDeEspera` que quepan juntas en presupuesto (cada una justificada); las que no cupieron quedan primeras en `ListaDeEspera` (HU-23 FA-1, CA-23.4) | `Ranking.ResolverCasoLimite` |
+| RD-98 | Al resolver un caso límite, las seleccionadas pasan a `DentroDelCorte`, las no seleccionadas encabezan `ListaDeEspera` en el orden indicado, se renumeran posiciones y se recalcula `LineaDeCorte`; `Recalcular` (FA-6) reconstruye casos límite si cambian las condiciones (HU-23) | `Ranking.ResolverCasoLimite` + `CalcularYReemplazar` |
+| RD-99 | Solo el Coordinador responsable del programa o la Jefatura activa del comité (`JefaturaId` en HU-14), con JWT y `amr: otp`, pueden consultar `GET /ranking` y resolver casos límite; un miembro sin jefatura recibe 403 (HU-23 CA-23.5) | `CoordinadorOJefaturaDelComite` + `ResolutorDeDecisor` |
+| RD-100 | El decisor no puede tener conflicto con ninguno de los postulantes involucrados ni seleccionados (Área 7 para Coordinador; conflictos del ciclo en `Evaluacion` para Jefatura); con conflicto se rechaza con 403 para que decida el otro rol (HU-23 FA-4) | `ResolutorDeConflictosDelDecisor` + `Ranking.ResolverCasoLimite` |
+| RD-101 | `ResolverCasoLimite` consulta ciclo y conflictos externos fuera del bloqueo y toma `CicloDeEvaluacion` con `FOR UPDATE` en la misma transacción (HU-23) | `ResolverCasoLimiteHandler` |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -120,5 +126,7 @@
 | CA-22.2 / 22.3 | Confirmar con justificación → sin marca y `DiscrepanciaResuelta` (`DecisionJustificada`); espacios/vacía → rechazada sin cambios |
 | CA-22.4 | Evaluaciones Enviadas inmodificables e inexcluibles al resolver (dominio + ausencia en OpenAPI) |
 | CA-22.5 | Evaluador adicional Asignada o Enviada → `PoliticaDeVisibilidad` y expediente/`puntuaciones-del-comite` sin notas ni puntajes previos |
+| CA-23.1 / 23.2 / 23.3 | Empate 3 de 78,50 y 1 cupo → 1 dentro y 2 primero en espera; elegir 2 o sin justificación (`"Es obligatorio justificar la decisión final"`) → rechazado |
 | CA-23.4 | Presupuesto 800, siguiente 1.000, posterior 700 elegida → 700 dentro, 1.000 primera en lista |
+| CA-23.5 / 23.6 | Jefatura activa habilitada (`JefaturaDelComite`), miembro sin jefatura → 403; conflicto del decisor → 403; bitácora `CasoLimiteResuelto` sin notificaciones |
 | CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 |

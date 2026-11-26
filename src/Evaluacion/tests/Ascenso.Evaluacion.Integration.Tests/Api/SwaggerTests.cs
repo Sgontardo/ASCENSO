@@ -48,6 +48,8 @@ public sealed class SwaggerTests : IDisposable
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/casos-limite/{casoLimiteId}",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/casos-limite/{casoLimiteId}/resolucion",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/consolidacion",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/discrepancia",
@@ -62,6 +64,12 @@ public sealed class SwaggerTests : IDisposable
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/casos-limite/{casoLimiteId}/resolucion")
+            .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/casos-limite/{casoLimiteId}")
+            .GetProperty("get").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "401", "403", "404" });
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
