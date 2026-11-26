@@ -19,8 +19,8 @@
 | `EvaluacionEnviada` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, Puntaje, fecha (**sin notas ni comentarios**, RN-08, RD-69) | Auditoría. Guardar el borrador no registra evento (RD-65) |
 | `PeriodoDeRevisionCerrado` | CicloDeEvaluacion | CicloId, ProgramaId, CoordinadorId, Evaluadores (los que tienen Enviadas en el ciclo, RD-79), fecha | Comunicaciones (aviso a cada evaluador), Auditoría |
 | `FechaLimiteDeRevisionVencida` | CicloDeEvaluacion | CicloId, ProgramaId, FechaLimite, Pendientes, fecha — una vez por ciclo (RD-78), actor Sistema | Comunicaciones (alerta al coordinador, HU-19 FA-3), Auditoría |
-| `RankingConsolidado` | Ranking | CicloId, ProgramaId, cantidad de posiciones, línea de corte propuesta, cantidad de discrepancias y casos límite | Auditoría |
-| `DiscrepanciaDetectada` | Ranking | CicloId, ProgramaId, PostulacionId, puntajes, diferencia, umbral | Comunicaciones (alerta al coordinador), Auditoría |
+| `RankingConsolidado` | Ranking | CicloId, ProgramaId, cantidad de posiciones, línea de corte propuesta, cantidad de discrepancias y casos límite, `Discrepancias` (`ResumenDeDiscrepancia`: PostulacionId, NombreDelPostulante, Diferencia, Umbral; RD-88, RD-89) | **Comunicaciones** (una única alerta al coordinador si `Discrepancias` no está vacía, HU-21 CA-21.4), Auditoría |
+| `DiscrepanciaDetectada` | Ranking | CicloId, ProgramaId, PostulacionId, puntajes, diferencia, umbral | **Auditoría** (bitácora detallada por postulación, HU-21 paso 4; no dispara alerta individual para garantizar una sola alerta en CA-21.4) |
 | `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones, Auditoría |
 | `DiscrepanciaResuelta` | Ranking | PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, decisor | Auditoría |
 | `CasoLimiteResuelto` | Ranking | CasoLimiteId, Tipo, Decisor y rol, involucradas, seleccionadas, justificaciones | Auditoría |

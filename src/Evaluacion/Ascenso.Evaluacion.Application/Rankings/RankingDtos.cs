@@ -4,6 +4,11 @@ namespace Ascenso.Evaluacion.Application.Rankings;
 
 public sealed record LineaDeCorteDto(int UltimaPosicionDentro, int CupoUsado, decimal PresupuestoUsado);
 
+/// <summary>
+/// Posición del ranking expuesta por la API (HU-20, HU-21 CA-21.5).
+/// <paramref name="EnDiscrepancia"/> es una marca derivada de la discrepancia sin resolver, no un estado de la
+/// postulación (RD-90): si la discrepancia está dentro del umbral o ya fue resuelta, vale <c>false</c>.
+/// </summary>
 public sealed record PosicionEnRankingDto(
     int Posicion,
     Guid PostulacionId,
@@ -13,6 +18,7 @@ public sealed record PosicionEnRankingDto(
     decimal MontoEstimado,
     decimal? Discrepancia,
     bool DiscrepanciaResuelta,
+    bool EnDiscrepancia,
     string Ubicacion);
 
 public sealed record CasoLimiteDto(
@@ -67,6 +73,7 @@ public sealed record RankingDto(
                 p.MontoEstimado.Valor,
                 p.Discrepancia?.Diferencia,
                 p.Discrepancia?.Resuelta ?? false,
+                p.TieneDiscrepanciaSinResolver,
                 p.Ubicacion.ToString())).ToList(),
             r.CasosLimite.Select(c => new CasoLimiteDto(
                 c.Id.Valor,

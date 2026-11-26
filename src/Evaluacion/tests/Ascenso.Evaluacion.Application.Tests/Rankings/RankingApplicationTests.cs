@@ -115,6 +115,56 @@ public class RankingApplicationTests
     }
 
     [Fact]
+    public async Task RD_07_Consolidar_ExcluyeLasEvaluacionesAnuladasDelCalculoDeDiscrepancia()
+    {
+        _lecturaRevision.EvaluacionesDelCiclo(_cicloId, Arg.Any<CancellationToken>()).Returns([
+            new(EvaluacionId.Nuevo(), _p1, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 85m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p1, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 60m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p1, UsuarioId.Nuevo(), EstadoEvaluacion.Anulada, 10m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p2, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 80m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p2, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 75m, Array.Empty<NotaEnRevision>())
+        ]);
+
+        var res = await ConsolidarHandler().Handle(new ConsolidarEvaluaciones(_programa.Valor, _cicloId.Valor), default);
+
+        res.EsExito.Should().BeTrue();
+        var maria = res.Valor.Posiciones.Single(p => p.NombreDelPostulante == "María");
+        maria.Discrepancia.Should().Be(25.00m);
+        res.Valor.Posiciones.Single(p => p.NombreDelPostulante == "Pedro").Discrepancia.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RD_90_ConsolidarYConsultar_ExponenEnDiscrepanciaSoloConMarcaSinResolver()
+    {
+        _lecturaRevision.EvaluacionesDelCiclo(_cicloId, Arg.Any<CancellationToken>()).Returns([
+            new(EvaluacionId.Nuevo(), _p1, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 85m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p1, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 60m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p2, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 80m, Array.Empty<NotaEnRevision>()),
+            new(EvaluacionId.Nuevo(), _p2, UsuarioId.Nuevo(), EstadoEvaluacion.Enviada, 60m, Array.Empty<NotaEnRevision>())
+        ]);
+        _lecturaRanking.Obtener(_cicloId, Arg.Any<CancellationToken>())
+            .Returns(_ => RankingDto.Desde(_rankingGuardado!));
+
+        var consolidado = await ConsolidarHandler().Handle(
+            new ConsolidarEvaluaciones(_programa.Valor, _cicloId.Valor), default);
+        var consultado = await ObtenerHandler().Handle(new ObtenerRanking(_programa.Valor, _cicloId.Valor), default);
+
+        consolidado.EsExito.Should().BeTrue();
+        consultado.EsExito.Should().BeTrue();
+        foreach (var dto in new[] { consolidado.Valor, consultado.Valor })
+        {
+            var maria = dto.Posiciones.Single(p => p.NombreDelPostulante == "María");
+            maria.Discrepancia.Should().Be(25.00m);
+            maria.DiscrepanciaResuelta.Should().BeFalse();
+            maria.EnDiscrepancia.Should().BeTrue();
+
+            var pedro = dto.Posiciones.Single(p => p.NombreDelPostulante == "Pedro");
+            pedro.Discrepancia.Should().BeNull();
+            pedro.EnDiscrepancia.Should().BeFalse();
+        }
+    }
+
+    [Fact]
     public async Task RD_86_Consolidar_ConsultaArea1YArea3AntesDeBloquearElCiclo()
     {
         var orden = new List<string>();

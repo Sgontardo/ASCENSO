@@ -64,6 +64,10 @@
 | RD-84 | `PresupuestoInsuficiente` (FA-4) es un caso límite informativo/opcional que no bloquea `Emitir`; `SinCupoNiPresupuesto` (FA-5) ubica el corte en 0 con alerta sin crear caso límite bloqueante (HU-20) | `PoliticaDeLineaDeCorte` + `Ranking.PuedeEmitirse` |
 | RD-85 | Consolidar sobre `Preliminar` recalcula (FA-6) y sobre `Emitido` se rechaza (CA-20.7); la vigencia de la lista de espera al emitir debe ser futura (HU-20) | `Ranking.Recalcular` + `Ranking.Emitir` + `VigenciaDeListaDeEspera` |
 | RD-86 | Consolidación y emisión consultan Área 1 y Área 3 fuera del bloqueo y se serializan con `FOR UPDATE` sobre el ciclo (HU-20) | `ConsolidarEvaluaciones` + `EmitirRanking` |
+| RD-87 | Recálculo selectivo: solo las discrepancias resueltas por `DecisionJustificada` (`Discrepancia.EsDecisionJustificada`) se conservan sin reevaluar; las de `EvaluacionAdicional` se reevalúan con los puntajes vigentes (HU-21 FA-3) | `Discrepancia` + `ServicioDeConsolidacion` + `Ranking.Recalcular` |
+| RD-88 | `RankingConsolidado.Discrepancias` publica en outbox el resumen completo y coherente con `DiscrepanciaDetectada` (sin notas ni puntajes individuales) para enviar una única alerta por consolidación si hay pendientes (HU-21 CA-21.4) | `Ranking.AplicarConsolidacion` + `RankingConsolidado` |
+| RD-89 | Compatibilidad hacia atrás de `RankingConsolidado`: ausencia del campo `discrepancias` o valor `null` deserializa a lista vacía no nula (HU-21) | `RankingConsolidado` |
+| RD-90 | `EnDiscrepancia` es marca derivada de `TieneDiscrepanciaSinResolver`, sin columna en PostgreSQL ni transición de estado en Postulación (HU-21 CA-21.5) | `PosicionEnRanking` + `PosicionEnRankingDto` |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -106,6 +110,7 @@
 | CA-20.1 | 76,00 y 82,00 Enviadas + 40,00 Anulada → consolidado 79,00 |
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |
 | CA-21.1 / 21.2 / 21.3 | Umbral 20: 85-60 marca (25,00); 80-60 no marca; 70-75-95 marca (25,00) |
+| CA-21.4 / 21.5 | Dos marcadas → un único `RankingConsolidado` con ambas en `Discrepancias` (outbox/integración); `EnDiscrepancia = true` y postulación sigue `En evaluación` (API) |
 | CA-22.1 | 85, 60 + adicional 70 → 71,67 y sin marca |
 | CA-23.4 | Presupuesto 800, siguiente 1.000, posterior 700 elegida → 700 dentro, 1.000 primera en lista |
 | CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 |

@@ -16,7 +16,7 @@ public class Ranking : RaizDeAgregado
     public void ResolverDiscrepanciaPorDecision(PostulacionId id, Justificacion justificacion, Decisor decisor,
                                                 ConflictosDelDecisor conflictos, IReloj reloj); // → DiscrepanciaResuelta
     public void Recalcular(IReadOnlyList<ResultadoDeConsolidacion> resultados, PoliticaDeLineaDeCorte politica);
-    //   solo Preliminar (CA-20.7); conserva las discrepancias ya resueltas por decisión (HU-21 FA-3)
+    //   solo Preliminar (CA-20.7); conserva sin reevaluar únicamente las resueltas por DecisionJustificada (HU-21 FA-3, RD-87)
 
     // HU-23
     public void ResolverCasoLimite(CasoLimiteId casoId, IReadOnlyList<SeleccionJustificada> seleccionadas,
@@ -33,7 +33,7 @@ public class Ranking : RaizDeAgregado
 }
 ```
 
-**`PosicionEnRanking`** (entidad interna): `Posicion`, `PostulacionId`, `PostulanteId`, `PuntajeConsolidado`, `MontoEstimado` (`Dinero`), `Discrepancia?` (VO con `Resuelta`, `FormaDeResolucion`), `UbicacionRespectoDelCorte` (`DentroDelCorte | ListaDeEspera | BajoPuntajeMinimo`).
+**`PosicionEnRanking`** (entidad interna): `Posicion`, `PostulacionId`, `PostulanteId`, `PuntajeConsolidado`, `MontoEstimado` (`Dinero`), `Discrepancia?` (VO con `Resuelta`, `FormaDeResolucion`), `UbicacionRespectoDelCorte` (`DentroDelCorte | ListaDeEspera | BajoPuntajeMinimo`). Expone `TieneDiscrepanciaSinResolver` → `EnDiscrepancia` en lectura sin crear estado en Postulación (CA-21.5, RD-90).
 
 **`CasoLimite`** (entidad interna): `Tipo` (`Empate | PresupuestoInsuficiente`), postulaciones involucradas, `CuposEnDisputa` (N), `PresupuestoRestante`, `Resolucion?`.
 
