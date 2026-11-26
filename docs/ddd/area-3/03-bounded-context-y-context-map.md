@@ -20,11 +20,11 @@ El Área 3 es el contexto `ProgramContext` (nombre usado por las Áreas 4 y 5; e
 flowchart LR
     A7[Identidad y Acceso · Área 7] -->|"Conformista: claims JWT, periodos"| A3
     A2[Evaluación · Área 2] -->|"RankingEmitido, PostulanteDeListaDeEsperaPropuesto"| A3
-    A3[ProgramContext · Área 3 · CORE] -->|"OfertaDeBeca Emitida / Rechazada / Expirada, PresupuestoLiberado"| A2
+    A3[ProgramContext · Área 3 · CORE] -->|"OfertaEmitida / OfertaRechazada / OfertaExpirada"| A2
     A3 -->|"OHS: ICondicionesDelPrograma"| A2
-    A3 -->|"Programa Vigente, cobertura, universidades · OfertaDeBecaEmitida"| A1[Postulación · Área 1]
+    A3 -->|"Programa Vigente, cobertura, universidades · OfertaEmitida"| A1[Postulación · Área 1]
     A3 -->|"OHS: IBecasVigentesPort"| A1
-    A3 -->|"Lenguaje publicado: IConfiguracionDelPrograma · OfertaDeBecaAceptada, CompromisoAprobado"| A5[Seguimiento · Área 5 · dueño de Beca]
+    A3 -->|"Lenguaje publicado: IConfiguracionDelPrograma · OfertaAceptada, CompromisoAprobado"| A5[Seguimiento · Área 5 · dueño de Beca]
     A5 -->|"IPresupuestoProgramaPort (renovación) · Beca*"| A3
     A4[Desembolsos · Área 4] -->|"IPresupuestoProgramaPort"| A3
     A3 -->|"OHS: IEstadoDelCompromiso"| A4
@@ -38,15 +38,15 @@ flowchart LR
 |---|---|---|
 | Este → Área 1 (Postulación) | **Cliente / Proveedor** (A3 upstream) | Consulta `IProgramasParaPostulacion`: si el programa está Vigente, cupo, cobertura, acumulación, universidades y carreras elegibles (CA-28.4: no se publica un ciclo de un programa no Vigente). |
 | Este → Área 1 | **Servicio abierto (OHS)** | `IBecasVigentesPort.ObtenerPorIdentificacion` para el no doble beneficio (HU-02), servido desde el modelo de lectura del historial (HU-39). |
-| Este → Área 1 | **Eventos** | `OfertaDeBecaEmitida` → la postulación pasa a Otorgada (HU-34 paso 8). `PostulacionRechazadaPorDobleBeneficio` (HU-34 FA-1) → la postulación pasa a Rechazada. |
+| Este → Área 1 | **Eventos** | `OfertaEmitida` → la postulación pasa a Otorgada (HU-34 paso 8). `PostulacionRechazadaPorDobleBeneficio` (HU-34 FA-1) → la postulación pasa a Rechazada. |
 | Área 2 → este | **Cliente / Proveedor** (A2 upstream) | `RankingEmitido` llena la bandeja "Postulaciones seleccionadas"; `PostulanteDeListaDeEsperaPropuesto` agrega una propuesta. El Área 3 **vuelve a validar** el presupuesto: la línea de corte solo consulta, no reserva. |
-| Este → Área 2 | **Cliente / Proveedor** (A3 upstream) | `OfertaDeBecaEmitida` (sale de la lista de espera), `OfertaDeBecaRechazada`, `OfertaDeBecaExpirada` y `PresupuestoLiberado` (cupo liberado) hacen que la lista de espera proponga al siguiente (HU-24). |
+| Este → Área 2 | **Cliente / Proveedor** (A3 upstream) | `OfertaEmitida` (sale de la lista de espera); `OfertaRechazada` y `OfertaExpirada` hacen que la lista de espera proponga al siguiente (HU-24). El Área 2 también propone al siguiente con `BecaRevocada`, que publica el Área 5. No consume `PresupuestoLiberado`, `CupoDelProgramaAumentado` ni `PostulacionRechazadaPorDobleBeneficio`. |
 | Este → Área 2 | **Servicio abierto** | `ICondicionesDelPrograma`: cupo disponible, disponible y `CalcularMontoEstimado(programa, universidad, carrera, periodo)` para la línea de corte (decisión 11 del Área 2). |
 | Área 4 → este | **Servicio abierto** sobre el que el Área 4 pone su ACL | `IPresupuestoProgramaPort`: `ConfirmarDesembolso`, `RevertirDesembolso`, `LiberarComprometido`. Llamadas idempotentes por `OperacionId`. |
 | Este → Área 4 | **Servicio abierto** | `IEstadoDelCompromiso.HabilitaDesembolsos(becaId)`: verdadero si el compromiso está Aprobado o el programa no lo exige (RN-17, CA-37.3, CA-38.2). Alimenta `CondicionesParaProgramar` del Área 4. |
 | Este → Área 5 | **Lenguaje publicado** | `IConfiguracionDelPrograma`: condiciones de permanencia y consecuencias, mínimo de renovación, ventana, duración, pausa máxima, compromiso exigido y excepción de conclusión (decisión 3 del Área 5). |
 | Área 5 → este | **Servicio abierto** | `IPresupuestoProgramaPort.ReservarMontoDeRenovacion` y `LiberarComprometido` (decisión 4 del Área 5). Mismo puerto que usa el Área 4. |
-| Este → Área 5 | **Cliente / Proveedor** (A3 upstream) | `OfertaDeBecaAceptada` (con `BecarioId`, montos, duración, copia de condiciones y si exige compromiso) → el Área 5 crea la `Beca` Otorgada y, si no exige compromiso, la activa en la misma transacción. `CompromisoAprobado` → el Área 5 activa la beca (Otorgada → Activa). Ver D-A3-03. |
+| Este → Área 5 | **Cliente / Proveedor** (A3 upstream) | `OfertaAceptada` (con `BecarioId`, montos, duración, copia de condiciones y si exige compromiso) → el Área 5 crea la `Beca` Otorgada y, si no exige compromiso, la activa en la misma transacción. `CompromisoAprobado` → el Área 5 activa la beca (Otorgada → Activa). Ver D-A3-03. |
 | Área 5 → este | **Eventos** | `BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRenovada`, `BecaConcluida`, `BecaRevocada` alimentan el historial (HU-39) y la reserva: `BecaRevocada` y `BecaConcluida` liberan lo no desembolsado y el cupo. |
 | Este → Área 6 | **Cliente / Proveedor** (A3 upstream) | Notificaciones por outbox (Coordinador, Dirección, Postulante, Becario, Administrador financiero). Consultas para reportería: responsable del programa, donantes, aportes por periodo y contacto del donante (relación R6 del Área 6). Bitácora del servicio consolidada por el Área 6. |
 | Área 7 → este | **Conformista** | Claims del JWT: tipo de usuario, `amr` con `otp` (2FA), `programas` a cargo, `sub`. Periodos académicos por `IPeriodoAcademicoReader` (servicio abierto del calendario académico). Habilitar al becario como usuario con rol Becario/a (`IDirectorioDeUsuarios`). |

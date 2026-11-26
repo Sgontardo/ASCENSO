@@ -30,10 +30,10 @@ stateDiagram-v2
 
 | Método | Parámetros clave | Evento(s) | HU |
 |---|---|---|---|
-| `Emitir` (fábrica) | `DatosDeOferta` (postulación, programa, universidad, carrera, periodo, origen), `MontoDeOferta` (de `CalculadoraDeMontoDeOferta`), `CondicionesDePermanencia`, `exigeCompromiso`, `diasParaResponder`, `CartaDeOtorgamiento`, `ReservaId`, `ahora` | `OfertaDeBecaEmitida` | HU-34 pasos 5–8 |
-| `Aceptar` | `postulanteId` (debe ser el dueño), `VerificacionDeDobleBeneficio` (regla B), `ahora` | `OfertaDeBecaAceptada` | HU-35 pasos 3–6 |
-| `Rechazar` | `postulanteId`, `motivo?`, `ahora` | `OfertaDeBecaRechazada` | HU-35 FA-2 |
-| `Expirar` | `ahora` | `OfertaDeBecaExpirada` | HU-36 |
+| `Emitir` (fábrica) | `DatosDeOferta` (postulación, programa, universidad, carrera, periodo, origen), `MontoDeOferta` (de `CalculadoraDeMontoDeOferta`), `CondicionesDePermanencia`, `exigeCompromiso`, `diasParaResponder`, `CartaDeOtorgamiento`, `ReservaId`, `ahora` | `OfertaEmitida` | HU-34 pasos 5–8 |
+| `Aceptar` | `postulanteId` (debe ser el dueño), `VerificacionDeDobleBeneficio` (regla B), `ahora` | `OfertaAceptada` | HU-35 pasos 3–6 |
+| `Rechazar` | `postulanteId`, `motivo?`, `ahora` | `OfertaRechazada` | HU-35 FA-2 |
+| `Expirar` | `ahora` | `OfertaExpirada` | HU-36 |
 | `EstaVencida(ahora)` | — | — | HU-36 paso 1 |
 
 ## Invariantes
@@ -58,7 +58,7 @@ stateDiagram-v2
 | Calcular el monto del primer periodo | `CalculadoraDeMontoDeOferta` (`Cobertura.CalcularMonto(costo)`) | Combina el programa y el costo de la universidad. |
 | Reservar presupuesto y cupo | `ProgramaDeBeca.Reservar` | Es el custodio del presupuesto (HU-33). |
 | Generar la carta PDF y guardarla en Firebase | `IGeneradorDeCartaDeOtorgamiento`, `IAlmacenDeDocumentos` | Infraestructura; se hace **antes** de abrir la transacción, y si la transacción falla el archivo huérfano se borra (D-A3-02). |
-| Pasar la postulación a Otorgada | Área 1, al recibir `OfertaDeBecaEmitida` | La postulación es del Área 1. |
+| Pasar la postulación a Otorgada | Área 1, al recibir `OfertaEmitida` | La postulación es del Área 1. |
 | Liberar la reserva al rechazar o expirar | Manejador `LiberarReservaDeLaOferta` → `ProgramaDeBeca.Liberar` | Otro agregado: consistencia eventual dentro del mismo servicio, idempotente por `OperacionId = OfertaId`. |
 | Crear la Beca y habilitar al Becario | `Becario.Habilitar` + evento al Área 5 | Ver [11](11-entidad-becario.md) y D-A3-03. |
 
@@ -74,7 +74,7 @@ public Result Aceptar(PostulanteId quien, VerificacionDeDobleBeneficio verificac
 
     Estado = EstadoOferta.Aceptada;
     RespondidaEn = ahora;
-    Raise(new OfertaDeBecaAceptada(Id, ProgramaId, PostulacionId, PostulanteId, PeriodoAcademicoId,
+    Raise(new OfertaAceptada(Id, ProgramaId, PostulacionId, PostulanteId, PeriodoAcademicoId,
         MontoPorPeriodo, Duracion, CondicionesDePermanencia, ExigeCompromiso, ahora));
     return Result.Success();
 }

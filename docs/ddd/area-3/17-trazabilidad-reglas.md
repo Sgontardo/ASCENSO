@@ -20,7 +20,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | RD-01 | Formato y tamaño de archivos | `ValidacionBehavior` del comando `CargarCompromisoFirmado` (PDF, máximo definido por el Área 1) |
 | RD-09 | El presupuesto total es la suma de sus aportes; no se escribe a mano | `ProgramaDeBeca.PresupuestoTotal` sin setter; DTO de entrada sin `presupuestoTotal` |
 | RD-10 | Aportes y costos de matrícula no se editan ni se borran; se corrigen con un registro nuevo | `Aporte` y `AjusteDeAporte` inmutables; `CostoDeMatriculaDeReferencia` + `CorregirCosto` solo si no se usó; triggers de solo inserción en `aporte` y `ajuste_de_aporte` |
-| RD-11 | La beca se crea al aceptar la oferta; la postulación queda Otorgada aunque la oferta se rechace o expire | `OfertaDeBeca.Aceptar` → `OfertaDeBecaAceptada` → Área 5; rechazar y expirar no publican nada hacia la postulación |
+| RD-11 | La beca se crea al aceptar la oferta; la postulación queda Otorgada aunque la oferta se rechace o expire | `OfertaDeBeca.Aceptar` → `OfertaAceptada` → Área 5; rechazar y expirar no publican nada hacia la postulación |
 | RD-12 | Validar y reservar presupuesto y cupo es una sola operación atómica sobre los datos transaccionales | `ProgramaDeBeca.Reservar` con el programa `FOR UPDATE`; HU-32 lee del modelo de lectura, nunca decide |
 | RD-15 | Una beca Otorgada puede revocarse (compromiso no entregado) | Área 5; aquí solo `CompromisoNoEntregadoATiempo` avisa al Coordinador |
 
