@@ -68,6 +68,11 @@
 | RD-88 | `RankingConsolidado.Discrepancias` publica en outbox el resumen completo y coherente con `DiscrepanciaDetectada` (sin notas ni puntajes individuales) para enviar una única alerta por consolidación si hay pendientes (HU-21 CA-21.4) | `Ranking.AplicarConsolidacion` + `RankingConsolidado` |
 | RD-89 | Compatibilidad hacia atrás de `RankingConsolidado`: ausencia del campo `discrepancias` o valor `null` deserializa a lista vacía no nula (HU-21) | `RankingConsolidado` |
 | RD-90 | `EnDiscrepancia` es marca derivada de `TieneDiscrepanciaSinResolver`, sin columna en PostgreSQL ni transición de estado en Postulación (HU-21 CA-21.5) | `PosicionEnRanking` + `PosicionEnRankingDto` |
+| RD-91 | Solo una adicional HU-22 puede declarar, guardar y enviar con revisión Cerrada hasta su `FechaLimiteAdicional`; una ordinaria sigue bloqueada y una adicional `Enviada` no admite declaraciones (HU-22) | `Evaluacion.AdmiteDeclaracion / AdmiteRegistrarNotas` |
+| RD-92 | Al enviarse a tiempo una adicional asignada, resuelve la discrepancia en esa misma operación aunque el rango siga sobre el umbral; una consolidación posterior la reevalúa por RD-87 (HU-22 CA-22.1) | `Ranking.RecalcularYResolverPorEvaluacionAdicional` |
+| RD-93 | Mientras haya una adicional vigente (`FechaLimiteAdicional > ahora`), no se permite otra adicional ni confirmación justificada; se valida en dominio con `FOR UPDATE` sobre el ciclo (HU-22) | `EvaluacionAdicionalVigente` + `Ranking.AsegurarResolucionPendiente` |
+| RD-94 | El vencimiento sin envío no crea un estado `Vencida` ni reabre la revisión: avisa una vez por evaluación (`EvaluacionAdicionalVencida`) y vuelve a habilitar ambas vías de resolución (HU-22 FA-4) | `Evaluacion.RegistrarVencimientoAdicional` + `AlertarEvaluacionesAdicionalesVencidas` |
+| RD-95 | En el envío adicional que recalcula y resuelve, `RankingConsolidado`, su resumen y `DiscrepanciaDetectada` se emiten tras resolver, sin alertar esa postulación (HU-22) | `Ranking.RecalcularYResolverPorEvaluacionAdicional` |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -111,6 +116,9 @@
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |
 | CA-21.1 / 21.2 / 21.3 | Umbral 20: 85-60 marca (25,00); 80-60 no marca; 70-75-95 marca (25,00) |
 | CA-21.4 / 21.5 | Dos marcadas → un único `RankingConsolidado` con ambas en `Discrepancias` (outbox/integración); `EnDiscrepancia = true` y postulación sigue `En evaluación` (API) |
-| CA-22.1 | 85, 60 + adicional 70 → 71,67 y sin marca |
+| CA-22.1 | 85, 60 + adicional 70 → 71,67 y sin marca (`EnDiscrepancia = false`, forma `EvaluacionAdicional`) aunque siga 25,00 |
+| CA-22.2 / 22.3 | Confirmar con justificación → sin marca y `DiscrepanciaResuelta` (`DecisionJustificada`); espacios/vacía → rechazada sin cambios |
+| CA-22.4 | Evaluaciones Enviadas inmodificables e inexcluibles al resolver (dominio + ausencia en OpenAPI) |
+| CA-22.5 | Evaluador adicional Asignada o Enviada → `PoliticaDeVisibilidad` y expediente/`puntuaciones-del-comite` sin notas ni puntajes previos |
 | CA-23.4 | Presupuesto 800, siguiente 1.000, posterior 700 elegida → 700 dentro, 1.000 primera en lista |
 | CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 |

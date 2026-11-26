@@ -77,7 +77,10 @@ public sealed class EvaluacionDbContext : DbContext
 
         modelo.Entity<Evaluacion>(evaluacion =>
         {
-            evaluacion.ToTable("evaluacion");
+            evaluacion.ToTable("evaluacion", t => t.HasCheckConstraint(
+                "ck_evaluacion_forma_adicional",
+                "(es_adicional AND fecha_limite_adicional IS NOT NULL) " +
+                "OR (NOT es_adicional AND fecha_limite_adicional IS NULL)"));
             evaluacion.HasKey(e => e.Id);
             evaluacion.Property(e => e.Id).ValueGeneratedNever();
             evaluacion.Property(e => e.Estado).HasConversion<string>().HasMaxLength(20);
@@ -101,6 +104,13 @@ public sealed class EvaluacionDbContext : DbContext
                 .HasConversion(p => p!.Valor, v => Puntaje.Crear(v).Valor);
             evaluacion.Property(e => e.BorradorGuardadoEn).HasColumnName("borrador_guardado_en");
             evaluacion.Property(e => e.EnviadaEn).HasColumnName("enviada_en");
+
+            // HU-22: la adicional se distingue de la ordinaria; su fecha límite propia es un VO anidado y la marca de
+            // aviso es técnica (RD-91, RD-94).
+            evaluacion.Property(e => e.EsAdicional).HasColumnName("es_adicional");
+            evaluacion.Property(e => e.VencimientoNotificadoEn).HasColumnName("vencimiento_notificado_en");
+            evaluacion.OwnsOne(e => e.FechaLimiteAdicional, fecha =>
+                fecha.Property(f => f.Valor).HasColumnName("fecha_limite_adicional"));
 
             // HU-18: notas por criterio (1:N). Cada guardado las reemplaza; la versión (xmin) es la de la raíz.
             evaluacion.OwnsMany(e => e.Notas, nota =>

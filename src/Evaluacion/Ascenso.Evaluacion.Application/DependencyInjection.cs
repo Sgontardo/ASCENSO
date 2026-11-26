@@ -1,6 +1,7 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.Comportamientos;
 using Ascenso.Evaluacion.Application.Evaluaciones.AnularPorDesactivacion;
+using Ascenso.Evaluacion.Application.Rankings.Consolidar;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
 using Ascenso.Evaluacion.Domain.Rankings;
@@ -39,6 +40,9 @@ public static class DependencyInjection
         services.AddSingleton<PoliticaDeVisibilidad>();
         services.AddSingleton<ServicioDeConsolidacion>();
         services.AddSingleton<PoliticaDeLineaDeCorte>();
+
+        // Servicio de aplicación reutilizable por la consolidación manual y el envío adicional (HU-20 RD-86, HU-22).
+        services.AddScoped<PreparacionDeLaConsolidacion>();
 
         return services;
     }

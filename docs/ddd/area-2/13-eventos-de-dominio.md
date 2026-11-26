@@ -21,8 +21,9 @@
 | `FechaLimiteDeRevisionVencida` | CicloDeEvaluacion | CicloId, ProgramaId, FechaLimite, Pendientes, fecha — una vez por ciclo (RD-78), actor Sistema | Comunicaciones (alerta al coordinador, HU-19 FA-3), Auditoría |
 | `RankingConsolidado` | Ranking | CicloId, ProgramaId, cantidad de posiciones, línea de corte propuesta, cantidad de discrepancias y casos límite, `Discrepancias` (`ResumenDeDiscrepancia`: PostulacionId, NombreDelPostulante, Diferencia, Umbral; RD-88, RD-89) | **Comunicaciones** (una única alerta al coordinador si `Discrepancias` no está vacía, HU-21 CA-21.4), Auditoría |
 | `DiscrepanciaDetectada` | Ranking | CicloId, ProgramaId, PostulacionId, puntajes, diferencia, umbral | **Auditoría** (bitácora detallada por postulación, HU-21 paso 4; no dispara alerta individual para garantizar una sola alerta en CA-21.4) |
-| `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones, Auditoría |
-| `DiscrepanciaResuelta` | Ranking | PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, decisor | Auditoría |
+| `EvaluacionAdicionalSolicitada` | Evaluacion | EvaluacionId, ProgramaId, CicloId, PostulacionId, EvaluadorId, FechaLimite | Comunicaciones (aviso al miembro con fecha propia), Auditoría |
+| `EvaluacionAdicionalVencida` | Evaluacion | ProgramaId, CicloId, PostulacionId, EvaluacionId, EvaluadorId, FechaLimite — una vez por evaluación (RD-94), actor Sistema | Comunicaciones (alerta al coordinador, HU-22 FA-4), Auditoría |
+| `DiscrepanciaResuelta` | Ranking | CicloId, ProgramaId, PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, EvaluacionAdicionalId?, ActorId | Auditoría |
 | `CasoLimiteResuelto` | Ranking | CasoLimiteId, Tipo, Decisor y rol, involucradas, seleccionadas, justificaciones | Auditoría |
 | `RankingEmitido` | Ranking | CicloId, ProgramaId, CoordinadorId, línea de corte, cupo y presupuesto usados, seleccionadas, lista de espera (orden), rechazadas por mínimo, vigencia | **Otorgamiento** (seleccionadas) · **Postulación** (rechaza las bajo mínimo) · **este contexto** (conforma la lista) · Comunicaciones · Auditoría |
 | `PostulacionRechazada` | Ranking | CicloId, ProgramaId, PostulacionId, PostulanteId, puntaje consolidado, puntaje mínimo (HU-20 CA-20.6, RF-29) | **Postulación** (pasa a Rechazada) · **Comunicaciones** (aviso "resultado de evaluación" al postulante) · Auditoría |
@@ -40,4 +41,5 @@
 | `OfertaEmitida` | Otorgamiento (A3) | `RetirarDeListaDeEsperaAlEmitirOferta` → `ListaDeEspera.RegistrarOfertaEmitida` |
 | `OfertaRechazada`, `OfertaExpirada`, `BecaRevocada` | Otorgamiento / Desembolsos (A3/A4) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
 | `MiembroDesactivadoDelComite` | este contexto | `AnularEvaluacionesDelMiembroDesactivado` |
-| `ConflictoDeCoordinadorDeclarado` | Identidad y Acceso (A7) | actualiza la proyección usada por `IConflictosDelCoordinador` |
+
+> `ConflictoDeCoordinadorDeclarado` (proyección local por evento) fue descartado en HU-22 en favor de consulta HTTP/ACL síncrona (`IConflictosDelCoordinador` hacia Área 7) para evitar proyecciones desactualizadas al decidir.

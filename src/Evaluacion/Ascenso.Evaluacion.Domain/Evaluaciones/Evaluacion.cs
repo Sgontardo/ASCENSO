@@ -45,6 +45,21 @@ public sealed class Evaluacion : RaizDeAgregado
     /// <summary>Momento de la asignación (HU-16); null en evaluaciones restauradas sin ella.</summary>
     public DateTimeOffset? AsignadaEn { get; private set; }
 
+    /// <summary>Distingue la evaluación adicional solicitada por el Coordinador (HU-22) de una ordinaria de HU-16.</summary>
+    public bool EsAdicional { get; private set; }
+
+    /// <summary>
+    /// Fecha límite propia de una evaluación adicional (HU-22, RD-91): obligatoria y futura en las adicionales y
+    /// nula en las ordinarias. No cambia la fecha límite de revisión del ciclo.
+    /// </summary>
+    public FechaLimite? FechaLimiteAdicional { get; private set; }
+
+    /// <summary>
+    /// Marca técnica de la alerta única de vencimiento de una adicional (HU-22 FA-4, RD-94). No es un estado de
+    /// negocio: la evaluación conserva Asignada o En borrador.
+    /// </summary>
+    public DateTimeOffset? VencimientoNotificadoEn { get; private set; }
+
     /// <summary>Declaración de conflicto de interés del evaluador; null mientras no declare (HU-17).</summary>
     public DeclaracionDeConflicto? Declaracion { get; private set; }
 
@@ -91,6 +106,28 @@ public sealed class Evaluacion : RaizDeAgregado
     }
 
     /// <summary>
+    /// Fábrica (HU-22 pasos 2 y 3, RD-91): una evaluación adicional nace Asignada con su fecha límite propia y
+    /// registra <see cref="EvaluacionAdicionalSolicitada"/>, no <see cref="EvaluadorAsignado"/>. No abre ni altera el
+    /// periodo de revisión del ciclo. Las reglas de quién puede asignarse viven en <see cref="ServicioDeAsignacion"/>.
+    /// </summary>
+    public static Evaluacion AsignarAdicional(
+        CicloId cicloId, ProgramaId programaId, PostulacionId postulacionId, PostulanteId postulanteId,
+        UsuarioId evaluadorId, FechaLimite fechaLimite, DateTimeOffset ahora)
+    {
+        var evaluacion = new Evaluacion(EvaluacionId.Nuevo(), cicloId, programaId, postulacionId, postulanteId,
+            evaluadorId, EstadoEvaluacion.Asignada)
+        {
+            AsignadaEn = ahora,
+            EsAdicional = true,
+            FechaLimiteAdicional = fechaLimite
+        };
+
+        evaluacion.Registrar(new EvaluacionAdicionalSolicitada(
+            evaluacion.Id, programaId, cicloId, postulacionId, evaluadorId, fechaLimite.Valor, ahora));
+        return evaluacion;
+    }
+
+    /// <summary>
     /// Crea una evaluación en un estado dado, sin eventos. Solo para pruebas y carga de datos mientras no
     /// existan los métodos de las HU-17 y HU-18 (p. ej. una Anulada por <see cref="Evaluaciones.MotivoDeAnulacion.Conflicto"/>).
     /// </summary>
@@ -98,12 +135,18 @@ public sealed class Evaluacion : RaizDeAgregado
         EvaluacionId id, CicloId cicloId, ProgramaId programaId, PostulacionId postulacionId,
         UsuarioId evaluadorId, EstadoEvaluacion estado,
         PostulanteId postulanteId = default, MotivoDeAnulacion? motivoDeAnulacion = null,
-        DeclaracionDeConflicto? declaracion = null, IReadOnlyCollection<NotaDeCriterio>? notas = null)
+        DeclaracionDeConflicto? declaracion = null, IReadOnlyCollection<NotaDeCriterio>? notas = null,
+        bool esAdicional = false, FechaLimite? fechaLimiteAdicional = null,
+        DateTimeOffset? vencimientoNotificadoEn = null, decimal? puntaje = null)
     {
         var evaluacion = new Evaluacion(id, cicloId, programaId, postulacionId, postulanteId, evaluadorId, estado)
         {
             MotivoDeAnulacion = motivoDeAnulacion,
-            Declaracion = declaracion
+            Declaracion = declaracion,
+            EsAdicional = esAdicional,
+            FechaLimiteAdicional = fechaLimiteAdicional,
+            VencimientoNotificadoEn = vencimientoNotificadoEn,
+            Puntaje = puntaje is { } valor ? Puntaje.Crear(valor).Valor : null
         };
         if (notas is not null)
             evaluacion._notas.AddRange(notas);
@@ -117,7 +160,7 @@ public sealed class Evaluacion : RaizDeAgregado
     /// </summary>
     public Result DeclararSinConflicto(PeriodoDeRevision periodo, DateTimeOffset ahora)
     {
-        var admite = AdmiteDeclaracion(periodo);
+        var admite = AdmiteDeclaracion(periodo, ahora);
         if (admite.EsFallo)
             return admite;
 
@@ -137,7 +180,7 @@ public sealed class Evaluacion : RaizDeAgregado
     public Result DeclararConflicto(
         CausaDeConflicto causa, Justificacion explicacion, PeriodoDeRevision periodo, DateTimeOffset ahora)
     {
-        var admite = AdmiteDeclaracion(periodo);
+        var admite = AdmiteDeclaracion(periodo, ahora);
         if (admite.EsFallo)
             return admite;
 
@@ -153,15 +196,28 @@ public sealed class Evaluacion : RaizDeAgregado
         return Result.Exito();
     }
 
-    /// <summary>Ninguna declaración sobre una Anulada (RD-58) ni con la revisión cerrada (FA-5).</summary>
-    private Result AdmiteDeclaracion(PeriodoDeRevision periodo)
+    /// <summary>
+    /// Ninguna declaración sobre una Anulada (RD-58) ni sobre una adicional ya Enviada (RD-91). Con la revisión
+    /// cerrada, solo una adicional vigente puede declarar; la fecha límite propia vencida la rechaza (FA-5, RD-91).
+    /// </summary>
+    private Result AdmiteDeclaracion(PeriodoDeRevision periodo, DateTimeOffset ahora)
     {
         if (Estado == EstadoEvaluacion.Anulada)
             return EvaluacionErrors.Anulada;
+        if (EsAdicional)
+        {
+            if (Estado == EstadoEvaluacion.Enviada)
+                return EvaluacionErrors.YaEnviada;
+            return EstaVigente(ahora) ? Result.Exito() : EvaluacionErrors.AdicionalVencida;
+        }
         if (periodo.EstaCerrado)
             return EvaluacionErrors.RevisionCerrada;
         return Result.Exito();
     }
+
+    /// <summary>Vigencia de la fecha límite propia de una adicional; una ordinaria no la tiene.</summary>
+    private bool EstaVigente(DateTimeOffset ahora) =>
+        !EsAdicional || FechaLimiteAdicional is { } limite && limite.EstaVigente(ahora);
 
     /// <summary>
     /// Guarda lo ingresado sin exigir completitud (HU-18 FA-1): reemplaza el borrador anterior (RD-65) y deja la
@@ -171,7 +227,7 @@ public sealed class Evaluacion : RaizDeAgregado
     public Result GuardarBorrador(
         IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora)
     {
-        var admite = AdmiteRegistrarNotas(periodo);
+        var admite = AdmiteRegistrarNotas(periodo, ahora);
         if (admite.EsFallo)
             return admite;
 
@@ -193,7 +249,7 @@ public sealed class Evaluacion : RaizDeAgregado
     public Result Enviar(
         IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora)
     {
-        var admite = AdmiteRegistrarNotas(periodo);
+        var admite = AdmiteRegistrarNotas(periodo, ahora);
         if (admite.EsFallo)
             return admite;
 
@@ -212,9 +268,10 @@ public sealed class Evaluacion : RaizDeAgregado
 
     /// <summary>
     /// Anulada (FA-6), Enviada (FA-5, CA-18.5), sin declaración sin conflicto (RD-63) o con la revisión no abierta
-    /// (FA-4) no se guarda ni se envía. La fecha límite vencida no lo impide (RD-68).
+    /// (FA-4) no se guarda ni se envía. La fecha límite de revisión vencida no lo impide (RD-68). Una adicional
+    /// sustituye la revisión abierta por su fecha límite propia vigente y se rechaza al vencer (RD-91).
     /// </summary>
-    private Result AdmiteRegistrarNotas(PeriodoDeRevision periodo)
+    private Result AdmiteRegistrarNotas(PeriodoDeRevision periodo, DateTimeOffset ahora)
     {
         if (Estado == EstadoEvaluacion.Anulada)
             return EvaluacionErrors.Anulada;
@@ -222,6 +279,8 @@ public sealed class Evaluacion : RaizDeAgregado
             return EvaluacionErrors.YaEnviada;
         if (!PuedeVerExpediente)
             return EvaluacionErrors.DeclaracionPendienteParaEvaluar;
+        if (EsAdicional)
+            return EstaVigente(ahora) ? Result.Exito() : EvaluacionErrors.AdicionalVencida;
         if (!periodo.EstaAbierto)
             return EvaluacionErrors.RevisionCerradaParaEvaluar;
         return Result.Exito();
@@ -248,6 +307,26 @@ public sealed class Evaluacion : RaizDeAgregado
 
         Registrar(new EvaluacionAnulada(
             Id, ProgramaId, PostulacionId, EvaluadorId, Evaluaciones.MotivoDeAnulacion.MiembroDesactivado, ahora));
+        return Result.Exito();
+    }
+
+    /// <summary>
+    /// Registra una sola vez la alerta de vencimiento de una adicional que sigue Asignada o En borrador
+    /// (HU-22 FA-4, RD-94). No cambia <see cref="Estado"/> ni reabre la revisión: solo guarda la marca técnica
+    /// <see cref="VencimientoNotificadoEn"/> y registra <see cref="EvaluacionAdicionalVencida"/>.
+    /// </summary>
+    public Result RegistrarVencimientoAdicional(DateTimeOffset ahora)
+    {
+        if (!EsAdicional
+            || Estado is not (EstadoEvaluacion.Asignada or EstadoEvaluacion.EnBorrador)
+            || FechaLimiteAdicional is not { } limite
+            || limite.EstaVigente(ahora)
+            || VencimientoNotificadoEn is not null)
+            return Result.Exito();
+
+        VencimientoNotificadoEn = ahora;
+        Registrar(new EvaluacionAdicionalVencida(
+            Id, ProgramaId, CicloId, PostulacionId, EvaluadorId, limite.Valor, ahora));
         return Result.Exito();
     }
 }

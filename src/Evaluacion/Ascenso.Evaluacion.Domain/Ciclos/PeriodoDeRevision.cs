@@ -12,6 +12,9 @@ public sealed record FechaLimite
     public static Result<FechaLimite> Crear(DateTimeOffset valor, DateTimeOffset ahora) =>
         valor > ahora ? new FechaLimite(valor) : CicloErrors.FechaLimiteNoFutura;
 
+    /// <summary>Vigente mientras no haya llegado: <see cref="Valor"/> posterior a <paramref name="ahora"/> (RD-94).</summary>
+    public bool EstaVigente(DateTimeOffset ahora) => Valor > ahora;
+
     public override string ToString() => Valor.ToString("O");
 }
 

@@ -139,7 +139,8 @@ internal sealed class LecturaDeEvaluacionesDelEvaluador
             .OrderBy(e => e.AsignadaEn)
             .Select(e => new
             {
-                e.Id, e.ProgramaId, e.CicloId, e.PostulacionId, e.Estado,
+                e.Id, e.ProgramaId, e.CicloId, e.PostulacionId, e.Estado, e.EsAdicional,
+                FechaLimiteAdicional = e.FechaLimiteAdicional == null ? (DateTimeOffset?)null : e.FechaLimiteAdicional.Valor,
                 TieneConflicto = e.Declaracion == null ? (bool?)null : e.Declaracion.TieneConflicto,
                 DeclaradaEn = e.Declaracion == null ? (DateTimeOffset?)null : e.Declaracion.DeclaradaEn
             })
@@ -155,7 +156,8 @@ internal sealed class LecturaDeEvaluacionesDelEvaluador
             {
                 var periodo = periodos.GetValueOrDefault(f.CicloId);
                 return new EvaluacionDelEvaluador(f.Id, f.ProgramaId, f.CicloId, f.PostulacionId, f.Estado,
-                    f.TieneConflicto, f.DeclaradaEn, periodo?.FechaLimite?.Valor, periodo?.EstaCerrado ?? false);
+                    f.TieneConflicto, f.DeclaradaEn, periodo?.FechaLimite?.Valor, periodo?.EstaCerrado ?? false,
+                    f.EsAdicional, f.FechaLimiteAdicional);
             })
             .ToList();
     }

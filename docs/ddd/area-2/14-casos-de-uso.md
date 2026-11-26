@@ -15,7 +15,7 @@
 | HU-18 | `GuardarBorradorDeEvaluacion`, `EnviarEvaluacion` | `Evaluacion.GuardarBorrador / Enviar` |
 | HU-19 | `CerrarPeriodoDeRevision`, consulta `ObtenerAvanceDeRevision` | `CicloDeEvaluacion.CerrarPeriodoDeRevision` |
 | HU-20 / HU-21 | `ConsolidarEvaluaciones`, `EmitirRanking` | `ServicioDeConsolidacion` + `PoliticaDeLineaDeCorte` → `Ranking.Preliminar` · `Ranking.Emitir` |
-| HU-22 | `PedirEvaluacionAdicional`, `ConfirmarPuntajeEnDiscrepancia` | `Evaluacion.AsignarAdicional` · `Ranking.ResolverDiscrepanciaPorDecision` · `Ranking.Recalcular` |
+| HU-22 | `PedirEvaluacionAdicional`, `ConfirmarPuntajeEnDiscrepancia`, `EnviarEvaluacion` (rama adicional), consulta `ObtenerDiscrepancia`, proceso programado `AlertarEvaluacionesAdicionalesVencidas` | `Evaluacion.AsignarAdicional / Enviar / RegistrarVencimientoAdicional` · `Ranking.ResolverDiscrepanciaPorDecision / RecalcularYResolverPorEvaluacionAdicional` |
 | HU-23 | `ResolverCasoLimite` | `Ranking.ResolverCasoLimite` |
 | HU-24 | manejador `ConformarListaDeEspera` (de `RankingEmitido`), `ProponerSiguienteAlLiberarseCupo`, consulta `ObtenerListaDeEspera` | `ListaDeEspera.Conformar / ProponerSiguiente` |
 | HU-25 | proceso programado `CerrarListasDeEsperaVencidas` (Hangfire) | `ListaDeEspera.Cerrar` |

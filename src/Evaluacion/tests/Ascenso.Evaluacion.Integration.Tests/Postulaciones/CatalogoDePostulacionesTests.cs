@@ -93,7 +93,7 @@ public class CatalogoDePostulacionesTests
             ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=x;Username=x;Password=x",
             ["Keycloak:UsarDirectorioSimulado"] = "true",
             ["CatalogoDeCiclos:UsarSimulado"] = "true",
-            ["ConsultaDeExpediente:UsarSimulada"] = "true"
+            ["ConsultaDeExpediente:UsarSimulada"] = "true", ["ConflictosDelCoordinador:UsarSimulado"] = "true"
         }).Build();
 
         var registrar = () => new ServiceCollection().AgregarInfraestructura(configuracion);
@@ -109,7 +109,7 @@ public class CatalogoDePostulacionesTests
             ["ConnectionStrings:Evaluacion"] = "Host=localhost;Database=x;Username=x;Password=x",
             ["Keycloak:UsarDirectorioSimulado"] = "true",
             ["CatalogoDeCiclos:UsarSimulado"] = "true",
-            ["ConsultaDeExpediente:UsarSimulada"] = "true",
+            ["ConsultaDeExpediente:UsarSimulada"] = "true", ["ConflictosDelCoordinador:UsarSimulado"] = "true",
             ["CondicionesDelPrograma:UsarSimulado"] = "true",
             [DependencyInjection.ClaveCatalogoDePostulaciones] = "http://area1.local/api/postulaciones"
         }).Build();

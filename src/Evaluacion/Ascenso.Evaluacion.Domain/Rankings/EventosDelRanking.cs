@@ -70,3 +70,18 @@ public sealed record PostulacionRechazada(
     decimal PuntajeConsolidado,
     decimal PuntajeMinimo,
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>
+/// El Coordinador resolvió la discrepancia sin cambiar el consolidado, o el envío de la evaluación adicional la
+/// resolvió en la misma operación (HU-22 CA-22.1, CA-22.2, RD-92). El actor es el Coordinador para una decisión
+/// justificada y el miembro que envió la adicional para esa forma.
+/// </summary>
+public sealed record DiscrepanciaResuelta(
+    CicloId CicloId,
+    ProgramaId ProgramaId,
+    PostulacionId PostulacionId,
+    string Forma,
+    string? Justificacion,
+    EvaluacionId? EvaluacionAdicionalId,
+    UsuarioId ActorId,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);

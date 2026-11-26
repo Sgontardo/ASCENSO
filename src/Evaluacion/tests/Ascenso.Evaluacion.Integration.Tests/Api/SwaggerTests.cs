@@ -49,8 +49,16 @@ public sealed class SwaggerTests : IDisposable
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/consolidacion",
-            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision"
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/discrepancia",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/evaluaciones-adicionales",
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/confirmacion-puntaje"
         });
+
+        // CA-22.4: no existe una vía alternativa de mutación de evaluaciones Enviadas (sin PUT/PATCH/DELETE de evaluaciones).
+        operaciones.Should().NotContain(o => o.Contains("mis-evaluaciones/") && (o.StartsWith("DELETE") || o.StartsWith("PATCH")));
+        operaciones.Where(o => o.StartsWith("PUT")).Should().OnlyContain(o =>
+            o.EndsWith("/rubrica") || o.EndsWith("/jefatura") || o.EndsWith("/borrador"));
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });

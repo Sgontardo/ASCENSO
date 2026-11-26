@@ -12,9 +12,17 @@ public class Ranking : RaizDeAgregado
     private readonly List<PosicionEnRanking> _posiciones = new();
     private readonly List<CasoLimite> _casosLimite = new();
 
-    // HU-22
-    public void ResolverDiscrepanciaPorDecision(PostulacionId id, Justificacion justificacion, Decisor decisor,
-                                                ConflictosDelDecisor conflictos, IReloj reloj); // → DiscrepanciaResuelta
+    // HU-22 (RD-92, RD-93, RD-95): verifica EvaluacionAdicionalVigente (FechaLimiteAdicional > ahora) vía AsegurarResolucionPendiente
+    public Result ResolverDiscrepanciaPorDecision(PostulacionId id, Justificacion justificacion,
+                                                IReadOnlyList<Evaluacion> evaluacionesDeLaPostulacion,
+                                                Decisor decisor, ConflictosDelDecisor conflictos,
+                                                DateTimeOffset ahora); // → DiscrepanciaResuelta (ActorId = coordinador)
+    public Result RecalcularYResolverPorEvaluacionAdicional(CicloDeEvaluacion ciclo, PostulacionId id,
+                                                            EvaluacionId evaluacionAdicionalId, UsuarioId evaluadorId,
+                                                            IReadOnlyList<PostulacionAConsolidar> postulaciones,
+                                                            CondicionesDeOtorgamiento condiciones,
+                                                            ServicioDeConsolidacion servicio, PoliticaDeLineaDeCorte politica,
+                                                            DateTimeOffset ahora); // → DiscrepanciaResuelta + eventos del estado final
     public void Recalcular(IReadOnlyList<ResultadoDeConsolidacion> resultados, PoliticaDeLineaDeCorte politica);
     //   solo Preliminar (CA-20.7); conserva sin reevaluar únicamente las resueltas por DecisionJustificada (HU-21 FA-3, RD-87)
 
