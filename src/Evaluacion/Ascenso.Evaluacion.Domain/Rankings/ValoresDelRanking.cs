@@ -24,6 +24,9 @@ public enum TipoDeCasoLimite
 /// <summary>Marca de discrepancia en una posición del ranking (HU-20 paso 3, HU-21, HU-22).</summary>
 public sealed record Discrepancia
 {
+    /// <summary>Forma de resolución que conserva la marca al recalcular (HU-21 FA-3, RD-87).</summary>
+    public const string FormaDecisionJustificada = "DecisionJustificada";
+
     private Discrepancia() { } // EF Core
 
     public Discrepancia(decimal diferencia, bool resuelta = false, string? formaDeResolucion = null, string? justificacion = null)
@@ -38,6 +41,10 @@ public sealed record Discrepancia
     public bool Resuelta { get; private set; }
     public string? FormaDeResolucion { get; private set; }
     public string? Justificacion { get; private set; }
+
+    /// <summary>Resuelta por decisión justificada del Coordinador: es la única forma que se conserva sin reevaluar (RD-87).</summary>
+    public bool EsDecisionJustificada =>
+        Resuelta && string.Equals(FormaDeResolucion, FormaDecisionJustificada, StringComparison.Ordinal);
 
     /// <summary>Diferencia máx − mín entre puntajes Enviados; null si solo hay una evaluación (HU-21 FA-2).</summary>
     public static decimal? Entre(IReadOnlyCollection<Puntaje> puntajes)

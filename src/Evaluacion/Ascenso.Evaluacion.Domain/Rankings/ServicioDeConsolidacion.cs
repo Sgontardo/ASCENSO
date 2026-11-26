@@ -23,21 +23,21 @@ public sealed class ServicioDeConsolidacion
                 return RankingErrors.SinEvaluacionesEnviadas(p.NombreDelPostulante);
 
             var consolidado = Puntaje.Promedio(p.PuntajesEnviados);
-            var diferencia = Discrepancia.Entre(p.PuntajesEnviados);
 
             Discrepancia? discrepancia = null;
-            if (diferencia is { } diff && rubrica.Umbral is { } umbral && umbral.EsSuperadoPor(diff))
+            if (discrepanciasResueltasPrevias is not null
+                && discrepanciasResueltasPrevias.TryGetValue(p.PostulacionId, out var previa)
+                && previa.EsDecisionJustificada)
             {
-                if (discrepanciasResueltasPrevias is not null
-                    && discrepanciasResueltasPrevias.TryGetValue(p.PostulacionId, out var previa)
-                    && previa.Resuelta)
-                {
-                    discrepancia = new Discrepancia(diff, previa.Resuelta, previa.FormaDeResolucion, previa.Justificacion);
-                }
-                else
-                {
-                    discrepancia = new Discrepancia(diff, resuelta: false);
-                }
+                // HU-21 FA-3, RD-87: una decisión justificada no se vuelve a evaluar; se conserva la marca completa
+                // (diferencia, forma y justificación) aunque los puntajes vigentes ya no superen el umbral.
+                discrepancia = previa;
+            }
+            else if (Discrepancia.Entre(p.PuntajesEnviados) is { } diferencia
+                && rubrica.Umbral is { } umbral
+                && umbral.EsSuperadoPor(diferencia))
+            {
+                discrepancia = new Discrepancia(diferencia, resuelta: false);
             }
 
             resultados.Add(new ResultadoDeConsolidacion(

@@ -2,6 +2,13 @@ using Ascenso.Evaluacion.Domain.Comun;
 
 namespace Ascenso.Evaluacion.Domain.Rankings;
 
+/// <summary>Discrepancia pendiente incluida en el resumen de la consolidación (HU-21 paso 5, RD-88).</summary>
+public sealed record ResumenDeDiscrepancia(
+    PostulacionId PostulacionId,
+    string NombreDelPostulante,
+    decimal Diferencia,
+    decimal Umbral);
+
 /// <summary>Se consolidó o recalculó el ranking preliminar del ciclo (HU-20 paso 7, FA-6, RN-03).</summary>
 public sealed record RankingConsolidado(
     CicloId CicloId,
@@ -10,7 +17,20 @@ public sealed record RankingConsolidado(
     int UltimaPosicionDentro,
     int CantidadDeDiscrepancias,
     int CantidadDeCasosLimite,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn)
+{
+    private readonly IReadOnlyList<ResumenDeDiscrepancia> _discrepancias = Array.Empty<ResumenDeDiscrepancia>();
+
+    /// <summary>
+    /// Lista de discrepancias pendientes detectadas en esta ejecución (HU-21 CA-21.4, RD-88). Es aditiva: los
+    /// mensajes anteriores sin el campo o con <c>null</c> se interpretan con lista vacía (RD-89).
+    /// </summary>
+    public IReadOnlyList<ResumenDeDiscrepancia> Discrepancias
+    {
+        get => _discrepancias;
+        init => _discrepancias = value ?? Array.Empty<ResumenDeDiscrepancia>();
+    }
+}
 
 /// <summary>Se detectó una discrepancia superior al umbral de la rúbrica al consolidar (HU-20 paso 3, HU-21).</summary>
 public sealed record DiscrepanciaDetectada(

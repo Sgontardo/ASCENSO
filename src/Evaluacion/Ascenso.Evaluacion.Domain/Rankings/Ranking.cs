@@ -270,6 +270,17 @@ public sealed class Ranking : RaizDeAgregado
             .Where(r => r.Discrepancia is { Resuelta: false })
             .ToList();
 
+        var umbralAplicado = ciclo.Rubrica.Umbral;
+        var resumenDeDiscrepancias = umbralAplicado is { } umbralDelResumen
+            ? discrepanciasNuevas
+                .Select(d => new ResumenDeDiscrepancia(
+                    d.PostulacionId,
+                    d.NombreDelPostulante,
+                    d.Discrepancia!.Diferencia,
+                    umbralDelResumen.Puntos))
+                .ToList()
+            : [];
+
         Registrar(new RankingConsolidado(
             CicloId,
             ProgramaId,
@@ -277,9 +288,12 @@ public sealed class Ranking : RaizDeAgregado
             LineaDeCorte.UltimaPosicionDentro,
             discrepanciasNuevas.Count,
             _casosLimite.Count,
-            ahora));
+            ahora)
+        {
+            Discrepancias = resumenDeDiscrepancias
+        });
 
-        if (ciclo.Rubrica.Umbral is { } umbral)
+        if (umbralAplicado is { } umbral)
         {
             foreach (var d in discrepanciasNuevas)
             {

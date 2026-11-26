@@ -31,8 +31,10 @@ public sealed class RankingApiTests : IDisposable
     private readonly HttpClient _coordinador;
     private readonly MiembroCandidato _ana;
     private readonly MiembroCandidato _luis;
+    private readonly MiembroCandidato _carla;
     private readonly HttpClient _comoAna;
     private readonly HttpClient _comoLuis;
+    private readonly HttpClient _comoCarla;
 
     public RankingApiTests(BaseDeDatosFixture bd)
     {
@@ -42,21 +44,33 @@ public sealed class RankingApiTests : IDisposable
         _coordinador = _api.ComoCoordinador(_programa);
         _ana = bd.Candidato("Ana Pérez", TipoDeMiembro.Interno);
         _luis = bd.Candidato("Luis Gómez", TipoDeMiembro.Externo);
+        _carla = bd.Candidato("Carla Ruiz", TipoDeMiembro.Externo);
         _comoAna = _api.ConToken(ApiDePrueba.Token(_ana.UsuarioId, ["MiembroDelComite"], Array.Empty<ProgramaId>()));
         _comoLuis = _api.ConToken(ApiDePrueba.Token(_luis.UsuarioId, ["MiembroDelComite"], Array.Empty<ProgramaId>()));
+        _comoCarla = _api.ConToken(ApiDePrueba.Token(_carla.UsuarioId, ["MiembroDelComite"], Array.Empty<ProgramaId>()));
     }
 
     public void Dispose() => _api.Dispose();
 
     private string Base => $"/api/evaluacion/programas/{_programa.Valor}/ciclos/{_ciclo.Valor}";
 
-    private async Task<List<PostulacionId>> PrepararCiclo(
+    private Task<List<PostulacionId>> PrepararCiclo(
         bool cerrarRevision,
         decimal? puntajeMinimo,
-        params (string Nombre, decimal NotaAna, decimal NotaLuis)[] postulaciones)
+        params (string Nombre, decimal NotaAna, decimal NotaLuis)[] postulaciones) =>
+        PrepararCicloCon(
+            cerrarRevision,
+            puntajeMinimo,
+            postulaciones.Select(p => (p.Nombre, new[] { p.NotaAna, p.NotaLuis })).ToArray());
+
+    private async Task<List<PostulacionId>> PrepararCicloCon(
+        bool cerrarRevision,
+        decimal? puntajeMinimo,
+        params (string Nombre, decimal[] Notas)[] postulaciones)
     {
         (await _coordinador.PostAsJsonAsync($"/api/evaluacion/programas/{_programa.Valor}/comite/miembros",
-            new { usuarioIds = new[] { _ana.UsuarioId.Valor, _luis.UsuarioId.Valor } })).EnsureSuccessStatusCode();
+            new { usuarioIds = new[] { _ana.UsuarioId.Valor, _luis.UsuarioId.Valor, _carla.UsuarioId.Valor } }))
+            .EnsureSuccessStatusCode();
         (await _coordinador.PutAsJsonAsync($"{Base}/rubrica", new
         {
             criterios = new[] { new { nombre = "Mérito", descripcion = "Promedio", peso = 100m, minimo = 0m, maximo = 10m } },
@@ -69,31 +83,41 @@ public sealed class RankingApiTests : IDisposable
 
         for (var i = 0; i < postulaciones.Length; i++)
         {
-            var (nombre, notaAna, notaLuis) = postulaciones[i];
+            var (nombre, notas) = postulaciones[i];
             var post = _bd.Postulaciones.Registrar(_ciclo, _programa, nombre: nombre);
             ids.Add(post.PostulacionId);
+
+            var evaluadores = new[] { (_ana, _comoAna), (_luis, _comoLuis), (_carla, _comoCarla) }
+                .Take(notas.Length)
+                .ToList();
 
             var respAsig = await _coordinador.PostAsJsonAsync($"{Base}/asignaciones", new
             {
                 fechaLimiteDeRevision = i == 0 ? DateTimeOffset.UtcNow.AddDays(15) : (DateTimeOffset?)null,
-                asignaciones = new[] { new { postulacionId = post.PostulacionId.Valor, evaluadorIds = new[] { _ana.UsuarioId.Valor, _luis.UsuarioId.Valor } } }
+                asignaciones = new[] { new { postulacionId = post.PostulacionId.Valor, evaluadorIds = evaluadores.Select(e => e.Item1.UsuarioId.Valor).ToArray() } }
             });
             respAsig.EnsureSuccessStatusCode();
             var asig = (await respAsig.Content.ReadFromJsonAsync<AsignacionRealizadaDto>())!;
-            var deAna = asig.Evaluaciones.Single(e => e.EvaluadorId == _ana.UsuarioId.Valor).EvaluacionId;
-            var deLuis = asig.Evaluaciones.Single(e => e.EvaluadorId == _luis.UsuarioId.Valor).EvaluacionId;
 
-            (await _comoAna.PostAsync($"{MisEvaluaciones}/{deAna}/declaracion-sin-conflicto", null)).EnsureSuccessStatusCode();
-            (await _comoLuis.PostAsync($"{MisEvaluaciones}/{deLuis}/declaracion-sin-conflicto", null)).EnsureSuccessStatusCode();
+            foreach (var (evaluador, cliente) in evaluadores)
+            {
+                var evaluacionId = asig.Evaluaciones.Single(e => e.EvaluadorId == evaluador.UsuarioId.Valor).EvaluacionId;
+                (await cliente.PostAsync($"{MisEvaluaciones}/{evaluacionId}/declaracion-sin-conflicto", null))
+                    .EnsureSuccessStatusCode();
+            }
 
+            var primeraEvaluacion = asig.Evaluaciones.Single(e => e.EvaluadorId == _ana.UsuarioId.Valor).EvaluacionId;
             if (criterioId == Guid.Empty)
-                criterioId = (await _comoAna.GetFromJsonAsync<ExpedienteParaEvaluarDto>($"{MisEvaluaciones}/{deAna}/expediente"))!
-                    .Rubrica!.Criterios[0].CriterioId;
+                criterioId = (await _comoAna.GetFromJsonAsync<ExpedienteParaEvaluarDto>(
+                    $"{MisEvaluaciones}/{primeraEvaluacion}/expediente"))!.Rubrica!.Criterios[0].CriterioId;
 
-            (await _comoAna.PostAsJsonAsync($"{MisEvaluaciones}/{deAna}/envio",
-                new { notas = new[] { new { criterioId, puntuacion = notaAna, comentario = "Ok" } } })).EnsureSuccessStatusCode();
-            (await _comoLuis.PostAsJsonAsync($"{MisEvaluaciones}/{deLuis}/envio",
-                new { notas = new[] { new { criterioId, puntuacion = notaLuis, comentario = "Ok" } } })).EnsureSuccessStatusCode();
+            for (var j = 0; j < notas.Length; j++)
+            {
+                var evaluacionId = asig.Evaluaciones.Single(e => e.EvaluadorId == evaluadores[j].Item1.UsuarioId.Valor).EvaluacionId;
+                (await evaluadores[j].Item2.PostAsJsonAsync($"{MisEvaluaciones}/{evaluacionId}/envio",
+                    new { notas = new[] { new { criterioId, puntuacion = notas[j], comentario = "Ok" } } }))
+                    .EnsureSuccessStatusCode();
+            }
         }
 
         if (cerrarRevision)
@@ -159,6 +183,55 @@ public sealed class RankingApiTests : IDisposable
         var eventos = await db.Bitacora.AsNoTracking()
             .Where(b => b.ProgramaId == _programa.Valor).Select(b => b.Evento).ToListAsync();
         eventos.Should().Contain(nameof(RankingEmitido)).And.Contain(nameof(PostulacionRechazada));
+    }
+
+    [Fact]
+    public async Task CA_21_1_A_CA_21_3_ConsolidarYConsultar_ExponenDiscrepanciaYEnDiscrepancia()
+    {
+        await PrepararCicloCon(cerrarRevision: true, puntajeMinimo: null,
+            ("María", [8.5m, 6.0m]),       // 85 y 60 → 25 (CA-21.1)
+            ("Pedro", [8.0m, 6.0m]),       // 80 y 60 → igual al umbral (CA-21.2)
+            ("Carla", [7.0m, 7.5m, 9.5m])); // 70, 75 y 95 → 25 (CA-21.3)
+        _bd.Condiciones.Registrar(_ciclo, cupo: 3, presupuesto: 5000m);
+
+        var consolidacion = await _coordinador.PostAsync($"{Base}/ranking/consolidacion", null);
+        consolidacion.StatusCode.Should().Be(HttpStatusCode.OK);
+        var preliminar = (await consolidacion.Content.ReadFromJsonAsync<RankingDto>())!;
+        var consultado = (await _coordinador.GetFromJsonAsync<RankingDto>($"{Base}/ranking"))!;
+
+        foreach (var dto in new[] { preliminar, consultado })
+        {
+            dto.Posiciones.Select(p => (p.NombreDelPostulante, p.Discrepancia, p.EnDiscrepancia))
+                .Should().BeEquivalentTo(new (string, decimal?, bool)[]
+                {
+                    ("María", 25.00m, true),
+                    ("Pedro", null, false),
+                    ("Carla", 25.00m, true)
+                });
+            dto.PuedeEmitirse.Should().BeFalse("hay discrepancias sin resolver");
+        }
+
+        // CA-21.5: la marca En discrepancia no cambia el estado; las postulaciones siguen En evaluación.
+        (await _bd.Postulaciones.ObtenerEnEvaluacion(_ciclo)).Should().HaveCount(3);
+
+        var emision = await _coordinador.PostAsJsonAsync($"{Base}/ranking/emision",
+            new { vigenciaListaDeEspera = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)) });
+        emision.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Problema(emision)).Title.Should().Be(RankingErrors.CodigoDiscrepanciasPendientes);
+    }
+
+    [Fact]
+    public async Task AutorizacionDelRanking_401SinToken_403Sin2FASinAlcance_404CicloAjeno()
+    {
+        var otroCoord = _api.ComoCoordinador(ProgramaId.Nuevo());
+        var sin2fa = _api.ConToken(ApiDePrueba.Token(UsuarioId.Nuevo(), ["Coordinador"], [_programa], conSegundoFactor: false));
+        var cicloInexistente = $"api/evaluacion/programas/{_programa.Valor}/ciclos/{CicloId.Nuevo().Valor}/ranking";
+
+        (await _api.CreateClient().GetAsync($"{Base}/ranking")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await otroCoord.GetAsync($"{Base}/ranking")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await sin2fa.GetAsync($"{Base}/ranking")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await _comoAna.GetAsync($"{Base}/ranking")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await _coordinador.GetAsync(cicloInexistente)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

@@ -9,7 +9,7 @@
 | `UmbralDeDiscrepancia` | `decimal Puntos` | `0 ≤ Puntos ≤ 100` | `EsSuperadoPor(Discrepancia)` (estrictamente mayor, CA-21.2) |
 | `PuntajeMinimoDeAprobacion` | `decimal Valor` | `0 ≤ Valor ≤ 100` | `Aprueba(Puntaje)` |
 | `Puntaje` | `decimal Valor` | `0 ≤ Valor ≤ 100`; redondeo a 2 decimales `MidpointRounding.AwayFromZero` | `static Promedio(IEnumerable<Puntaje>)`, comparación |
-| `Discrepancia` | `decimal Valor` | `≥ 0` | `static Entre(IEnumerable<Puntaje>)` = máx − mín; con una sola evaluación no hay discrepancia (HU-21 FA-2) |
+| `Discrepancia` | `decimal Diferencia`, `bool Resuelta`, `string? FormaDeResolucion` (`DecisionJustificada` / `EvaluacionAdicional`), `string? Justificacion` | `Diferencia ≥ 0` a 2 decimales (`AwayFromZero`) | `static Entre(IReadOnlyCollection<Puntaje>)` = máx − mín (`null` con 1 evaluación, HU-21 FA-2); `EsDecisionJustificada` (RD-87) |
 | `NotaDeCriterio` | `CriterioId`, `decimal? Puntuacion`, `Comentario? Comentario` | admite datos parciales para el borrador (HU-18 FA-1); la completitud y el rango los verifica `Rubrica.VerificarNotas` (RD-64) | `EstaCompleta` (puntuación y comentario) |
 | `Comentario` / `Justificacion` | `string Texto` | no nulo, no vacío, no solo espacios, recortado (HU-16 FA-2, HU-18 FA-2, HU-22 FA-2, HU-23 FA-3); el comentario admite hasta 2000 caracteres (RD-67, lo controla el validador) | — |
 | `DeclaracionDeConflicto` | `bool TieneConflicto`, `CausaDeConflicto?`, `Justificacion? Explicacion`, `DateTimeOffset DeclaradaEn` | con conflicto exige causa y explicación no vacía para cualquier causa (HU-17 FA-3, RD-59) | `static SinConflicto(fecha)`, `static ConConflicto(causa, explicacion, fecha)` |
