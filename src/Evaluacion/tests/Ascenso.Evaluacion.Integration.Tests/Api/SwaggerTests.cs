@@ -54,7 +54,10 @@ public sealed class SwaggerTests : IDisposable
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/emision",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/discrepancia",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/evaluaciones-adicionales",
-            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/confirmacion-puntaje"
+            "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/postulaciones/{postulacionId}/confirmacion-puntaje",
+            "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/lista-de-espera",
+            "POST /api/evaluacion/integracion/eventos/cupo-liberado",
+            "POST /api/evaluacion/integracion/eventos/oferta-emitida"
         });
 
         // CA-22.4: no existe una vía alternativa de mutación de evaluaciones Enviadas (sin PUT/PATCH/DELETE de evaluaciones).
@@ -73,6 +76,19 @@ public sealed class SwaggerTests : IDisposable
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre")
             .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "400", "401", "403", "404", "409", "422" });
+        raiz.GetProperty("paths").GetProperty("/api/evaluacion/programas/{programaId}/ciclos/{cicloId}/lista-de-espera")
+            .GetProperty("get").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+            .Should().Contain(new[] { "200", "401", "403", "404" });
+        foreach (var ruta in new[]
+                 {
+                     "/api/evaluacion/integracion/eventos/cupo-liberado",
+                     "/api/evaluacion/integracion/eventos/oferta-emitida"
+                 })
+        {
+            raiz.GetProperty("paths").GetProperty(ruta)
+                .GetProperty("post").GetProperty("responses").EnumerateObject().Select(r => r.Name)
+                .Should().Contain(new[] { "200", "400", "401", "403", "404", "409" });
+        }
         raiz.GetProperty("paths").GetProperty("/api/evaluacion/mis-evaluaciones/{evaluacionId}/puntuaciones-del-comite")
             .GetProperty("get").GetProperty("responses").EnumerateObject().Select(r => r.Name)
             .Should().Contain(new[] { "200", "401", "403", "404", "422" });

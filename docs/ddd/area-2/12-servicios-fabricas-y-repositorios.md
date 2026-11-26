@@ -42,7 +42,7 @@ public sealed class ServicioDeConsolidacion
 | `CicloDeEvaluacion.Abrir(cicloId, programaId, aperturaDelCiclo)` | Nace con rúbrica en Borrador y periodo NoIniciado. La copia del ciclo anterior (HU-15 paso 2) **no** es una fábrica: es la consulta `ObtenerRubricaDelCicloAnterior` (RD-45). |
 | `Evaluacion.Asignar(...)` / `Evaluacion.AsignarAdicional(...)` | Nace Asignada; la adicional con su fecha límite propia. |
 | `Ranking.Preliminar(cicloId, resultados, condiciones, montos, politica)` | Crear un ranking implica consolidar, ordenar, cortar y detectar casos límite: varios pasos con reglas. |
-| `ListaDeEspera.Conformar(Ranking emitido, ...)` | Toma las posiciones bajo el corte y sobre el mínimo, respeta el orden fijado al resolver casos límite. |
+| `ListaDeEspera.Conformar(rankingEmitido, ahora)` | Se ejecuta atómicamente con `EmitirRanking` (`RD-102`), valida `Estado == Emitido` y construye entradas `1..K` sin alterar el estado `En evaluación` de las postulaciones. |
 
 > Si basta un constructor, no se inventa una fábrica (Clase 08, slide 41).
 
@@ -83,10 +83,11 @@ public interface IRankingRepository
 
 public interface IListaDeEsperaRepository
 {
-    Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId);
-    Task<IReadOnlyList<ListaDeEspera>> ObtenerVencidasSinCerrar(DateOnly hoy);   // proceso programado HU-25
-    Task Guardar(ListaDeEspera lista);
+    Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId, CancellationToken ct = default);
+    Task<IReadOnlyList<ListaDeEspera>> ObtenerVencidasSinCerrar(DateOnly hoy, CancellationToken ct = default); // HU-25
+    void Agregar(ListaDeEspera lista);
 }
+// Consulta de lectura CQRS: ILecturaDeListaDeEspera.Obtener(cicloId, ct) -> ListaDeEsperaDto? (FA-4)
 ```
 
 ## Puertos de salida (los define el interior, los implementa Infraestructura)
