@@ -10,10 +10,13 @@ classDiagram
 ```
 
 ## Servicio de dominio `PoliticaDobleBeneficio`
+
+Se evalúa **primero la Regla B** (en cualquier período, **RD-106**) y luego la **Regla A** (mismo período). Si se violan ambas, el resultado informa la **Regla B** (**RD-108**). Si los puertos de becas o programas no responden, la verificación **falla cerrada** (`DobleBeneficio.VerificacionNoDisponible`, **RD-107**) sin registrar bloqueo.
+
 | Regla | Condición | Resultado |
 |---|---|---|
-| B (RN-01) | Beca vigente de cobertura **completa** y el programa destino también es de cobertura completa | **Bloquear siempre**, aunque haya acumulación. |
-| A (RF-01) | Beca vigente en el mismo período del ciclo y programa **sin** acumulación | **Bloquear**: «Ya tienes una beca vigente en el periodo {periodo} en el programa {programa}; este programa no permite acumulación». |
+| B (RN-01, RD-106) | Beca vigente de cobertura **completa** (cualquier período) y el programa destino también es de cobertura completa | **Bloquear siempre**, aunque haya acumulación. |
+| A (RF-01, RD-108) | Beca vigente en el mismo período del ciclo y programa **sin** acumulación | **Bloquear**: «Ya tienes una beca vigente en el periodo {periodo} en el programa {programa}; este programa no permite acumulación». |
 | A con acumulación | Programa permite acumulación y no se viola B | **Permitir** y marcar `conAcumulacion` indicando la beca. |
 | Sin becas vigentes | – | Permitir. |
 
