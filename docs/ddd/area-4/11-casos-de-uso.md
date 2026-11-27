@@ -7,37 +7,39 @@ Un caso de uso por HU. Viven en `Ascenso.Application`; solo orquestan: cargan ag
 | HU-40 | `RegistrarDatosDePago` | `DatosDePagoDelBecario.Registrar` | `IDatosDePagoRepository`, `IConvenioUniversidadPort` (FA-4) |
 | HU-41 | `ModificarDatosDePago` | `DatosDePagoDelBecario.Modificar` | `IServicioOtp`, `IDatosDePagoRepository` |
 | HU-42 | `ProgramarCalendario` | `CalendarioDeDesembolsos.Programar` / `AgregarDesembolso` | `IConsultaEstadoBeca`, `IConfiguracionDelPrograma` (compromiso), `IDatosDePagoRepository`, `PlanificadorDeCalendario` |
-| HU-43 | `ConfirmarDesembolso` | `CalendarioDeDesembolsos.ConfirmarPago` | `IServicioOtp`, `IConsultaEstadoBeca` (con bloqueo), `IDatosDePagoRepository` |
+| HU-43 | `ConfirmarDesembolso` | `CalendarioDeDesembolsos.ConfirmarPago` | `IServicioOtp`, `IConsultaEstadoBeca` (lectura, sin bloqueo), `IDatosDePagoRepository` |
 | HU-44 | `RegistrarFallaDeDesembolso`, `RegistrarDevolucion`, `ReprogramarDesembolso` | `RegistrarFalla` / `RegistrarDevolucion` / `Reprogramar` | `IConsultaEstadoBeca` |
-| HU-45 *(lado financiero)* | Manejador de `BecaSuspendida` | `DetenerProgramados` | — |
-| HU-47 *(lado financiero)* | Manejador de `BecaReactivada` | `ReanudarDetenidos` | `IReloj`, `IConsultaPeriodo` |
-| HU-48 *(lado financiero)* | Manejador de `BecaRevocada` | `CancelarPendientesPorFinDeBeca` | `IPresupuestoProgramaPort` |
+| HU-45 *(lado financiero)* | Manejador de `BecaSuspendida` (asíncrono, idempotente) | `DetenerProgramados` | — |
+| HU-46 | *(proceso diario)* `RegistrarAvisoDeRevisionVencida` + consulta `ObtenerAlertasDeRevisionDeSuspension` + manejadores de `BecaSuspendida` / `FechaDeRevisionModificada` / `BecaReactivada` / `BecaRevocada` | `RevisionDeSuspension.RegistrarAvisoSiCorresponde` / `Registrar` / `PosponerRevision` / `Resolver` | `IRevisionDeSuspensionRepository`, `IContextoDeBecaPort`, `IReloj`, `INotificador` |
+| HU-47 *(lado financiero)* | Manejador de `BecaReactivada` (asíncrono, idempotente) | `ReanudarDetenidos` | `IReloj`, `IConsultaPeriodo` |
+| HU-48 *(lado financiero)* | Manejador de `BecaRevocada` (asíncrono, idempotente) | `CancelarPendientesPorFinDeBeca` | — (el Área 3 libera al recibir `DesembolsoCancelado`) |
 | HU-49 | `ConsultarMisDesembolsos` | Consulta (modelo de lectura) | Solo lectura; niega acceso a becas ajenas (CA-49.4) |
-| HU-50 | `GenerarReporteFinanciero` | Consulta + exportación | `IPresupuestoProgramaPort`; segundo plano si el reporte es grande (FA-2) |
+| HU-50 | `GenerarReporteFinanciero` | Consulta + exportación | `IPresupuestoProgramaPort` (solo lectura: `ObtenerResumen`); segundo plano si el reporte es grande (FA-2) |
 
 ## Ejemplo de handler: confirmar un desembolso (HU-43)
 
 ```csharp
-public sealed class ConfirmarDesembolsoHandler : ICommandHandler<ConfirmarDesembolso, ResultadoConfirmacion>
+public sealed class ConfirmarDesembolsoHandler : ICommandHandler<ConfirmarDesembolso, Result<ResultadoDeConfirmacion>>
 {
-    public async Task<ResultadoConfirmacion> Handle(ConfirmarDesembolso cmd, CancellationToken ct)
+    public async Task<Result<ResultadoDeConfirmacion>> Handle(ConfirmarDesembolso cmd, CancellationToken ct)
     {
-        // 1. El OTP se valida primero: sus intentos fallidos se guardan en su propia
-        //    transacción y no se revierten si el pago se rechaza (ver 12).
-        var otp = await _otp.Validar(cmd.ActorId, Operacion.ConfirmarDesembolso, cmd.Codigo, ct);
+        // 1. OTP primero: los intentos fallidos se registran aparte (IRegistroDeSeguridad).
+        var otp = await _otp.Validar(cmd.ActorId, Operacion.ConfirmarDesembolso, cmd.Huella, cmd.Codigo, ct);
+        if (otp.EsFallo) return Result.Failure<ResultadoDeConfirmacion>(otp.Error);
 
-        await using var uow = await _uow.BeginAsync(ct);
+        // 2. Consulta de lectura a Seguimiento; falla cerrado.
+        var estado = await _becas.EstadoParaPagos(cmd.BecaId, ct);
+        if (estado.EsFallo) return Result.Failure<ResultadoDeConfirmacion>(CalendarioErrors.EstadoDeBecaNoVerificable);
 
-        // 2. Se bloquea la beca ANTES de cargar el calendario (orden de bloqueo).
-        var estado = await _becas.EstadoParaPagosConBloqueo(cmd.BecaId, ct);
-        var calendario = await _calendarios.ObtenerPorDesembolso(cmd.DesembolsoId, ct);
+        // 3. Transacción local con bloqueo de la fila del calendario (no de la beca).
+        //    La abre TransaccionBehavior; el handler solo orquesta.
+        var calendario = await _calendarios.ObtenerPorDesembolsoConBloqueo(cmd.DesembolsoId, ct);
 
-        // 3. Toda la regla vive en el agregado.
-        var resultado = calendario.ConfirmarPago(cmd.DesembolsoId, cmd.Pago, estado, otp, cmd.Decision);
+        var resultado = calendario.ConfirmarPago(
+            cmd.DesembolsoId, cmd.Pago, estado.Valor, otp.Valor, cmd.ConfirmaPagoParcial, _reloj.Ahora);
+        if (resultado.EsFallo) return resultado;
 
-        await _calendarios.Guardar(calendario, ct);
-        await uow.CommitAsync(ct);   // DesembolsoPagado: el handler síncrono mueve el presupuesto
-                                     // dentro de la transacción; el resto sale del outbox al commit.
+        await _calendarios.Guardar(calendario, ct); // DesembolsoPagado sale por outbox al confirmar
         return resultado;
     }
 }

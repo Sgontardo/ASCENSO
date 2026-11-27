@@ -4,7 +4,7 @@
 
 ## Estado
 
-`SeguimientoId`, `BecaId`, `PeriodoAcademico`, `FechaLimiteDeEntrega`, `Reportes[]` (con versiones), `Evaluaciones[]` (con historial), `Consecuencias[]`, `Version`.
+`SeguimientoId`, `BecaId`, `PeriodoAcademico`, `FechaLimiteDeEntrega`, `Reportes[]` (con versiones), `Evaluaciones[]` (con historial), `Consecuencias[]`, `Version`. Se abre al recibir `PeriodoDeReporteAbierto` (con la fecha límite de entrega) [#20].
 
 ## Entidades internas
 
@@ -18,6 +18,7 @@
 
 | Método | Parámetros clave | Evento(s) | HU |
 |---|---|---|---|
+| `Abrir` (fábrica estática) [#20] | `becaId`, `periodo`, `fechaLimite` | evento `PeriodoDeReporteAbierto` | HU-51 |
 | `RecibirReporteDelBecario` | datos del reporte, constancias, `condiciones`, `hoy` | `ReporteAcademicoRecibido` (y `ReporteAcademicoTardio`) | HU-51 |
 | `CorregirReporte` | reporte nuevo | `ReporteAcademicoRecibido` | HU-51 FA-4 |
 | `RecibirReporteCertificado` | `EstatusAcademicoNormalizado` | `ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada` | HU-52 |
@@ -49,3 +50,4 @@
 - **Orquestación con la beca:** confirmar una suspensión o revocación ejecuta `Beca.Suspender` / `Beca.Revocar` y luego `ConfirmarConsecuencia`, en una sola unidad de trabajo (HU-55 pasos 4 a 6).
 - **Constancias:** se guardan en Firebase (`IAlmacenDeArchivos`) asociadas a la beca y al periodo (CA-51.5); el agregado solo guarda la `ReferenciaDeArchivo`.
 - **Discrepancia:** si el caso tiene discrepancia, la evaluación usa el reporte de la universidad y advierte al coordinador (HU-54 FA-4).
+- **[#20] Apertura por evento:** el manejador de `PeriodoDeReporteAbierto` abre un seguimiento por cada beca `Activa`, `Renovada` o `Suspendida` que cubre el periodo; es idempotente (uno por beca y periodo).

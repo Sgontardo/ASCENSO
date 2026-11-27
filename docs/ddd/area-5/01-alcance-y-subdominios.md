@@ -5,7 +5,7 @@
 | HU | Título | RF | Prioridad | Dónde se resuelve |
 |---|---|---|---|---|
 | HU-45 | Suspender una beca | RF-21 | Debe tener | `Beca.Suspender` |
-| HU-46 | Alertar la fecha de revisión de una suspensión | RF-21 | Debe tener | Proceso diario + `Beca.PosponerRevisionDeSuspension` |
+| HU-46 | Alertar la fecha de revisión de una suspensión | RF-21 | Debe tener | La alerta la ejecuta el Área 4; aquí solo `Beca.PosponerRevisionDeSuspension` y la publicación de `FechaDeRevisionModificada` |
 | HU-47 | Reactivar una beca suspendida | RF-21, RF-27 | Debe tener | `Beca.Reactivar` |
 | HU-48 | Revocar una beca (OTP) | RF-22 | Debe tener | `Beca.Revocar` |
 | HU-51 | Entregar el reporte académico | RF-24 | Debe tener | `SeguimientoAcademico.RecibirReporteDelBecario` |
@@ -22,16 +22,19 @@
 
 HU-45, HU-47 y HU-48 están redactadas en el documento del Área 4, pero son operaciones del agregado `Beca`; por eso se modelan aquí. Su efecto sobre los pagos está en `area-4/06`.
 
+Además, el Área 5 crea y activa la beca a partir de eventos del Área 3, sin HU propia: `OfertaAceptada` → `BecaOtorgada`; `CompromisoAprobado` → `BecaActivada`.
+
 ## Subdominios
 
 | Subdominio | Tipo | Justificación |
 |---|---|---|
+| Otorgamiento y activación de la beca desde eventos | **Core** | Es el origen del estado legal de la beca. |
 | Seguimiento académico, permanencia y consecuencias | **Core** | Es lo que diferencia a la Fundación: que cada beca produzca impacto académico real y que ningún caso se pierda (objetivo de negocio 4 y problema de seguimiento manual). |
 | Ciclo de vida de la beca (suspensión, reactivación, revocación, renovación, pausa, conclusión) | **Core** | Es el estado legal de la beca; sus reglas son las más restrictivas del sistema. |
 | Línea de tiempo (HU-61) | Soporte | Proyección de la bitácora. |
 | Notificaciones, OTP, 2FA, Firebase, bitácora | **Genérico** | Se consumen por puertos. |
 | Presupuesto y configuración del programa (Área 3) | Soporte, fuera de este documento | Condiciones de permanencia, ventana, duración, reserva de presupuesto. |
-| Desembolsos (Área 4) | Soporte, fuera de este documento | Reacciona a los eventos de la beca. |
+| Desembolsos (Área 4) | Soporte, fuera de este documento | Reacciona a los eventos de la beca y ejecuta las alertas de HU-46. |
 
 ## Fuera de alcance
 
@@ -44,6 +47,6 @@ HU-45, HU-47 y HU-48 están redactadas en el documento del Área 4, pero son ope
 
 | Área | Qué se necesita |
 |---|---|
-| Área 3 | Condiciones de permanencia y consecuencias (HU-27), ventana de renovación, duración, pausa máxima, excepción de conclusión, reserva y liberación de presupuesto (HU-33), activación de la beca, compromiso. |
-| Área 4 | Reacción de los desembolsos a los eventos de la beca (ver `area-4/10`). |
-| Área 2 | Lista de espera al liberarse un cupo por revocación (HU-24). |
+| Área 3 | **Eventos que consume:** `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]. **Consulta:** condiciones de permanencia y consecuencias, mínimo de renovación, duración, pausa máxima, excepción de conclusión (`IConfiguracionDelPrograma`). |
+| Área 4 | Recibe los eventos de la beca (`BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`, `FechaDeRevisionModificada`) y consulta `EstadoParaPagos` antes de confirmar un pago. |
+| Área 2 | Lista de espera al liberarse un cupo por revocación (HU-24), al recibir `BecaRevocada`. |

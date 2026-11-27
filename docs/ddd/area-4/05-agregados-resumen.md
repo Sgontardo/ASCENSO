@@ -4,6 +4,7 @@
 |---|---|---|---|---|
 | Calendario de desembolsos | `CalendarioDeDesembolsos` | `Desembolso` | `BecaId` + `PeriodoAcademico` | Tope por becario y periodo, confirmación con OTP y beca habilitada, transiciones de estado, `Fallido`/`Devuelto` terminales, pago parcial. |
 | Datos de pago | `DatosDePagoDelBecario` | — (`DatosBancarios` es un VO, con historial) | `BecarioId` | Registro único, formato válido, OTP al modificar, historial, máscara. |
+| Revisión de suspensión (HU-46) | `RevisionDeSuspension` | — (`PoliticaDeAvisos` es un VO) | `SuspensionId` | Un aviso por día como máximo, el contador solo crece al avisar, `Resuelta` o indefinida no avisa; al posponer reinicia la cuenta. |
 
 ## Por qué estos límites
 
