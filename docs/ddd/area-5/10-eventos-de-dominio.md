@@ -1,17 +1,18 @@
 # 10 · Eventos de dominio
 
-**Modo:** *Sinc.* = se atiende en proceso dentro de la misma transacción (efecto atómico sobre pagos o sobre la propia beca). *Asinc.* = se publica después de guardar (outbox).
+**Modo:** *Asinc.* = se publica después de guardar (outbox) y los otros servicios reaccionan de forma idempotente. *Sinc.* = se atiende dentro de este mismo servicio y su transacción. Entre áreas, todo es asíncrono.
 
 ## Ciclo de vida de la beca
 
 | Evento | Publicado por | Reacción | Modo |
 |---|---|---|---|
-| `BecaSuspendida` | `Beca` | Detiene los desembolsos programados (Área 4); notifica a becario y finanzas | Sinc. + Asinc. |
-| `RevisionDeSuspensionVencida` | Proceso diario (HU-46) | Alerta al coordinador; repite cada 7 días; escala a Dirección desde la tercera | Asinc. |
-| `FechaDeRevisionModificada` | `Beca` | Bitácora | Sinc. |
-| `BecaReactivada` | `Beca` | Reanuda los desembolsos detenidos; notifica | Sinc. + Asinc. |
-| `BecaRevocada` | `Beca` | Cancela pendientes; libera presupuesto y cupo; propone al siguiente de la lista de espera (Área 2); notifica a becario, finanzas y Dirección | Sinc. + Asinc. |
-| `BecaConcluida` | `Beca` | Cancela pendientes; libera presupuesto y cupo; notifica | Sinc. + Asinc. |
+| `BecaOtorgada` | `Beca` | Área 4 crea la réplica; Área 3 marca la oferta como convertida. Datos: `becaId`, `ofertaId`, `becarioId`, `programaId`, `universidadId`, `periodo`, `montoAprobadoDelPeriodo`, `duracionEnPeriodos`, `compromisoExigido`, `versionDeEstado`, `instante` | Asinc. |
+| `BecaActivada` | `Beca` | Área 4 la marca Activa y habilita programar; notifica al becario. Datos: `becaId`, `periodo`, `montoAprobadoDelPeriodo`, `versionDeEstado`, `instante` | Asinc. |
+| `BecaSuspendida` | `Beca` | Área 4 detiene los desembolsos programados y registra la revisión de suspensión (HU-46); notifica a becario y finanzas | Asinc. |
+| `FechaDeRevisionModificada` | `Beca` | La alerta la ejecuta el Área 4 (HU-46): aquí solo `PosponerRevisionDeSuspension` y publicación del evento; Área 4 actualiza la fecha de revisión | Asinc. |
+| `BecaReactivada` | `Beca` | Área 4 reanuda los desembolsos detenidos y resuelve la revisión; notifica | Asinc. |
+| `BecaRevocada` | `Beca` | Área 4 cancela pendientes y resuelve la revisión; Área 3 libera presupuesto y cupo; Área 2 propone al siguiente de la lista de espera; notifica a becario, finanzas y Dirección | Asinc. |
+| `BecaConcluida` | `Beca` | Área 4 cancela pendientes; Área 3 libera presupuesto y cupo; notifica | Asinc. |
 | `PausaSolicitada` / `SolicitudDePausaRetirada` | `Beca` | Notifica al coordinador (urgente si el inicio es en menos de 3 días) | Asinc. |
 | `PausaAprobada` / `PausaRechazada` | `Beca` | `AplicarPausa` en la fecha de inicio → `BecaSuspendida` de tipo pausa | Sinc. |
 
@@ -19,9 +20,9 @@
 
 | Evento | Publicado por | Reacción | Modo |
 |---|---|---|---|
-| `RenovacionSolicitada` | `Beca` | Reserva de presupuesto (puerto); notifica al coordinador | Sinc. + Asinc. |
+| `RenovacionSolicitada` | `Beca` | El Área 3 reserva y responde; notifica al Coordinador | Asinc. |
 | `RenovacionAprobada` / `BecaRenovada` | `Beca` | Habilita programar los pagos del nuevo periodo; notifica a becario y finanzas | Asinc. |
-| `RenovacionRechazada` | `Beca` | Libera la reserva; notifica el motivo | Sinc. + Asinc. |
+| `RenovacionRechazada` | `Beca` | El Área 3 libera la reserva; notifica el motivo | Asinc. |
 | `RenovacionNoSolicitada` | Proceso (HU-58) | Marca la beca; notifica a becario y coordinador | Asinc. |
 | `SolicitudTardiaAutorizada` | `Beca` | Retira la marca "sin solicitud" | Sinc. |
 
@@ -45,7 +46,14 @@ Del servicio de OTP: `CodigoDeVerificacionEnviado`, `VerificacionFallida`.
 
 | Evento | De | Acción aquí |
 |---|---|---|
-| (ninguno de efecto sobre el estado) | — | Este contexto es upstream; consume configuración del Área 3 por puerto, no por eventos. |
+| `OfertaAceptada` | Área 3 | `Beca.Otorgar` (idempotente por `ofertaId`); si el programa no exige compromiso, `Activar` en el mismo manejador |
+| `CompromisoAprobado` | Área 3 | `Beca.Activar`; si llega antes que `OfertaAceptada`, se reintenta hasta que exista la beca |
+| `PresupuestoReservado` | Área 3 | `Beca.RegistrarResultadoDeReserva` (`Reservado`) |
+| `ReservaDePresupuestoRechazada` | Área 3 | `Beca.RegistrarResultadoDeReserva` (`SinReserva`) y advertencia al Coordinador |
+| `PeriodoDeReporteAbierto` [#20] | Área 3 o 7 (confirmar) | `SeguimientoAcademico.Abrir` por beca |
+| `VentanaDeRenovacionAbierta` [#20] | Área 3 o 7 (confirmar) | Guardar la ventana del programa y periodo |
+
+Payloads propuestos (a confirmar): `OfertaAceptada` (`ofertaId`, `becarioId`, `programaId`, `universidadId`, `periodo`, `montoAprobadoDelPeriodo`, `duracionEnPeriodos`, `compromisoExigido`), `CompromisoAprobado` (`ofertaId`).
 
 ## Reglas
 

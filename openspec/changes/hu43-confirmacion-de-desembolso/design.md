@@ -73,6 +73,7 @@ Migración que agrega `confirmado_en`, `pago_registrado` (fecha, monto, método,
 
 ## Open Questions
 
+- Confirmar con el cruce que la consulta síncrona previa `EstadoParaPagos` (lectura, no reacción) es aceptable.
 - Contrato HTTP de `EstadoParaPagos` con Seguimiento y su tiempo de espera.
 - Contrato de `DesembolsoPagado` con el Área 3 y si necesita una respuesta de confirmación.
 - Si el Área 5 podrá ofrecer una "reserva de pago" que bloquee cambios de estado durante la confirmación (elimina la ventana).

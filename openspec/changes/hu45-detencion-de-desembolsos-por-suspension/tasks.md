@@ -8,7 +8,7 @@ Referencias: `design.md` (decisiones 1 a 4), `docs/ddd/area-4/06-agregado-calend
 
 ## 2. Aplicación
 
-- [ ] 2.1 Definir el contrato de eventos de estado (`BecaSuspendida`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`) y el puerto de la réplica de estado
+- [ ] 2.1 Definir el contrato de eventos de estado (`BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`) y el puerto de la réplica de estado
 - [ ] 2.2 Escribir las pruebas de `BecaSuspendidaHandler` con NSubstitute: evento duplicado (ignorado), evento fuera de orden (ignorado por versión), beca sin calendario, actualización de la réplica con motivo, acción esperada y fecha de revisión; implementar y verificar que pasan
 - [ ] 2.3 Verificar con una prueba de aplicación que CA-45.2 se cumple: la detención no publica ningún evento de presupuesto
 

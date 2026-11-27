@@ -36,7 +36,7 @@ Un calendario por beca y periodo (`becaId` + `periodo`). La raíz protege la sum
 **Alternativa:** un `switch` sobre la modalidad. Se descarta porque agregar una modalidad obligaría a modificar el planificador.
 
 ### 3. Réplica local de las becas
-Tabla `becas_para_pagos` (`beca_id` PK, `becario_id`, `programa_id`, `universidad_id`, `estado`, `monto_aprobado_del_periodo`, `periodo`, `compromiso_exigido`, `compromiso_aprobado`, `version_de_estado`, `actualizada_en`), alimentada por manejadores de eventos de las Áreas 3 y 5 (`BecaActivada`, `CompromisoAprobado`, `BecaRenovada`; los cambios de estado los agregan las HU-45, 47 y 48). Los manejadores son idempotentes (`eventos_procesados`) y descartan eventos con `version_de_estado` más vieja.
+Tabla `becas_para_pagos` (`beca_id` PK, `becario_id`, `programa_id`, `universidad_id`, `estado`, `monto_aprobado_del_periodo`, `periodo`, `compromiso_exigido`, `compromiso_aprobado`, `version_de_estado`, `actualizada_en`), alimentada por manejadores de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`; los cambios de estado los agregan las HU-45, 47 y 48). `compromiso_exigido` viene en `BecaOtorgada` y `compromiso_aprobado` se deduce de `BecaActivada`. Los manejadores son idempotentes (`eventos_procesados`) y descartan eventos con `version_de_estado` más vieja.
 Sirve para la bandeja y para validar al programar (que no mueve dinero). `IBecaOtorgadaPort.Obtener(becaId)` (HTTP al Área 3) queda como respaldo cuando la réplica no tiene la beca.
 **Alternativa:** consultar siempre al Área 3 y al Área 5 por HTTP. Se descarta porque la bandeja necesita listar y filtrar muchas becas.
 
@@ -61,7 +61,7 @@ Migración: `calendarios_de_desembolsos` (`calendario_id`, `beca_id`, `periodo`,
 
 ## Risks / Trade-offs
 
-- [Los nombres y el contenido de los eventos de las Áreas 3 y 5 no están acordados] → los manejadores traducen en un solo lugar (`BecaEventosAdapter`) y la réplica aísla al resto del servicio.
+- [Los nombres y el contenido de los eventos del Área 5 no están acordados] → los manejadores traducen en un solo lugar (`BecaEventosAdapter`) y la réplica aísla al resto del servicio.
 - [La réplica puede estar desactualizada] → programar no mueve dinero, así que es aceptable; los pagos (HU-43) hacen además una consulta síncrona.
 - [Dos Administradores programan la misma beca a la vez] → clave única (`beca_id`, `periodo`) y `xmin`: uno gana, el otro recibe `409`.
 - [Cuotas con decimales] → se usa `decimal` y la última cuota absorbe la diferencia.
@@ -72,6 +72,6 @@ Migración que agrega las tablas de calendario, desembolsos y réplica. Rollback
 
 ## Open Questions
 
-- Contrato de eventos y de la API del Área 3 (`BecaActivada`, `CompromisoAprobado`, monto aprobado del periodo, universidad aliada del becario) y del Área 5 (`BecaRenovada`).
+- Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`; y si el Área 3 conserva la API de respaldo.
 - Calendario de periodos académicos (Área 7, HU de calendario): de dónde salen las fechas de inicio y fin del periodo.
 - Moneda del monto aprobado (decisión 1 del DDD del Área 4).

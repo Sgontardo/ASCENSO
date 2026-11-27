@@ -17,6 +17,10 @@
 | Suspender / Reactivar / Revocar / Concluir | `Beca.Suspender` / `Reactivar` / `Revocar` / `Concluir` | `becas.estado` |
 | Solicitar / aprobar / rechazar renovación | `Beca.SolicitarRenovacion` / `AprobarRenovacion` / `RechazarRenovacion` | `renovaciones.estado` |
 | Reporte vigente | `SeguimientoAcademico.ReporteVigente` | `reportes_academicos.es_vigente` |
+| Otorgar / Activar la beca | `Beca.Otorgar` / `Beca.Activar` | `becas.estado` |
+| Oferta de origen | `OfertaId` | `becas.oferta_id` |
+| Ventana de renovación [#20] | `VentanaDeRenovacion` | `ventanas_de_renovacion` |
+| Periodo de reporte [#20] | `PeriodoDeReporte` | `periodos_de_reporte` |
 | Bitácora | `IBitacoraDeAuditoria` | `bitacora` (solo inserción) |
 
 ## Términos de negocio
@@ -35,6 +39,7 @@
 | **Suspensión** | Pausa del beneficio con motivo, acción esperada y fecha de revisión o marca indefinida. |
 | **Pausa** | Suspensión pedida por el becario; distinta de la suspensión por incumplimiento (RN-21). |
 | **Ventana de renovación** | Intervalo antes del fin del periodo en que se puede solicitar la renovación. |
+| **Reserva de presupuesto** | Monto del siguiente periodo apartado por el Área 3 para una renovación; solo cuenta cuando llega `PresupuestoReservado`. |
 
 ## Palabras prohibidas
 

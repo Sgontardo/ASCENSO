@@ -20,7 +20,7 @@ Referencias: `design.md` (decisiones 1 a 6), `docs/ddd/area-4/06-agregado-calend
 
 - [ ] 3.1 Crear la migración (`calendarios_de_desembolsos`, `desembolsos`, `becas_para_pagos`; clave única `beca_id` + `periodo`; `xmin`) y verificar con `dotnet ef database update`
 - [ ] 3.2 Implementar los repositorios y las consultas de lectura; verificar con pruebas de integración (Testcontainers) que el calendario se guarda y recupera completo y que dos programaciones simultáneas de la misma beca producen `409`
-- [ ] 3.3 Implementar los manejadores de eventos que alimentan `becas_para_pagos` (`BecaActivada`, `CompromisoAprobado`, `BecaRenovada`) con idempotencia y descarte por `version_de_estado`; verificar con una prueba de integración que un evento duplicado o viejo no cambia la réplica
+- [ ] 3.3 Implementar los manejadores de eventos que alimentan `becas_para_pagos` (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con idempotencia y descarte por `version_de_estado`; verificar con una prueba de integración que un evento duplicado o viejo no cambia la réplica
 - [ ] 3.4 Implementar `BecaOtorgadaPortAdapter` (HTTP al Área 3) y su versión simulada (solo `Development` y pruebas); verificar con un servidor HTTP simulado
 - [ ] 3.5 Verificar con pruebas de integración que un calendario exitoso deja su bitácora y su mensaje de outbox, y que uno rechazado no deja ninguna
 

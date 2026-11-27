@@ -75,6 +75,7 @@ El handler solo orquesta: 1) verifica con `IConsultaEstadoBeca` que la beca es d
 `IConsultaEstadoBeca.Obtener(becaId)` devuelve `{ becarioId, estado }` o null. Adaptadores:
 - `ConsultaEstadoBecaSeguimiento` (Infrastructure): HTTP hacia el microservicio Seguimiento; URL desde `SEGUIMIENTO_URL`.
 - `ConsultaEstadoBecaSimulada`: solo en `Development` y en pruebas. En producción, si falta la configuración, el servicio no arranca (D-A2-08).
+**Alternativa:** leer la réplica local `becas_para_pagos` alimentada por `BecaOtorgada` en lugar de hacer la consulta HTTP.
 **Patrones:** Adapter / Anti-Corruption Layer.
 
 ### 6. Autorización por JWT de Keycloak

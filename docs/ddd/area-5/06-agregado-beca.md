@@ -4,21 +4,21 @@
 
 ## Estado
 
-`BecaId`, `BecarioId`, `ProgramaId`, `EstadoBeca`, `PeriodoActual`, `PeriodosCubiertos`, `DuracionEnPeriodos`, `MontoAprobadoDelPeriodo`, `Suspensiones[]`, `Renovaciones[]`, `SolicitudesDePausa[]`, `Version`.
+`BecaId`, `OfertaId`, `BecarioId`, `ProgramaId`, `CompromisoExigido`, `EstadoBeca`, `PeriodoActual`, `PeriodosCubiertos`, `DuracionEnPeriodos`, `MontoAprobadoDelPeriodo`, `Suspensiones[]`, `Renovaciones[]`, `SolicitudesDePausa[]`, `VersionDeEstado`, `Version`.
 
 ## Entidades internas
 
 | Entidad | Campos principales | Estados |
 |---|---|---|
 | `Suspension` | `Tipo` (`PorIncumplimientoORevision` \| `PausaSolicitada`), `Motivo`, `AccionEsperada`, `FechaDeRevision` (fecha futura o `Indefinida`), decisión | `Vigente`, `Resuelta` |
-| `Renovacion` | `PeriodoSiguiente`, `MontoEstimado`, `Reserva` (`Reservado` \| `SinReserva` \| `MontoPendienteDeCalcular`) | `PendienteDeEvaluacion`, `Aprobada`, `Rechazada` |
+| `Renovacion` | `PeriodoSiguiente`, `MontoEstimado`, `Reserva` (`ReservaSolicitada` \| `Reservado` \| `SinReserva` \| `MontoPendienteDeCalcular`) | `PendienteDeEvaluacion`, `Aprobada`, `Rechazada` |
 | `SolicitudDePausa` | `Motivo`, `Inicio`, `Fin`, `Justificante` (`ReferenciaDeArchivo`) | `Pendiente`, `Aprobada`, `Rechazada`, `Retirada` |
 
 ## Transiciones permitidas (RN-26, RD-15, RD-16)
 
 | Desde \ Hacia | Activa | Suspendida | Renovada | Concluida | Revocada |
 |---|:-:|:-:|:-:|:-:|:-:|
-| **Otorgada** | ✔ (Área 3) | ✘ | ✘ | ✘ | ✔ (RD-15) |
+| **Otorgada** | ✔ | ✘ | ✘ | ✘ | ✔ (RD-15) |
 | **Activa** | — | ✔ | ✔ | ✔ | ✔ |
 | **Suspendida** | ✔ | — | ✘ | ✘ (HU-58 FA-3) | ✔ |
 | **Renovada** | ✘ (solo vía Suspendida) | ✔ | ✔ (nueva renovación) | ✔ | ✔ |
@@ -28,11 +28,14 @@
 
 | Método | Parámetros clave | Evento(s) | HU |
 |---|---|---|---|
+| `Otorgar` (fábrica estática) | datos de `OfertaAceptada`, `ContextoDeDecision` | `BecaOtorgada` | evento del Área 3 |
+| `Activar` | `ContextoDeDecision` | `BecaActivada` | evento `CompromisoAprobado` |
 | `Suspender` | `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision`, `ContextoDeDecision` | `BecaSuspendida` | HU-45 |
 | `PosponerRevisionDeSuspension` | `nuevaFecha`, `ContextoDeDecision` | `FechaDeRevisionModificada` | HU-46 FA-4 |
 | `Reactivar` | `VerificacionDeMatricula`, `ContextoDeDecision` | `BecaReactivada` | HU-47 |
 | `Revocar` | `CausaDeRevocacion`, `motivo`, `ComprobanteOtp`, `ContextoDeDecision` | `BecaRevocada` | HU-48 |
-| `SolicitarRenovacion` | `PeriodoSiguiente`, `ventana`, `ResultadoDeReserva`, `ContextoDeDecision` | `RenovacionSolicitada` | HU-56 |
+| `SolicitarRenovacion` | `PeriodoSiguiente`, `ventana`, `ContextoDeDecision` | `RenovacionSolicitada` | HU-56 |
+| `RegistrarResultadoDeReserva` | `renovacionId`, `ResultadoDeReserva` | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-56 FA-4 |
 | `AprobarRenovacion` | `DictamenDeRenovacion`, `ContextoDeDecision` | `RenovacionAprobada`, `BecaRenovada` | HU-57 |
 | `RechazarRenovacion` | `motivo`, `ContextoDeDecision` | `RenovacionRechazada` | HU-57 FA-1 |
 | `AutorizarSolicitudTardia` | `plazo`, `justificacion` | `SolicitudTardiaAutorizada` | HU-58 FA-1 |
@@ -41,24 +44,27 @@
 | `AprobarPausa` / `RechazarPausa` | `solicitudId`, `ContextoDeDecision` | `PausaAprobada` / `PausaRechazada` | HU-60 |
 | `AplicarPausa` | `solicitudId`, `hoy` | `BecaSuspendida` (tipo pausa) | HU-60 paso 5 |
 
-La activación `Otorgada → Activa` la ejecuta el Área 3 y se consume aquí como hecho.
-
 ## Invariantes
 
 | ID | Invariante | Fuente |
 |---|---|---|
-| INV-BEC-01 | Solo existen las transiciones de la tabla; cualquier otra lanza `TransicionDeBecaInvalida`. | RN-26, RD-15, RD-16 |
+| INV-BEC-01 | Solo existen las transiciones de la tabla; cualquier otra falla con `BecaErrors.TransicionNoPermitida`. | RN-26, RD-15, RD-16 |
 | INV-BEC-02 | `Concluida` y `Revocada` son finales: ninguna operación las modifica. | RN-19, CA-47.3, CA-48.4, CA-58.6 |
 | INV-BEC-03 | Suspender exige estado `Activa` o `Renovada`, motivo, acción esperada y (fecha de revisión futura **o** marca indefinida). | RF-21, CA-45.4, CA-45.5 |
 | INV-BEC-04 | Existe como máximo una suspensión `Vigente`; al reactivar o revocar pasa a `Resuelta`. | HU-45, HU-47, HU-48 |
 | INV-BEC-05 | Reactivar solo desde `Suspendida`, con matrícula vigente verificada y justificación. Una beca que venía de `Renovada` vuelve a `Activa`, y el historial conserva que fue renovada. | RF-27, RD-16, CA-47.2 |
 | INV-BEC-06 | Revocar desde cualquier estado activo exige causa, motivo y `ComprobanteOtp` válido; es irreversible. | RF-22, RN-11, RD-15 |
 | INV-BEC-07 | Solicitar renovación: estado `Activa`/`Renovada`, ventana abierta (hora del servidor), `PeriodosCubiertos < Duración`, sin otra solicitud para el siguiente periodo. | RF-26, RD-18, HU-56 FA-6 |
-| INV-BEC-08 | Aprobar renovación exige permanencia `Cumple`, promedio ≥ mínimo de renovación, reserva efectiva y ninguna consecuencia pendiente. Al aprobar: `PeriodosCubiertos + 1`, estado `Renovada`, nuevo monto aprobado. | RN-20, CA-57.3, CA-57.4 |
+| INV-BEC-08 | Aprobar renovación exige permanencia `Cumple`, promedio ≥ mínimo de renovación, reserva en estado `Reservado` y ninguna consecuencia pendiente. Al aprobar: `PeriodosCubiertos + 1`, estado `Renovada`, nuevo monto aprobado. | RN-20, CA-57.3, CA-57.4 |
 | INV-BEC-09 | Rechazar renovación exige motivo; libera la reserva y deja la beca encaminada a `Concluida` (el cambio ocurre al terminar el periodo). | HU-57 FA-1, FA-5 |
 | INV-BEC-10 | Concluir solo desde `Activa`/`Renovada`, sin solicitud de renovación pendiente (RF-38) y sin excepción autorizada. | RN-24, HU-58 |
 | INV-BEC-11 | Pausa: solo desde `Activa`/`Renovada`; una sola solicitud `Pendiente`; inicio no pasado, fin posterior al inicio, duración (incluidas extensiones) ≤ máximo del programa; justificante obligatorio. Aprobada, se convierte en una suspensión de tipo pausa con revisión = fecha de fin, sin concluir ni revocar. | RF-27, RN-21 |
 | INV-BEC-12 | Todo cambio de estado exige un `ContextoDeDecision` (actor, instante, justificación) y publica el evento correspondiente. | RN-03, RF-35 |
+| INV-BEC-13 | `Otorgar` crea una sola beca por `OfertaId`; repetir el evento no crea otra. | #14, #16 |
+| INV-BEC-14 | `Activar` solo desde `Otorgada` y, si el programa exige compromiso, solo con `CompromisoAprobado`; si ya está `Activa`, no hace nada ni publica evento. Al activar, `PeriodosCubiertos = 1` (propuesta D-c). | #14, #16 |
+| INV-BEC-15 | La reserva de la renovación nace `ReservaSolicitada` y solo cambia a `Reservado` o `SinReserva` cuando llega la respuesta del Área 3. | #17 |
+
+**Aprobar con reserva pendiente:** Si la reserva sigue `SinReserva`, el handler vuelve a publicar `RenovacionSolicitada` (reintento) y responde "reserva en curso"; el Coordinador aprueba cuando llega `PresupuestoReservado` (HU-57 FA-2).
 
 ## Reglas que se verifican fuera del agregado
 
@@ -73,17 +79,27 @@ El agregado recibe estos datos ya resueltos como parámetros (VO), porque vienen
 ```csharp
 public sealed class Beca : AggregateRoot
 {
-    public void Revocar(CausaDeRevocacion causa, string motivo,
-                        ComprobanteOtp otp, ContextoDeDecision decision)
+    public Result Revocar(
+        CausaDeRevocacion causa,
+        string motivo,
+        ComprobanteOtp otp,
+        ContextoDeDecision decision)
     {
-        if (!Estado.EsActivo)                  throw new TransicionDeBecaInvalida(Estado, EstadoBeca.Revocada);
-        if (string.IsNullOrWhiteSpace(motivo)) throw new MotivoObligatorio();
-        otp.Exigir(Operacion.RevocarBeca, decision.ActorId);
+        if (!Estado.EsActivo)
+            return Result.Failure(BecaErrors.TransicionNoPermitida(Estado, EstadoBeca.Revocada));
+        if (string.IsNullOrWhiteSpace(motivo))
+            return Result.Failure(BecaErrors.MotivoObligatorio);
+
+        var comprobante = otp.Exigir(Operacion.RevocarBeca, decision.ActorId);
+        if (comprobante.EsFallo)
+            return comprobante;
 
         ResolverSuspensionVigente(decision);   // si estaba Suspendida
         Estado = EstadoBeca.Revocada;          // final e irreversible
+        VersionDeEstado++;
 
-        Registrar(new BecaRevocada(Id, causa, motivo, decision));
+        Registrar(new BecaRevocada(Id, causa, motivo, VersionDeEstado, decision));
+        return Result.Success();
     }
 }
 ```

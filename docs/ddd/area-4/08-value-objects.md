@@ -24,4 +24,4 @@ Inmutables, con igualdad por atributos y validación en el constructor. En EF Co
 | `DatosDelPago` | Fecha de pago, monto pagado, método (transferencia u otro canal), referencia, destinatario. |
 | `MotivoDeFalla`, `MotivoDeDevolucion` | Texto obligatorio; la devolución añade referencia bancaria. |
 | `CondicionesParaProgramar` | Estado de la beca, compromiso aprobado / no exigido, datos de pago disponibles. Lo arma el caso de uso con datos de otros contextos. |
-| `EstadoBecaParaPagos` | `Habilitada` / `NoHabilitada`; `EstaHabilitada`. Se lee con la beca bloqueada. |
+| `EstadoBecaParaPagos` | `Habilitada` / `NoHabilitada`; `EstaHabilitada`. Se obtiene de la consulta de estado a Seguimiento justo antes de confirmar (sin bloqueo); si no puede obtenerse, el pago se rechaza. |

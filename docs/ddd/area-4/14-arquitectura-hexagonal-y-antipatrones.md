@@ -12,7 +12,7 @@ src/
 │   ├── Shared/                 (Dinero, PeriodoAcademico, ContextoDeDecision, ComprobanteOtp)
 │   └── Puertos/                (interfaces de [09](09-servicios-fabricas-y-repositorios.md))
 ├── Ascenso.Application/        ← casos de uso por HU, DTOs, consultas
-├── Ascenso.Infrastructure/     ← EF Core + PostgreSQL, outbox, adaptadores (OTP, SMTP, presupuesto)
+├── Ascenso.Infrastructure/     ← EF Core + PostgreSQL, outbox, adaptadores (OTP, SMTP, consulta de estado de la beca, lectura del presupuesto)
 └── Ascenso.Web/                ← controladores API; sin reglas
 tests/
 ├── Ascenso.Domain.Tests/       ← una prueba por invariante/CA, sin infraestructura
@@ -46,7 +46,8 @@ public void El_dominio_no_depende_de_infraestructura()
 | Validar OTP, tope o estado de la beca en el controlador | La regla vive en el agregado; el controlador traduce HTTP |
 | Referencia de objeto entre agregados (`Desembolso.Beca`) | Solo por `BecaId` |
 | Copiar los datos bancarios dentro del desembolso al programarlo | Guardar el `Destinatario` y resolver los datos vigentes al confirmar (CA-41.6) |
-| Mover presupuesto con SQL directo desde el dominio | Siempre por `IPresupuestoProgramaPort` |
+| Mover o liberar presupuesto del programa desde este servicio | Nunca: publicar `DesembolsoPagado` / `DesembolsoDevuelto` / `DesembolsoCancelado`; el Área 3 lo hace |
+| Reaccionar a un evento de otra área dentro de la transacción del emisor | Consumirlo de forma asíncrona e idempotente |
 | `double` o `float` para dinero | `Dinero` con `decimal` |
 | `DateTime.Now` en el dominio | `IReloj` / el instante viaja en `ContextoDeDecision` |
 | Eventos con entidades o con el número de cuenta completo | Ids y datos mínimos; solo los últimos 4 dígitos |

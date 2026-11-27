@@ -26,6 +26,8 @@ Restricción: Seguimiento (Área 5) es dueño del estado de la beca; este servic
 Todos incluyen `becaId`, `versionDeEstado` (entero creciente por beca) e `instante`.
 | Evento | Datos adicionales |
 |---|---|
+| `BecaOtorgada` | `programaId`, `universidadId`, `periodo`, `montoAprobadoDelPeriodo`, `compromisoExigido` |
+| `BecaActivada` | `periodo`, `montoAprobadoDelPeriodo` |
 | `BecaSuspendida` | `motivo`, `accionEsperada`, `fechaDeRevision?` (o indefinida), `tipo` |
 | `BecaReactivada` | `periodoVigente` |
 | `BecaRevocada` | `causa` |
