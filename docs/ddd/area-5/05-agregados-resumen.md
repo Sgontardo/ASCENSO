@@ -2,14 +2,16 @@
 
 | Agregado | Raíz | Entidades internas | Clave | Invariantes protegidas |
 |---|---|---|---|---|
-| Beca | `Beca` | `Suspension`, `Renovacion`, `SolicitudDePausa` | `BecaId` | Transiciones de estado, finales irreversibles, suspensión con revisión, reactivación con matrícula, revocación con OTP, renovación y conclusión, pausa. |
+| Beca | `Beca` | `Suspension`, `Renovacion`, `SolicitudDePausa` | `BecaId` | Otorgamiento único por oferta, activación con compromiso, transiciones de estado, finales irreversibles, suspensión con revisión, reactivación con matrícula, revocación con OTP, renovación y conclusión, pausa. |
 | Seguimiento académico | `SeguimientoAcademico` | `ReporteAcademico`, `EvaluacionPermanencia`, `ConsecuenciaPropuesta` | `BecaId` + `PeriodoAcademico` | Reporte completo, universidad prevalece, evaluación de todas las condiciones, consecuencia más severa, decisiones con justificación. |
 
 ## Por qué estos límites
 
+`Beca` nace en este contexto. Se crea con `OfertaAceptada` y se activa con `CompromisoAprobado`; por eso el otorgamiento y la activación son métodos de la raíz y no una operación del Área 3.
+
 **`Beca` incluye `Suspension`, `Renovacion` y `SolicitudDePausa`.** Aprobar una renovación cambia a la vez la solicitud y el estado de la beca (HU-57 paso 5); aplicar una pausa es una suspensión (HU-60). Si estuvieran en agregados separados, esas operaciones no serían atómicas.
 
-**`SeguimientoAcademico` es la raíz y no `ReporteAcademico`.** RD-17 exige saber si existen reportes de ambos orígenes y cuál prevalece; HU-51 FA-4 y HU-54 FA-5 exigen conservar versiones. Un reporte aislado no puede garantizar esas reglas. La clave es beca + periodo porque hay un único seguimiento por beca y periodo.
+**`SeguimientoAcademico` es la raíz y no `ReporteAcademico`.** Se abre al recibir `PeriodoDeReporteAbierto` [#20]. RD-17 exige saber si existen reportes de ambos orígenes y cuál prevalece; HU-51 FA-4 y HU-54 FA-5 exigen conservar versiones. Un reporte aislado no puede garantizar esas reglas. La clave es beca + periodo porque hay un único seguimiento por beca y periodo.
 
 **Beca y seguimiento son agregados distintos.** Evaluar la permanencia no cambia el estado de la beca (RD-19): solo propone. Cambiar la beca es una decisión humana posterior (HU-55). Mantenerlos separados evita que un reporte tardío bloquee la fila de la beca.
 

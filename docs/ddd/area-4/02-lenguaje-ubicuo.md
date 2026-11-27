@@ -20,6 +20,9 @@
 | Datos de pago | `DatosDePagoDelBecario` | `datos_de_pago` |
 | Historial de datos de pago | `DatosDePagoDelBecario.Historial` | `datos_de_pago_historial` |
 | Código de un solo uso | `ComprobanteOtp` | (lo gestiona el servicio de OTP) |
+| Revisión de suspensión | `RevisionDeSuspension` | `revisiones_de_suspension` |
+| Réplica de la beca | `BecaParaPagos` | `becas_para_pagos` |
+| Pago posterior al cambio de estado | `PagoPosteriorAlCambioDeEstado` | `conciliaciones_pendientes` |
 | Bitácora | `IBitacoraDeAuditoria` | `bitacora` (solo inserción) |
 
 ## Términos de negocio
@@ -33,7 +36,8 @@
 | **Detenido** | Desembolso programado frenado por la suspensión de la beca. |
 | **Cancelado** | Desembolso que no se pagará (beca revocada o concluida, o periodo cerrado). |
 | **Comprometido / Desembolsado / Disponible** | Presupuesto reservado y no pagado / pagado, neto de devueltos / total − comprometido − desembolsado. |
-| **Bloqueo de la beca** | Exclusión mutua sobre la beca mientras se confirma un pago o se cambia su estado. |
+| **Consistencia eventual** | Los cambios de estado de la beca llegan a este servicio por eventos; entre el cambio y su llegada hay una ventana corta. |
+| **Conciliación de pago posterior** | Pago confirmado después de que la beca dejó de estar Activa o Renovada; se registra como `PagoPosteriorAlCambioDeEstado` y finanzas lo revisa. |
 
 ## Palabras prohibidas
 

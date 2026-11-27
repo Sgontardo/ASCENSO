@@ -25,7 +25,11 @@ Inmutables, con igualdad por atributos y validación en el constructor. En EF Co
 | `Consecuencia` | `LlamadoDeAtencion` < `Suspension` < `Revocacion` (orden total, `MasSevera(a, b)`). |
 | `ResultadoDeCondicion` | Condición, valor esperado, valor obtenido, cumple. |
 | `DictamenDeRenovacion` | Aprobable sí/no, motivo del rechazo, promedio frente al mínimo, reserva efectiva. |
-| `ResultadoDeReserva` | `Reservado` \| `SinReserva` \| `MontoPendienteDeCalcular`. |
+| `ResultadoDeReserva` | `ReservaSolicitada` (nace así la renovación) \| `Reservado` \| `SinReserva` \| `MontoPendienteDeCalcular`. |
+| `OfertaId` | Id tipado de la oferta de origen. |
+| `VersionDeEstado` | Entero creciente por beca; viaja en todos los eventos de estado. |
+| `VentanaDeRenovacion` [#20] | Programa, periodo, desde, hasta. |
+| `PeriodoDeReporte` [#20] | Periodo y fecha límite de entrega. |
 | `VerificacionDeMatricula` | Origen (constancia o API), periodo, vigente sí/no. |
 | `EstatusAcademicoNormalizado` | Promedio en escala común, materias aprobadas y reprobadas, estado de matrícula. Es lo que devuelve el adaptador de cada universidad. |
 | `ReferenciaDeArchivo` | Identificador y ruta en Firebase, asociada a beca y periodo. |

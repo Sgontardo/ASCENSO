@@ -1,6 +1,6 @@
 # ASCENSO · Área 5 · Seguimiento Académico y Renovación · Documentación DDD
 
-> **Stack de referencia:** .NET Core + PostgreSQL + ORM (EF Core). Los eventos de integración se publican después de guardar (outbox). Los eventos de dominio de la beca con efecto financiero atómico se atienden en proceso, dentro de la misma transacción (ver [12](12-consistencia-y-concurrencia.md) y la decisión 5 de [15](15-decisiones-y-supuestos.md)).
+> **Stack de referencia:** .NET Core + PostgreSQL + ORM (EF Core). Cada área es un microservicio propio: la comunicación entre áreas es solo por eventos asíncronos publicados después de guardar (outbox) y por consultas de lectura; no hay transacciones entre áreas (ver [12](12-consistencia-y-concurrencia.md) y la decisión 5 de [15](15-decisiones-y-supuestos.md)).
 
 Esta carpeta contiene el **modelo de dominio** de la capability `seguimiento`. El `spec.md` dice *qué* debe cumplir el sistema; estos documentos dicen *con qué piezas del dominio* se cumple y *dónde vive cada regla*. Cada `Requirement` del `spec.md` debe poder rastrearse a un método de un agregado, un servicio de dominio o un manejador de aplicación (ver [11-casos-de-uso.md](11-casos-de-uso.md)).
 
@@ -24,7 +24,7 @@ docs/ddd/area-5/
 ├── 09-servicios-fabricas-y-repositorios.md      ← servicios de dominio, fábricas, repositorios, puertos de salida (ACL)
 ├── 10-eventos-de-dominio.md                     ← eventos publicados y consumidos
 ├── 11-casos-de-uso.md                           ← HU → comando/consulta → agregado · procesos programados · ejemplo de handler
-├── 12-consistencia-y-concurrencia.md            ← bloqueo de la beca, concurrencia optimista, procesos idempotentes
+├── 12-consistencia-y-concurrencia.md            ← bloqueo de la propia beca, concurrencia optimista, procesos idempotentes, consistencia eventual entre áreas
 ├── 13-trazabilidad-reglas.md                    ← RN/RD → dónde se protegen · invariante → CA que la prueba
 ├── 14-arquitectura-hexagonal-y-antipatrones.md  ← estructura .NET, test de arquitectura, anti-patrones
 └── 15-decisiones-y-supuestos.md                 ← supuestos heredados y decisiones nuevas a confirmar
@@ -35,7 +35,8 @@ docs/ddd/area-5/
 | Si vas a implementar… | Lee |
 |---|---|
 | Cualquier HU del área | [02](02-lenguaje-ubicuo.md) (nombres) + [11](11-casos-de-uso.md) (qué agregado y método) |
-| HU-45 / HU-46 / HU-47 Suspender, alertar, reactivar | [06](06-agregado-beca.md) |
+| Otorgamiento y activación de la beca desde eventos del Área 3 | [06](06-agregado-beca.md), [10](10-eventos-de-dominio.md) |
+| HU-45 / HU-46 / HU-47 Suspender, posponer revisión, reactivar | [06](06-agregado-beca.md) |
 | HU-48 Revocar | [06](06-agregado-beca.md), [12](12-consistencia-y-concurrencia.md) |
 | HU-51 / HU-52 / HU-53 Reportes académicos | [07](07-agregado-seguimiento-academico.md), [09](09-servicios-fabricas-y-repositorios.md) (ACL de universidades) |
 | HU-54 / HU-55 Permanencia y consecuencias | [07](07-agregado-seguimiento-academico.md), [09](09-servicios-fabricas-y-repositorios.md) (`EvaluadorDePermanencia`) |
@@ -53,10 +54,10 @@ Cuando se cree el change del Área 5 (por ejemplo `area-5-seguimiento`), su `des
 
 | Agregado | Tipo | HU | RF |
 |---|---|---|---|
-| `Beca` (con `Suspensión`, `Renovación`, `SolicitudDePausa`) | Core | HU-45 a HU-48, HU-56 a HU-60 | RF-21, RF-22, RF-26, RF-27 |
+| `Beca` (con `Suspensión`, `Renovación`, `SolicitudDePausa`) | Core | HU-45 a HU-48, HU-56 a HU-60 y otorgamiento/activación (eventos) | RF-21, RF-22, RF-26, RF-27 |
 | `SeguimientoAcademico` (con `ReporteAcademico`, `EvaluacionPermanencia`, `ConsecuenciaPropuesta`) | Core | HU-51 a HU-55 | RF-24, RF-25 |
 | Consulta (sin agregado) | Core | HU-61 | RF-28 |
 
 ## Qué revisar antes de entregar
 
-Los supuestos y decisiones de [15-decisiones-y-supuestos.md](15-decisiones-y-supuestos.md), en especial la decisión 5 (atomicidad entre áreas y despliegue), la 3 (contrato de configuración del programa con el Área 3) y la 4 (contrato de presupuesto).
+Los supuestos y decisiones de [15-decisiones-y-supuestos.md](15-decisiones-y-supuestos.md), en especial la decisión 5 (consistencia eventual entre áreas), la 3 (configuración del programa) y la 4 (eventos de presupuesto).
