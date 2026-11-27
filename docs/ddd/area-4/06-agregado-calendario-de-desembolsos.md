@@ -33,7 +33,7 @@
 | `Reprogramar` | `desembolsoOrigenId`, `nuevaFecha`, `destinatario?`, `EstadoBecaParaPagos` | `DesembolsoReprogramado` o `DesembolsoCancelado` | HU-44 |
 | `DetenerProgramados` | `ContextoDeDecision` | `DesembolsoDetenido` (×n) | HU-45 |
 | `ReanudarDetenidos` | `periodoVigente`, `hoy` | `DesembolsoReanudado` / `DesembolsoCancelado` | HU-47 |
-| `CancelarPendientesPorFinDeBeca` | `causa` | `DesembolsoCancelado` (×n), `PresupuestoLiberado` | HU-48, HU-58 |
+| `CancelarPendientesPorFinDeBeca` | `causa` | `DesembolsoCancelado` (×n) | HU-48, HU-58 |
 | `PendientesDeResolver` | — | — (consulta) | HU-44 FA-5 |
 
 ## Invariantes
@@ -43,7 +43,7 @@
 | INV-CAL-01 | `Σ(Programado + Detenido + Pagado)` de la beca en el periodo ≤ `MontoAprobadoDelPeriodo` (ver decisión 3). | RN-18, CA-42.3, CA-42.6 |
 | INV-CAL-02 | Cada monto > 0 y cada fecha dentro del periodo académico. | HU-42 paso 8 |
 | INV-CAL-03 | Programar exige `CondicionesParaProgramar` satisfechas: beca `Activa`/`Renovada`; compromiso `Aprobado` si el programa lo exige; datos de pago disponibles si el destinatario es el becario. | RN-17, HU-42 FA-1 a FA-3 |
-| INV-CAL-04 | `ConfirmarPago` solo si: desembolso `Programado`; beca `Activa`/`Renovada` **en ese instante**; `ComprobanteOtp` válido; fecha de pago no futura; monto pagado ≤ programado; datos completos. | RD-13, RN-11, RN-18, CA-43.2 |
+| INV-CAL-04 | `ConfirmarPago` solo si: desembolso `Programado`; beca `Activa`/`Renovada` **en ese instante** según la consulta previa de estado a Seguimiento (si no puede verificarse, se rechaza); `ComprobanteOtp` válido; fecha de pago no futura; monto pagado ≤ programado; datos completos. | RD-13, RN-11, RN-18, CA-43.2 |
 | INV-CAL-05 | Pago parcial: se confirma lo pagado y se crea en la misma operación un `Programado` por la diferencia con la misma fecha. | HU-43 FA-3, CA-43.6 |
 | INV-CAL-06 | Un desembolso no `Programado` no puede confirmarse de nuevo; dos confirmaciones simultáneas producen un solo efecto. | HU-43 FA-7, CA-43.5 |
 | INV-CAL-07 | `Fallido` solo desde `Programado`; `Devuelto` solo desde `Pagado`; monto devuelto ≤ pagado; motivo obligatorio. | HU-44 |
@@ -56,38 +56,47 @@
 
 ## Efecto de la beca sobre los pagos (HU-45, HU-47, HU-48)
 
+Estos efectos se disparan al recibir, de forma asíncrona e idempotente, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada` y `BecaConcluida`.
+
 | HU | Operación en la beca (Área 5) | Efecto aquí | Resultado financiero |
 |---|---|---|---|
 | HU-45 | `Beca.Suspender` | `DetenerProgramados` | El comprometido no cambia (CA-45.2). |
 | HU-47 | `Beca.Reactivar` | `ReanudarDetenidos` | Lo cancelado por periodo cerrado vuelve al disponible (CA-47.4). |
-| HU-48 | `Beca.Revocar` | `CancelarPendientesPorFinDeBeca` | El comprometido baja, el cupo sube y los `Pagado` se conservan (CA-48.1). |
+| HU-48 | `Beca.Revocar` | `CancelarPendientesPorFinDeBeca` | El Área 3 libera el comprometido y el cupo al recibir `DesembolsoCancelado` / `BecaRevocada`; este servicio no los modifica. Los `Pagado` se conservan (CA-48.1). |
 
 ## Ejemplo (C#)
 
 ```csharp
 public sealed class CalendarioDeDesembolsos : AggregateRoot
 {
-    public ResultadoConfirmacion ConfirmarPago(
+    public Result<ResultadoDeConfirmacion> ConfirmarPago(
         DesembolsoId desembolsoId,
         DatosDelPago pago,
-        EstadoBecaParaPagos estadoBeca,   // leído con la beca bloqueada
-        ComprobanteOtp otp,               // solo lo emite IServicioOtp
-        ContextoDeDecision decision)
+        EstadoBecaParaPagos estadoBeca,
+        ComprobanteOtp otp,
+        bool confirmaPagoParcial,
+        DateTimeOffset ahora)
     {
-        var d = BuscarDesembolso(desembolsoId);
-        if (d.Estado != EstadoDesembolso.Programado) throw new DesembolsoYaProcesado(desembolsoId);
-        if (!estadoBeca.EstaHabilitada)              throw new BecaNoHabilitadaParaPago(BecaId);
-        if (pago.Fecha > decision.Instante)          throw new FechaDePagoFutura();
-        if (pago.Monto > d.Monto)                    throw new MontoSuperaLoProgramado(d.Monto);
-        otp.Exigir(Operacion.ConfirmarDesembolso, decision.ActorId);
+        var d = Desembolsos.SingleOrDefault(x => x.Id == desembolsoId);
+        if (d is null)                               return Result.Failure<ResultadoDeConfirmacion>(DesembolsoErrors.NoEncontrado);
+        if (d.Estado != EstadoDesembolso.Programado) return Result.Failure<ResultadoDeConfirmacion>(DesembolsoErrors.YaProcesado);
+        if (!estadoBeca.EstaHabilitada)              return Result.Failure<ResultadoDeConfirmacion>(CalendarioErrors.BecaNoHabilitada);
+        if (pago.Fecha > ahora)                      return Result.Failure<ResultadoDeConfirmacion>(DesembolsoErrors.FechaDePagoFutura);
+        if (pago.Monto > d.Monto)                    return Result.Failure<ResultadoDeConfirmacion>(DesembolsoErrors.MontoSuperaLoProgramado);
 
-        var diferencia = d.Monto - pago.Monto;      // pago parcial → nuevo Programado
-        d.MarcarPagado(pago);
+        var comprobante = otp.Exigir(Operacion.ConfirmarDesembolso, pago.ActorId);
+        if (comprobante.EsFallo)                     return Result.Failure<ResultadoDeConfirmacion>(comprobante.Error);
+
+        var diferencia = d.Monto - pago.Monto;
+        if (diferencia.EsPositivo && !confirmaPagoParcial)
+            return Result.Failure<ResultadoDeConfirmacion>(DesembolsoErrors.PagoParcialSinConfirmar);
+
+        d.MarcarPagado(pago, ahora);
         if (diferencia.EsPositivo)
             AgregarProgramado(diferencia, d.FechaProgramada, d.Destinatario, origen: d.Id);
 
-        Registrar(new DesembolsoPagado(BecaId, d.Id, pago, decision));
-        return ResultadoConfirmacion.Exitosa;
+        Registrar(new DesembolsoPagado(BecaId, d.Id, pago.Monto, pago.Referencia, d.Destinatario, ahora));
+        return Result.Success(ResultadoDeConfirmacion.Exitosa);
     }
 }
 ```

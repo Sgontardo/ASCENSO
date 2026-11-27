@@ -23,19 +23,26 @@ La traducción del formato de cada universidad **no** es un servicio de dominio:
 |---|---|
 | `IBecaRepository` | `ObtenerPorId(becaId)`, `ObtenerPorIdConBloqueo(becaId)`, `Guardar(beca)` |
 | `ISeguimientoAcademicoRepository` | `ObtenerPorBecaYPeriodo(becaId, periodo)`, `Guardar(seguimiento)` |
+| `IVentanasDeRenovacionRepository` [#20] | Ventanas recibidas por `VentanaDeRenovacionAbierta` |
+| `IPeriodosDeReporteRepository` [#20] | Periodos de reporte recibidos por `PeriodoDeReporteAbierto` |
 
-Las consultas masivas de los procesos programados (HU-46, 52, 53, 58 y el inicio de pausas de HU-60) y la línea de tiempo (HU-61) van por puertos de consulta en `Application` (CQRS ligero).
+Las consultas masivas de los procesos programados (HU-52, 53, 58 y el inicio de pausas de HU-60) y la línea de tiempo (HU-61) van por puertos de consulta en `Application` (CQRS ligero).
 
 ## Puertos de salida
 
 | Puerto | Propósito |
 |---|---|
 | `IProveedorEstatusAcademico` | `ObtenerReporte(universidadId, identificacion, periodo)` y `ObtenerMatriculaVigente(...)` → `EstatusAcademicoNormalizado`. Un adaptador por universidad. |
-| `IConfiguracionDelPrograma` | Condiciones de permanencia y consecuencias, mínimo de renovación, ventana, duración, pausa máxima, compromiso exigido, excepción de conclusión. |
-| `IPresupuestoProgramaPort` | `ReservarMontoDeRenovacion`, `LiberarComprometido` (incluye cupo). |
+| `IConfiguracionDelPrograma` | Condiciones de permanencia y consecuencias, mínimo de renovación, duración, pausa máxima, compromiso exigido, excepción de conclusión ([#20]: ventana y fecha límite llegan por evento). |
 | `IServicioOtp` | `Emitir(actorId, operacion)`; `Validar(...)` → `ComprobanteOtp`. |
 | `INotificador` | Correos y alertas (asíncrono). |
 | `IAlmacenDeArchivos` | Guarda constancias y justificantes en Firebase; devuelve `ReferenciaDeArchivo`. |
 | `IBitacoraDeAuditoria` | Registro inmutable, solo inserción. |
 | `IConflictoDeInteresPort` | Verifica el conflicto declarado entre coordinador y becario. |
 | `IReloj` | Hora del servidor (ventanas y fechas límite). |
+
+## Consultas que este servicio expone
+
+| Consulta | Quién la usa | Contenido |
+|---|---|---|
+| `GET /api/seguimiento/becas/{becaId}/estado-para-pagos` | Área 4 (HU-43) | Estado de la beca; lectura sin bloqueo. |

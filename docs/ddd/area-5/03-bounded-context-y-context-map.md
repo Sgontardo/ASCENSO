@@ -11,30 +11,28 @@
 ## Mapa de contextos
 
 ```text
-          +---------------------------------------+
-          | ProgramContext (Área 3)               |
-          | Config. de permanencia · Presupuesto  |
-          +----------+-----------------+----------+
-        Published Language          ACL: IPresupuestoProgramaPort
-        (IConfiguracionDelPrograma)         |
-                     v                      v
-+----------------------------------+  eventos síncronos  +---------------------------+
-| AcademicContext [CORE]           | ------------------> | DisbursementContext       |
-| Beca · SeguimientoAcademico      |  Customer/Supplier  | (Área 4)                  |
-+----------------+-----------------+                     +---------------------------+
-                 |
-      ACL: Adapter + Fábrica
-                 v
-   API de Universidad Aliada (externo, simulado en Postman)
+ProgramContext (Área 3)
+  │   ▲
+  │   └── RenovacionSolicitada · RenovacionRechazada · BecaRevocada · BecaConcluida (asíncrono)
+  └────── OfertaAceptada · CompromisoAprobado · PresupuestoReservado ·
+          ReservaDePresupuestoRechazada · PeriodoDeReporteAbierto [#20] ·
+          VentanaDeRenovacionAbierta [#20] (asíncrono)
+  ▼
+AcademicContext [CORE] ── BecaOtorgada · BecaActivada · BecaSuspendida · BecaReactivada ·
+Beca · SeguimientoAcademico BecaRevocada · BecaConcluida · BecaRenovada ·
+  │                         FechaDeRevisionModificada (asíncrono) ──► DisbursementContext (Área 4)
+  │                         ◄── consulta de lectura EstadoParaPagos ───────────┘
+  ▼
+API de Universidad Aliada (ACL: Adapter + Fábrica)
 ```
 
 ## Relaciones
 
 | Relación | Patrón | Detalle |
 |---|---|---|
-| Este → `DisbursementContext` | **Customer/Supplier** (este es upstream) | Los eventos de la beca detienen, reanudan o cancelan pagos; el otro contexto consulta el estado por `IConsultaEstadoBeca`. |
-| `ProgramContext` → este | **Published Language** | Condiciones de permanencia, consecuencias, mínimo de renovación, ventana, duración, pausa máxima, excepción, por `IConfiguracionDelPrograma`. |
-| Este → `ProgramContext` | **ACL** | Reserva y liberación de presupuesto por `IPresupuestoProgramaPort`. |
+| Este → `DisbursementContext` | **Customer/Supplier** (este es upstream) | Eventos de la beca asíncronos por outbox; este servicio **expone** la consulta de lectura `EstadoParaPagos` (`GET /api/seguimiento/becas/{becaId}/estado-para-pagos`). |
+| `ProgramContext` → este | **Published Language** | Eventos `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]; consulta de configuración por `IConfiguracionDelPrograma`. |
+| Este → `ProgramContext` | **Eventos** | Publica `BecaOtorgada`, `BecaActivada`, `RenovacionSolicitada`, `RenovacionRechazada`, `BecaRevocada`, `BecaConcluida`. El Área 3 reserva y libera presupuesto y cupo al recibirlos. Ya no hay `IPresupuestoProgramaPort`. |
 | Este → API de universidad | **ACL (Adapter + Factory)** | Un adaptador por universidad traduce su formato a `EstatusAcademicoNormalizado`; credenciales en variables de entorno. |
 | Este → Área 2 | **Customer/Supplier** | `BecaRevocada` hace que la lista de espera proponga al siguiente (HU-24). |
 | Shared Kernel con Áreas 3 y 4 | **Shared Kernel** | `Dinero`, `PeriodoAcademico`, `ContextoDeDecision`, `ComprobanteOtp` (definidos en `area-4/08`). |

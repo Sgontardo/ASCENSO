@@ -6,7 +6,7 @@
 |---|---|
 | RN-02 Conflicto de interés | `IConflictoDeInteresPort` verificado en `Application` antes de invocar al agregado |
 | RN-03 Toda decisión en la bitácora | `ContextoDeDecision` en todo comando; INV-BEC-12; INV-SEG-09 |
-| RN-05 Renovaciones pendientes cuentan como comprometido | `SolicitarRenovacion` reserva por `IPresupuestoProgramaPort` |
+| RN-05 Renovaciones pendientes cuentan como comprometido | `SolicitarRenovacion` publica `RenovacionSolicitada`; el Área 3 reserva; INV-BEC-08 exige reserva `Reservado` |
 | RN-11 OTP para revocar | INV-BEC-06 mediante `ComprobanteOtp` |
 | RN-12 Verificación en dos pasos | Autorización en `Application`/API (no es regla del dominio) |
 | RN-14 Reporte y renovación tienen fecha límite | INV-SEG-02, INV-BEC-07 |
@@ -38,6 +38,9 @@ Cada CA tiene una prueba nombrada con su número (por ejemplo `CA_58_5_Suspendid
 | INV-BEC-10 | CA-58.1, CA-58.2, CA-58.3, CA-58.4, CA-58.5 |
 | INV-BEC-11 | CA-59.1, CA-59.2, CA-59.3, CA-59.4, CA-60.1, CA-60.2, CA-60.3, CA-60.4, CA-60.5 |
 | INV-BEC-12 | CA-47.5, CA-55.3 |
+| INV-BEC-13 | Sin CA: pruebas propias (CP) |
+| INV-BEC-14 | Sin CA: pruebas propias (CP) |
+| INV-BEC-15 | Sin CA: pruebas propias (CP) |
 | INV-SEG-01 | CA-51.1, CA-51.3, CA-51.4 |
 | INV-SEG-02 | CA-51.2 |
 | INV-SEG-03 | CA-52.3 |
@@ -53,13 +56,14 @@ Cada CA tiene una prueba nombrada con su número (por ejemplo `CA_58_5_Suspendid
 
 | CA | Se prueba en |
 |---|---|
-| CA-45.2, CA-45.6, CA-48.5 (presupuesto intacto y concurrencia con un pago) | Pruebas de integración con el Área 4 y bloqueo de la beca |
-| CA-46.1 a CA-46.5 (alerta de revisión) | Proceso diario de HU-46 |
+| CA-45.2, CA-45.6, CA-48.5 (presupuesto intacto y concurrencia con un pago) | Pruebas de contrato entre servicios. CA-45.6 y CA-48.5 ya no son una garantía absoluta: se cubren con la consulta previa y la conciliación del Área 4. |
+| CA-46.1 a CA-46.5 (alerta de revisión) | Se prueban en `area-4` (`RevisionDeSuspension` y proceso diario de HU-46); aquí solo `PosponerRevisionDeSuspension` y `FechaDeRevisionModificada` |
 | CA-47.4 (periodo cerrado) | Efecto financiero en `area-4` (INV-CAL-11) |
 | CA-51.5 (constancias en Firebase) | `IAlmacenDeArchivos` (infraestructura) |
 | CA-52.1, CA-52.2 (certificación y normalización) | Proceso de HU-52 y VO `Promedio` |
 | CA-52.4 (API caída), CA-52.5 (credenciales en variables de entorno) | Infraestructura; el segundo con el test de arquitectura/configuración |
 | CA-53.1 a CA-53.4 (reporte no entregado) | Proceso diario de HU-53 |
-| CA-56.5 (sin presupuesto: solicitud registrada sin reserva) | Prueba del handler de `SolicitarRenovacion` |
+| CA-56.1 (el comprometido sube 675) | Prueba de contrato con el Área 3; aquí solo se verifica la publicación de `RenovacionSolicitada` y el registro de `PresupuestoReservado` |
+| CA-56.5 (sin presupuesto: solicitud registrada sin reserva) | Se registra `SinReserva` al llegar `ReservaDePresupuestoRechazada` |
 | CA-57.6 (sin interrupción por cambio de periodo) | Prueba del handler y de `Beca.Concluir` |
 | CA-61.1 a CA-61.4 (línea de tiempo) | Pruebas de la consulta y del control de acceso |
