@@ -11,7 +11,7 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `ProgramaDeBecaRegistrado` | ProgramaDeBeca | ProgramaId, nombre, periodo, cobertura, cupo, presupuesto total, CoordinadorId | Comunicaciones (aviso al Coordinador: completar configuración), Auditoría |
 | `ProgramaDeBecaModificado` | ProgramaDeBeca | ProgramaId, valores anteriores y nuevos | Auditoría |
 | `CoordinadorDeProgramaAsignado` | ProgramaDeBeca | ProgramaId, anterior, nuevo | Área 7 (alcance del Coordinador), Comunicaciones, Auditoría |
-| `CupoDelProgramaAumentado` | ProgramaDeBeca | ProgramaId, cupo anterior y nuevo | Modelo de lectura (HU-32), Área 2 (lista de espera), Auditoría |
+| `CupoDelProgramaAumentado` | ProgramaDeBeca | ProgramaId, cupo anterior y nuevo | Modelo de lectura (HU-32), Auditoría |
 | `ConfiguracionDeProgramaGuardada` | ProgramaDeBeca | ProgramaId, ActorId, apartados modificados | Auditoría |
 | `ConfiguracionDeProgramaEnviada` | ProgramaDeBeca | ProgramaId, ActorId (Coordinador) | Comunicaciones (aviso a la Dirección), Auditoría |
 | `ProgramaDeBecaAprobado` | ProgramaDeBeca | ProgramaId, DecisorId, CoordinadorId, VersionRevisada, Comentario? | **Área 1** (habilita publicar ciclos), Comunicaciones (aviso al Coordinador), Auditoría |
@@ -20,7 +20,7 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `AporteAjustado` *(HU-29)* | ProgramaDeBeca | ProgramaId, AjusteId, AporteOriginalId, Monto (±), Justificacion, PresupuestoTotal (nuevo) | Modelo de lectura, Reportería, Auditoría (la justificación de la bitácora es la del ajuste) |
 | `PresupuestoReservado` | ProgramaDeBeca | ProgramaId, ReservaId, origen, OrigenId, monto, cupo ocupado, disponible resultante | Modelo de lectura (HU-32, en vivo por SignalR), Auditoría |
 | `ReservaDePresupuestoRechazada` | ProgramaDeBeca | ProgramaId, origen, OrigenId, monto pedido, disponible, motivo | Auditoría |
-| `PresupuestoLiberado` | ProgramaDeBeca | ProgramaId, ReservaId, origen, OrigenId, monto liberado, cupo liberado | Modelo de lectura, **Área 2** (cupo liberado → propone al siguiente), Auditoría (actor Sistema si viene de un proceso) |
+| `PresupuestoLiberado` | ProgramaDeBeca | ProgramaId, ReservaId, origen, OrigenId, monto liberado, cupo liberado | Modelo de lectura, Auditoría (actor Sistema si viene de un proceso). Solo lo publica el Área 3, también cuando libera por `DesembolsoCancelado` del Área 4. |
 | `DesembolsoImputado` / `DesembolsoRevertido` | ProgramaDeBeca | ProgramaId, BecaId, monto, OperacionId | Modelo de lectura, Auditoría |
 | `DonanteRegistrado` / `DonanteActualizado` / `DonanteDesactivado` *(HU-29)* | Donante | `DonanteRegistrado`: DonanteId, Tipo. `DonanteActualizado`: DonanteId, contacto anterior y nuevo (la bitácora solo guarda los nombres de los campos que cambiaron). `DonanteDesactivado`: DonanteId | Reportería (contacto del donante), Auditoría (sin identificación, correo ni teléfono) |
 | `UniversidadAliadaRegistrada` | UniversidadAliada | UniversidadId, nombre, vigencia, carreras | Área 1 (perfil del postulante), Auditoría |
@@ -28,13 +28,13 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `CarreraDelConvenioAgregada` / `CarreraDelConvenioRetirada` | UniversidadAliada | UniversidadId, CarreraId | Área 1, Auditoría |
 | `CostoDeMatriculaRegistrado` / `CostoDeMatriculaCorregido` | UniversidadAliada | UniversidadId, CarreraId, periodo, monto (anterior y nuevo), Justificacion | Auditoría |
 | `CostoDeMatriculaFaltante` | (aplicación, HU-31 FA-3) | UniversidadId, CarreraId, periodo, operación bloqueada | Comunicaciones (alerta a la Dirección), Auditoría |
-| `OfertaDeBecaEmitida` | OfertaDeBeca | OfertaId, ProgramaId, CicloId, PostulacionId, PostulanteId, monto por periodo, duración, fecha límite, origen, carta | **Área 1** (postulación → Otorgada) · **Área 2** (sale de la lista de espera) · Comunicaciones ("Oferta de beca para aceptar" con la carta, RF-29) · Auditoría |
-| `PostulacionRechazadaPorDobleBeneficio` | (aplicación, HU-34 FA-1) | PostulacionId, beca causante, regla | **Área 1** (postulación → Rechazada), **Área 2** (propone al siguiente), Auditoría |
-| `OfertaDeBecaAceptada` | OfertaDeBeca | OfertaId, ProgramaId, PostulacionId, BecarioId, periodo, monto por periodo, duración, condiciones (copia), exige compromiso | **Área 5** (crea la Beca Otorgada; la activa si no exige compromiso) · **este contexto** (reserva pasa a la beca) · Comunicaciones (Postulante, Coordinador, Finanzas) · Auditoría |
-| `OfertaDeBecaRechazada` | OfertaDeBeca | OfertaId, PostulacionId, motivo? | **este contexto** (libera la reserva) · **Área 2** (propone al siguiente) · Comunicaciones (Coordinador) · Auditoría |
-| `OfertaDeBecaExpirada` | OfertaDeBeca | OfertaId, PostulacionId, fecha límite | **este contexto** (libera la reserva) · **Área 2** · Comunicaciones (Postulante y Coordinador) · Auditoría (actor Sistema) |
+| `OfertaEmitida` | OfertaDeBeca | OfertaId, ProgramaId, CicloId, PostulacionId, PostulanteId, monto por periodo, duración, **FechaLimite** (para aceptar o rechazar; el Área 6 programa el recordatorio), origen, carta | **Área 1** (postulación → Otorgada) · **Área 2** (sale de la lista de espera) · Comunicaciones ("Oferta de beca para aceptar" con la carta, RF-29) · Auditoría |
+| `PostulacionRechazadaPorDobleBeneficio` | (aplicación, HU-34 FA-1) | PostulacionId, beca causante, regla | **Área 1** (postulación → Rechazada), Auditoría |
+| `OfertaAceptada` | OfertaDeBeca | OfertaId, ProgramaId, PostulacionId, BecarioId, periodo, monto por periodo, duración, condiciones (copia), exige compromiso | **Área 5** (crea la Beca Otorgada; la activa si no exige compromiso) · **este contexto** (reserva pasa a la beca) · Comunicaciones (Postulante, Coordinador, Finanzas) · Auditoría |
+| `OfertaRechazada` | OfertaDeBeca | OfertaId, PostulacionId, motivo? | **este contexto** (libera la reserva) · **Área 2** (propone al siguiente) · Comunicaciones (Coordinador) · Auditoría |
+| `OfertaExpirada` | OfertaDeBeca | OfertaId, PostulacionId, fecha límite | **este contexto** (libera la reserva) · **Área 2** · Comunicaciones (Postulante y Coordinador) · Auditoría (actor Sistema) |
 | `BecarioHabilitado` | Becario | BecarioId, UsuarioId, PostulanteId | **Área 7** (rol Becario/a), Comunicaciones (pedir datos de pago, HU-40), Auditoría |
-| `CompromisoRequerido` | CompromisoDelBecario | CompromisoId, BecaId, BecarioId, fecha límite | Comunicaciones (Becario: debe cargarlo), Auditoría |
+| `CompromisoRequerido` | CompromisoDelBecario | CompromisoId, BecaId, BecarioId, **FechaLimite** (para cargar el compromiso; el Área 6 programa el recordatorio) | Comunicaciones (Becario: debe cargarlo), Auditoría |
 | `CompromisoCargado` | CompromisoDelBecario | CompromisoId, versión, archivo | Comunicaciones (Coordinador: por revisar), Auditoría |
 | `CompromisoNoEntregadoATiempo` | CompromisoDelBecario | CompromisoId, BecaId, fecha límite | Comunicaciones (alerta al Coordinador), Auditoría (actor Sistema) |
 | `CompromisoAprobado` | CompromisoDelBecario | CompromisoId, BecaId, Coordinador | **Área 5** (Beca Otorgada → Activa) · **Área 4** (puede programar) · Comunicaciones (Becario y Finanzas) · Auditoría |
@@ -50,14 +50,41 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `BecaSuspendida`, `BecaReactivada`, `BecaRenovada` | Área 5 | Historial y becas vigentes (no doble beneficio). |
 | `BecaRevocada`, `BecaConcluida` | Área 5 | `ProgramaDeBeca.Liberar` (lo no desembolsado y el cupo, HU-33 FA-4) + historial. |
 | `RenovacionRechazada` | Área 5 | Libera la reserva de la renovación (si el Área 5 no llamó al puerto). |
-| `CicloDePostulacionPublicado` / `CicloCerrado` | Área 1 | Saber si el programa tiene un ciclo Abierto (HU-27 FA-6). |
+| `CicloDePostulacionPublicado` / `CicloDePostulacionCerrado` | Área 1 | Saber si el programa tiene un ciclo Abierto (HU-27 FA-6). |
+| `DesembolsoPagado`, `DesembolsoDevuelto` | Área 4 | Imputan o revierten el desembolso en el presupuesto del programa (`Desembolsado`). |
+| `DesembolsoCancelado` | Área 4 | Libera lo que quedaba reservado y publica `PresupuestoLiberado`. |
 
-Todos los manejadores de eventos consumidos son **idempotentes**: tabla `eventos_procesados` con el Id del evento.
+Todos los manejadores de eventos consumidos son **idempotentes**: tabla `eventos_procesados` con el `eventoId` del sobre.
+
+## Sobre de los eventos
+
+Los eventos viajan por HTTP con el sobre del Área 2 (`src/Evaluacion`, `Mensajeria/Publicadores.cs`), acordado por todas las áreas el 25-nov:
+
+```json
+{
+  "eventoId":    "uuid único (clave para descartar duplicados)",
+  "tipo":        "OfertaEmitida",
+  "origen":      "Ascenso.Programas",
+  "ocurridoEn":  "2026-12-01T14:03:00+00:00",
+  "correlacion": "id de la operación que lo originó",
+  "contenido":   { "...": "datos del evento en camelCase, enums como texto, ids como uuid" }
+}
+```
 
 ## Nombres alineados con otras áreas
 
-| Nombre en este contexto (Avance) | Nombre usado antes por otra área | Acción |
+Unificación de nombres de eventos acordada por las 7 áreas (25-nov, ver D-A3-06):
+
+1. **El Área 2 define los nombres.** Si el Área 2 publica o consume un evento, todas las áreas usan su nombre exacto.
+2. **Si el Área 2 no usa el evento, manda el área que lo publica.** Quien lo consume adopta ese nombre.
+3. **El sobre es el del Área 2** (sección anterior).
+
+| Antes en este contexto | Ahora | Por qué |
 |---|---|---|
-| `OfertaDeBecaEmitida` | `OfertaEmitida` (Área 2, `03-bounded-context-y-context-map.md`) | El Área 2 adopta el nombre del Avance (D-A3-06). |
-| `OfertaDeBecaRechazada` | `OfertaRechazada` (Área 2) | Igual. |
-| `OfertaDeBecaExpirada` | `OfertaExpirada` (Área 2) | Igual. |
+| `OfertaDeBecaEmitida` | `OfertaEmitida` | Nombre del Área 2, que lo consume (regla 1). |
+| `OfertaDeBecaRechazada` | `OfertaRechazada` | Igual. |
+| `OfertaDeBecaExpirada` | `OfertaExpirada` | Igual. |
+| `OfertaDeBecaAceptada` | `OfertaAceptada` | El Área 2 no lo usa, pero es de la misma familia: las cuatro ofertas siguen el mismo patrón. |
+| `CicloCerrado` (consumido) | `CicloDePostulacionCerrado` | Lo publica el Área 1 con ese nombre (regla 2). |
+| `DesembolsoConfirmado` (consumido) | `DesembolsoPagado` | Lo publica el Área 4 con ese nombre (regla 2). |
+| Área 2 como consumidor de `PresupuestoLiberado`, `CupoDelProgramaAumentado` y `PostulacionRechazadaPorDobleBeneficio` | Sin el Área 2 | El Área 2 solo propone al siguiente con `OfertaRechazada`, `OfertaExpirada` y `BecaRevocada`. |

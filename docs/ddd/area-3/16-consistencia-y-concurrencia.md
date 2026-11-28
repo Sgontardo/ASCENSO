@@ -36,7 +36,7 @@ RNF del PRD: *"Dos personas actuando al mismo tiempo sobre el mismo caso no debe
 2. Se abre la transacción, se toma el programa `FOR UPDATE`, se reserva, se crea la oferta, se escriben bitácora y outbox, se confirma.
 3. Si la transacción falla, se borra la carta (compensación) y se devuelve el error para reintentar.
 
-La aceptación (HU-35) **no** necesita esta excepción para la reserva: la oferta se acepta en su transacción y el manejador de `OfertaDeBecaAceptada` cambia el origen de la reserva (no cambia cifras, así que un retraso no afecta al disponible). Sí crea `Becario` y `CompromisoDelBecario` en la misma transacción que la aceptación, porque son agregados **nuevos** que nacen del mismo hecho (sin competencia por versión).
+La aceptación (HU-35) **no** necesita esta excepción para la reserva: la oferta se acepta en su transacción y el manejador de `OfertaAceptada` cambia el origen de la reserva (no cambia cifras, así que un retraso no afecta al disponible). Sí crea `Becario` y `CompromisoDelBecario` en la misma transacción que la aceptación, porque son agregados **nuevos** que nacen del mismo hecho (sin competencia por versión).
 
 ## Consistencia con otros microservicios
 
@@ -44,7 +44,7 @@ No hay transacciones distribuidas. Lo que cruza servicios va por **outbox** con 
 
 | Hecho | Consistencia | Riesgo y mitigación |
 |---|---|---|
-| Postulación → Otorgada (Área 1) tras `OfertaDeBecaEmitida` | Eventual (segundos) | La bandeja del Área 3 marca la postulación como "con oferta" al confirmar; el Área 1 nunca ve una oferta sin reflejar por más de un ciclo del despachador. |
-| Beca Otorgada/Activa (Área 5) tras `OfertaDeBecaAceptada` | Eventual | CA-35.1 ("eventos BecaOtorgada y BecaActivada en ese orden") lo cumple el Área 5 en su propia transacción. Mientras tanto, `IEstadoDelCompromiso` y el presupuesto ya reflejan la aceptación. |
+| Postulación → Otorgada (Área 1) tras `OfertaEmitida` | Eventual (segundos) | La bandeja del Área 3 marca la postulación como "con oferta" al confirmar; el Área 1 nunca ve una oferta sin reflejar por más de un ciclo del despachador. |
+| Beca Otorgada/Activa (Área 5) tras `OfertaAceptada` | Eventual | CA-35.1 ("eventos BecaOtorgada y BecaActivada en ese orden") lo cumple el Área 5 en su propia transacción. Mientras tanto, `IEstadoDelCompromiso` y el presupuesto ya reflejan la aceptación. |
 | Desembolso (Área 4) | Síncrono por `IPresupuestoProgramaPort.ConfirmarDesembolso` con `OperacionId` | Si el Área 3 no responde, el Área 4 no confirma el pago (RN-04: ningún desembolso supera lo reservado). |
 | Lista de espera (Área 2) tras rechazo o expiración | Eventual | La propuesta del siguiente llega con el evento; el cupo ya está libre en el Área 3. |
