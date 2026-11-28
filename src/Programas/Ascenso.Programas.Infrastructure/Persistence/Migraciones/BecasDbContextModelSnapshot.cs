@@ -658,6 +658,84 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("usos_de_costos", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.VistaPresupuestoDePrograma", b =>
+                {
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<decimal>("BecasSinDesembolsar")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("becas_sin_desembolsar");
+
+                    b.Property<DateTimeOffset>("CalculadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("calculado_en");
+
+                    b.Property<decimal>("Comprometido")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("comprometido");
+
+                    b.Property<Guid>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinador_id");
+
+                    b.Property<int>("Cupo")
+                        .HasColumnType("integer")
+                        .HasColumnName("cupo");
+
+                    b.Property<int>("CupoDisponible")
+                        .HasColumnType("integer")
+                        .HasColumnName("cupo_disponible");
+
+                    b.Property<decimal>("Desembolsado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("desembolsado");
+
+                    b.Property<decimal>("Disponible")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("disponible");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<decimal>("OfertasEmitidas")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("ofertas_emitidas");
+
+                    b.Property<decimal>("PresupuestoTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("presupuesto_total");
+
+                    b.Property<decimal>("RenovacionesPendientes")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("renovaciones_pendientes");
+
+                    b.HasKey("ProgramaId")
+                        .HasName("pk_vista_presupuesto_de_programas");
+
+                    b.HasIndex("CoordinadorId")
+                        .HasDatabaseName("ix_vista_presupuesto_de_programas_coordinador_id");
+
+                    b.ToTable("vista_presupuesto_de_programas", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Donantes.Donante", b =>
                 {
                     b.OwnsOne("Ascenso.Programas.Domain.Donantes.ContactoDelDonante", "Contacto", b1 =>

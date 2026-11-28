@@ -85,6 +85,10 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// <summary>HU-33 (CA-32.1): Σ lo no desembolsado de las reservas Vigentes.</summary>
     public Dinero Comprometido => Dinero.Crear(_reservas.Where(r => r.EstaVigente).Sum(r => r.Pendiente)).Valor;
 
+    /// <summary>HU-32 (CA-32.1): desglose del comprometido por origen (ofertas emitidas, becas sin desembolsar, renovaciones pendientes).</summary>
+    public Dinero ComprometidoPor(OrigenDeReserva origen)
+        => Dinero.Crear(_reservas.Where(r => r.EstaVigente && r.Origen == origen).Sum(r => r.Pendiente)).Valor;
+
     /// <summary>HU-33 (CA-32.1): Σ lo desembolsado de todas las reservas (Vigentes y Liberadas).</summary>
     public Dinero Desembolsado => Dinero.Crear(_reservas.Sum(r => r.MontoDesembolsado.Valor)).Valor;
 

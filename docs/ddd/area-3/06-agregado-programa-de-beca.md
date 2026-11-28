@@ -27,6 +27,7 @@ El estado se guarda como el enum `EstadoPrograma`, pero las transiciones las dec
 | `Disponible` | `PresupuestoTotal` − `Comprometido` − `Desembolsado` *(HU-33, implementado)*. El ajuste negativo de un aporte tampoco puede dejarlo bajo cero (CA-29.5). | CA-32.1 (50.000 − 20.000 − 12.000 = 18.000), CA-29.5 |
 | `CupoOcupado` | cantidad de reservas Vigentes con `OcupaCupo` (ofertas Emitidas y becas que ocupan cupo) | CA-32.2 |
 | `CupoDisponible` | `Cupo` − `CupoOcupado` | CA-32.2 (10 − 2 − 6 = 2) |
+| `ComprometidoPor(origen)` *(HU-32)* | Σ pendiente de las reservas Vigentes de ese origen: ofertas emitidas, becas sin desembolsar, renovaciones pendientes | CA-32.1 (4.000 + 10.000 + 6.000 = 20.000) |
 
 Una renovación reserva monto pero **no** cupo (la beca ya lo ocupa). Una oferta reserva el monto del **primer periodo** y un cupo; al aceptarse, la reserva cambia de origen a la beca y conserva el cupo.
 
@@ -70,6 +71,10 @@ stateDiagram-v2
 | `EsResponsable(usuarioId)` | — | — | CA-26.5, CA-27.6 |
 
 Los métodos que reciben `OperacionId` son **idempotentes**: si la operación ya se aplicó, devuelven éxito sin repetir el efecto ni el evento (CA-36.4, reintentos del Área 4).
+
+## Modelo de lectura del presupuesto (HU-32, implementado)
+
+`programas.vista_presupuesto_de_programas` (una fila por programa) se proyecta desde el agregado en la misma transacción que cada evento que cambia cifras o visibilidad (`ProyectorDelPresupuesto`), y publica `PresupuestoDelProgramaActualizado` por outbox para la actualización en vivo (SignalR en el servicio de notificaciones). Solo se usa para mostrar: reservar se decide sobre el agregado con bloqueo (HU-33).
 
 ## Reglas implícitas (HU-33, implementadas)
 

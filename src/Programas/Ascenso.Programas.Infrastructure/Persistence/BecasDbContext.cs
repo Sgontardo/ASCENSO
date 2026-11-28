@@ -23,6 +23,7 @@ public class BecasDbContext : DbContext
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
     public DbSet<UsoDeCosto> UsosDeCostos => Set<UsoDeCosto>();
+    public DbSet<VistaPresupuestoDePrograma> VistaDePresupuesto => Set<VistaPresupuestoDePrograma>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
 
@@ -189,6 +190,22 @@ public class BecasDbContext : DbContext
 
             builder.Navigation(p => p.Reservas)
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // ── HU-32: modelo de lectura del presupuesto (CQRS) ─────────────────
+        modelBuilder.Entity<VistaPresupuestoDePrograma>(builder =>
+        {
+            builder.ToTable("vista_presupuesto_de_programas");
+            builder.HasKey(v => v.ProgramaId);
+            builder.Property(v => v.ProgramaId).ValueGeneratedNever();
+            builder.Property(v => v.Nombre).HasMaxLength(120).IsRequired();
+            builder.Property(v => v.Estado).HasMaxLength(30).IsRequired();
+            foreach (var monto in new[] { nameof(VistaPresupuestoDePrograma.PresupuestoTotal), nameof(VistaPresupuestoDePrograma.OfertasEmitidas),
+                         nameof(VistaPresupuestoDePrograma.BecasSinDesembolsar), nameof(VistaPresupuestoDePrograma.RenovacionesPendientes),
+                         nameof(VistaPresupuestoDePrograma.Comprometido), nameof(VistaPresupuestoDePrograma.Desembolsado),
+                         nameof(VistaPresupuestoDePrograma.Disponible) })
+                builder.Property(monto).HasPrecision(18, 2);
+            builder.HasIndex(v => v.CoordinadorId);
         });
 
         // ── HU-33: reservas de presupuesto ─────────────────────────────────

@@ -1,3 +1,4 @@
+using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Donantes;
 using Ascenso.Programas.Application.Programas.Aportes;
@@ -58,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IUniversidadesElegiblesReader, UniversidadesAliadasReader>();
         services.AddScoped<IProgramasQueUsanUniversidad, ProgramasQueUsanUniversidadReader>();
         services.AddScoped<IUsoDeCostosDeMatricula, UsoDeCostosDeMatriculaReader>();
+        services.AddScoped<IVistaDePresupuesto, VistaDePresupuesto>();
         services.AddScoped<VencimientoDeConvenios>();
         services.AddTransient<TrabajoVencerConvenios>();
 
