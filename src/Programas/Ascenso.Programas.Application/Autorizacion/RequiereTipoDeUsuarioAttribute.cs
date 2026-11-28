@@ -1,4 +1,4 @@
-namespace Ascenso.Programas.Application.Autorizacion;
+﻿namespace Ascenso.Programas.Application.Autorizacion;
 
 /// <summary>
 /// Tipos de usuario del JWT que usa el Área 3 (lenguaje del Área 7: "tipo de usuario").
@@ -8,6 +8,8 @@ public static class TiposDeUsuario
     public const string Direccion = "Direccion";
     public const string Coordinador = "Coordinador";
     public const string AdministradorFinanciero = "AdministradorFinanciero";
+    /// <summary>Cuenta de servicio de otra área (client credentials): sin persona, sin 2FA (design HU-30, decisión 7).</summary>
+    public const string Integracion = "Integracion";
 }
 
 /// <summary>

@@ -38,6 +38,12 @@ public sealed class UnitOfWork : IUnitOfWork
             // HU-28: otra operación cambió el mismo agregado (token VersionDeRevision); TransaccionBehavior → 409.
             throw new ConflictoDeConcurrenciaException("Otra operación modificó el mismo programa al mismo tiempo.", ex);
         }
+        catch (DbUpdateException ex) when (EsViolacionDe(ex, BecasDbContext.IndiceIdentificacionDeUniversidad))
+        {
+            // HU-30 (CA-30.2): dos registros simultáneos con el mismo RIF; decide el índice único.
+            throw new IdentificacionDuplicadaException("Ya existe una universidad aliada con ese RIF.", ex,
+                Domain.Universidades.UniversidadErrors.IdentificacionDuplicada(null));
+        }
         catch (DbUpdateException ex) when (EsIdentificacionDuplicada(ex))
         {
             // HU-29 (CA-29.1): dos altas simultáneas con la misma identificación; decide el índice único.
@@ -49,6 +55,10 @@ public sealed class UnitOfWork : IUnitOfWork
     /// PostgreSQL informa la violación de unicidad con el código 23505 y el nombre del índice
     /// (<see cref="BecasDbContext.IndiceIdentificacionDelDonante"/>).
     /// </summary>
+    private static bool EsViolacionDe(DbUpdateException ex, string indice)
+        => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+           && string.Equals(pg.ConstraintName, indice, StringComparison.OrdinalIgnoreCase);
+
     private static bool EsIdentificacionDuplicada(DbUpdateException ex)
         => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
            && string.Equals(pg.ConstraintName, BecasDbContext.IndiceIdentificacionDelDonante, StringComparison.OrdinalIgnoreCase);

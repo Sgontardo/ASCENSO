@@ -1,4 +1,4 @@
-using Ascenso.Programas.Application.Behaviors;
+﻿using Ascenso.Programas.Application.Behaviors;
 using Ascenso.Programas.Application.Programas.Registrar;
 using Ascenso.Programas.Api.Seguridad;
 using Ascenso.Programas.Infrastructure;
@@ -45,9 +45,12 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Ascenso.Programas.Application.Abstractions.IUsuarioActual, Ascenso.Programas.Api.Seguridad.UsuarioActualDesdeClaims>();
 
-// HU-27 (tarea 4.3): universidades simuladas solo fuera de Production, hasta la HU-30 (D-A2-08).
+// HU-30 (D-A2-08): almacén local y OTP simulados solo en desarrollo y pruebas; fuera de ahí, el servicio no arranca
+// sin Firebase y sin el servicio de OTP del Área 7.
 if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
-    builder.Services.AddUniversidadesElegiblesSimuladas();
+    builder.Services.AgregarAdaptadoresSimuladosDeDesarrollo(builder.Configuration);
+else
+    DependencyInjection.VerificarAdaptadoresRequeridos(builder.Services);
 
 // ── Autenticación y Autorización (RN-12; cambio técnico, design decisión 4) ─────
 // JWT de Keycloak en cada endpoint; las políticas viven en Seguridad/ConfiguracionDeSeguridad.cs.

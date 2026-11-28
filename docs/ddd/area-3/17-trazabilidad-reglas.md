@@ -44,9 +44,11 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (prueba de integración con PostgreSQL, dos transacciones) |
 | Cálculo de comprometido y disponible | CA-32.1, CA-32.3 |
 | INV-DON-02 identificación única | CA-29.1 |
-| INV-UNI-02 / 03 convenio válido | CA-30.1, CA-30.3 |
-| INV-UNI-01 RIF único | CA-30.2 |
-| `VencerSiCorresponde` | CA-30.4 |
+| INV-UNI-02 / 03 convenio válido | CA-30.1, CA-30.3 (`UniversidadAliadaTests`, `ApiUniversidadesAliadasTests`) |
+| INV-UNI-01 RIF único | CA-30.2 (consulta previa y `ix_universidades_aliadas_identificacion_normalizada`) |
+| `VencerSiCorresponde` | CA-30.4 (`VencimientoDeConvenios`, lector por fecha) |
+| Documento en Firebase | CA-30.5 (`IAlmacenDeDocumentos`, compensación al revertir) |
+| INV-UNI-08 datos bancarios con OTP | Nota de la HU-30, RN-11 (`IServicioOtp`, huella de la operación) |
 | INV-UNI-05 / 06 costos por periodo | CA-31.1, CA-31.4 |
 | Costo copiado en la oferta | CA-31.2, CA-31.3 |
 | `CalculadoraDeMontoDeOferta` sin costo | CA-31.5 |

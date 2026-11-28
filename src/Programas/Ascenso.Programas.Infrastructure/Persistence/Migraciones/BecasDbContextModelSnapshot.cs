@@ -238,6 +238,145 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("programas_de_beca", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CarreraDelConvenio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AgregadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("agregada_en");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<DateTimeOffset?>("RetiradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retirada_en");
+
+                    b.Property<Guid>("UniversidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("universidad_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_carreras_del_convenio");
+
+                    b.HasIndex("UniversidadId")
+                        .HasDatabaseName("ix_carreras_del_convenio_universidad_id");
+
+                    b.ToTable("carreras_del_convenio", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.Convenio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("integer")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<string>("Resumen")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("resumen");
+
+                    b.Property<Guid>("UniversidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("universidad_id");
+
+                    b.Property<DateTimeOffset?>("VencidoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vencido_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_convenios");
+
+                    b.HasIndex("UniversidadId")
+                        .HasDatabaseName("ix_convenios_universidad_id");
+
+                    b.ToTable("convenios", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CarreraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carrera_id");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<Guid>("UniversidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("universidad_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_costos_de_matricula");
+
+                    b.HasIndex("UniversidadId", "CarreraId", "PeriodoAcademicoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_costos_de_matricula_universidad_id_carrera_id_periodo_acade");
+
+                    b.ToTable("costos_de_matricula", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.UniversidadAliada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DatosBancarios")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("datos_bancarios");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<DateTimeOffset>("RegistradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrada_en");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_universidades_aliadas");
+
+                    b.ToTable("universidades_aliadas", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.BitacoraEntryEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -466,11 +605,226 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasConstraintName("fk_aportes_programas_de_beca_programa_id");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CarreraDelConvenio", b =>
+                {
+                    b.HasOne("Ascenso.Programas.Domain.Universidades.UniversidadAliada", null)
+                        .WithMany("Carreras")
+                        .HasForeignKey("UniversidadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_carreras_del_convenio_universidades_aliadas_universidad_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.Convenio", b =>
+                {
+                    b.HasOne("Ascenso.Programas.Domain.Universidades.UniversidadAliada", null)
+                        .WithMany("Convenios")
+                        .HasForeignKey("UniversidadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_convenios_universidades_aliadas_universidad_id");
+
+                    b.OwnsOne("Ascenso.Programas.Domain.Universidades.ReferenciaDeArchivo", "Documento", b1 =>
+                        {
+                            b1.Property<Guid>("ConvenioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Ruta")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("documento_ruta");
+
+                            b1.Property<long>("TamanoEnBytes")
+                                .HasColumnType("bigint")
+                                .HasColumnName("documento_tamano");
+
+                            b1.Property<string>("TipoMime")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("documento_tipo");
+
+                            b1.HasKey("ConvenioId");
+
+                            b1.ToTable("convenios", "programas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConvenioId")
+                                .HasConstraintName("fk_convenios_convenios_id");
+                        });
+
+                    b.OwnsOne("Ascenso.Programas.Domain.Universidades.VigenciaDelConvenio", "Vigencia", b1 =>
+                        {
+                            b1.Property<Guid>("ConvenioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateOnly>("Fin")
+                                .HasColumnType("date")
+                                .HasColumnName("fin");
+
+                            b1.Property<DateOnly>("Inicio")
+                                .HasColumnType("date")
+                                .HasColumnName("inicio");
+
+                            b1.HasKey("ConvenioId");
+
+                            b1.ToTable("convenios", "programas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConvenioId")
+                                .HasConstraintName("fk_convenios_convenios_id");
+                        });
+
+                    b.Navigation("Documento")
+                        .IsRequired();
+
+                    b.Navigation("Vigencia")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", b =>
+                {
+                    b.HasOne("Ascenso.Programas.Domain.Universidades.UniversidadAliada", null)
+                        .WithMany("Costos")
+                        .HasForeignKey("UniversidadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_costos_de_matricula_universidades_aliadas_universidad_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.UniversidadAliada", b =>
+                {
+                    b.OwnsOne("Ascenso.Programas.Domain.Universidades.ContactoDesignado", "Contacto", b1 =>
+                        {
+                            b1.Property<Guid>("UniversidadAliadaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Cargo")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("contacto_cargo");
+
+                            b1.Property<string>("Correo")
+                                .IsRequired()
+                                .HasMaxLength(254)
+                                .HasColumnType("character varying(254)")
+                                .HasColumnName("contacto_correo");
+
+                            b1.Property<string>("Nombre")
+                                .IsRequired()
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("contacto_nombre");
+
+                            b1.Property<string>("Telefono")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("contacto_telefono");
+
+                            b1.HasKey("UniversidadAliadaId");
+
+                            b1.ToTable("universidades_aliadas", "programas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UniversidadAliadaId")
+                                .HasConstraintName("fk_universidades_aliadas_universidades_aliadas_id");
+                        });
+
+                    b.OwnsOne("Ascenso.Programas.Domain.Universidades.IdentificacionLegal", "Identificacion", b1 =>
+                        {
+                            b1.Property<Guid>("UniversidadAliadaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Normalizada")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("identificacion_normalizada");
+
+                            b1.Property<string>("Valor")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("identificacion");
+
+                            b1.HasKey("UniversidadAliadaId");
+
+                            b1.HasIndex("Normalizada")
+                                .IsUnique()
+                                .HasDatabaseName("ix_universidades_aliadas_identificacion_normalizada");
+
+                            b1.ToTable("universidades_aliadas", "programas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UniversidadAliadaId")
+                                .HasConstraintName("fk_universidades_aliadas_universidades_aliadas_id");
+                        });
+
+                    b.OwnsOne("Ascenso.Programas.Domain.Universidades.IntegracionAcademica", "Integracion", b1 =>
+                        {
+                            b1.Property<Guid>("UniversidadAliadaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<decimal?>("EscalaMaxima")
+                                .HasPrecision(6, 2)
+                                .HasColumnType("numeric(6,2)")
+                                .HasColumnName("integracion_escala_maxima");
+
+                            b1.Property<decimal?>("EscalaMinima")
+                                .HasPrecision(6, 2)
+                                .HasColumnType("numeric(6,2)")
+                                .HasColumnName("integracion_escala_minima");
+
+                            b1.Property<int>("FormatoDeNotas")
+                                .HasColumnType("integer")
+                                .HasColumnName("integracion_formato");
+
+                            b1.Property<string>("UrlDeLaApi")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("integracion_url");
+
+                            b1.HasKey("UniversidadAliadaId");
+
+                            b1.ToTable("universidades_aliadas", "programas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UniversidadAliadaId")
+                                .HasConstraintName("fk_universidades_aliadas_universidades_aliadas_id");
+                        });
+
+                    b.Navigation("Contacto")
+                        .IsRequired();
+
+                    b.Navigation("Identificacion")
+                        .IsRequired();
+
+                    b.Navigation("Integracion");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Programas.ProgramaDeBeca", b =>
                 {
                     b.Navigation("Ajustes");
 
                     b.Navigation("Aportes");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.UniversidadAliada", b =>
+                {
+                    b.Navigation("Carreras");
+
+                    b.Navigation("Convenios");
+
+                    b.Navigation("Costos");
                 });
 #pragma warning restore 612, 618
         }

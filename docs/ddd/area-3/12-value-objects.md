@@ -43,21 +43,24 @@
 | `IdentificacionFiscal` *(HU-29)* | Strategy por tipo de donante: empresa → RIF `[JGC]` + 9 dígitos; persona y egresado → cédula `[VE]` + 6 a 8 dígitos o RIF personal `[VEP]` + 9 dígitos. `Valor` con guiones (`J-12345678-9`), `Normalizada` sin guiones y en mayúsculas (`J123456789`, columna con índice único), `Enmascarada` para listados (`J-*****678-9`). Dos identificaciones son iguales si su forma normalizada lo es. | HU-29, CA-29.1 |
 | `NombreODenominacion` *(HU-29)* | 2 a 150 caracteres, recortado. | HU-29 |
 | `ContactoDelDonante` *(HU-29)* | Persona de contacto (2 a 150), correo válido en minúsculas (máximo 254), teléfono de 7 a 15 dígitos. Se reemplaza entero (FA-6). | HU-29 FA-6 |
-| `IdentificacionLegal` | RIF de la universidad (misma validación que `Rif`). | HU-30, CA-30.2 |
-| `VigenciaDelConvenio` | Inicio y fin, fin > inicio; `EstaVigenteEn(fecha)`. | HU-30, CA-30.1, CA-30.4 |
-| `ContactoDesignado` | Nombre, cargo, correo y teléfono del Enlace de universidad aliada. | HU-30 |
-| `DatosBancariosDeLaUniversidad` | Banco, tipo de cuenta, número de cuenta (20 dígitos), titular. Se persiste cifrado; en las respuestas se muestran los últimos 4 dígitos. | HU-30, HU-42 (Área 4) |
-| `IntegracionAcademica` | URL de la API, formato y escala de notas. **Sin credenciales** (van en variables de entorno). | HU-30, Área 5 (ACL de universidades) |
+| `IdentificacionLegal` *(HU-30)* | RIF de la universidad: `[JG]` + 9 dígitos (J privada, G pública), con o sin guiones; se compara normalizada (`J000123450`, índice único). | HU-30, CA-30.2 |
+| `NombreDeUniversidad` *(HU-30)* | 3 a 200 caracteres, recortado. | HU-30 |
+| `NombreDeCarrera` *(HU-30)* | 2 a 150 caracteres; se compara sin mayúsculas (RI-30.4). | HU-30 |
+| `ResumenDelConvenio` *(HU-30)* | 10 a 2.000 caracteres. | HU-30 |
+| `VigenciaDelConvenio` *(HU-30)* | Inicio y fin (`DateOnly`), fin > inicio; `Contiene(fecha)` y `VencidaEn(hoy)` (hoy > fin). | HU-30, CA-30.1, CA-30.4 |
+| `ContactoDesignado` *(HU-30)* | Nombre (2 a 150), cargo (2 a 100), correo válido en minúsculas, teléfono de 7 a 15 dígitos. Datos personales: no van a bitácora, eventos ni logs. | HU-30 |
+| `DatosBancariosDeLaUniversidad` *(HU-30)* | Banco (2 a 100), `TipoDeCuenta` (`Corriente`, `Ahorro`), número de cuenta de 20 dígitos, titular (2 a 150). Se persiste cifrado con AES-GCM (`PROGRAMAS_CLAVE_CIFRADO`); en respuestas, eventos y bitácora solo `CuentaEnmascarada` (`****1234`). | HU-30, HU-42 (Área 4) |
+| `IntegracionAcademica` *(HU-30)* | URL `http`/`https` sin usuario, contraseña ni parámetros con credenciales (`token`, `apiKey`…); `FormatoDeNotas` (`Numerica`, `Alfabetica`); escala mínima < máxima solo si es numérica. El Área 5 usa el formato para elegir su adaptador. | HU-30, Área 5 (ACL de universidades) |
 
 ## Otorgamiento y compromiso
 
 | VO | Regla | Usado en |
 |---|---|---|
 | `CartaDeOtorgamiento` | `ReferenciaDeArchivo` + fecha de generación + hash del contenido. | HU-34, CA-34.2 |
-| `ReferenciaDeArchivo` | Ruta en Firebase, tipo MIME, tamaño en bytes. Shared Kernel con Áreas 1, 4 y 5. | Cartas, convenios, compromisos |
+| `ReferenciaDeArchivo` *(HU-30)* | Ruta en Firebase, tipo MIME (`application/pdf`), tamaño de 1 byte a 10 MB. La aplicación exige además la firma `%PDF`. Shared Kernel con Áreas 1, 4 y 5. | Cartas, convenios, compromisos |
 | `VerificacionDeDobleBeneficio` | Resultado de las reglas A (RF-01) y B (RN-01): `Permite`, `ImpidePorReglaA(beca)`, `ImpidePorReglaB(beca)`. | HU-34 paso 2, HU-35 paso 5 |
 | `MotivoDeRechazo` | Texto no vacío. | HU-38 FA-1 |
-| `ComprobanteOtp` | Código verificado por Keycloak, con fecha y propósito. Definido en `area-4/08`. | Datos bancarios de la universidad |
+| `ComprobanteOtp` *(HU-30)* | Propósito, huella de la operación y momento de verificación. Solo lo crea `IServicioOtp` al validar el código (contrato del Área 4, `area-4/08`). | Datos bancarios de la universidad |
 
 ## Identificadores
 

@@ -4,6 +4,7 @@ using Ascenso.Programas.Domain.Donantes.Events;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Programas.Events;
 using Ascenso.Programas.Domain.Shared;
+using Ascenso.Programas.Domain.Universidades.Events;
 using Ascenso.Programas.Infrastructure.Mensajeria;
 
 namespace Ascenso.Programas.Integration.Tests.Mensajeria;
@@ -89,5 +90,26 @@ public class TraductorDeEventosDeIntegracionTests
         Contenido(mensaje).GetProperty("camposModificados").EnumerateArray().Select(c => c.GetString())
             .Should().Equal("Correo");
         mensaje.Contenido.Should().NotContain("@").And.NotContain("0212").And.NotContain("Ana Pérez");
+    }
+
+    [Fact]
+    public void HU30_UniversidadAliadaRegistrada_ConVigenciaYCarreras_SinContactoNiCuenta()
+    {
+        var carrera = Guid.NewGuid();
+        var mensaje = _traductor.Traducir(new UniversidadAliadaRegistrada(Guid.NewGuid(), "UCAB", Guid.NewGuid(),
+            new DateOnly(2026, 1, 1), new DateOnly(2028, 12, 31), [new CarreraRegistrada(carrera, "Derecho")], Ahora), Actor, "Direccion")!;
+
+        var contenido = Contenido(mensaje);
+        contenido.GetProperty("fin").GetString().Should().Be("2028-12-31");
+        contenido.GetProperty("carreras")[0].GetProperty("carreraId").GetGuid().Should().Be(carrera);
+        mensaje.Contenido.Should().NotContain("@").And.NotContain("numeroDeCuenta");
+    }
+
+    [Fact]
+    public void HU30_DatosBancariosCambiados_SoloLaCuentaEnmascarada()
+    {
+        var mensaje = _traductor.Traducir(new DatosBancariosDeLaUniversidadCambiados(Guid.NewGuid(), "Banesco", "****9876", Ahora), Actor, "Direccion")!;
+
+        Contenido(mensaje).GetProperty("cuentaEnmascarada").GetString().Should().Be("****9876");
     }
 }
