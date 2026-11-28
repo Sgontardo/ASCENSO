@@ -1,4 +1,10 @@
-## ADDED Requirements
+# desembolsos Specification
+
+## Purpose
+
+TBD - created by archiving change hu40-registro-de-datos-de-pago. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Registro de los datos de pago del becario
 El sistema MUST permitir al Becario con una beca Otorgada o Activa registrar sus datos de pago (banco, tipo de cuenta, número de cuenta, y nombre e identificación del titular) solo cuando estén completos y el número de cuenta tenga la longitud y el formato del banco. MUST guardar el número de cuenta de forma protegida y MUST mostrarlo solo con sus últimos 4 dígitos. (RF-19, RF-20, HU-40)
@@ -73,8 +79,8 @@ El sistema MUST permitir registrar y consultar datos de pago solo al Becario tit
 
 #### Scenario: Consulta de datos ajenos
 - **GIVEN** un Becario autenticado
-- **WHEN** solicita los datos de pago de otro becario
-- **THEN** se le niega el acceso
+- **WHEN** consulta sus datos de pago
+- **THEN** solo obtiene los datos asociados al becario de su propio token y nunca los de otro becario
 
 ### Requirement: Bitácora y notificación del registro
 Cada registro de datos de pago MUST quedar en la bitácora con el actor, el becario, los últimos 4 dígitos, la fecha y la hora, mediante DatosDePagoRegistrados. El registro MUST guardarse junto con el cambio: si no puede registrarse, el cambio MUST NOT confirmarse. Los registros MUST NOT poder editarse ni eliminarse. El sistema MUST notificar al Administrador financiero solo si el registro quedó guardado, y una falla al notificar MUST NOT revertirlo. (RN-03, HU-40 Bitácora y Notificación)
