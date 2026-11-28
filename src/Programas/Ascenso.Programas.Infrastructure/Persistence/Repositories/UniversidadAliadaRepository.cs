@@ -14,7 +14,7 @@ public sealed class UniversidadAliadaRepository : IUniversidadAliadaRepository
     public UniversidadAliadaRepository(BecasDbContext context) => _context = context;
 
     private IQueryable<UniversidadAliada> Completas =>
-        _context.Universidades.Include(u => u.Convenios).Include(u => u.Carreras).Include(u => u.Costos).AsSplitQuery();
+        _context.Universidades.Include(u => u.Convenios).Include(u => u.Carreras).Include(u => u.Costos).ThenInclude(c => c.Correcciones).AsSplitQuery();
 
     public async Task AgregarAsync(UniversidadAliada universidad, CancellationToken ct = default)
         => await _context.Universidades.AddAsync(universidad, ct);
@@ -99,4 +99,16 @@ public sealed class ProgramasQueUsanUniversidadReader : IProgramasQueUsanUnivers
             .Select(p => p.Id)
             .ToList();
     }
+}
+
+/// <summary>HU-31 (CA-31.4): consulta la tabla <c>usos_de_costos</c>.</summary>
+public sealed class UsoDeCostosDeMatriculaReader : IUsoDeCostosDeMatricula
+{
+    private readonly BecasDbContext _context;
+
+    public UsoDeCostosDeMatriculaReader(BecasDbContext context) => _context = context;
+
+    public Task<bool> SeUsoAsync(Guid universidadId, Guid carreraId, Guid periodoAcademicoId, CancellationToken ct = default)
+        => _context.UsosDeCostos.AnyAsync(u => u.UniversidadId == universidadId && u.CarreraId == carreraId
+                                               && u.PeriodoAcademicoId == periodoAcademicoId, ct);
 }

@@ -308,6 +308,49 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("convenios", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CorreccionDeCosto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CostoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("costo_id");
+
+                    b.Property<string>("Justificacion")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("justificacion");
+
+                    b.Property<decimal>("MontoAnterior")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_anterior");
+
+                    b.Property<decimal>("MontoNuevo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_nuevo");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<Guid>("RegistradoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registrado_por");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correcciones_de_costo");
+
+                    b.HasIndex("CostoId")
+                        .HasDatabaseName("ix_correcciones_de_costo_costo_id");
+
+                    b.ToTable("correcciones_de_costo", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", b =>
                 {
                     b.Property<Guid>("Id")
@@ -501,6 +544,47 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("outbox", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.UsoDeCosto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CarreraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carrera_id");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("origen");
+
+                    b.Property<Guid>("OrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origen_id");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<Guid>("UniversidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("universidad_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usos_de_costos");
+
+                    b.HasIndex("UniversidadId", "CarreraId", "PeriodoAcademicoId")
+                        .HasDatabaseName("ix_usos_de_costos_universidad_id_carrera_id_periodo_academico_");
+
+                    b.ToTable("usos_de_costos", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Donantes.Donante", b =>
                 {
                     b.OwnsOne("Ascenso.Programas.Domain.Donantes.ContactoDelDonante", "Contacto", b1 =>
@@ -685,6 +769,16 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CorreccionDeCosto", b =>
+                {
+                    b.HasOne("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", null)
+                        .WithMany("Correcciones")
+                        .HasForeignKey("CostoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_correcciones_de_costo_costos_de_matricula_costo_id");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", b =>
                 {
                     b.HasOne("Ascenso.Programas.Domain.Universidades.UniversidadAliada", null)
@@ -816,6 +910,11 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.Navigation("Ajustes");
 
                     b.Navigation("Aportes");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", b =>
+                {
+                    b.Navigation("Correcciones");
                 });
 
             modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.UniversidadAliada", b =>

@@ -25,6 +25,9 @@ namespace Ascenso.Programas.Domain.Universidades
         public static readonly Error NoEncontrada = new("Universidad.NoEncontrada",
             "La universidad aliada indicada no existe.");
 
+        public static readonly Error SinConvenioVigente = new("Universidad.SinConvenioVigente",
+            "La universidad no tiene convenio Vigente: no se le pueden registrar costos.");
+
         public static readonly Error OtpRequerido = new("Universidad.OtpRequerido",
             "Cambiar los datos bancarios exige un código de un solo uso verificado para esta operación.");
 
@@ -54,6 +57,11 @@ namespace Ascenso.Programas.Domain.Universidades
 
     public static class CarreraErrors
     {
+        public const string CodigoNoEncontrada = "Carrera.NoEncontrada";
+
+        /// <summary>HU-31: señala la carrera que no existe o está retirada.</summary>
+        public static Error NoEncontradaEn(Guid carreraId) => NoEncontrada with { Detalles = [new DetalleDeError("carreraId", carreraId.ToString())] };
+
         public static readonly Error NombreInvalido = new("Carrera.NombreInvalido",
             "El nombre de la carrera debe tener entre 2 y 150 caracteres.");
 
@@ -66,6 +74,27 @@ namespace Ascenso.Programas.Domain.Universidades
 
     public static class CostoErrors
     {
+        public const string CodigoMontoInvalido = "Costo.MontoInvalido";
+        public const string CodigoYaRegistrado = "Costo.YaRegistrado";
+
+        /// <summary>HU-31 FA-2: señala la carrera con el costo inválido.</summary>
+        public static Error MontoInvalidoEn(Guid carreraId) => MontoInvalido with { Detalles = [new DetalleDeError("carreraId", carreraId.ToString())] };
+
+        /// <summary>HU-31 paso 4: señala la carrera que ya tiene costo para ese periodo.</summary>
+        public static Error YaRegistradoEn(Guid carreraId) => YaRegistrado with { Detalles = [new DetalleDeError("carreraId", carreraId.ToString())] };
+
+        public static readonly Error SinCostos = new("Costo.SinCostos", "Indique al menos un costo de matrícula.");
+
+        public static readonly Error NoEncontrado = new("Costo.NoEncontrado", "La carrera no tiene costo de matrícula para ese periodo.");
+
+        public static readonly Error YaUsadoEnCalculos = new("Costo.YaUsadoEnCalculos",
+            "Ese costo ya se usó en una oferta, renovación o desembolso: el periodo tiene cálculos asociados y no se modifica.");
+
+        public static readonly Error SinCambios = new("Costo.SinCambios", "La corrección debe cambiar el monto del costo.");
+
+        public static readonly Error JustificacionInvalida = new("Costo.JustificacionInvalida",
+            "La corrección de un costo exige una justificación de 5 a 1.000 caracteres.");
+
         public static readonly Error MontoInvalido = new("Costo.MontoInvalido",
             "El costo de matrícula de referencia debe ser mayor que cero.");
 
@@ -113,6 +142,25 @@ namespace Ascenso.Programas.Domain.Universidades.Events
 
     public sealed record CarreraDelConvenioRetirada(Guid UniversidadId, Guid CarreraId, string Nombre, DateTimeOffset OcurridoEn)
         : DomainEvent(OcurridoEn);
+
+    public sealed record CostoRegistrado(Guid CarreraId, decimal Monto);
+
+    /// <summary>HU-31 paso 5: costos de un periodo registrados (todo o nada).</summary>
+    public sealed record CostoDeMatriculaRegistrado(
+        Guid UniversidadId,
+        Guid PeriodoAcademicoId,
+        IReadOnlyList<CostoRegistrado> Costos,
+        DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+    /// <summary>HU-31 FA-1: costo no usado corregido con justificación.</summary>
+    public sealed record CostoDeMatriculaCorregido(
+        Guid UniversidadId,
+        Guid CarreraId,
+        Guid PeriodoAcademicoId,
+        decimal MontoAnterior,
+        decimal MontoNuevo,
+        string Justificacion,
+        DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
 
     /// <summary>Nota de la HU-30: datos bancarios cambiados con OTP. Solo el banco y la cuenta enmascarada.</summary>
     public sealed record DatosBancariosDeLaUniversidadCambiados(

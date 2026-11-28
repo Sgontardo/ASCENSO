@@ -20,6 +20,9 @@ public abstract class BitacoraDeUniversidad<TEvento> : INotificationHandler<Doma
     protected abstract Guid UniversidadDe(TEvento evento);
     protected abstract object Datos(TEvento evento);
 
+    /// <summary>Por defecto, la justificación de la operación; un evento que trae la suya (HU-31 FA-1) la usa.</summary>
+    protected virtual string? JustificacionDe(TEvento evento, string? deLaOperacion) => deLaOperacion;
+
     public Task Handle(DomainEventNotification<TEvento> notificacion, CancellationToken ct)
     {
         var evento = notificacion.DomainEvent;
@@ -29,7 +32,7 @@ public abstract class BitacoraDeUniversidad<TEvento> : INotificationHandler<Doma
             ActorRol: notificacion.ActorRol,
             FechaHora: evento.OcurridoEn,
             AgregadoId: UniversidadDe(evento),
-            Justificacion: notificacion.Justificacion,
+            Justificacion: JustificacionDe(evento, notificacion.Justificacion),
             Datos: Datos(evento)), ct);
     }
 }

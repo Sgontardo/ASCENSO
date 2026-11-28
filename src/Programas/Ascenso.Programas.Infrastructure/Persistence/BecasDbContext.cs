@@ -21,6 +21,7 @@ public class BecasDbContext : DbContext
     public DbSet<BitacoraEntryEntity> Bitacora => Set<BitacoraEntryEntity>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
+    public DbSet<UsoDeCosto> UsosDeCostos => Set<UsoDeCosto>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
 
@@ -395,6 +396,34 @@ public class BecasDbContext : DbContext
                 .IsRequired();
             builder.HasIndex(c => new { c.UniversidadId, c.CarreraId, c.PeriodoAcademicoId }).IsUnique();
             builder.Property(c => c.RegistradoEn).IsRequired();
+            builder.HasMany(c => c.Correcciones).WithOne().HasForeignKey(k => k.CostoId).OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(c => c.Correcciones).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // HU-31 FA-1: historial de correcciones de cada costo.
+        modelBuilder.Entity<CorreccionDeCosto>(builder =>
+        {
+            builder.ToTable("correcciones_de_costo");
+            builder.HasKey(k => k.Id);
+            builder.Property(k => k.Id).ValueGeneratedNever();
+            builder.Property(k => k.MontoAnterior).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
+            builder.Property(k => k.MontoNuevo).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
+            builder.Property(k => k.Justificacion)
+                .HasConversion(v => v.Valor, s => Justificacion.Crear(s).Valor)
+                .HasMaxLength(1000)
+                .IsRequired();
+            builder.Property(k => k.RegistradoPor).IsRequired();
+            builder.Property(k => k.RegistradoEn).IsRequired();
+        });
+
+        // HU-31 CA-31.4: usos del costo en cálculos (los registran las HU de oferta, renovación y desembolso).
+        modelBuilder.Entity<UsoDeCosto>(builder =>
+        {
+            builder.ToTable("usos_de_costos");
+            builder.HasKey(u => u.Id);
+            builder.Property(u => u.Id).ValueGeneratedNever();
+            builder.Property(u => u.Origen).HasMaxLength(50).IsRequired();
+            builder.HasIndex(u => new { u.UniversidadId, u.CarreraId, u.PeriodoAcademicoId });
         });
 
         // ── Cambio técnico: outbox (D-A3-01) y eventos recibidos (design decisiones 6 y 8) ──

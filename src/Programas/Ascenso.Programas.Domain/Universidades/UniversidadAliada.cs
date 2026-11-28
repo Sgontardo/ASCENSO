@@ -7,6 +7,9 @@ namespace Ascenso.Programas.Domain.Universidades;
 /// <summary>Carrera con su costo de matrícula de referencia para un periodo (HU-30 paso 3, FA-4).</summary>
 public sealed record CarreraConCosto(NombreDeCarrera Nombre, Guid PeriodoAcademicoId, Dinero Costo);
 
+/// <summary>HU-31: costo de una carrera para el periodo que se registra.</summary>
+public sealed record CostoNuevo(Guid CarreraId, Dinero Monto);
+
 /// <summary>Datos de un convenio nuevo (registro o renovación).</summary>
 public sealed record NuevoConvenio(ResumenDelConvenio Resumen, ReferenciaDeArchivo Documento, VigenciaDelConvenio Vigencia);
 
@@ -77,17 +80,53 @@ public sealed class CarreraDelConvenio
     internal void Retirar(DateTimeOffset ahora) => RetiradaEn = ahora;
 }
 
-/// <summary>Costo de matrícula de referencia por carrera y periodo académico (HU-30 paso 3; la HU-31 agrega correcciones).</summary>
+/// <summary>HU-31 FA-1: corrección de un costo no usado (monto anterior, nuevo, justificación, quién y cuándo).</summary>
+public sealed class CorreccionDeCosto
+{
+    public Guid Id { get; private set; }
+    public Guid CostoId { get; private set; }
+    public Dinero MontoAnterior { get; private set; } = null!;
+    public Dinero MontoNuevo { get; private set; } = null!;
+    public Justificacion Justificacion { get; private set; } = null!;
+    public Guid RegistradoPor { get; private set; }
+    public DateTimeOffset RegistradoEn { get; private set; }
+
+    private CorreccionDeCosto() { }
+
+    internal static CorreccionDeCosto Crear(Guid costoId, Dinero anterior, Dinero nuevo, Justificacion justificacion, Guid registradoPor, DateTimeOffset ahora) => new()
+    {
+        Id = Guid.NewGuid(),
+        CostoId = costoId,
+        MontoAnterior = anterior,
+        MontoNuevo = nuevo,
+        Justificacion = justificacion,
+        RegistradoPor = registradoPor,
+        RegistradoEn = ahora
+    };
+}
+
+/// <summary>Costo de matrícula de referencia por carrera y periodo académico (HU-30 paso 3; HU-31 con correcciones).</summary>
 public sealed class CostoDeMatriculaDeReferencia
 {
+    private readonly List<CorreccionDeCosto> _correcciones = new();
+
     public Guid Id { get; private set; }
     public Guid UniversidadId { get; private set; }
     public Guid CarreraId { get; private set; }
     public Guid PeriodoAcademicoId { get; private set; }
     public Dinero Monto { get; private set; } = null!;
     public DateTimeOffset RegistradoEn { get; private set; }
+    public IReadOnlyList<CorreccionDeCosto> Correcciones => _correcciones.AsReadOnly();
 
     private CostoDeMatriculaDeReferencia() { }
+
+    internal CorreccionDeCosto Corregir(Dinero nuevo, Justificacion justificacion, Guid registradoPor, DateTimeOffset ahora)
+    {
+        var correccion = CorreccionDeCosto.Crear(Id, Monto, nuevo, justificacion, registradoPor, ahora);
+        _correcciones.Add(correccion);
+        Monto = nuevo;
+        return correccion;
+    }
 
     internal static CostoDeMatriculaDeReferencia Crear(Guid universidadId, Guid carreraId, Guid periodoId, Dinero monto, DateTimeOffset ahora) => new()
     {
@@ -243,6 +282,58 @@ public sealed class UniversidadAliada : AggregateRoot
         DatosBancarios = nuevos;
         Version++;
         Raise(new DatosBancariosDeLaUniversidadCambiados(Id, nuevos.Banco, nuevos.CuentaEnmascarada, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>HU-31 (CA-31.2): costo de la carrera en ese periodo, o null si no tiene (FA-3 lo maneja quien lo necesita).</summary>
+    public CostoDeMatriculaDeReferencia? ObtenerCosto(Guid carreraId, Guid periodoId)
+        => _costos.SingleOrDefault(c => c.CarreraId == carreraId && c.PeriodoAcademicoId == periodoId);
+
+    /// <summary>
+    /// HU-31 pasos 3–5 (CA-31.1, FA-2): costos de un periodo para carreras activas, todo o nada. Cada error señala la
+    /// carrera. Los periodos anteriores conservan su costo (RD-10).
+    /// </summary>
+    public Result RegistrarCostos(Guid periodoId, IReadOnlyList<CostoNuevo> costos, Guid registradoPor, DateTimeOffset ahora)
+    {
+        if (ConvenioVigente is null) return Result.Failure(UniversidadErrors.SinConvenioVigente);
+        if (periodoId == Guid.Empty) return Result.Failure(CostoErrors.PeriodoRequerido);
+        if (costos is not { Count: > 0 }) return Result.Failure(CostoErrors.SinCostos);
+
+        var vistas = new HashSet<Guid>();
+        foreach (var costo in costos)
+        {
+            if (!_carreras.Any(c => c.Id == costo.CarreraId && c.EstaActiva))
+                return Result.Failure(CarreraErrors.NoEncontradaEn(costo.CarreraId));                       // RI-31.1
+            if (costo.Monto.Valor <= 0)
+                return Result.Failure(CostoErrors.MontoInvalidoEn(costo.CarreraId));                        // FA-2
+            if (!vistas.Add(costo.CarreraId) || ObtenerCosto(costo.CarreraId, periodoId) is not null)
+                return Result.Failure(CostoErrors.YaRegistradoEn(costo.CarreraId));                         // paso 4
+        }
+
+        foreach (var costo in costos)
+            _costos.Add(CostoDeMatriculaDeReferencia.Crear(Id, costo.CarreraId, periodoId, costo.Monto, ahora));
+        Version++;
+
+        Raise(new CostoDeMatriculaRegistrado(Id, periodoId, costos.Select(c => new CostoRegistrado(c.CarreraId, c.Monto.Valor)).ToList(), ahora));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// HU-31 FA-1 / CA-31.4: corrige un costo solo si no se usó en ninguna oferta, renovación ni desembolso (el dato lo
+    /// trae la aplicación). La corrección queda en el historial del costo.
+    /// </summary>
+    public Result CorregirCosto(Guid carreraId, Guid periodoId, Dinero nuevo, Justificacion justificacion,
+        bool yaSeUso, Guid registradoPor, DateTimeOffset ahora)
+    {
+        var costo = ObtenerCosto(carreraId, periodoId);
+        if (costo is null) return Result.Failure(CostoErrors.NoEncontrado);
+        if (yaSeUso) return Result.Failure(CostoErrors.YaUsadoEnCalculos);                                   // CA-31.4, RD-10
+        if (nuevo.Valor <= 0) return Result.Failure(CostoErrors.MontoInvalidoEn(carreraId));
+        if (nuevo.Valor == costo.Monto.Valor) return Result.Failure(CostoErrors.SinCambios);                  // RI-31.2
+
+        var correccion = costo.Corregir(nuevo, justificacion, registradoPor, ahora);
+        Version++;
+        Raise(new CostoDeMatriculaCorregido(Id, carreraId, periodoId, correccion.MontoAnterior.Valor, nuevo.Valor, justificacion.Valor, ahora));
         return Result.Success();
     }
 
