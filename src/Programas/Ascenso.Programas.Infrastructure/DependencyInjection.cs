@@ -1,3 +1,4 @@
+using Ascenso.Programas.Application.Historial;
 using Ascenso.Programas.Application.Compromisos;
 using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Application.Programas.Presupuesto;
@@ -67,6 +68,10 @@ public static class DependencyInjection
         services.AddScoped<ICompromisoRepository, CompromisoRepository>();
         services.AddScoped<IConsultaEstadoBeca, ConsultaEstadoBeca>();
         services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
+        services.AddScoped<IHistorialDeBecas, HistorialDeBecasRepository>();
+        foreach (var tipo in ManejadorDelHistorial.Tipos)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));
         services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeConflictoDeInteresDeclarado>();
         services.AddSingleton<IGeneradorDeDocumentoDelCompromiso, GeneradorDeDocumentoDelCompromisoPdf>();
         foreach (var tipo in ManejadorDeEstadoDeBeca.Estados.Keys)

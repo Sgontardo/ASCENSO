@@ -140,9 +140,11 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
 
         using (var scope = _api.Services.CreateScope())
         {
-            // Para emitir otra oferta al mismo postulante sin chocar con el no doble beneficio (cobertura total), se cierra la primera.
+            // Para emitir otra oferta al mismo postulante sin chocar con el no doble beneficio (cobertura total), se cierran la primera oferta y su beca.
             await scope.ServiceProvider.GetRequiredService<BecasDbContext>().Database
                 .ExecuteSqlInterpolatedAsync($"UPDATE programas.ofertas_de_beca SET estado = 'Expirada' WHERE id = {primera.OfertaId}");
+            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().Database
+                .ExecuteSqlInterpolatedAsync($"UPDATE programas.historial_becas SET estado = 'Concluida' WHERE postulante_id = {postulante}");
         }
         var segunda = await OfertaEmitidaAsync(postulante: postulante);
         var r = await Json(await Postulante(segunda).PostAsync($"/api/programas/ofertas/{segunda.OfertaId}/aceptacion", null));

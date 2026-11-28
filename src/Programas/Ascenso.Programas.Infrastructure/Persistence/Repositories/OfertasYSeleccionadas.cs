@@ -44,10 +44,20 @@ public sealed class BecasVigentesReader : IBecasVigentesReader
     public BecasVigentesReader(BecasDbContext context) => _context = context;
 
     public async Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, Guid? excluirOferta = null, CancellationToken ct = default)
-        => await _context.Ofertas.AsNoTracking()
+    {
+        var deOfertas = await _context.Ofertas.AsNoTracking()
             .Where(o => o.PostulanteId == postulanteId && Vigentes.Contains(o.Estado) && (excluirOferta == null || o.Id != excluirOferta))
             .Select(o => new BecaVigente(o.ProgramaId, o.PeriodoAcademicoId, o.TipoDeCobertura == TipoCobertura.Total))
             .ToListAsync(ct);
+        // HU-39: también las becas vigentes del historial (estado según el Área 5).
+        var deBecas = await _context.HistorialBecas.AsNoTracking()
+            .Where(b => b.PostulanteId == postulanteId && BecasVigentesDelHistorial.Contains(b.Estado))
+            .Select(b => new BecaVigente(b.ProgramaId, b.PeriodoAcademicoId, b.EsCompleta))
+            .ToListAsync(ct);
+        return deOfertas.Concat(deBecas).ToList();
+    }
+
+    private static readonly string[] BecasVigentesDelHistorial = ["Otorgada", "Activa", "Suspendida", "Renovada"];
 }
 
 /// <summary>HU-34: bandeja <c>postulaciones_seleccionadas</c> (modelo de lectura alimentado por el Área 2).</summary>

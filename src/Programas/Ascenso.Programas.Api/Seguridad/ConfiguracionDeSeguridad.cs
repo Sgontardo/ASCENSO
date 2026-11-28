@@ -103,6 +103,12 @@ public static class ConfiguracionDeSeguridad
                     || ((c.User.IsInRole(TiposDeUsuario.AdministradorFinanciero) || c.User.IsInRole(TiposDeUsuario.Direccion))
                         && TieneSegundoFactor(c.User))));
 
+            // HU-39: historial de becas; Coordinador, Dirección o Finanzas con 2FA (el alcance lo aplica la política del dominio).
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaHistorial, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero)
+                .RequireAssertion(c => TieneSegundoFactor(c.User)));
+
             // Eventos de integración: rol de servicio, o Dirección con 2FA para pruebas manuales; nunca anónimo.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()

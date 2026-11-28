@@ -32,6 +32,10 @@ public class BecasDbContext : DbContext
     public DbSet<CompromisoDelBecario> Compromisos => Set<CompromisoDelBecario>();
     public DbSet<EstadoDeBeca> EstadosDeBeca => Set<EstadoDeBeca>();
     public DbSet<ConflictoDeInteres> ConflictosDeInteres => Set<ConflictoDeInteres>();
+    public DbSet<HistorialPostulacionFila> HistorialPostulaciones => Set<HistorialPostulacionFila>();
+    public DbSet<HistorialBecaFila> HistorialBecas => Set<HistorialBecaFila>();
+    public DbSet<HistorialDesembolsoFila> HistorialDesembolsos => Set<HistorialDesembolsoFila>();
+    public DbSet<HistorialReporteFila> HistorialReportes => Set<HistorialReporteFila>();
     public DbSet<PostulacionSeleccionadaFila> PostulacionesSeleccionadas => Set<PostulacionSeleccionadaFila>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
@@ -277,6 +281,52 @@ public class BecasDbContext : DbContext
             builder.Property(v => v.Resultado).HasConversion<string>().HasMaxLength(20);
             builder.Property(v => v.MotivoDeRechazo).HasMaxLength(1000);
             builder.HasIndex(v => new { v.CompromisoId, v.Numero }).IsUnique();
+        });
+
+        // ── HU-39: historial de becas (modelo de lectura) ───────────────────
+        modelBuilder.Entity<HistorialPostulacionFila>(builder =>
+        {
+            builder.ToTable("historial_postulaciones");
+            builder.HasKey(p => p.PostulacionId);
+            builder.Property(p => p.PostulacionId).ValueGeneratedNever();
+            builder.Property(p => p.Identificacion).HasMaxLength(30).IsRequired();
+            builder.Property(p => p.Estado).HasMaxLength(30).IsRequired();
+            builder.Property(p => p.Motivo).HasMaxLength(1000);
+            builder.HasIndex(p => p.Identificacion);
+            builder.HasIndex(p => new { p.ProgramaId, p.PeriodoAcademicoId });
+        });
+
+        modelBuilder.Entity<HistorialBecaFila>(builder =>
+        {
+            builder.ToTable("historial_becas");
+            builder.HasKey(b => b.BecaId);
+            builder.Property(b => b.BecaId).ValueGeneratedNever();
+            builder.Property(b => b.Identificacion).HasMaxLength(30).IsRequired();
+            builder.Property(b => b.Cobertura).HasMaxLength(20).IsRequired();
+            builder.Property(b => b.Estado).HasMaxLength(20).IsRequired();
+            builder.Property(b => b.MontoPorPeriodo).HasPrecision(18, 2);
+            builder.Property(b => b.Motivo).HasMaxLength(1000);
+            builder.HasIndex(b => b.Identificacion);
+            builder.HasIndex(b => b.PostulanteId);
+            builder.HasIndex(b => new { b.ProgramaId, b.PeriodoAcademicoId });
+        });
+
+        modelBuilder.Entity<HistorialDesembolsoFila>(builder =>
+        {
+            builder.ToTable("historial_desembolsos");
+            builder.HasKey(d => d.DesembolsoId);
+            builder.Property(d => d.DesembolsoId).ValueGeneratedNever();
+            builder.Property(d => d.Monto).HasPrecision(18, 2);
+            builder.HasIndex(d => d.BecaId);
+        });
+
+        modelBuilder.Entity<HistorialReporteFila>(builder =>
+        {
+            builder.ToTable("historial_reportes");
+            builder.HasKey(r => r.Id);
+            builder.Property(r => r.Id).ValueGeneratedNever();
+            builder.Property(r => r.Resultado).HasMaxLength(30).IsRequired();
+            builder.HasIndex(r => r.BecaId);
         });
 
         // HU-38 (RN-02): réplica de los conflictos de interés declarados (Área 7).
