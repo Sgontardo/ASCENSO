@@ -238,6 +238,79 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("programas_de_beca", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Programas.Reservas.ReservaDePresupuesto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset?>("LiberadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("liberada_en");
+
+                    b.Property<decimal>("MontoDesembolsado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_desembolsado");
+
+                    b.Property<decimal>("MontoReservado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_reservado");
+
+                    b.Property<bool>("OcupaCupo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ocupa_cupo");
+
+                    b.Property<Guid?>("OperacionDeLiberacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operacion_de_liberacion_id");
+
+                    b.Property<Guid>("OperacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operacion_id");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origen");
+
+                    b.Property<Guid>("OrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origen_id");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("ReservadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reservada_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reservas_de_presupuesto");
+
+                    b.HasIndex("OperacionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reservas_de_presupuesto_operacion_id");
+
+                    b.HasIndex("ProgramaId", "OrigenId")
+                        .HasDatabaseName("ix_reservas_de_presupuesto_programa_id_origen_id");
+
+                    b.ToTable("reservas_de_presupuesto", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CarreraDelConvenio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -689,6 +762,16 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasConstraintName("fk_aportes_programas_de_beca_programa_id");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Programas.Reservas.ReservaDePresupuesto", b =>
+                {
+                    b.HasOne("Ascenso.Programas.Domain.Programas.ProgramaDeBeca", null)
+                        .WithMany("Reservas")
+                        .HasForeignKey("ProgramaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reservas_de_presupuesto_programas_de_beca_programa_id");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CarreraDelConvenio", b =>
                 {
                     b.HasOne("Ascenso.Programas.Domain.Universidades.UniversidadAliada", null)
@@ -910,6 +993,8 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.Navigation("Ajustes");
 
                     b.Navigation("Aportes");
+
+                    b.Navigation("Reservas");
                 });
 
             modelBuilder.Entity("Ascenso.Programas.Domain.Universidades.CostoDeMatriculaDeReferencia", b =>

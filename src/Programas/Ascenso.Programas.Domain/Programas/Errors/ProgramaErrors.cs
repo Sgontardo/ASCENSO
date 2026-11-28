@@ -55,6 +55,10 @@ public static class ProgramaErrors
         "El nuevo cupo debe ser mayor al cupo actual del programa.");
 
     // ── Estado ────────────────────────────────────────────────────────────────
+    /// <summary>HU-33 (INV-PRG-06): solo un programa Vigente compromete presupuesto.</summary>
+    public static readonly Error NoVigente = new("Programa.NoVigente",
+        "Solo un programa Vigente puede reservar presupuesto y cupo.");
+
     public static readonly Error ModificacionNoPermitida = new("Programa.ModificacionNoPermitida",
         "Solo se pueden modificar los datos de un programa en estado EnConfiguracion.");
 }

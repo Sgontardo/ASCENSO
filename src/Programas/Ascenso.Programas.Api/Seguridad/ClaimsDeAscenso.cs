@@ -33,4 +33,6 @@ public static class ClaimsDeAscenso
     public const string PoliticaFinanzasODireccion = "RequiereFinanzasODireccion2FA";
     public const string PoliticaIntegracionDeEventos = "IntegracionDeEventos";
     public const string PoliticaConveniosParaIntegracion = "ConveniosParaIntegracion";
+    public const string PoliticaReservasDePresupuesto = "ReservasDePresupuesto";
+    public const string PoliticaPresupuestoDelPrograma = "PresupuestoDelPrograma2FA";
 }

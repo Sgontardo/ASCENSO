@@ -89,6 +89,11 @@ public static class ResultExtensions
             // Programa.DonanteNoRegistrado, Programa.PeriodoInexistente) son reglas de negocio → 422 por defecto.
             "Donante.NoEncontrado" => StatusCodes.Status404NotFound,
             "Universidad.NoEncontrada" => StatusCodes.Status404NotFound,
+            // HU-33: formato de la reserva → 400; reserva inexistente → 404; origen con reserva vigente → 409.
+            "Reserva.MontoInvalido" or "Reserva.OrigenInvalido" or "Reserva.OrigenRequerido" or "Reserva.PeriodoRequerido"
+                => StatusCodes.Status400BadRequest,
+            "Reserva.NoEncontrada" => StatusCodes.Status404NotFound,
+            "Reserva.OrigenYaReservado" => StatusCodes.Status409Conflict,
             // HU-31: costo inexistente → 404; costo ya usado en cálculos (CA-31.4, RD-10) → 409.
             "Costo.NoEncontrado" => StatusCodes.Status404NotFound,
             "Costo.YaUsadoEnCalculos" => StatusCodes.Status409Conflict,
