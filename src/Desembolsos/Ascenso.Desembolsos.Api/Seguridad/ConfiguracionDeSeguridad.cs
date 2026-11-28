@@ -1,0 +1,73 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+
+namespace Ascenso.Desembolsos.Api.Seguridad;
+
+public static class ConfiguracionDeSeguridad
+{
+    public static IServiceCollection AgregarSeguridad(this IServiceCollection services, IConfiguration configuracion)
+    {
+        var url = configuracion["KEYCLOAK_URL"]?.TrimEnd('/');
+        var realm = configuracion["KEYCLOAK_REALM"];
+        var audiencia = configuracion["KEYCLOAK_AUDIENCIA"] ?? configuracion["KEYCLOAK_CLIENT_ID"];
+        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(realm) || string.IsNullOrWhiteSpace(audiencia))
+            throw new InvalidOperationException(
+                "Falta la configuración de Keycloak para validar los JWT: defina KEYCLOAK_URL, KEYCLOAK_REALM y " +
+                "KEYCLOAK_AUDIENCIA (o KEYCLOAK_CLIENT_ID). Ver .env.example.");
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(opciones =>
+            {
+                opciones.Authority = $"{url}/realms/{realm}";
+                opciones.Audience = audiencia;
+                opciones.RequireHttpsMetadata = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                opciones.MapInboundClaims = false; // conservar "sub", "amr", "becarioId" tal como vienen
+                opciones.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sujeto;
+                opciones.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
+                opciones.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = contexto =>
+                    {
+                        if (contexto.Principal?.Identity is ClaimsIdentity identidad)
+                            AgregarRolesDelRealm(identidad);
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<Application.Abstracciones.IUsuarioActual, UsuarioActual>();
+
+        services.AddAuthorization(autorizacion =>
+        {
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaBecario, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolBecario)
+                .RequireAssertion(contexto => TieneBecarioIdValido(contexto.User)));
+        });
+
+        return services;
+    }
+
+    public static bool TieneSegundoFactor(ClaimsPrincipal usuario) =>
+        usuario.FindAll(ClaimsDeAscenso.MetodosDeAutenticacion)
+            .Any(c => string.Equals(c.Value, ClaimsDeAscenso.SegundoFactor, StringComparison.OrdinalIgnoreCase));
+
+    public static bool TieneBecarioIdValido(ClaimsPrincipal usuario) =>
+        Guid.TryParse(usuario.FindFirstValue(ClaimsDeAscenso.BecarioId), out var id) && id != Guid.Empty;
+
+    /// <summary>Keycloak entrega los roles dentro de realm_access.roles; los copia como claims de rol.</summary>
+    public static void AgregarRolesDelRealm(ClaimsIdentity identidad)
+    {
+        foreach (var claim in identidad.FindAll(ClaimsDeAscenso.RolesDelRealm).ToList())
+        {
+            using var json = JsonDocument.Parse(claim.Value);
+            if (!json.RootElement.TryGetProperty("roles", out var roles) || roles.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var rol in roles.EnumerateArray().Select(r => r.GetString()).OfType<string>())
+                identidad.AddClaim(new Claim(ClaimTypes.Role, rol));
+        }
+    }
+}

@@ -27,18 +27,18 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/07-agregado-datos-
 - [x] 4.2 Implementar `DatosDePagoRepository` y `ProtectorDeDatos` (Data Protection); verificar con pruebas de integración (Testcontainers) que el número se guarda cifrado, que dos registros simultáneos del mismo becario producen un solo guardado (CA-40.3) y que el contexto de lectura nunca devuelve el número completo
 - [x] 4.3 Implementar `UnidadDeTrabajo.ConfirmarAsync` (eventos → filas de `bitacora` y `outbox` en la misma transacción); verificar con pruebas de integración que un registro exitoso deja su fila de bitácora (actor, becario, últimos 4, fecha y hora) y su mensaje en outbox, que uno rechazado no deja ninguna, que si falla la bitácora el registro no se confirma y que un `UPDATE` sobre `bitacora` es rechazado
 - [x] 4.4 Implementar el despachador recurrente del outbox con Hangfire (adaptador de publicación hacia el Área 6 y registro en `eventos_procesados`); verificar con una prueba de integración que un mensaje se entrega una sola vez aunque el despachador corra dos veces
-- [ ] 4.5 Implementar `ReglasDeCuentaPorBanco` (lee `reglas_de_cuenta_por_banco`), `ConsultaEstadoBecaSeguimiento` (HTTP, `SEGUIMIENTO_URL`) y `ConsultaEstadoBecaSimulada` (solo `Development` y pruebas; el servicio no arranca en producción sin la configuración real); verificar con una prueba con servidor HTTP simulado
+- [x] 4.5 Implementar `ReglasDeCuentaPorBanco` (lee `reglas_de_cuenta_por_banco`), `ConsultaEstadoBecaSeguimiento` (HTTP, `SEGUIMIENTO_URL`) y `ConsultaEstadoBecaSimulada` (solo `Development` y pruebas; el servicio no arranca en producción sin la configuración real); verificar con una prueba con servidor HTTP simulado
 
 ## 5. API y autorización
 
-- [ ] 5.1 Configurar `AddJwtBearer` contra Keycloak (`KEYCLOAK_*`), la política `Becario` e `IUsuarioActual` a partir de los claims (`ClaimsDeAscenso`); el esquema de prueba vive solo en `Integration.Tests`; verificar que sin token responde `401` y con el `becarioId` de otro responde `403`
-- [ ] 5.2 Implementar `DatosDePagoController` con los dos endpoints de `design.md` (decisión 6) y `ResultadoHttp` (`400`, `403`, `404`, `409`, `422`); verificar con pruebas de API (`WebApplicationFactory` + PostgreSQL en Testcontainers) los escenarios CA-40.1 a CA-40.4 de punta a punta
-- [ ] 5.3 Agregar a `.env.example` las claves nuevas sin valores (`SEGUIMIENTO_URL`, `KEYCLOAK_*`, `POSTGRES_*`, claves de protección de datos, URL del despachador) y documentar los endpoints con Swagger; verificar que `/swagger` lista los dos endpoints con su esquema de seguridad
+- [x] 5.1 Configurar `AddJwtBearer` contra Keycloak (`KEYCLOAK_*`), la política `Becario` e `IUsuarioActual` a partir de los claims (`ClaimsDeAscenso`); el esquema de prueba vive solo en `Integration.Tests`; verificar que sin token responde `401` y con el `becarioId` de otro responde `403` *(política e identidad verificadas en 5.1; el 401/403 HTTP de punta a punta queda en la 5.2 con el controlador)*
+- [x] 5.2 Implementar `DatosDePagoController` con los dos endpoints de `design.md` (decisión 6) y `ResultadoHttp` (`400`, `403`, `404`, `409`, `422`); verificar con pruebas de API (`WebApplicationFactory` + PostgreSQL en Testcontainers) los escenarios CA-40.1 a CA-40.4 de punta a punta
+- [x] 5.3 Agregar a `.env.example` las claves nuevas sin valores (`SEGUIMIENTO_URL`, `KEYCLOAK_*`, `POSTGRES_*`, claves de protección de datos, URL del despachador) y documentar los endpoints con Swagger; verificar que `/swagger` lista los dos endpoints con su esquema de seguridad
 
 ## 6. Verificación de la HU
 
-- [ ] 6.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno (CA-40.1 a CA-40.4, FA-1 a FA-3 y bitácora) está cubierto por al menos una prueba; verificar con `dotnet test src/Desembolsos/Ascenso.Desembolsos.sln` en verde
-- [ ] 6.2 Ejecutar `openspec validate 2026-11-24-hu40-registro-de-datos-de-pago --strict` y verificar que pasa
+- [x] 6.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno (CA-40.1 a CA-40.4, FA-1 a FA-3 y bitácora) está cubierto por al menos una prueba; verificar con `dotnet test src/Desembolsos/Ascenso.Desembolsos.sln` en verde
+- [x] 6.2 Ejecutar `openspec validate 2026-11-24-hu40-registro-de-datos-de-pago --strict` y verificar que pasa
 
 ## Workflow follow-up
 

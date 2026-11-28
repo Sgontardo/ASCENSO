@@ -182,4 +182,13 @@ public class RegistrarDatosDePagoHandlerTests
         r.EsExito.Should().BeTrue();
         r.Valor.TitularTerceroConfirmado.Should().BeTrue();
     }
+
+    [Fact]
+    public void ToString_del_comando_no_revela_el_numero_de_cuenta()
+    {
+        var cmd = new RegistrarDatosDePago(Guid.NewGuid(), "Banco Uno", "Ahorro",
+            "01020000001234567891", new TitularDto("Ana", "V-1"), false);
+
+        cmd.ToString().Should().NotContain("01020000001234567891");
+    }
 }

@@ -124,3 +124,4 @@ Es un servicio nuevo, sin datos previos.
 - Reglas de longitud y formato de cuenta por banco (Fundación).
 - Si el Administrador financiero puede ver el número completo para ejecutar la transferencia: la HU-40 solo prohíbe verlo a Coordinadores y comité. Decisión pendiente; hoy ningún endpoint lo expone completo.
 - Nombre del claim de identificación del becario y del `becarioId` en Keycloak (Área 7), y contrato HTTP con Seguimiento. No cambia el comportamiento, solo adaptadores y constantes.
+- Contrato de `estado-para-pagos` con el Área 5: HU-40 necesita `becarioId` y estado exacto, no solo Habilitada/NoHabilitada.

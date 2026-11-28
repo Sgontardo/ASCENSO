@@ -74,16 +74,19 @@ public class UnidadDeTrabajoTests
     public async Task Cambio_revertido_no_deja_datos_ni_bitacora_ni_outbox()
     {
         var becarioId = BecarioId.Nuevo();
+        var agregado = Agregado(becarioId);
+        var eventoId = agregado.EventosPendientes.Single().EventoId;
         var (db, repo, uow) = Crear();
         await using var ctx = db;
 
         await uow.IniciarTransaccionAsync(Ct);
-        await repo.AgregarAsync(Agregado(becarioId), Ct);
+        await repo.AgregarAsync(agregado, Ct);
         await uow.RevertirAsync(Ct);
 
         await using var lectura = _pg.CrearContexto();
         (await lectura.DatosDePago.AnyAsync(x => x.BecarioId == becarioId.Valor, Ct)).Should().BeFalse();
         (await lectura.Bitacora.AnyAsync(x => x.BecarioId == becarioId.Valor, Ct)).Should().BeFalse();
+        (await lectura.Outbox.AnyAsync(x => x.Id == eventoId, Ct)).Should().BeFalse();
     }
 
     [Fact]

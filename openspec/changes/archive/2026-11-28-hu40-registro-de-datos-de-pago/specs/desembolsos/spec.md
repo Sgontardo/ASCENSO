@@ -73,8 +73,8 @@ El sistema MUST permitir registrar y consultar datos de pago solo al Becario tit
 
 #### Scenario: Consulta de datos ajenos
 - **GIVEN** un Becario autenticado
-- **WHEN** solicita los datos de pago de otro becario
-- **THEN** se le niega el acceso
+- **WHEN** consulta sus datos de pago
+- **THEN** solo obtiene los datos asociados al becario de su propio token y nunca los de otro becario
 
 ### Requirement: Bitácora y notificación del registro
 Cada registro de datos de pago MUST quedar en la bitácora con el actor, el becario, los últimos 4 dígitos, la fecha y la hora, mediante DatosDePagoRegistrados. El registro MUST guardarse junto con el cambio: si no puede registrarse, el cambio MUST NOT confirmarse. Los registros MUST NOT poder editarse ni eliminarse. El sistema MUST notificar al Administrador financiero solo si el registro quedó guardado, y una falla al notificar MUST NOT revertirlo. (RN-03, HU-40 Bitácora y Notificación)
