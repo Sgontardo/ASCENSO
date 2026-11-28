@@ -1,3 +1,4 @@
+using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Donantes;
@@ -60,6 +61,12 @@ public static class DependencyInjection
         services.AddScoped<IProgramasQueUsanUniversidad, ProgramasQueUsanUniversidadReader>();
         services.AddScoped<IUsoDeCostosDeMatricula, UsoDeCostosDeMatriculaReader>();
         services.AddScoped<IVistaDePresupuesto, VistaDePresupuesto>();
+        services.AddScoped<IOfertaRepository, OfertaRepository>();
+        services.AddScoped<IBecasVigentesReader, BecasVigentesReader>();
+        services.AddScoped<IPostulacionesSeleccionadasReader, PostulacionesSeleccionadasReader>();
+        services.AddSingleton<IGeneradorDeCartaDeOtorgamiento, GeneradorDeCartaPdf>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeRankingEmitido>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDePostulanteDeListaDeEsperaPropuesto>();
         services.AddScoped<VencimientoDeConvenios>();
         services.AddTransient<TrabajoVencerConvenios>();
 

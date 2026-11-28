@@ -1,3 +1,4 @@
+using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Infrastructure.Persistence.Conversiones;
 using System.Text.Json;
@@ -24,6 +25,8 @@ public class BecasDbContext : DbContext
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
     public DbSet<UsoDeCosto> UsosDeCostos => Set<UsoDeCosto>();
     public DbSet<VistaPresupuestoDePrograma> VistaDePresupuesto => Set<VistaPresupuestoDePrograma>();
+    public DbSet<OfertaDeBeca> Ofertas => Set<OfertaDeBeca>();
+    public DbSet<PostulacionSeleccionadaFila> PostulacionesSeleccionadas => Set<PostulacionSeleccionadaFila>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
 
@@ -35,6 +38,7 @@ public class BecasDbContext : DbContext
 
     /// <summary>Esquema propio del servicio dentro de la base ascenso_programas (design decisión 2).</summary>
     public const string Esquema = "programas";
+    public const string IndiceOfertaVigentePorPostulacion = "ix_ofertas_de_beca_postulacion_vigente";
 
     /// <summary>
     /// Configuración común del proveedor: PostgreSQL, nombres en snake_case e historial de migraciones en el esquema
@@ -190,6 +194,47 @@ public class BecasDbContext : DbContext
 
             builder.Navigation(p => p.Reservas)
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // ── HU-34: ofertas de beca ─────────────────────────────────────────
+        modelBuilder.Entity<OfertaDeBeca>(builder =>
+        {
+            builder.ToTable("ofertas_de_beca");
+            builder.HasKey(o => o.Id);
+            builder.Property(o => o.Id).ValueGeneratedNever();
+            builder.Ignore(o => o.EventosDominio);
+            builder.Property(o => o.Origen).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property(o => o.Estado).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property(o => o.TipoDeCobertura).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property(o => o.CostoDeReferenciaAplicado).HasPrecision(18, 2);
+            builder.Property(o => o.MontoPorPeriodo).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
+            builder.Ignore(o => o.Condiciones);
+            builder.Property<List<string>>("_condiciones").HasColumnName("condiciones").UsePropertyAccessMode(PropertyAccessMode.Field).IsRequired();
+            builder.OwnsOne(o => o.Carta, c =>
+            {
+                c.Property(x => x.Ruta).HasColumnName("carta_ruta").HasMaxLength(500).IsRequired();
+                c.Property(x => x.TipoMime).HasColumnName("carta_tipo").HasMaxLength(100).IsRequired();
+                c.Property(x => x.TamanoEnBytes).HasColumnName("carta_tamano").IsRequired();
+            });
+            builder.Navigation(o => o.Carta).IsRequired();
+            builder.Property(o => o.Version).IsConcurrencyToken().IsRequired();
+            // INV-OFE-02: una sola oferta Emitida o Aceptada por postulación.
+            builder.HasIndex(o => o.PostulacionId).IsUnique().HasFilter("estado IN ('Emitida', 'Aceptada')")
+                .HasDatabaseName(IndiceOfertaVigentePorPostulacion);
+            builder.HasIndex(o => new { o.PostulanteId, o.Estado });
+            builder.HasIndex(o => new { o.Estado, o.FechaLimiteDeRespuesta });
+        });
+
+        // HU-34: bandeja de postulaciones seleccionadas (modelo de lectura alimentado por el Área 2).
+        modelBuilder.Entity<PostulacionSeleccionadaFila>(builder =>
+        {
+            builder.ToTable("postulaciones_seleccionadas");
+            builder.HasKey(p => p.PostulacionId);
+            builder.Property(p => p.PostulacionId).ValueGeneratedNever();
+            builder.Property(p => p.NombreDelPostulante).HasMaxLength(200).IsRequired();
+            builder.Property(p => p.Identificacion).HasMaxLength(30).IsRequired();
+            builder.Property(p => p.Origen).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.HasIndex(p => new { p.ProgramaId, p.AtendidaEn });
         });
 
         // ── HU-32: modelo de lectura del presupuesto (CQRS) ─────────────────

@@ -20,7 +20,7 @@ public sealed class UnitOfWork : IUnitOfWork
         if (_context.Database.IsRelational())
         {
             var dbTx = await _context.Database.BeginTransactionAsync(ct);
-            return new EfTransaction(dbTx);
+            return new EfTransaction(dbTx, _context);
         }
 
         // Proveedor en memoria no soporta BeginTransactionAsync
@@ -44,6 +44,12 @@ public sealed class UnitOfWork : IUnitOfWork
             throw new IdentificacionDuplicadaException("Ya existe una universidad aliada con ese RIF.", ex,
                 Domain.Universidades.UniversidadErrors.IdentificacionDuplicada(null));
         }
+        catch (DbUpdateException ex) when (EsViolacionDe(ex, BecasDbContext.IndiceOfertaVigentePorPostulacion))
+        {
+            // HU-34 (INV-OFE-02): dos emisiones simultáneas para la misma postulación; decide el índice único parcial.
+            throw new IdentificacionDuplicadaException("La postulación ya tiene una oferta vigente.", ex,
+                Domain.Ofertas.OfertaErrors.YaExisteParaLaPostulacion);
+        }
         catch (DbUpdateException ex) when (EsIdentificacionDuplicada(ex))
         {
             // HU-29 (CA-29.1): dos altas simultáneas con la misma identificación; decide el índice único.
@@ -66,12 +72,22 @@ public sealed class UnitOfWork : IUnitOfWork
     private sealed class EfTransaction : ITransaction
     {
         private readonly IDbContextTransaction _tx;
+        private readonly DbContext _context;
 
-        public EfTransaction(IDbContextTransaction tx) => _tx = tx;
+        public EfTransaction(IDbContextTransaction tx, DbContext context)
+        {
+            _tx = tx;
+            _context = context;
+        }
 
         public Task CommitAsync(CancellationToken ct = default) => _tx.CommitAsync(ct);
 
-        public Task RollbackAsync(CancellationToken ct = default) => _tx.RollbackAsync(ct);
+        /// <summary>HU-34 (design decisión 4): nada de un comando revertido queda rastreado para el siguiente.</summary>
+        public async Task RollbackAsync(CancellationToken ct = default)
+        {
+            await _tx.RollbackAsync(ct);
+            _context.ChangeTracker.Clear();
+        }
 
         public ValueTask DisposeAsync() => _tx.DisposeAsync();
     }

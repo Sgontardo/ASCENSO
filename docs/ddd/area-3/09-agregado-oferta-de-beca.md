@@ -30,7 +30,7 @@ stateDiagram-v2
 
 | Método | Parámetros clave | Evento(s) | HU |
 |---|---|---|---|
-| `Emitir` (fábrica) | `DatosDeOferta` (postulación, programa, universidad, carrera, periodo, origen), `MontoDeOferta` (de `CalculadoraDeMontoDeOferta`), `CondicionesDePermanencia`, `exigeCompromiso`, `diasParaResponder`, `CartaDeOtorgamiento`, `ReservaId`, `ahora` | `OfertaEmitida` | HU-34 pasos 5–8 |
+| `Emitir` (fábrica) *(HU-34, implementado)* | `ofertaId` (el mismo de la reserva), `DatosDeOferta` (postulación, ciclo, programa, postulante, universidad, carrera, periodo, origen), tipo de cobertura y costo aplicado (copias), monto por periodo (de `CalculadoraDeMontoDeOferta`), duración, condiciones de permanencia (copiadas como texto), `exigeCompromiso`, `diasParaResponder`, carta (`ReferenciaDeArchivo` del PDF en Firebase), `ReservaId`, `ahora`. Errores: `Oferta.CartaRequerida`, `Oferta.ReservaRequerida`, `Oferta.MontoInvalido`, `Oferta.DuracionInvalida`, `Oferta.PlazoDeRespuestaInvalido`. | `OfertaEmitida` | HU-34 pasos 5–8 |
 | `Aceptar` | `postulanteId` (debe ser el dueño), `VerificacionDeDobleBeneficio` (regla B), `ahora` | `OfertaAceptada` | HU-35 pasos 3–6 |
 | `Rechazar` | `postulanteId`, `motivo?`, `ahora` | `OfertaRechazada` | HU-35 FA-2 |
 | `Expirar` | `ahora` | `OfertaExpirada` | HU-36 |
@@ -49,6 +49,14 @@ stateDiagram-v2
 | INV-OFE-07 | No se acepta si la regla B de no doble beneficio la impide; la oferta sigue Emitida. | RN-01, HU-35 FA-4, CA-35.6 | `Oferta.DobleBeneficio` |
 | INV-OFE-08 | Expirada no es Rechazada. | CA-36.5 | — |
 | INV-OFE-09 | La fecha límite = fecha de emisión + días configurados en el programa, al final del día (23:59:59 hora de Caracas). | HU-34 paso 5, CA-35.4 | — |
+
+## Implementación de la HU-34
+
+- Caso de uso `EmitirOfertaCommand` (una postulación, una transacción; la API procesa el lote en alcances separados, FA-6). Orden: bandeja → programa con `FOR UPDATE` → alcance → oferta previa → no doble beneficio → monto → reserva → carta → oferta.
+- No emitir es un resultado (no un error) con su constancia: `PostulacionRechazadaPorDobleBeneficio`, `CostoDeMatriculaFaltante` o `ReservaDePresupuestoRechazada`.
+- Bandeja `postulaciones_seleccionadas` alimentada por `RankingEmitido` y `PostulanteDeListaDeEsperaPropuesto` (Área 2).
+- Becas vigentes (`IBecasVigentesReader`): por ahora las ofertas Emitidas y Aceptadas del servicio; la HU-39 sumará las becas del Área 5.
+- Carta PDF con un generador propio (`GeneradorDeCartaPdf`), guardada en `cartas/{programaId}/{ofertaId}.pdf`.
 
 ## Lo que pasa fuera del agregado (y por qué)
 
