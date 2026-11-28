@@ -66,7 +66,7 @@ public sealed class CalculadoraDeMontoDeOferta
 | `IProgramasQueUsanUniversidad` *(HU-30)* | Este contexto | Programas cuya configuración incluye la universidad (aviso al vencer el convenio). |
 | `IServicioOtp` *(HU-30)* | Área 7 (simulado en desarrollo) | Emitir y validar el código de un solo uso ligado a la huella de la operación (RN-11). |
 | `ICompensaciones` *(HU-30)* | Aplicación | Deshacer efectos fuera de la base (documento ya guardado) si la transacción se revierte. |
-| `IPostulacionesSeleccionadasReader` | Área 2 (bandeja por eventos) + Área 1 | Postulación En evaluación, dentro del corte o propuesta desde la lista de espera, sin discrepancia (precondición HU-34, CA-34.3, CA-34.4). |
+| `IPostulacionesSeleccionadasReader` *(HU-34, implementado: tabla `postulaciones_seleccionadas`)* | Área 2 (bandeja por eventos) + Área 1 | Postulación En evaluación, dentro del corte o propuesta desde la lista de espera, sin discrepancia (precondición HU-34, CA-34.3, CA-34.4). |
 | `IBecasVigentesReader` | Modelo de lectura del historial | Becas vigentes del postulante para el no doble beneficio. |
 | `IConsultaEstadoBeca` | Área 5 | Que la beca siga Otorgada antes de aprobar el compromiso (HU-38 FA-3). |
 | `IUsoDeCostosDeMatricula` | Este contexto + Áreas 4 y 5 | Si un costo ya se usó en algún cálculo (CA-31.4). |

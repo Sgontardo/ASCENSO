@@ -168,17 +168,18 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     /// HU-33: programa Vigente por el flujo real (Dirección registra, el Coordinador configura y envía, la Dirección
     /// aprueba) con el presupuesto y el cupo dados.
     /// </summary>
-    public async Task<ProgramaDePrueba> RegistrarProgramaVigenteAsync(decimal presupuesto = 5_000m, int cupo = 1)
+    public async Task<ProgramaDePrueba> RegistrarProgramaVigenteAsync(decimal presupuesto = 5_000m, int cupo = 1, object? cobertura = null,
+        bool permiteAcumulacion = false, UniversidadDePrueba? universidadElegible = null)
     {
         var coordinador = Guid.NewGuid();
         var registro = await Cliente("Direccion").PostAsJsonAsync("/api/programas", new
         {
             Nombre = "Beca Vigente " + Guid.NewGuid().ToString()[..8],
             PeriodoInicioId = Guid.NewGuid(),
-            Cobertura = new { Tipo = 1 },
+            Cobertura = cobertura ?? new { Tipo = 1 },
             Cupo = cupo,
             DuracionPeriodos = 4,
-            PermiteAcumulacion = false,
+            PermiteAcumulacion = permiteAcumulacion,
             ExigeCompromiso = false,
             CoordinadorId = coordinador,
             Aportes = new[] { new { DonanteId = await RegistrarDonanteAsync(), Monto = presupuesto } }
@@ -186,7 +187,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         registro.EnsureSuccessStatusCode();
         var id = (await registro.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
-        var universidad = await RegistrarUniversidadAsync();
+        var universidad = universidadElegible ?? await RegistrarUniversidadAsync();
         var coord = Cliente("Coordinador", usuarioId: coordinador);
         (await coord.PutAsJsonAsync($"/api/programas/{id}/configuracion", new
         {

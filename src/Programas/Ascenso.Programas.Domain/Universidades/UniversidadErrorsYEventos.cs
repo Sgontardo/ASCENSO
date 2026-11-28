@@ -85,6 +85,10 @@ namespace Ascenso.Programas.Domain.Universidades
 
         public static readonly Error SinCostos = new("Costo.SinCostos", "Indique al menos un costo de matrícula.");
 
+        /// <summary>HU-31 FA-3 / HU-34 FA-3: la carrera no tiene costo de matrícula para el periodo de la operación.</summary>
+        public static readonly Error FaltanteParaElPeriodo = new("Costo.FaltanteParaElPeriodo",
+            "La carrera no tiene costo de matrícula de referencia para ese periodo: se alertó a la Dirección para registrarlo.");
+
         public static readonly Error NoEncontrado = new("Costo.NoEncontrado", "La carrera no tiene costo de matrícula para ese periodo.");
 
         public static readonly Error YaUsadoEnCalculos = new("Costo.YaUsadoEnCalculos",

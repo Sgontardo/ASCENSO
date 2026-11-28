@@ -1,3 +1,4 @@
+using Ascenso.Programas.Domain.Ofertas.Events;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ascenso.Programas.Domain.Donantes.Events;
@@ -65,6 +66,15 @@ public sealed class TraductorDeEventosDeIntegracion
         [typeof(CarreraDelConvenioRetirada)] = e => e is CarreraDelConvenioRetirada c ? new { c.UniversidadId, c.CarreraId, c.Nombre } : null!,
         [typeof(DatosBancariosDeLaUniversidadCambiados)] = e => e is DatosBancariosDeLaUniversidadCambiados d
             ? new { d.UniversidadId, d.Banco, d.CuentaEnmascarada } : null!,
+
+        // HU-34 · ofertas (sin datos personales del postulante: el Área 1 y el Área 6 los tienen por su id)
+        [typeof(OfertaEmitida)] = e => e is OfertaEmitida o
+            ? new { o.OfertaId, o.ProgramaId, o.CicloId, o.PostulacionId, o.PostulanteId, o.UniversidadId, o.CarreraId, o.PeriodoAcademicoId,
+                o.MontoPorPeriodo, o.DuracionEnPeriodos, o.ExigeCompromiso, o.FechaLimiteDeRespuesta, o.Carta, o.Origen } : null!,
+        [typeof(PostulacionRechazadaPorDobleBeneficio)] = e => e is PostulacionRechazadaPorDobleBeneficio r
+            ? new { r.PostulacionId, r.PostulanteId, r.ProgramaId, r.CicloId, r.Regla, r.ProgramaDeLaBecaVigente, Motivo = "no doble beneficio" } : null!,
+        [typeof(CostoDeMatriculaFaltante)] = e => e is CostoDeMatriculaFaltante c
+            ? new { c.UniversidadId, c.CarreraId, c.PeriodoAcademicoId, c.ProgramaId, c.PostulacionId, c.OperacionBloqueada } : null!,
 
         // HU-32 · cifras nuevas para la actualización en vivo (SignalR en el servicio de notificaciones)
         [typeof(PresupuestoDelProgramaActualizado)] = e => e is PresupuestoDelProgramaActualizado p

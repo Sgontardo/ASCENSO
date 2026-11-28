@@ -1,0 +1,67 @@
+using Ascenso.Programas.Application.Ofertas;
+using Ascenso.Programas.Domain.Ofertas;
+using Ascenso.Programas.Domain.Programas;
+using Ascenso.Programas.Infrastructure.Persistence.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ascenso.Programas.Infrastructure.Persistence.Repositories;
+
+/// <summary>HU-34: repositorio del agregado OfertaDeBeca.</summary>
+public sealed class OfertaRepository : IOfertaRepository
+{
+    private static readonly EstadoOferta[] Vigentes = [EstadoOferta.Emitida, EstadoOferta.Aceptada];
+    private readonly BecasDbContext _context;
+
+    public OfertaRepository(BecasDbContext context) => _context = context;
+
+    public async Task AgregarAsync(OfertaDeBeca oferta, CancellationToken ct = default) => await _context.Ofertas.AddAsync(oferta, ct);
+
+    public Task<OfertaDeBeca?> ObtenerPorIdAsync(Guid ofertaId, CancellationToken ct = default)
+        => _context.Ofertas.FirstOrDefaultAsync(o => o.Id == ofertaId, ct);
+
+    public Task<bool> ExisteVigenteParaPostulacionAsync(Guid postulacionId, CancellationToken ct = default)
+        => _context.Ofertas.AnyAsync(o => o.PostulacionId == postulacionId && Vigentes.Contains(o.Estado), ct);
+}
+
+/// <summary>
+/// HU-34 (design decisión 6): becas vigentes del postulante. Hoy, sus ofertas Emitidas (postulación Otorgada) y
+/// Aceptadas de cualquier programa; la HU-39 sumará las becas del Área 5 desde el historial.
+/// </summary>
+public sealed class BecasVigentesReader : IBecasVigentesReader
+{
+    private static readonly EstadoOferta[] Vigentes = [EstadoOferta.Emitida, EstadoOferta.Aceptada];
+    private readonly BecasDbContext _context;
+
+    public BecasVigentesReader(BecasDbContext context) => _context = context;
+
+    public async Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, CancellationToken ct = default)
+        => await _context.Ofertas.AsNoTracking()
+            .Where(o => o.PostulanteId == postulanteId && Vigentes.Contains(o.Estado))
+            .Select(o => new BecaVigente(o.ProgramaId, o.PeriodoAcademicoId, o.TipoDeCobertura == TipoCobertura.Total))
+            .ToListAsync(ct);
+}
+
+/// <summary>HU-34: bandeja <c>postulaciones_seleccionadas</c> (modelo de lectura alimentado por el Área 2).</summary>
+public sealed class PostulacionesSeleccionadasReader : IPostulacionesSeleccionadasReader
+{
+    private readonly BecasDbContext _context;
+
+    public PostulacionesSeleccionadasReader(BecasDbContext context) => _context = context;
+
+    public async Task<PostulacionSeleccionada?> ObtenerAsync(Guid postulacionId, CancellationToken ct = default)
+        => (await _context.PostulacionesSeleccionadas.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.PostulacionId == postulacionId && p.AtendidaEn == null, ct))?.ADto();
+
+    public async Task<IReadOnlyList<PostulacionSeleccionada>> PendientesDelProgramaAsync(Guid programaId, CancellationToken ct = default)
+        => (await _context.PostulacionesSeleccionadas.AsNoTracking()
+                .Where(p => p.ProgramaId == programaId && p.AtendidaEn == null)
+                .OrderBy(p => p.Origen).ThenBy(p => p.RecibidaEn)
+                .ToListAsync(ct))
+            .Select(p => p.ADto()).ToList();
+
+    public async Task RetirarDeLaBandejaAsync(Guid postulacionId, CancellationToken ct = default)
+    {
+        var fila = await _context.PostulacionesSeleccionadas.FirstOrDefaultAsync(p => p.PostulacionId == postulacionId, ct);
+        if (fila is not null) fila.AtendidaEn = DateTimeOffset.UtcNow;
+    }
+}
