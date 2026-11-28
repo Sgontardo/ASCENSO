@@ -26,7 +26,7 @@ public static class ClaimsDeAscenso
     /// <summary>Tipos de usuario del Área 3; deben existir como roles del realm "ascenso".</summary>
     public static readonly IReadOnlyList<string> TiposDeUsuarioDelArea =
         [TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Integracion,
-         TiposDeUsuario.Postulante];
+         TiposDeUsuario.Postulante, TiposDeUsuario.Becario];
 
     public const string PoliticaDireccion = "RequiereDireccion2FA";
     public const string PoliticaCoordinador = "RequiereCoordinador2FA";
@@ -37,4 +37,6 @@ public static class ClaimsDeAscenso
     public const string PoliticaReservasDePresupuesto = "ReservasDePresupuesto";
     public const string PoliticaPresupuestoDelPrograma = "PresupuestoDelPrograma2FA";
     public const string PoliticaPostulante = "RequierePostulante";
+    public const string PoliticaBecario = "RequiereBecario";
+    public const string PoliticaDesembolsos = "HabilitaDesembolsos";
 }

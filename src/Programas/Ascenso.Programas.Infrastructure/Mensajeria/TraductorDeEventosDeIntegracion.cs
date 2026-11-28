@@ -84,6 +84,11 @@ public sealed class TraductorDeEventosDeIntegracion
         [typeof(BecarioHabilitado)] = e => e is BecarioHabilitado b ? new { b.BecarioId, b.PostulanteId, b.UsuarioId, b.OfertaId } : null!,
         [typeof(CompromisoRequerido)] = e => e is CompromisoRequerido c
             ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.OfertaId, c.ProgramaId, c.CoordinadorId, c.FechaLimiteDeEntrega } : null!,
+        // HU-37 · entrega del compromiso
+        [typeof(CompromisoCargado)] = e => e is CompromisoCargado c
+            ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.ProgramaId, c.CoordinadorId, c.NumeroDeVersion } : null!,
+        [typeof(CompromisoNoEntregadoATiempo)] = e => e is CompromisoNoEntregadoATiempo c
+            ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.ProgramaId, c.CoordinadorId, c.FechaLimiteDeEntrega } : null!,
         [typeof(PostulacionRechazadaPorDobleBeneficio)] = e => e is PostulacionRechazadaPorDobleBeneficio r
             ? new { r.PostulacionId, r.PostulanteId, r.ProgramaId, r.CicloId, r.Regla, r.ProgramaDeLaBecaVigente, Motivo = "no doble beneficio" } : null!,
         [typeof(CostoDeMatriculaFaltante)] = e => e is CostoDeMatriculaFaltante c

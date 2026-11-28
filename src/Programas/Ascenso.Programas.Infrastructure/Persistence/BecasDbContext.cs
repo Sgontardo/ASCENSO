@@ -30,6 +30,7 @@ public class BecasDbContext : DbContext
     public DbSet<OfertaDeBeca> Ofertas => Set<OfertaDeBeca>();
     public DbSet<Becario> Becarios => Set<Becario>();
     public DbSet<CompromisoDelBecario> Compromisos => Set<CompromisoDelBecario>();
+    public DbSet<EstadoDeBeca> EstadosDeBeca => Set<EstadoDeBeca>();
     public DbSet<PostulacionSeleccionadaFila> PostulacionesSeleccionadas => Set<PostulacionSeleccionadaFila>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
@@ -252,7 +253,38 @@ public class BecasDbContext : DbContext
             builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20).IsRequired();
             builder.Property(c => c.Version).IsConcurrencyToken().IsRequired();
             builder.HasIndex(c => c.BecaId).IsUnique();
+            // HU-37: versiones del compromiso (INV-COM-04); la lista pública es una vista ordenada del campo.
+            builder.Ignore(c => c.Versiones);
+            builder.Ignore(c => c.MotivoDelUltimoRechazo);
+            builder.HasMany<VersionDelCompromiso>("_versiones").WithOne().HasForeignKey(v => v.CompromisoId).OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation("_versiones").UsePropertyAccessMode(PropertyAccessMode.Field);
             builder.HasIndex(c => new { c.ProgramaId, c.Estado });
+        });
+
+        modelBuilder.Entity<VersionDelCompromiso>(builder =>
+        {
+            builder.ToTable("versiones_del_compromiso");
+            builder.HasKey(v => v.Id);
+            builder.Property(v => v.Id).ValueGeneratedNever();
+            builder.OwnsOne(v => v.Archivo, a =>
+            {
+                a.Property(x => x.Ruta).HasColumnName("archivo_ruta").HasMaxLength(500).IsRequired();
+                a.Property(x => x.TipoMime).HasColumnName("archivo_tipo").HasMaxLength(100).IsRequired();
+                a.Property(x => x.TamanoEnBytes).HasColumnName("archivo_tamano").IsRequired();
+            });
+            builder.Navigation(v => v.Archivo).IsRequired();
+            builder.Property(v => v.Resultado).HasConversion<string>().HasMaxLength(20);
+            builder.Property(v => v.MotivoDeRechazo).HasMaxLength(1000);
+            builder.HasIndex(v => new { v.CompromisoId, v.Numero }).IsUnique();
+        });
+
+        // HU-37: réplica del estado de la beca (Área 5).
+        modelBuilder.Entity<EstadoDeBeca>(builder =>
+        {
+            builder.ToTable("estados_de_beca");
+            builder.HasKey(e => e.BecaId);
+            builder.Property(e => e.BecaId).ValueGeneratedNever();
+            builder.Property(e => e.Estado).HasMaxLength(20).IsRequired();
         });
 
         // HU-34: bandeja de postulaciones seleccionadas (modelo de lectura alimentado por el Área 2).

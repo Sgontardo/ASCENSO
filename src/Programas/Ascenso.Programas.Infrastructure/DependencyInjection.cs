@@ -1,3 +1,4 @@
+using Ascenso.Programas.Application.Compromisos;
 using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Application.Abstractions;
@@ -64,6 +65,13 @@ public static class DependencyInjection
         services.AddScoped<IOfertaRepository, OfertaRepository>();
         services.AddScoped<IBecarioRepository, BecarioRepository>();
         services.AddScoped<ICompromisoRepository, CompromisoRepository>();
+        services.AddScoped<IConsultaEstadoBeca, ConsultaEstadoBeca>();
+        services.AddSingleton<IGeneradorDeDocumentoDelCompromiso, GeneradorDeDocumentoDelCompromisoPdf>();
+        foreach (var tipo in ManejadorDeEstadoDeBeca.Estados.Keys)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                ManejadorDeEstadoDeBeca.Todos(sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()).Single(m => m.Tipo == tipo));
+        services.AddScoped<AlertaDeCompromisosVencidos>();
+        services.AddTransient<TrabajoAlertarCompromisosVencidos>();
         services.AddScoped<IBecasVigentesReader, BecasVigentesReader>();
         services.AddScoped<IPostulacionesSeleccionadasReader, PostulacionesSeleccionadasReader>();
         services.AddSingleton<IGeneradorDeCartaDeOtorgamiento, GeneradorDeCartaPdf>();
@@ -193,6 +201,9 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         // HU-30 (paso 8): vencimiento diario de convenios a las 00:05 hora de Caracas.
         _trabajos.AddOrUpdate<TrabajoVencerConvenios>(TrabajoVencerConvenios.Id, t => t.Ejecutar(), Cron.Daily(0, 5),
             new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
+        // HU-37 (FA-3): alerta diaria de compromisos no entregados a las 00:10 hora de Caracas.
+        _trabajos.AddOrUpdate<TrabajoAlertarCompromisosVencidos>(TrabajoAlertarCompromisosVencidos.Id, t => t.Ejecutar(), Cron.Daily(0, 10),
+            new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
         // HU-36: expiración de ofertas no respondidas cada 5 minutos (doc 15).
         _trabajos.AddOrUpdate<TrabajoExpirarOfertas>(TrabajoExpirarOfertas.Id, t => t.Ejecutar(), "*/5 * * * *");
         return Task.CompletedTask;
@@ -209,6 +220,17 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 }
 
 /// <summary>HU-30 (paso 8, CA-30.4): trabajo diario de Hangfire que vence los convenios cuya fecha de fin pasó.</summary>
+/// <summary>HU-37: trabajo de Hangfire que alerta los compromisos vencidos sin entregar.</summary>
+public sealed class TrabajoAlertarCompromisosVencidos
+{
+    public const string Id = "programas-alertar-compromisos-vencidos";
+    private readonly AlertaDeCompromisosVencidos _alerta;
+
+    public TrabajoAlertarCompromisosVencidos(AlertaDeCompromisosVencidos alerta) => _alerta = alerta;
+
+    public Task Ejecutar() => _alerta.AlertarAsync(CancellationToken.None);
+}
+
 /// <summary>HU-36: trabajo de Hangfire que expira las ofertas Emitidas con la fecha límite vencida.</summary>
 public sealed class TrabajoExpirarOfertas
 {

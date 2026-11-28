@@ -6,13 +6,11 @@ namespace Ascenso.Programas.Infrastructure.Adapters;
 
 /// <summary>
 /// HU-34 paso 6 (design decisión 7): carta de otorgamiento en PDF 1.4 con Helvetica y codificación WinAnsi (acentos y
-/// eñes del español), sin dependencias externas. Una página por cada 46 líneas.
+/// eñes del español), sin dependencias externas (ver <see cref="EscritorPdf"/>).
 /// </summary>
 public sealed class GeneradorDeCartaPdf : IGeneradorDeCartaDeOtorgamiento
 {
-    private const int LineasPorPagina = 46;
     private static readonly CultureInfo Venezuela = CultureInfo.GetCultureInfo("es-VE");
-    private static readonly Encoding WinAnsi = CodificacionWinAnsi();
 
     public byte[] Generar(DatosDeLaCarta d)
     {
@@ -40,8 +38,20 @@ public sealed class GeneradorDeCartaPdf : IGeneradorDeCartaDeOtorgamiento
         lineas.Add("");
         lineas.Add("Responda la oferta desde la plataforma ASCENSO antes de la fecha límite.");
 
-        return Pdf(lineas.SelectMany(Partir).ToList());
+        return EscritorPdf.Generar(lineas);
     }
+}
+
+/// <summary>
+/// Escritor PDF mínimo (PDF 1.4, Helvetica, WinAnsi para acentos y eñes), sin dependencias externas. Lo usan la carta de
+/// otorgamiento (HU-34) y el documento del compromiso (HU-37). Una página por cada 46 líneas; corta las líneas largas.
+/// </summary>
+public static class EscritorPdf
+{
+    private const int LineasPorPagina = 46;
+    private static readonly Encoding WinAnsi = CodificacionWinAnsi();
+
+    public static byte[] Generar(IEnumerable<string> lineas) => Pdf(lineas.SelectMany(Partir).ToList());
 
     /// <summary>Corta las líneas largas a 95 caracteres para que quepan en la página.</summary>
     private static IEnumerable<string> Partir(string linea)

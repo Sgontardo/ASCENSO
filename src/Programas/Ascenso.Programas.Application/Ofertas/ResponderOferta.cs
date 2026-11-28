@@ -17,6 +17,7 @@ namespace Ascenso.Programas.Application.Ofertas;
 public interface IBecarioRepository
 {
     Task<Becario?> ObtenerPorPostulanteAsync(Guid postulanteId, CancellationToken ct = default);
+    Task<Becario?> ObtenerPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
     Task AgregarAsync(Becario becario, CancellationToken ct = default);
 }
 
@@ -24,6 +25,10 @@ public interface ICompromisoRepository
 {
     Task AgregarAsync(CompromisoDelBecario compromiso, CancellationToken ct = default);
     Task<CompromisoDelBecario?> ObtenerPorBecaAsync(Guid becaId, CancellationToken ct = default);
+    Task<CompromisoDelBecario?> ObtenerPorIdAsync(Guid compromisoId, CancellationToken ct = default);
+
+    /// <summary>HU-37 FA-3: compromisos Pendientes o Rechazados vencidos y sin alerta emitida.</summary>
+    Task<IReadOnlyList<Guid>> ObtenerIdsPorAlertarAsync(DateTimeOffset ahora, CancellationToken ct = default);
 }
 
 // ── Aceptar (pasos 3–8, FA-1, FA-3 a FA-5) ─────────────────────────────────────

@@ -13,6 +13,9 @@ public static class TiposDeUsuario
 
     /// <summary>HU-35: el postulante responde su oferta (solo sesión iniciada; la HU no exige segundo factor).</summary>
     public const string Postulante = "Postulante";
+
+    /// <summary>HU-37: el becario carga su compromiso (rol que el Área 7 asigna con BecarioHabilitado).</summary>
+    public const string Becario = "Becario";
 }
 
 /// <summary>

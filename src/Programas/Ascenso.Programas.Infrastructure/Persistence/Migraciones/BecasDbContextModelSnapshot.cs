@@ -68,6 +68,10 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AlertaDeVencimientoEmitida")
+                        .HasColumnType("boolean")
+                        .HasColumnName("alerta_de_vencimiento_emitida");
+
                     b.Property<Guid>("BecaId")
                         .HasColumnType("uuid")
                         .HasColumnName("beca_id");
@@ -124,6 +128,52 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasDatabaseName("ix_compromisos_del_becario_programa_id_estado");
 
                     b.ToTable("compromisos_del_becario", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Compromisos.VersionDelCompromiso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CargadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cargada_en");
+
+                    b.Property<Guid>("CompromisoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compromiso_id");
+
+                    b.Property<string>("MotivoDeRechazo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("motivo_de_rechazo");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("Resultado")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado");
+
+                    b.Property<DateTimeOffset?>("RevisadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revisada_en");
+
+                    b.Property<Guid?>("RevisadaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revisada_por");
+
+                    b.HasKey("Id")
+                        .HasName("pk_versiones_del_compromiso");
+
+                    b.HasIndex("CompromisoId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_versiones_del_compromiso_compromiso_id_numero");
+
+                    b.ToTable("versiones_del_compromiso", "programas");
                 });
 
             modelBuilder.Entity("Ascenso.Programas.Domain.Donantes.Donante", b =>
@@ -765,6 +815,28 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("bitacora_auditoria", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.EstadoDeBeca", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_estados_de_beca");
+
+                    b.ToTable("estados_de_beca", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.EventoProcesado", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -1028,6 +1100,50 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasDatabaseName("ix_vista_presupuesto_de_programas_coordinador_id");
 
                     b.ToTable("vista_presupuesto_de_programas", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Compromisos.VersionDelCompromiso", b =>
+                {
+                    b.HasOne("Ascenso.Programas.Domain.Compromisos.CompromisoDelBecario", null)
+                        .WithMany("_versiones")
+                        .HasForeignKey("CompromisoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_versiones_del_compromiso_compromisos_del_becario_compromiso");
+
+                    b.OwnsOne("Ascenso.Programas.Domain.Compromisos.ArchivoFirmado", "Archivo", b1 =>
+                        {
+                            b1.Property<Guid>("VersionDelCompromisoId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Ruta")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("archivo_ruta");
+
+                            b1.Property<long>("TamanoEnBytes")
+                                .HasColumnType("bigint")
+                                .HasColumnName("archivo_tamano");
+
+                            b1.Property<string>("TipoMime")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("archivo_tipo");
+
+                            b1.HasKey("VersionDelCompromisoId");
+
+                            b1.ToTable("versiones_del_compromiso", "programas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("VersionDelCompromisoId")
+                                .HasConstraintName("fk_versiones_del_compromiso_versiones_del_compromiso_id");
+                        });
+
+                    b.Navigation("Archivo")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Ascenso.Programas.Domain.Donantes.Donante", b =>
@@ -1395,6 +1511,11 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .IsRequired();
 
                     b.Navigation("Integracion");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Compromisos.CompromisoDelBecario", b =>
+                {
+                    b.Navigation("_versiones");
                 });
 
             modelBuilder.Entity("Ascenso.Programas.Domain.Programas.ProgramaDeBeca", b =>

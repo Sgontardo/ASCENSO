@@ -90,6 +90,19 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(TiposDeUsuario.Postulante));
 
+            // HU-37: el becario entrega su compromiso; la HU solo exige sesión iniciada.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaBecario, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(TiposDeUsuario.Becario));
+
+            // HU-37 (CA-37.3): ¿habilita desembolsos? Área 4 (servicio), o Finanzas o Dirección con 2FA.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaDesembolsos, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(c =>
+                    c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || ((c.User.IsInRole(TiposDeUsuario.AdministradorFinanciero) || c.User.IsInRole(TiposDeUsuario.Direccion))
+                        && TieneSegundoFactor(c.User))));
+
             // Eventos de integración: rol de servicio, o Dirección con 2FA para pruebas manuales; nunca anónimo.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()
