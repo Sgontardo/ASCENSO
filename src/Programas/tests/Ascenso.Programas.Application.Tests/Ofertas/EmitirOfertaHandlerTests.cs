@@ -66,7 +66,7 @@ public class EmitirOfertaHandlerTests
         _seleccionadas.ObtenerAsync(_seleccionada.PostulacionId, Arg.Any<CancellationToken>()).Returns(_seleccionada);
         _programas.ObtenerParaReservarAsync(_programa.Id, Arg.Any<CancellationToken>()).Returns(_programa);
         _universidades.ObtenerPorIdAsync(_universidad.Id, Arg.Any<CancellationToken>()).Returns(_universidad);
-        _becas.DelPostulanteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        _becas.DelPostulanteAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns([]);
     }
 
     private EmitirOfertaHandler Handler() => new(_seleccionadas, _programas, _ofertas, _becas, _universidades, _cartas, _almacen,
@@ -189,7 +189,7 @@ public class EmitirOfertaHandlerTests
     {
         Preparar(Cobertura.Total(), 5_000m);
         var causante = Guid.NewGuid();
-        _becas.DelPostulanteAsync(_seleccionada.PostulanteId, Arg.Any<CancellationToken>()).Returns([new BecaVigente(causante, Guid.NewGuid(), true)]);
+        _becas.DelPostulanteAsync(_seleccionada.PostulanteId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns([new BecaVigente(causante, Guid.NewGuid(), true)]);
 
         var r = await Emitir();
 

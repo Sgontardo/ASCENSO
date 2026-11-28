@@ -1,3 +1,5 @@
+using Ascenso.Programas.Domain.Compromisos;
+using Ascenso.Programas.Domain.Becarios;
 using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Infrastructure.Persistence.Conversiones;
@@ -26,6 +28,8 @@ public class BecasDbContext : DbContext
     public DbSet<UsoDeCosto> UsosDeCostos => Set<UsoDeCosto>();
     public DbSet<VistaPresupuestoDePrograma> VistaDePresupuesto => Set<VistaPresupuestoDePrograma>();
     public DbSet<OfertaDeBeca> Ofertas => Set<OfertaDeBeca>();
+    public DbSet<Becario> Becarios => Set<Becario>();
+    public DbSet<CompromisoDelBecario> Compromisos => Set<CompromisoDelBecario>();
     public DbSet<PostulacionSeleccionadaFila> PostulacionesSeleccionadas => Set<PostulacionSeleccionadaFila>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
@@ -217,12 +221,38 @@ public class BecasDbContext : DbContext
                 c.Property(x => x.TamanoEnBytes).HasColumnName("carta_tamano").IsRequired();
             });
             builder.Navigation(o => o.Carta).IsRequired();
+            builder.Property(o => o.MotivoDeRechazo).HasMaxLength(500);
             builder.Property(o => o.Version).IsConcurrencyToken().IsRequired();
             // INV-OFE-02: una sola oferta Emitida o Aceptada por postulación.
             builder.HasIndex(o => o.PostulacionId).IsUnique().HasFilter("estado IN ('Emitida', 'Aceptada')")
                 .HasDatabaseName(IndiceOfertaVigentePorPostulacion);
             builder.HasIndex(o => new { o.PostulanteId, o.Estado });
             builder.HasIndex(o => new { o.Estado, o.FechaLimiteDeRespuesta });
+        });
+
+        // HU-35: becario (uno por postulante, INV-BCR-01) y compromiso del becario.
+        modelBuilder.Entity<Becario>(builder =>
+        {
+            builder.ToTable("becarios");
+            builder.HasKey(b => b.Id);
+            builder.Property(b => b.Id).ValueGeneratedNever();
+            builder.Ignore(b => b.EventosDominio);
+            builder.Property(b => b.Identificacion).HasMaxLength(30).IsRequired();
+            builder.HasIndex(b => b.PostulanteId).IsUnique();
+        });
+
+        modelBuilder.Entity<CompromisoDelBecario>(builder =>
+        {
+            builder.ToTable("compromisos_del_becario");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Id).ValueGeneratedNever();
+            builder.Ignore(c => c.EventosDominio);
+            builder.Ignore(c => c.HabilitaDesembolsos);
+            builder.Property(c => c.TextoDeObligaciones).HasMaxLength(10_000).IsRequired();
+            builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property(c => c.Version).IsConcurrencyToken().IsRequired();
+            builder.HasIndex(c => c.BecaId).IsUnique();
+            builder.HasIndex(c => new { c.ProgramaId, c.Estado });
         });
 
         // HU-34: bandeja de postulaciones seleccionadas (modelo de lectura alimentado por el Área 2).

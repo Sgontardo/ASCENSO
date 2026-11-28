@@ -169,7 +169,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     /// aprueba) con el presupuesto y el cupo dados.
     /// </summary>
     public async Task<ProgramaDePrueba> RegistrarProgramaVigenteAsync(decimal presupuesto = 5_000m, int cupo = 1, object? cobertura = null,
-        bool permiteAcumulacion = false, UniversidadDePrueba? universidadElegible = null)
+        bool permiteAcumulacion = false, UniversidadDePrueba? universidadElegible = null, bool exigeCompromiso = false)
     {
         var coordinador = Guid.NewGuid();
         var registro = await Cliente("Direccion").PostAsJsonAsync("/api/programas", new
@@ -180,7 +180,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             Cupo = cupo,
             DuracionPeriodos = 4,
             PermiteAcumulacion = permiteAcumulacion,
-            ExigeCompromiso = false,
+            ExigeCompromiso = exigeCompromiso,
             CoordinadorId = coordinador,
             Aportes = new[] { new { DonanteId = await RegistrarDonanteAsync(), Monto = presupuesto } }
         });
@@ -194,7 +194,9 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             Universidades = new[] { new { UniversidadId = universidad.Id, CarreraIds = new[] { universidad.Carreras["Ingeniería Informática"] } } },
             Condiciones = new[] { new { Nombre = "Promedio mínimo", TipoDeDato = 1, Minimo = 15m, Obligatoria = true, Consecuencia = 2, EsPromedioMinimo = true } },
             Renovacion = new { PromedioMinimo = 14m, VentanaDeSolicitudEnDias = 30, ExcepcionAConclusionAutomatica = false },
-            Plazos = new { DiasParaResponderOferta = 10, DuracionMaximaDePausaEnDias = 180, DiasParaReporteAcademico = 20, DiasDeAntelacionDeRecordatorios = 5 }
+            Plazos = new { DiasParaResponderOferta = 10, DiasParaEntregarCompromiso = exigeCompromiso ? 15 : (int?)null, DuracionMaximaDePausaEnDias = 180,
+                DiasParaReporteAcademico = 20, DiasDeAntelacionDeRecordatorios = 5 },
+            TextoDelCompromiso = exigeCompromiso ? "Me comprometo a cumplir las condiciones del programa." : null
         })).EnsureSuccessStatusCode();
         (await coord.PostAsync($"/api/programas/{id}/configuracion/enviar", null)).EnsureSuccessStatusCode();
 

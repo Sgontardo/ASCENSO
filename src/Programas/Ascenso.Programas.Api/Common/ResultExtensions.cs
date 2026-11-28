@@ -94,6 +94,11 @@ public static class ResultExtensions
                 => StatusCodes.Status400BadRequest,
             "Reserva.NoEncontrada" => StatusCodes.Status404NotFound,
             "Reserva.OrigenYaReservado" => StatusCodes.Status409Conflict,
+            // HU-34/HU-35: oferta inexistente → 404; ajena → 403; ya respondida u oferta vigente repetida → 409; motivo largo → 400.
+            "Oferta.NoEncontrada" => StatusCodes.Status404NotFound,
+            "Oferta.NoEsDelPostulante" => StatusCodes.Status403Forbidden,
+            "Oferta.YaRespondida" or "Oferta.YaExisteParaLaPostulacion" => StatusCodes.Status409Conflict,
+            "Oferta.MotivoDemasiadoLargo" => StatusCodes.Status400BadRequest,
             // HU-31: costo inexistente → 404; costo ya usado en cálculos (CA-31.4, RD-10) → 409.
             "Costo.NoEncontrado" => StatusCodes.Status404NotFound,
             "Costo.YaUsadoEnCalculos" => StatusCodes.Status409Conflict,

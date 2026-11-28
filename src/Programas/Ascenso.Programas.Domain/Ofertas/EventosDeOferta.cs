@@ -24,6 +24,35 @@ public sealed record OfertaEmitida(
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
 
 /// <summary>
+/// HU-35 (CA-35.1, D-A3-03): oferta aceptada. El Área 5 crea la beca con <c>BecaId</c> en Otorgada y, si
+/// <c>ExigeCompromiso</c> es falso, la activa en la misma operación (BecaOtorgada y BecaActivada).
+/// </summary>
+public sealed record OfertaAceptada(
+    Guid OfertaId,
+    Guid ProgramaId,
+    Guid CicloId,
+    Guid PostulacionId,
+    Guid PostulanteId,
+    Guid BecaId,
+    Guid BecarioId,
+    Guid PeriodoAcademicoId,
+    decimal MontoPorPeriodo,
+    int DuracionEnPeriodos,
+    IReadOnlyList<string> Condiciones,
+    bool ExigeCompromiso,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-35 FA-2: oferta rechazada; el Área 2 propone al siguiente de la lista de espera.</summary>
+public sealed record OfertaRechazada(
+    Guid OfertaId,
+    Guid ProgramaId,
+    Guid CicloId,
+    Guid PostulacionId,
+    Guid PostulanteId,
+    string? Motivo,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
 /// HU-34 FA-1: la revalidación del no doble beneficio impide la oferta. El Área 1 registra la postulación como
 /// Rechazada con el motivo "no doble beneficio"; el Área 2 propone al siguiente de la lista de espera.
 /// </summary>

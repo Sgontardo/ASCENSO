@@ -28,7 +28,7 @@ public sealed class Becario : AggregateRoot
 
 | Momento | Qué pasa | Evento |
 |---|---|---|
-| Primera oferta aceptada (HU-35 paso 8) | Se crea el `Becario` en la misma transacción que la aceptación. La aplicación pide al Área 7 (`IDirectorioDeUsuarios.AsignarRolBecario`) agregar el rol fijo Becario/a al usuario, por outbox. | `BecarioHabilitado` |
+| Primera oferta aceptada (HU-35 paso 8) *(HU-35, implementado)* | Se crea el `Becario` en la misma transacción que la aceptación. La aplicación pide al Área 7 (`IDirectorioDeUsuarios.AsignarRolBecario`) agregar el rol fijo Becario/a al usuario, por outbox. | `BecarioHabilitado` |
 | Otra oferta aceptada, en el mismo u otro programa | Se reutiliza el `Becario` existente (búsqueda por `PostulanteId`). No se duplica. | — |
 | Todas sus becas Concluidas o Revocadas | El `Becario` permanece: es historia. El acceso del rol lo decide el Área 7 según sus becas vigentes. | — |
 

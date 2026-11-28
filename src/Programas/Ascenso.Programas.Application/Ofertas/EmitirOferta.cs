@@ -48,12 +48,16 @@ public interface IPostulacionesSeleccionadasReader
 
     /// <summary>La postulación ya se atendió (oferta emitida o rechazada por doble beneficio).</summary>
     Task RetirarDeLaBandejaAsync(Guid postulacionId, CancellationToken ct = default);
+
+    /// <summary>HU-35: identificación del postulante de la postulación, aunque ya se haya atendido; null si no se conoce.</summary>
+    Task<string?> IdentificacionAsync(Guid postulacionId, CancellationToken ct = default);
 }
 
 /// <summary>Becas vigentes del postulante en todos los programas (RN-01, RF-01).</summary>
 public interface IBecasVigentesReader
 {
-    Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, CancellationToken ct = default);
+    /// <summary>Becas vigentes del postulante; <paramref name="excluirOferta"/> deja fuera la oferta que se está respondiendo (HU-35).</summary>
+    Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, Guid? excluirOferta = null, CancellationToken ct = default);
 }
 
 /// <summary>HU-34 paso 6: contenido de la carta de otorgamiento.</summary>
@@ -149,7 +153,7 @@ public sealed class EmitirOfertaHandler : IRequestHandler<EmitirOfertaCommand, R
         if (programa.Configuracion?.Plazos?.DiasParaResponderOferta is not { } dias) return Fallo(OfertaErrors.ProgramaSinConfiguracion);
 
         // Paso 2 (FA-1, CA-34.5): no doble beneficio con las becas vigentes de este momento.
-        var becas = await _becas.DelPostulanteAsync(s.PostulanteId, ct);
+        var becas = await _becas.DelPostulanteAsync(s.PostulanteId, null, ct);
         var doble = ServicioDeNoDobleBeneficio.Verificar(becas, programa.Cobertura is CoberturaTotal, programa.PermiteAcumulacion, s.PeriodoAcademicoId);
         if (doble.Impide)
         {

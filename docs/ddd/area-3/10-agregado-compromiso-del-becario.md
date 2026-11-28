@@ -37,7 +37,7 @@ Pasada la fecha límite **el becario todavía puede cargar** mientras el Coordin
 
 | Método | Parámetros clave | Evento | HU |
 |---|---|---|---|
-| `Requerir` (fábrica) | `becaId`, `becarioId`, `ofertaId`, `programaId`, `coordinadorId`, texto, `diasParaEntregar`, `ahora` | `CompromisoRequerido` | HU-35 FA-1 |
+| `Requerir` (fábrica) *(HU-35, implementado)* | `becaId`, `becarioId`, `ofertaId`, `programaId`, `coordinadorId`, texto, `diasParaEntregar`, `ahora` | `CompromisoRequerido` | HU-35 FA-1 |
 | `Cargar` | `becarioId` (dueño), `ReferenciaDeArchivo` (ya validado: formato y tamaño, RD-01), `ahora` | `CompromisoCargado` | HU-37 |
 | `Aprobar` | `coordinadorId` (responsable, sin conflicto), `ahora` | `CompromisoAprobado` | HU-38 |
 | `Rechazar` | `coordinadorId`, `MotivoDeRechazo` (no vacío), `ahora` | `CompromisoRechazado` | HU-38 FA-1 |
