@@ -285,6 +285,83 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("bitacora_auditoria", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.EventoProcesado", b =>
+                {
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_id");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("origen");
+
+                    b.Property<DateTimeOffset>("ProcesadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("procesado_en");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("EventoId")
+                        .HasName("pk_eventos_procesados");
+
+                    b.ToTable("eventos_procesados", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.MensajeDeOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("contenido");
+
+                    b.Property<string>("Correlacion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("correlacion");
+
+                    b.Property<DateTimeOffset?>("EnviadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_en");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos");
+
+                    b.Property<DateTimeOffset>("OcurridoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocurrido_en");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("ultimo_error");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox");
+
+                    b.HasIndex("EnviadoEn", "OcurridoEn")
+                        .HasDatabaseName("ix_outbox_enviado_en_ocurrido_en");
+
+                    b.ToTable("outbox", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Donantes.Donante", b =>
                 {
                     b.OwnsOne("Ascenso.Programas.Domain.Donantes.ContactoDelDonante", "Contacto", b1 =>

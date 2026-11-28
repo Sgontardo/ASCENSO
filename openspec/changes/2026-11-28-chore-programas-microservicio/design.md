@@ -48,7 +48,9 @@ Un fixture levanta PostgreSQL 16 en un contenedor, aplica la migración y compar
 - **`ClaimsDeAscenso`** concentra los nombres de los claims y los roles: `Direccion`, `Coordinador`, `AdministradorFinanciero`, `Integracion`.
 - **Políticas:** se conservan los nombres de hoy (`RequiereDireccion2FA`, `RequiereCoordinador2FA`, `RequiereUsuarioInterno2FA`, `RequiereFinanzasODireccion2FA`), ahora con `RequireRole` y la verificación de segundo factor. Se agrega `IntegracionDeEventos`.
 - **`UsuarioActualDesdeClaims`** lee `sub`, los roles del realm y `amr`. `AutorizacionBehavior` y `AlcanceDelProgramaBehavior` no cambian: siguen siendo la segunda verificación, en la aplicación.
-- **Se retira `TestAuthHandler`.** `ApiDePrueba` firma tokens con una clave simétrica de prueba y solo reemplaza la clave del validador; la validación es la de producción. Es el único lugar con autenticación de prueba.
+- **Política por defecto (`FallbackPolicy`):** toda ruta sin `[Authorize]` explícito exige un usuario autenticado; solo `GET /salud` usa `AllowAnonymous`.
+- **Tipo de usuario:** Keycloak envía también roles por defecto (`default-roles-ascenso`, `offline_access`); `UsuarioActualDesdeClaims` toma el rol del realm que sea un tipo de usuario del Área 3. El claim `2fa` y `NameIdentifier` del antiguo `TestAuthHandler` ya no se aceptan.
+- **Se retira `TestAuthHandler`.** Además de leer encabezados `X-Test-*`, sin encabezados trataba a cualquiera como Dirección con 2FA. `ApiDePrueba` firma tokens con una clave simétrica de prueba y solo reemplaza la clave del validador; la validación es la de producción. Es el único lugar con autenticación de prueba.
 
 ### 5. Rutas bajo `/api/programas`
 
@@ -61,10 +63,14 @@ Un fixture levanta PostgreSQL 16 en un contenedor, aplica la migración y compar
 
 `/api/programas/{id:guid}` no choca con `/api/programas/donantes`, porque la restricción `guid` lo evita.
 
+Se retira también el alias `/api/programas-de-beca` (duplicado de `/api/programas` desde la HU-26, sin uso): un gateway que enruta `/api/programas/...` no lo enviaría al servicio. `POST /internos/eventos` y `GET /salud` son rutas técnicas, fuera del prefijo y fuera de OpenAPI.
+
 ### 6. Outbox y Hangfire (D-A3-01; sobre del Área 2, D-A3-06)
 
 - **Tabla `programas.outbox`** con `id` (= `eventoId`), `tipo`, `ocurrido_en`, `correlacion`, `contenido` (`jsonb`), `enviado_en`, `intentos` y `ultimo_error`.
-- **Escritura en la misma transacción:** un manejador genérico de `DomainEventNotification<T>` agrega el mensaje al `DbContext`, y `TransaccionBehavior` lo guarda junto con el cambio y la bitácora. Si la operación falla, no queda mensaje.
+- **Escritura en la misma transacción:** el puerto de la aplicación `IBandejaDeSalida` (implementado por `BandejaDeSalidaEnOutbox`) agrega el mensaje al mismo `DbContext`, y `TransaccionBehavior` lo guarda junto con el cambio y la bitácora. Si la operación falla, no queda mensaje. Lo usan dos caminos:
+  - los casos de uso de la HU-27 a la HU-29, que publican por MediatR: `EscritorDeOutbox<TEvento>`, un manejador cerrado por cada tipo de evento del dominio, registrado al arrancar;
+  - los tres casos de uso de la HU-26 (registrar, modificar, cambiar coordinador), que escriben su bitácora directamente con más detalle que sus manejadores: llaman a `IBandejaDeSalida` explícitamente. Pasarlos a MediatR empobrecería su bitácora; queda como mejora de la deuda 4 del DDD.
 - **Traducción explícita por evento (`TraductorDeEventosDeIntegracion`):** no se serializa el evento de dominio tal cual. Cada tipo tiene un contenido acordado (camelCase, enums como texto, ids como uuid). `DonanteActualizado` publica solo `campos` modificados, nunca el contacto, y ningún evento lleva identificación, correo ni teléfono. Un evento sin traducción no se publica.
 - **`DespachadorDeOutbox`:** trabajo recurrente de Hangfire que corre cada minuto. Toma los pendientes, los envía con `POST` y el sobre `{eventoId, tipo, origen: "Ascenso.Programas", ocurridoEn, correlacion, contenido}` a cada URL de `EVENTOS_DESTINOS` (lista separada por comas), y los marca enviados. Si un destino falla, incrementa `intentos`, guarda el error y reintenta en la siguiente corrida. Sin destinos configurados, deja constancia en el log, como el Área 2.
 - **Hangfire** con `Hangfire.PostgreSql` en la misma base, esquema `hangfire`. Se desactiva con `Hangfire:Habilitado=false` en las pruebas.
@@ -84,7 +90,7 @@ El Área 2 espera `{cupoDelCiclo, presupuestoDisponible, montosEstimados[{postul
 - **`GET /salud`** responde 200 sin autenticación.
 - **`launchSettings.json`** en el puerto 5003.
 - **`Dockerfile`** multi-etapa en `src/Programas/`, con la API escuchando en el 8080 del contenedor.
-- **`docker-compose.yml`:** se activa el bloque `programas` con `build: ./src/Programas`.
+- **`docker-compose.yml`:** se activa el bloque `programas` con `build: ./src/Programas`, en `Development` (aplica las migraciones), con `POSTGRES_PORT=5432` y `KEYCLOAK_AUDIENCIA=programas-api` propios del contenedor. El puerto del host es `PROGRAMAS_PORT` (5003 por defecto), por si está ocupado en la máquina.
 - **`.env.example`:** se agrega `EVENTOS_DESTINOS`.
 
 ## Risks / Trade-offs
@@ -98,4 +104,5 @@ El Área 2 espera `{cupoDelCiclo, presupuestoDisponible, montosEstimados[{postul
 
 - **Área 1:** `ConveniosHttpAdapter` llama a `api/convenios/universidades-vigentes` y `api/convenios/universidades/{id}/carreras` con base `http://localhost:5003`. Con el prefijo del plan quedarían en `{AREA3_PROGRAMAS_URL}/convenios/...`, con `AREA3_PROGRAMAS_URL=http://programas:8080/api/programas`. Se acuerda con el Área 1 al hacer la HU-30.
 - **Área 7:** confirmar los nombres de los roles del realm y si el JWT trae `programas` (programas a cargo del Coordinador).
+- **Emisor del token dentro de Docker (fase 5, con el Área 7):** el servicio valida la autoridad `http://keycloak:8080/realms/ascenso`, pero un token pedido desde el navegador trae `iss = http://localhost:8080/...`. Hay que fijar el nombre público de Keycloak (`KC_HOSTNAME`) o aceptar ambos emisores al armar el gateway y el frontend.
 - **Área 6:** confirmar la lista de eventos del Área 3 que quiere recibir. Por ahora se publican todos los que tienen traducción.

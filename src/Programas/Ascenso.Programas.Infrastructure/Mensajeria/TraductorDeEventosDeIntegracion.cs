@@ -1,0 +1,72 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Ascenso.Programas.Domain.Donantes.Events;
+using Ascenso.Programas.Domain.Programas.Events;
+using Ascenso.Programas.Domain.Shared;
+
+namespace Ascenso.Programas.Infrastructure.Mensajeria;
+
+/// <summary>Mensaje de integración listo para el outbox: tipo (nombre del evento), instante y contenido JSON.</summary>
+public sealed record MensajeDeIntegracion(string Tipo, DateTimeOffset OcurridoEn, string Contenido);
+
+/// <summary>
+/// Traducción explícita de cada evento de dominio a su contenido de integración (design decisión 6).
+/// No se serializa el evento tal cual: cada tipo decide qué datos salen del servicio. Ningún contenido lleva la
+/// identificación, el correo ni el teléfono del donante. Todos llevan el actor (actorId, actorRol) para que el Área 6
+/// consolide la bitácora. Contenido en camelCase, enums como texto, ids como uuid (sobre del Área 2).
+/// </summary>
+public sealed class TraductorDeEventosDeIntegracion
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private readonly Dictionary<Type, Func<DomainEvent, object>> _contenidos = new()
+    {
+        // HU-29 · donantes (sin datos personales)
+        [typeof(DonanteRegistrado)] = e => e is DonanteRegistrado d ? new { d.DonanteId, d.Tipo } : null!,
+        [typeof(DonanteActualizado)] = e => e is DonanteActualizado d ? new { d.DonanteId, d.CamposModificados } : null!,
+        [typeof(DonanteDesactivado)] = e => e is DonanteDesactivado d ? new { d.DonanteId } : null!,
+
+        // HU-26 · registro y datos del programa
+        [typeof(ProgramaDeBecaRegistrado)] = e => e is ProgramaDeBecaRegistrado p ? new { p.ProgramaId, p.CoordinadorId } : null!,
+        [typeof(ProgramaDeBecaModificado)] = e => e is ProgramaDeBecaModificado p
+            ? new { p.ProgramaId, p.NombreAnterior, p.NombreNuevo } : null!,
+        [typeof(CoordinadorDeProgramaAsignado)] = e => e is CoordinadorDeProgramaAsignado p
+            ? new { p.ProgramaId, p.CoordinadorAnteriorId, p.CoordinadorNuevoId } : null!,
+
+        // HU-27 · configuración
+        [typeof(ConfiguracionDeProgramaGuardada)] = e => e is ConfiguracionDeProgramaGuardada c
+            ? new { c.ProgramaId, c.ApartadosModificados } : null!,
+        [typeof(ConfiguracionDeProgramaEnviada)] = e => e is ConfiguracionDeProgramaEnviada c ? new { c.ProgramaId } : null!,
+
+        // HU-28 · decisión de la Dirección
+        [typeof(ProgramaDeBecaAprobado)] = e => e is ProgramaDeBecaAprobado a
+            ? new { a.ProgramaId, a.DecisorId, a.CoordinadorId, a.VersionRevisada, a.Comentario } : null!,
+        [typeof(ProgramaDeBecaDevuelto)] = e => e is ProgramaDeBecaDevuelto d
+            ? new { d.ProgramaId, d.DecisorId, d.CoordinadorId, d.VersionRevisada, d.Observaciones } : null!,
+
+        // HU-29 · aportes y ajustes
+        [typeof(AporteRegistrado)] = e => e is AporteRegistrado a
+            ? new { a.ProgramaId, a.AporteId, a.DonanteId, a.PeriodoAcademicoId, a.Monto, a.PresupuestoTotal } : null!,
+        [typeof(AporteAjustado)] = e => e is AporteAjustado a
+            ? new { a.ProgramaId, a.AjusteId, a.AporteOriginalId, a.Monto, a.Justificacion, a.PresupuestoTotal } : null!,
+    };
+
+    /// <summary>Tipos de evento que tienen traducción (los demás no salen del servicio).</summary>
+    public IReadOnlyCollection<Type> TiposTraducidos => _contenidos.Keys;
+
+    public MensajeDeIntegracion? Traducir(DomainEvent evento, Guid actorId, string actorRol)
+    {
+        if (!_contenidos.TryGetValue(evento.GetType(), out var contenidoDe))
+            return null;
+
+        // El contenido propio del evento más el actor, en un solo objeto JSON.
+        var datos = JsonSerializer.SerializeToNode(contenidoDe(evento), Json)!.AsObject();
+        datos["actorId"] = actorId;
+        datos["actorRol"] = actorRol;
+
+        return new MensajeDeIntegracion(evento.GetType().Name, evento.OcurridoEn, datos.ToJsonString(Json));
+    }
+}

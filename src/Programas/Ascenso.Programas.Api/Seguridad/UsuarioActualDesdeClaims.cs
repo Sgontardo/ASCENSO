@@ -4,9 +4,10 @@ using Ascenso.Programas.Application.Abstractions;
 namespace Ascenso.Programas.Api.Seguridad;
 
 /// <summary>
-/// HU-27 (tarea 5.2): el usuario actual sale del JWT de cada petición, nunca de valores fijos.
-/// <c>sub</c> (o NameIdentifier) → identificador; <c>role</c> → tipo de usuario; <c>2fa=true</c> o
-/// <c>amr</c> con <c>otp</c> (lo que emite Keycloak) → verificación en dos pasos (RN-12).
+/// El usuario actual sale del JWT de Keycloak de cada petición, nunca de valores fijos ni de encabezados propios
+/// (HU-27 tarea 5.2; cambio técnico, design decisión 4).
+/// <c>sub</c> → identificador; el rol del realm que sea un tipo de usuario del Área 3 → tipo de usuario
+/// (Keycloak también envía roles por defecto, como <c>offline_access</c>); <c>amr</c> con <c>otp</c> → 2FA (RN-12).
 /// </summary>
 public sealed class UsuarioActualDesdeClaims : IUsuarioActual
 {
@@ -16,19 +17,14 @@ public sealed class UsuarioActualDesdeClaims : IUsuarioActual
 
     private ClaimsPrincipal? Usuario => _accesor.HttpContext?.User;
 
-    public Guid UsuarioId
-    {
-        get
-        {
-            var valor = Usuario?.FindFirst("sub")?.Value ?? Usuario?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            return Guid.TryParse(valor, out var id) ? id : Guid.Empty;
-        }
-    }
+    public Guid UsuarioId =>
+        Guid.TryParse(Usuario?.FindFirst(ClaimsDeAscenso.Sujeto)?.Value, out var id) ? id : Guid.Empty;
 
-    public string Rol => Usuario?.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
+    public string Rol =>
+        Usuario?.FindAll(ClaimTypes.Role)
+            .Select(c => c.Value)
+            .FirstOrDefault(r => ClaimsDeAscenso.TiposDeUsuarioDelArea.Contains(r))
+        ?? string.Empty;
 
-    public bool Tiene2FA =>
-        Usuario is { } u &&
-        (string.Equals(u.FindFirst("2fa")?.Value, "true", StringComparison.OrdinalIgnoreCase) ||
-         u.FindAll("amr").Any(c => string.Equals(c.Value, "otp", StringComparison.OrdinalIgnoreCase)));
+    public bool Tiene2FA => Usuario is { } u && ConfiguracionDeSeguridad.TieneSegundoFactor(u);
 }

@@ -26,17 +26,20 @@ public sealed class ModificarProgramaHandler : IRequestHandler<ModificarPrograma
     private readonly IUsuarioActual _actual;
     private readonly IReloj _reloj;
     private readonly IBitacora _bitacora;
+    private readonly IBandejaDeSalida _bandeja;
 
     public ModificarProgramaHandler(
         IProgramaRepository programas,
         IUsuarioActual actual,
         IReloj reloj,
-        IBitacora bitacora)
+        IBitacora bitacora,
+        IBandejaDeSalida bandeja)
     {
         _programas = programas;
         _actual = actual;
         _reloj = reloj;
         _bitacora = bitacora;
+        _bandeja = bandeja;
     }
 
     public async Task<Result> Handle(ModificarProgramaCommand cmd, CancellationToken ct)
@@ -98,6 +101,9 @@ public sealed class ModificarProgramaHandler : IRequestHandler<ModificarPrograma
                 NombreNuevo = programa.Nombre.Valor,
                 Cupo = programa.Cupo.Valor
             }), ct);
+
+        // Cambio técnico (design decisión 6): el evento sale del servicio por el outbox, en esta misma transacción.
+        await _bandeja.EntregarEventosAsync(programa, _actual, ct);
 
         return Result.Success();
     }

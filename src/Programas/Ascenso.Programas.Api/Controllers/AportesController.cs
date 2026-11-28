@@ -36,7 +36,7 @@ public class AportesController : ControllerBase
 
         return resultado.EsFallo
             ? resultado.ToProblemDetails()
-            : Created($"/api/aportes?programaId={programaId}", resultado.Valor);
+            : Created($"/api/programas/aportes?programaId={programaId}", resultado.Valor);
     }
 
     /// <summary>Corrige un aporte con un ajuste positivo o negativo y su justificación (FA-4, CA-29.5).</summary>
@@ -55,11 +55,11 @@ public class AportesController : ControllerBase
 
         return resultado.EsFallo
             ? resultado.ToProblemDetails()
-            : Created($"/api/aportes?programaId={programaId}", resultado.Valor);
+            : Created($"/api/programas/aportes?programaId={programaId}", resultado.Valor);
     }
 
     /// <summary>Aportes por donante, programa o periodo (al menos uno), con sus ajustes y su neto (CA-29.3).</summary>
-    [HttpGet("api/aportes")]
+    [HttpGet("api/programas/aportes")]
     [ProducesResponseType(typeof(IReadOnlyList<AporteConAjustesDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

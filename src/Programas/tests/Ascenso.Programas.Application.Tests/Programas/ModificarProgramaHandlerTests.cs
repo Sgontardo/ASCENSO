@@ -11,6 +11,7 @@ public class ModificarProgramaHandlerTests
     private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
     private readonly IBitacora _bitacora = Substitute.For<IBitacora>();
+    private readonly IBandejaDeSalida _bandeja = Substitute.For<IBandejaDeSalida>();
     private readonly ModificarProgramaHandler _handler;
 
     private readonly DateTimeOffset _ahora = DateTimeOffset.UtcNow;
@@ -23,7 +24,7 @@ public class ModificarProgramaHandlerTests
         _actual.UsuarioId.Returns(Guid.NewGuid());
         _actual.Rol.Returns("Direccion");
 
-        _handler = new ModificarProgramaHandler(_programas, _actual, _reloj, _bitacora);
+        _handler = new ModificarProgramaHandler(_programas, _actual, _reloj, _bitacora, _bandeja);
     }
 
     private ProgramaDeBeca CrearProgramaEnConfiguracion()
@@ -140,5 +141,22 @@ public class ModificarProgramaHandlerTests
 
         res.EsFallo.Should().BeTrue();
         res.Error.Codigo.Should().Be("Programa.NoEncontrado");
+    }
+
+    [Fact]
+    public async Task Handle_CambioTecnico_EntregaProgramaDeBecaModificadoALaBandejaDeSalida()
+    {
+        var programa = CrearProgramaEnConfiguracion();
+        programa.LimpiarEventos();
+        _programas.ObtenerPorIdAsync(programa.Id, Arg.Any<CancellationToken>()).Returns(programa);
+        _programas.ExisteNombreAsync(_periodoId, "Beca Para Outbox", Arg.Any<CancellationToken>()).Returns(false);
+
+        var r = await _handler.Handle(new ModificarProgramaCommand(programa.Id, "Beca Para Outbox", null,
+            new CoberturaDto(TipoCobertura.Total), 10, 4, false, false, "Ajuste de nombre"), CancellationToken.None);
+
+        r.EsExito.Should().BeTrue();
+        await _bandeja.Received(1).AgregarAsync(
+            Arg.Is<Ascenso.Programas.Domain.Shared.DomainEvent>(e => e is Ascenso.Programas.Domain.Programas.Events.ProgramaDeBecaModificado),
+            _actual.UsuarioId, "Direccion", Arg.Any<CancellationToken>());
     }
 }

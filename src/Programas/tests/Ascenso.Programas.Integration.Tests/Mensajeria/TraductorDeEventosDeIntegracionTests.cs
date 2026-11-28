@@ -1,0 +1,93 @@
+using System.Text.Json;
+using Ascenso.Programas.Domain.Donantes;
+using Ascenso.Programas.Domain.Donantes.Events;
+using Ascenso.Programas.Domain.Programas;
+using Ascenso.Programas.Domain.Programas.Events;
+using Ascenso.Programas.Domain.Shared;
+using Ascenso.Programas.Infrastructure.Mensajeria;
+
+namespace Ascenso.Programas.Integration.Tests.Mensajeria;
+
+/// <summary>
+/// Cambio técnico, tarea 7.1 (design decisión 6): cada evento de dominio tiene un contenido de integración explícito,
+/// en camelCase, con enums como texto y sin datos personales del donante (identificación, correo, teléfono).
+/// </summary>
+public class TraductorDeEventosDeIntegracionTests
+{
+    private static readonly DateTimeOffset Ahora = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Actor = Guid.NewGuid();
+    private readonly TraductorDeEventosDeIntegracion _traductor = new();
+
+    private static JsonElement Contenido(MensajeDeIntegracion mensaje) => JsonDocument.Parse(mensaje.Contenido).RootElement;
+
+    private sealed record EventoSinTraduccion(DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+    [Fact]
+    public void TodoEventoDelDominio_TieneTraduccion()
+    {
+        var sinTraduccion = typeof(ProgramaDeBeca).Assembly.GetTypes()
+            .Where(t => t is { IsAbstract: false } && typeof(DomainEvent).IsAssignableFrom(t))
+            .Where(t => !_traductor.TiposTraducidos.Contains(t))
+            .Select(t => t.Name)
+            .ToList();
+
+        sinTraduccion.Should().BeEmpty("un evento nuevo debe decidir explícitamente qué datos salen del servicio");
+    }
+
+    [Fact]
+    public void EventoSinTraduccion_NoSePublica()
+    {
+        _traductor.Traducir(new EventoSinTraduccion(Ahora), Actor, "Direccion").Should().BeNull();
+    }
+
+    [Fact]
+    public void ElTipoEsElNombreDelEvento_YElContenidoLlevaElActor()
+    {
+        var programaId = Guid.NewGuid();
+        var mensaje = _traductor.Traducir(
+            new ProgramaDeBecaAprobado(programaId, Actor, Guid.NewGuid(), 3, "Aprobado", Ahora), Actor, "Direccion")!;
+
+        mensaje.Tipo.Should().Be("ProgramaDeBecaAprobado");
+        mensaje.OcurridoEn.Should().Be(Ahora);
+        var contenido = Contenido(mensaje);
+        contenido.GetProperty("programaId").GetGuid().Should().Be(programaId);
+        contenido.GetProperty("versionRevisada").GetInt32().Should().Be(3);
+        contenido.GetProperty("actorId").GetGuid().Should().Be(Actor);
+        contenido.GetProperty("actorRol").GetString().Should().Be("Direccion");
+    }
+
+    [Fact]
+    public void AporteRegistrado_ConMontosYPeriodo()
+    {
+        var periodo = Guid.NewGuid();
+        var contenido = Contenido(_traductor.Traducir(
+            new AporteRegistrado(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), periodo, 10_000m, 60_000m, Ahora),
+            Actor, "AdministradorFinanciero")!);
+
+        contenido.GetProperty("monto").GetDecimal().Should().Be(10_000m);
+        contenido.GetProperty("presupuestoTotal").GetDecimal().Should().Be(60_000m);
+        contenido.GetProperty("periodoAcademicoId").GetGuid().Should().Be(periodo);
+    }
+
+    [Fact]
+    public void DonanteRegistrado_ElTipoVaComoTexto()
+    {
+        var contenido = Contenido(_traductor.Traducir(
+            new DonanteRegistrado(Guid.NewGuid(), TipoDeDonante.Empresa, Ahora), Actor, "AdministradorFinanciero")!);
+
+        contenido.GetProperty("tipo").GetString().Should().Be("Empresa");
+    }
+
+    [Fact]
+    public void DonanteActualizado_SoloLosCamposQueCambiaron_SinDatosPersonales()
+    {
+        var anterior = ContactoDelDonante.Crear("Ana Pérez", "ana@empresa.com", "0212-5551234").Valor;
+        var nuevo = ContactoDelDonante.Crear("Ana Pérez", "compras@empresa.com", "0212-5551234").Valor;
+
+        var mensaje = _traductor.Traducir(new DonanteActualizado(Guid.NewGuid(), anterior, nuevo, Ahora), Actor, "AdministradorFinanciero")!;
+
+        Contenido(mensaje).GetProperty("camposModificados").EnumerateArray().Select(c => c.GetString())
+            .Should().Equal("Correo");
+        mensaje.Contenido.Should().NotContain("@").And.NotContain("0212").And.NotContain("Ana Pérez");
+    }
+}

@@ -11,7 +11,6 @@ namespace Ascenso.Programas.Api.Controllers;
 
 [ApiController]
 [Route("api/programas")]
-[Route("api/programas-de-beca")]
 [Produces("application/json")]
 public class ProgramasDeBecaController : ControllerBase
 {
