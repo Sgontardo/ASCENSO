@@ -31,6 +31,7 @@ public class BecasDbContext : DbContext
     public DbSet<Becario> Becarios => Set<Becario>();
     public DbSet<CompromisoDelBecario> Compromisos => Set<CompromisoDelBecario>();
     public DbSet<EstadoDeBeca> EstadosDeBeca => Set<EstadoDeBeca>();
+    public DbSet<ConflictoDeInteres> ConflictosDeInteres => Set<ConflictoDeInteres>();
     public DbSet<PostulacionSeleccionadaFila> PostulacionesSeleccionadas => Set<PostulacionSeleccionadaFila>();
     public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
     public DbSet<Convenio> Convenios => Set<Convenio>();
@@ -276,6 +277,15 @@ public class BecasDbContext : DbContext
             builder.Property(v => v.Resultado).HasConversion<string>().HasMaxLength(20);
             builder.Property(v => v.MotivoDeRechazo).HasMaxLength(1000);
             builder.HasIndex(v => new { v.CompromisoId, v.Numero }).IsUnique();
+        });
+
+        // HU-38 (RN-02): réplica de los conflictos de interés declarados (Área 7).
+        modelBuilder.Entity<ConflictoDeInteres>(builder =>
+        {
+            builder.ToTable("conflictos_de_interes");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Id).ValueGeneratedNever();
+            builder.HasIndex(c => new { c.DeclaranteId, c.PersonaId }).IsUnique();
         });
 
         // HU-37: réplica del estado de la beca (Área 5).

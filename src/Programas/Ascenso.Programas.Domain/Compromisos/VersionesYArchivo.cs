@@ -65,6 +65,15 @@ public sealed class VersionDelCompromiso
         Archivo = archivo,
         CargadaEn = ahora
     };
+
+    /// <summary>HU-38: registra la decisión del Coordinador sobre esta versión.</summary>
+    internal void Revisar(ResultadoDeRevision resultado, string? motivo, Guid coordinadorId, DateTimeOffset ahora)
+    {
+        Resultado = resultado;
+        MotivoDeRechazo = motivo;
+        RevisadaPor = coordinadorId;
+        RevisadaEn = ahora;
+    }
 }
 
 /// <summary>HU-37 paso 5: compromiso cargado; el Área 6 avisa al Coordinador que hay uno por revisar (HU-38).</summary>
@@ -76,6 +85,26 @@ public sealed record CompromisoCargado(
     Guid CoordinadorId,
     int NumeroDeVersion,
     string Archivo,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-38 (CA-38.1): compromiso aprobado; el Área 5 activa la beca y se habilitan los desembolsos.</summary>
+public sealed record CompromisoAprobado(
+    Guid CompromisoId,
+    Guid BecaId,
+    Guid BecarioId,
+    Guid ProgramaId,
+    Guid CoordinadorId,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-38 FA-1 (CA-38.3): compromiso rechazado; el becario recibe el motivo y la fecha límite para volver a cargarlo.</summary>
+public sealed record CompromisoRechazado(
+    Guid CompromisoId,
+    Guid BecaId,
+    Guid BecarioId,
+    Guid ProgramaId,
+    Guid CoordinadorId,
+    string Motivo,
+    DateTimeOffset FechaLimiteDeEntrega,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
 
 /// <summary>HU-37 FA-3 (CA-37.4): el compromiso venció sin entregarse; alerta al Coordinador una sola vez.</summary>

@@ -108,6 +108,35 @@ public sealed class CompromisoDelBecario : AggregateRoot
         return Result.Success();
     }
 
+    /// <summary>HU-38 (CA-38.1, INV-COM-02, INV-COM-06): solo En revisión; Aprobado es definitivo y habilita desembolsos.</summary>
+    public Result Aprobar(Guid coordinadorId, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoCompromiso.EnRevision) return Result.Failure(CompromisoErrors.NoEstaEnRevision);   // CA-38.5
+
+        UltimaVersion().Revisar(ResultadoDeRevision.Aprobada, null, coordinadorId, ahora);
+        Estado = EstadoCompromiso.Aprobado;
+        Version++;
+        Raise(new CompromisoAprobado(Id, BecaId, BecarioId, ProgramaId, coordinadorId, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>HU-38 FA-1/FA-2 (CA-38.3, CA-38.4, INV-COM-03): rechazo con motivo obligatorio; los desembolsos siguen bloqueados.</summary>
+    public Result Rechazar(Guid coordinadorId, string? motivo, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoCompromiso.EnRevision) return Result.Failure(CompromisoErrors.NoEstaEnRevision);
+        var texto = motivo?.Trim();
+        if (string.IsNullOrEmpty(texto)) return Result.Failure(CompromisoErrors.MotivoObligatorio);
+        if (texto.Length > 1_000) return Result.Failure(CompromisoErrors.MotivoDemasiadoLargo);
+
+        UltimaVersion().Revisar(ResultadoDeRevision.Rechazada, texto, coordinadorId, ahora);
+        Estado = EstadoCompromiso.Rechazado;
+        Version++;
+        Raise(new CompromisoRechazado(Id, BecaId, BecarioId, ProgramaId, coordinadorId, texto, FechaLimiteDeEntrega, ahora));
+        return Result.Success();
+    }
+
+    private VersionDelCompromiso UltimaVersion() => _versiones.OrderByDescending(v => v.Numero).First();
+
     /// <summary>
     /// HU-37 FA-3 (CA-37.4, INV-COM-07): si sigue sin entregarse (Pendiente o Rechazado) y la fecha límite pasó, alerta
     /// al Coordinador una sola vez. Devuelve si emitió la alerta.
@@ -149,6 +178,18 @@ public static class CompromisoErrors
 
     public static readonly Error ArchivoInvalido = new("Compromiso.ArchivoInvalido",
         "El compromiso firmado debe ser un PDF, JPG o PNG de hasta 10 MB.");
+
+    public static readonly Error NoEstaEnRevision = new("Compromiso.NoEstaEnRevision",
+        "Solo se aprueba o rechaza un compromiso En revisión (cargado y sin decidir).");
+
+    public static readonly Error MotivoObligatorio = new("Compromiso.MotivoObligatorio",
+        "El rechazo del compromiso exige un motivo.");
+
+    public static readonly Error MotivoDemasiadoLargo = new("Compromiso.MotivoDemasiadoLargo",
+        "El motivo del rechazo admite hasta 1.000 caracteres.");
+
+    public static readonly Error ConflictoDeInteres = new("Compromiso.ConflictoDeInteres",
+        "Declaró conflicto de interés con este becario: otra persona debe decidir sobre su compromiso.");
 
     public static readonly Error ArchivoNoGuardado = new("Compromiso.ArchivoNoGuardado",
         "No se pudo guardar el compromiso firmado; intente de nuevo.");

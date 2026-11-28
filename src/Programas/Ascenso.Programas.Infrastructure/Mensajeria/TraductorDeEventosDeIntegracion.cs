@@ -89,6 +89,11 @@ public sealed class TraductorDeEventosDeIntegracion
             ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.ProgramaId, c.CoordinadorId, c.NumeroDeVersion } : null!,
         [typeof(CompromisoNoEntregadoATiempo)] = e => e is CompromisoNoEntregadoATiempo c
             ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.ProgramaId, c.CoordinadorId, c.FechaLimiteDeEntrega } : null!,
+        // HU-38 · revisión del compromiso (D-A3-03: el Área 5 activa la beca con CompromisoAprobado)
+        [typeof(CompromisoAprobado)] = e => e is CompromisoAprobado c
+            ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.ProgramaId, c.CoordinadorId } : null!,
+        [typeof(CompromisoRechazado)] = e => e is CompromisoRechazado c
+            ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.ProgramaId, c.CoordinadorId, c.Motivo, c.FechaLimiteDeEntrega } : null!,
         [typeof(PostulacionRechazadaPorDobleBeneficio)] = e => e is PostulacionRechazadaPorDobleBeneficio r
             ? new { r.PostulacionId, r.PostulanteId, r.ProgramaId, r.CicloId, r.Regla, r.ProgramaDeLaBecaVigente, Motivo = "no doble beneficio" } : null!,
         [typeof(CostoDeMatriculaFaltante)] = e => e is CostoDeMatriculaFaltante c

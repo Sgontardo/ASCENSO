@@ -100,7 +100,10 @@ public static class ResultExtensions
             "Compromiso.NoEncontrado" => StatusCodes.Status404NotFound,
             "Compromiso.ArchivoInvalido" => StatusCodes.Status400BadRequest,
             "Compromiso.EnRevision" or "Compromiso.YaAprobado" => StatusCodes.Status409Conflict,
-            "Compromiso.NoEsDelBecario" => StatusCodes.Status403Forbidden,
+            "Compromiso.NoEsDelBecario" or "Compromiso.ConflictoDeInteres" => StatusCodes.Status403Forbidden,
+            // HU-38: no está en revisión → 409; rechazo sin motivo o demasiado largo → 400.
+            "Compromiso.NoEstaEnRevision" => StatusCodes.Status409Conflict,
+            "Compromiso.MotivoObligatorio" or "Compromiso.MotivoDemasiadoLargo" => StatusCodes.Status400BadRequest,
             "Compromiso.ArchivoNoGuardado" => StatusCodes.Status503ServiceUnavailable,
             "Oferta.NoEsDelPostulante" => StatusCodes.Status403Forbidden,
             "Oferta.YaRespondida" or "Oferta.YaExisteParaLaPostulacion" => StatusCodes.Status409Conflict,

@@ -92,6 +92,12 @@ public sealed class BecarioRepository : IBecarioRepository
     public Task<Becario?> ObtenerPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default)
         => _context.Becarios.FirstOrDefaultAsync(b => b.UsuarioId == usuarioId, ct);
 
+    public Task<Becario?> ObtenerPorIdAsync(Guid becarioId, CancellationToken ct = default)
+        => _context.Becarios.FirstOrDefaultAsync(b => b.Id == becarioId, ct);
+
+    public async Task<IReadOnlyList<Becario>> ObtenerPorIdsAsync(IReadOnlyCollection<Guid> becarioIds, CancellationToken ct = default)
+        => await _context.Becarios.AsNoTracking().Where(b => becarioIds.Contains(b.Id)).ToListAsync(ct);
+
     public async Task AgregarAsync(Becario becario, CancellationToken ct = default) => await _context.Becarios.AddAsync(becario, ct);
 }
 
@@ -111,6 +117,11 @@ public sealed class CompromisoRepository : ICompromisoRepository
 
     public Task<CompromisoDelBecario?> ObtenerPorIdAsync(Guid compromisoId, CancellationToken ct = default)
         => ConVersiones.FirstOrDefaultAsync(c => c.Id == compromisoId, ct);
+
+    public async Task<IReadOnlyList<CompromisoDelBecario>> EnRevisionDeProgramasAsync(IReadOnlyCollection<Guid> programaIds, CancellationToken ct = default)
+        => await ConVersiones.AsNoTracking()
+            .Where(c => programaIds.Contains(c.ProgramaId) && c.Estado == EstadoCompromiso.EnRevision)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Guid>> ObtenerIdsPorAlertarAsync(DateTimeOffset ahora, CancellationToken ct = default)
         => await _context.Compromisos.AsNoTracking()
