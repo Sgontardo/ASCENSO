@@ -47,6 +47,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | Expiración de ofertas (INV-OFE-04, 08; INV-PRG-13) | CA-36.1 a CA-36.5 (`OfertaDeBeca.Expirar`, `ExpiracionDeOfertas` cada 5 minutos, una transacción por oferta, liberación idempotente) |
 | Entrega del compromiso (INV-COM-01, 04, 05, 07; RD-01; RN-17) | CA-37.1 a CA-37.5 (`CompromisoDelBecario.Cargar`, versiones, `ArchivoFirmado`, `HabilitaDesembolsosQuery`, alerta diaria) |
 | Revisión del compromiso (INV-COM-02, 03, 05, 06; RN-02; RN-17) | CA-38.1 a CA-38.5 (`CompromisoDelBecario.Aprobar` y `Rechazar`, `IConsultaEstadoBeca`, `IConflictosDeInteres`, `CompromisoAprobado` → Área 5) |
+| Historial de becas (RF-18, RN-01, RN-12) | CA-39.1 a CA-39.5 (`HistorialDeBecasQuery`, `PoliticaDeVisibilidadDelHistorial`, proyecciones de eventos propios y de las Áreas 1, 4 y 5; becas vigentes del historial en el no doble beneficio) |
 | Modelo de lectura del presupuesto | CA-32.1 a CA-32.5 (`ComprometidoPor`, `ProyectorDelPresupuesto`, `vista_presupuesto_de_programas`, `PresupuestoDelProgramaActualizado`) |
 | RI-33.1 a RI-33.3 | HU-33 (design decisiones 2 y 3; `Reserva.OrigenYaReservado`, idempotencia por `OperacionId`) |
 | Cálculo de comprometido y disponible | CA-32.1, CA-32.3 |

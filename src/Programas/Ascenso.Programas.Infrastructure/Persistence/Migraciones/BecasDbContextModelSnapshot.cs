@@ -893,6 +893,203 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("eventos_procesados", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.HistorialBecaFila", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<DateTimeOffset>("ActualizadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizada_en");
+
+                    b.Property<string>("Cobertura")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("cobertura");
+
+                    b.Property<bool>("EsCompleta")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_completa");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Identificacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("identificacion");
+
+                    b.Property<decimal>("MontoPorPeriodo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_por_periodo");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("motivo");
+
+                    b.Property<DateTimeOffset>("OtorgadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otorgada_en");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_historial_becas");
+
+                    b.HasIndex("Identificacion")
+                        .HasDatabaseName("ix_historial_becas_identificacion");
+
+                    b.HasIndex("PostulanteId")
+                        .HasDatabaseName("ix_historial_becas_postulante_id");
+
+                    b.HasIndex("ProgramaId", "PeriodoAcademicoId")
+                        .HasDatabaseName("ix_historial_becas_programa_id_periodo_academico_id");
+
+                    b.ToTable("historial_becas", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.HistorialDesembolsoFila", b =>
+                {
+                    b.Property<Guid>("DesembolsoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("desembolso_id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<bool>("Devuelto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("devuelto");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.HasKey("DesembolsoId")
+                        .HasName("pk_historial_desembolsos");
+
+                    b.HasIndex("BecaId")
+                        .HasDatabaseName("ix_historial_desembolsos_beca_id");
+
+                    b.ToTable("historial_desembolsos", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.HistorialPostulacionFila", b =>
+                {
+                    b.Property<Guid>("PostulacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulacion_id");
+
+                    b.Property<DateTimeOffset>("ActualizadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizada_en");
+
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Identificacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("identificacion");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("motivo");
+
+                    b.Property<Guid?>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("RecibidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recibida_en");
+
+                    b.HasKey("PostulacionId")
+                        .HasName("pk_historial_postulaciones");
+
+                    b.HasIndex("Identificacion")
+                        .HasDatabaseName("ix_historial_postulaciones_identificacion");
+
+                    b.HasIndex("ProgramaId", "PeriodoAcademicoId")
+                        .HasDatabaseName("ix_historial_postulaciones_programa_id_periodo_academico_id");
+
+                    b.ToTable("historial_postulaciones", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.HistorialReporteFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("resultado");
+
+                    b.HasKey("Id")
+                        .HasName("pk_historial_reportes");
+
+                    b.HasIndex("BecaId")
+                        .HasDatabaseName("ix_historial_reportes_beca_id");
+
+                    b.ToTable("historial_reportes", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.MensajeDeOutbox", b =>
                 {
                     b.Property<Guid>("Id")

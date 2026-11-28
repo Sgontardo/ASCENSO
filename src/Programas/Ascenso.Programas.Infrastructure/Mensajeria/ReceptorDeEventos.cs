@@ -34,7 +34,7 @@ public interface IManejadorDeEventoDeIntegracion
 public sealed class ReceptorDeEventos
 {
     private readonly BecasDbContext _db;
-    private readonly IReadOnlyDictionary<string, IManejadorDeEventoDeIntegracion> _manejadores;
+    private readonly IReadOnlyDictionary<string, List<IManejadorDeEventoDeIntegracion>> _manejadores;
     private readonly IReloj _reloj;
     private readonly ILogger<ReceptorDeEventos> _logger;
 
@@ -45,7 +45,8 @@ public sealed class ReceptorDeEventos
         ILogger<ReceptorDeEventos> logger)
     {
         _db = db;
-        _manejadores = manejadores.ToDictionary(m => m.Tipo, StringComparer.Ordinal);
+        // HU-39: un mismo tipo de evento puede alimentar varios modelos (p. ej. réplica de estados de beca e historial).
+        _manejadores = manejadores.GroupBy(m => m.Tipo, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         _reloj = reloj;
         _logger = logger;
     }
@@ -58,8 +59,9 @@ public sealed class ReceptorDeEventos
 
         await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
 
-        if (_manejadores.TryGetValue(sobre.Tipo, out var manejador))
-            await manejador.ManejarAsync(sobre.Contenido, ct);
+        if (_manejadores.TryGetValue(sobre.Tipo, out var manejadores))
+            foreach (var manejador in manejadores)
+                await manejador.ManejarAsync(sobre.Contenido, ct);
         else
             _logger.LogInformation("[{Correlacion}] Evento {Tipo} de {Origen} sin manejador en Programas; se registra y se ignora",
                 sobre.Correlacion, sobre.Tipo, sobre.Origen);

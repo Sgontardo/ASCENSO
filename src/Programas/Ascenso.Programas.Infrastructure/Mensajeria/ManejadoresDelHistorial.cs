@@ -1,0 +1,126 @@
+using System.Text.Json;
+using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Infrastructure.Persistence;
+using Ascenso.Programas.Infrastructure.Persistence.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ascenso.Programas.Infrastructure.Mensajeria;
+
+/// <summary>
+/// HU-39 (design decisión 1): proyecta en el historial los eventos de las Áreas 1 (postulaciones), 5 (estado de la beca y
+/// reportes académicos) y 4 (desembolsos). La idempotencia la da <c>eventos_procesados</c> del receptor.
+/// </summary>
+public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
+{
+    private readonly BecasDbContext _db;
+    private readonly IReloj _reloj;
+    private readonly Func<BecasDbContext, JsonElement, DateTimeOffset, CancellationToken, Task> _proyectar;
+
+    private ManejadorDelHistorial(BecasDbContext db, IReloj reloj, string tipo, Func<BecasDbContext, JsonElement, DateTimeOffset, CancellationToken, Task> proyectar)
+    {
+        _db = db;
+        _reloj = reloj;
+        Tipo = tipo;
+        _proyectar = proyectar;
+    }
+
+    public string Tipo { get; }
+
+    public Task ManejarAsync(JsonElement contenido, CancellationToken ct) => _proyectar(_db, contenido, _reloj.Ahora, ct);
+
+    /// <summary>Tipos de evento que proyecta el historial.</summary>
+    public static IReadOnlyCollection<string> Tipos => Proyecciones.Keys;
+
+    public static IManejadorDeEventoDeIntegracion Crear(string tipo, BecasDbContext db, IReloj reloj) => new ManejadorDelHistorial(db, reloj, tipo, Proyecciones[tipo]);
+
+    private static readonly Dictionary<string, Func<BecasDbContext, JsonElement, DateTimeOffset, CancellationToken, Task>> Proyecciones = new()
+    {
+        // Área 1 · postulaciones (estados con el nombre del PRD)
+        ["PostulacionRecibida"] = (db, c, ahora, ct) => Postulacion(db, c, ahora, "Recibida", conMotivo: false, ct),
+        ["PostulacionEnVerificacion"] = (db, c, ahora, ct) => Postulacion(db, c, ahora, "En verificación", conMotivo: false, ct),
+        ["PostulacionEnEvaluacion"] = (db, c, ahora, ct) => Postulacion(db, c, ahora, "En evaluación", conMotivo: false, ct),
+        ["PostulacionNoElegible"] = (db, c, ahora, ct) => Postulacion(db, c, ahora, "No elegible", conMotivo: true, ct),
+        ["PostulacionRetirada"] = (db, c, ahora, ct) => Postulacion(db, c, ahora, "Retirada", conMotivo: true, ct),
+
+        // Área 5 · estado de la beca
+        ["BecaActivada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Activa", ct),
+        ["BecaSuspendida"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Suspendida", ct),
+        ["BecaReactivada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Activa", ct),
+        ["BecaRevocada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Revocada", ct),
+        ["BecaConcluida"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Concluida", ct),
+
+        // Área 5 · cumplimiento académico por periodo
+        ["ReporteAcademicoRecibido"] = (db, c, ahora, ct) => Reporte(db, c, ahora, "Recibido", ct),
+        ["ReporteAcademicoTardio"] = (db, c, ahora, ct) => Reporte(db, c, ahora, "Tardío", ct),
+        ["ReporteAcademicoCertificadoPorUniversidad"] = (db, c, ahora, ct) => Reporte(db, c, ahora, "Certificado", ct),
+        ["ReporteAcademicoNoEntregado"] = (db, c, ahora, ct) => Reporte(db, c, ahora, "No entregado", ct),
+
+        // Área 4 · desembolsos
+        ["DesembolsoPagado"] = DesembolsoPagado,
+        ["DesembolsoDevuelto"] = DesembolsoDevuelto
+    };
+
+    private static async Task Postulacion(BecasDbContext db, JsonElement c, DateTimeOffset ahora, string estado, bool conMotivo, CancellationToken ct)
+    {
+        var id = c.GetProperty("postulacionId").GetGuid();
+        var fila = await db.HistorialPostulaciones.FirstOrDefaultAsync(p => p.PostulacionId == id, ct);
+        if (fila is null)
+        {
+            fila = new HistorialPostulacionFila { PostulacionId = id, RecibidaEn = Fecha(c, ahora) };
+            await db.HistorialPostulaciones.AddAsync(fila, ct);
+        }
+
+        fila.PostulanteId = Id(c, "postulanteId") ?? fila.PostulanteId;
+        fila.Identificacion = Texto(c, "identificacion") ?? fila.Identificacion;
+        fila.ProgramaId = Id(c, "programaId") ?? fila.ProgramaId;
+        fila.CicloId = Id(c, "cicloId") ?? fila.CicloId;
+        fila.PeriodoAcademicoId = Id(c, "periodoAcademicoId") ?? fila.PeriodoAcademicoId;
+        fila.Estado = estado;
+        fila.Motivo = conMotivo ? Texto(c, "motivo") : null;
+        fila.ActualizadaEn = ahora;
+    }
+
+    private static async Task Beca(BecasDbContext db, JsonElement c, DateTimeOffset ahora, string estado, CancellationToken ct)
+    {
+        var id = c.GetProperty("becaId").GetGuid();
+        var fila = await db.HistorialBecas.FirstOrDefaultAsync(b => b.BecaId == id, ct);
+        if (fila is null) return;                                                                    // la beca nace con OfertaAceptada
+
+        fila.Estado = estado;
+        fila.Motivo = estado is "Activa" ? null : Texto(c, "motivo") ?? Texto(c, "causa") ?? fila.Motivo;
+        fila.ActualizadaEn = ahora;
+    }
+
+    private static async Task Reporte(BecasDbContext db, JsonElement c, DateTimeOffset ahora, string resultado, CancellationToken ct)
+        => await db.HistorialReportes.AddAsync(new HistorialReporteFila
+        {
+            Id = Guid.NewGuid(), BecaId = c.GetProperty("becaId").GetGuid(), PeriodoAcademicoId = Id(c, "periodoAcademicoId") ?? Guid.Empty,
+            Resultado = resultado, RegistradoEn = ahora
+        }, ct);
+
+    private static async Task DesembolsoPagado(BecasDbContext db, JsonElement c, DateTimeOffset ahora, CancellationToken ct)
+    {
+        var id = c.GetProperty("desembolsoId").GetGuid();
+        if (await db.HistorialDesembolsos.AnyAsync(d => d.DesembolsoId == id, ct)) return;
+        await db.HistorialDesembolsos.AddAsync(new HistorialDesembolsoFila
+        {
+            DesembolsoId = id, BecaId = c.GetProperty("becaId").GetGuid(), Monto = c.GetProperty("monto").GetDecimal(), RegistradoEn = ahora
+        }, ct);
+    }
+
+    private static async Task DesembolsoDevuelto(BecasDbContext db, JsonElement c, DateTimeOffset ahora, CancellationToken ct)
+    {
+        var id = c.GetProperty("desembolsoId").GetGuid();
+        var fila = await db.HistorialDesembolsos.FirstOrDefaultAsync(d => d.DesembolsoId == id, ct);
+        if (fila is not null) fila.Devuelto = true;
+    }
+
+    private static Guid? Id(JsonElement c, string propiedad)
+        => c.TryGetProperty(propiedad, out var v) && v.ValueKind == JsonValueKind.String && Guid.TryParse(v.GetString(), out var g) ? g : null;
+
+    private static string? Texto(JsonElement c, string propiedad)
+        => c.TryGetProperty(propiedad, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
+
+    private static DateTimeOffset Fecha(JsonElement c, DateTimeOffset ahora)
+        => c.TryGetProperty("fecha", out var v) && v.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(v.GetString(), out var f) ? f : ahora;
+}
