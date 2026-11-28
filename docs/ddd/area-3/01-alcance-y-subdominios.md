@@ -9,7 +9,7 @@ El Área 3 gestiona **el dinero y la promesa** de la Fundación: con qué progra
 - **Al seleccionar postulantes:** con el ranking emitido (Área 2), el Coordinador emite la oferta y su carta de otorgamiento; el postulante la acepta o rechaza; si nadie responde, expira. Al aceptar nace el **Becario** y la **Beca** (cuyo dueño es el Área 5).
 - **Antes del primer desembolso:** si el programa lo exige, el becario carga el compromiso firmado y el Coordinador lo aprueba. Sin compromiso aprobado no hay desembolsos (Área 4).
 
-**La postulación no es de esta área.** El estado `Otorgada` de la postulación lo cambia el contexto de Postulación (Área 1) al recibir `OfertaDeBecaEmitida`. **La beca tampoco:** este contexto publica los hechos que la crean y la activan.
+**La postulación no es de esta área.** El estado `Otorgada` de la postulación lo cambia el contexto de Postulación (Área 1) al recibir `OfertaEmitida`. **La beca tampoco:** este contexto publica los hechos que la crean y la activan.
 
 | HU | Requirement OpenSpec | RF |
 |---|---|---|

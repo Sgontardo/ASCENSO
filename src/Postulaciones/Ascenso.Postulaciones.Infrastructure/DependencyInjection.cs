@@ -1,0 +1,104 @@
+using Ascenso.Postulaciones.Application.Abstracciones;
+using Ascenso.Postulaciones.Infrastructure.Adaptadores;
+using Ascenso.Postulaciones.Infrastructure.Contexto;
+using Ascenso.Postulaciones.Infrastructure.Mensajeria;
+using Ascenso.Postulaciones.Infrastructure.Persistencia;
+using Hangfire;
+using Hangfire.PostgreSql;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Ascenso.Postulaciones.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>Clave de configuración del destino HTTP de los eventos de integración.</summary>
+    public const string ClaveDestinoDeEventos = "POSTULACIONES_EVENTOS_DESTINO_URL";
+
+    /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
+    public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
+
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool usarAdaptadoresSimulados = false,
+        bool permitirClaveDeCifradoEfimera = false)
+    {
+        var connectionString = CadenaDeConexion.Desde(configuration);
+
+        services.AddDbContext<PostulacionesDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsql =>
+                    npgsql.MigrationsHistoryTable("__ef_migrations_history", PostulacionesDbContext.Esquema))
+                .UseSnakeCaseNamingConvention());
+
+        services.AddSingleton<IReloj, RelojSistema>();
+        services.AddSingleton<ICifradorDeDatos>(_ =>
+            CifradorAesGcm.DesdeConfiguracion(configuration, permitirClaveDeCifradoEfimera));
+        services.AddScoped<ContextoDeUsuario>();
+        services.AddScoped<IContextoDeUsuario>(sp => sp.GetRequiredService<ContextoDeUsuario>());
+        services.AddScoped<IRepositorioDePostulantes, RepositorioDePostulantes>();
+        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+
+        AgregarMensajeria(services, configuration, connectionString);
+
+        if (usarAdaptadoresSimulados)
+        {
+            services.AddScoped<IConvenios, ConveniosSimuladoAdapter>();
+            services.AddScoped<ICalendarioAcademico, CalendarioAcademicoSimuladoAdapter>();
+        }
+        else
+        {
+            var area3Url = configuration["AREA3_PROGRAMAS_URL"] ?? "http://localhost:5003";
+            var area7Url = configuration["AREA7_CALENDARIO_URL"] ?? "http://localhost:5007";
+
+            services.AddHttpClient<IConvenios, ConveniosHttpAdapter>(c => c.BaseAddress = new Uri(area3Url));
+            services.AddHttpClient<ICalendarioAcademico, CalendarioAcademicoHttpAdapter>(c => c.BaseAddress = new Uri(area7Url));
+        }
+
+        return services;
+    }
+
+    private static void AgregarMensajeria(
+        IServiceCollection services,
+        IConfiguration configuration,
+        string connectionString)
+    {
+        services.AddSingleton<DespachadorDeOutbox>();
+        services.AddTransient<TrabajoDespacharOutbox>();
+
+        var destino = configuration[ClaveDestinoDeEventos];
+        if (string.IsNullOrWhiteSpace(destino))
+            services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
+        else
+            services.AddHttpClient<IPublicadorDeIntegracion, PublicadorDeIntegracionHttp>(http =>
+                http.BaseAddress = new Uri(destino));
+
+        if (!configuration.GetValue<bool>(ClaveHangfireHabilitado))
+            return;
+
+        services.AddHangfire(hangfire => hangfire
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(
+                opciones => opciones.UseNpgsqlConnection(connectionString),
+                new PostgreSqlStorageOptions { SchemaName = "hangfire_postulaciones" }));
+        services.AddHangfireServer();
+        services.AddHostedService<RegistroDeTrabajosRecurrentes>();
+    }
+}
+
+/// <summary>Al arrancar, programa el despacho del outbox cada minuto (mínimo de Hangfire con cron estándar).</summary>
+internal sealed class RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        trabajos.AddOrUpdate<TrabajoDespacharOutbox>(
+            TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}

@@ -2,7 +2,7 @@
 
 ## Context
 
-Ver `proposal.md` (Why) y `specs/donantes-aportes-inmutables.spec.md` (requisitos). Estado actual de `src/Becas.*` en `develop` (HU-26, HU-27 y HU-28 integradas):
+Ver `proposal.md` (Why) y `specs/programas-y-fondos/spec.md` (requisitos). Estado actual de `src/Becas.*` en `develop` (HU-26, HU-27 y HU-28 integradas):
 
 - **`Aporte`:** entidad hija inmutable de `ProgramaDeBeca` con `DonanteId`, `Monto` y `FechaRegistro`. Le faltan el periodo académico, la fecha del aporte, la referencia del acuerdo y quién lo registró (deuda técnica 3 de `docs/ddd/area-3/19-decisiones-y-supuestos.md`).
   - `ProgramaDeBeca.AgregarAporte` no registra evento.

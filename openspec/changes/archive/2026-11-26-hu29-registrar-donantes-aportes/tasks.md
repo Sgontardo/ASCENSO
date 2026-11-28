@@ -80,9 +80,9 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## 6. Verificación de la HU
 
-- [x] 6.1 Recorrer los escenarios de `specs/donantes-aportes-inmutables.spec.md` y comprobar que cada uno (CA-29.1 a CA-29.6, FA-1 a FA-6, RN-03, RN-12) está cubierto por al menos una prueba. `dotnet test` en los tres proyectos en verde y sin advertencias.
+- [x] 6.1 Recorrer los escenarios de `specs/programas-y-fondos/spec.md` y comprobar que cada uno (CA-29.1 a CA-29.6, FA-1 a FA-6, RN-03, RN-12) está cubierto por al menos una prueba. `dotnet test` en los tres proyectos en verde y sin advertencias.
 - [x] 6.2 Medir la cobertura de Dominio y Aplicación de la HU (≥ 90 % de líneas y ramas).
-- [x] 6.3 Validar el change con `openspec validate 2026-11-13-hu-29-registrar-donantes-aportes --strict` si el CLI está instalado; si no, revisión manual de estructura y rutas. *(CLI no instalado: revisión manual hecha; `proposal.md`, `design.md`, `tasks.md` y `specs/donantes-aportes-inmutables.spec.md` con 7 requisitos y 31 escenarios GIVEN/WHEN/THEN, rutas de archivos verificadas.)*
+- [x] 6.3 Validar el change con `openspec validate 2026-11-13-hu-29-registrar-donantes-aportes --strict` si el CLI está instalado; si no, revisión manual de estructura y rutas. *(CLI no instalado: revisión manual hecha; `proposal.md`, `design.md`, `tasks.md` y `specs/programas-y-fondos/spec.md` con 7 requisitos y 31 escenarios GIVEN/WHEN/THEN, rutas de archivos verificadas.)*
 
 ## Workflow follow-up
 

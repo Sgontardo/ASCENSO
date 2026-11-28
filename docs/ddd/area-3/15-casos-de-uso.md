@@ -42,7 +42,7 @@ Consultas de lectura (HU-32, HU-39, bandejas) devuelven DTOs, nunca entidades. E
 |---|---|---|
 | `presupuesto_de_programa` | `AporteRegistrado`, `AporteAjustado`, `PresupuestoReservado`, `PresupuestoLiberado`, `DesembolsoImputado`, `DesembolsoRevertido`, `CupoDelProgramaAumentado` | HU-32 (pantalla + SignalR), reportería del Área 6 |
 | `historial_de_becas` | Eventos de postulación (Área 1), oferta (este), beca (Área 5) y desembolso (Área 4) | HU-39, `IBecasVigentesPort` (Área 1), `IBecasVigentesReader` (HU-34, HU-35) |
-| `postulaciones_seleccionadas` | `RankingEmitido`, `PostulanteDeListaDeEsperaPropuesto`, `OfertaDeBecaEmitida` | Bandeja de HU-34 |
+| `postulaciones_seleccionadas` | `RankingEmitido`, `PostulanteDeListaDeEsperaPropuesto`, `OfertaEmitida` | Bandeja de HU-34 |
 
 ## Ejemplo — HU-34 (emitir una oferta)
 

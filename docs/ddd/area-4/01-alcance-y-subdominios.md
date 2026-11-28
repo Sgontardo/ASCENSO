@@ -10,12 +10,11 @@
 | HU-43 | Confirmar un desembolso pagado (OTP) | RF-20 | Debe tener | `CalendarioDeDesembolsos.ConfirmarPago` |
 | HU-44 | Registrar fallido/devuelto y reprogramar | RF-20 | Debe tener | `RegistrarFalla`, `RegistrarDevolucion`, `Reprogramar` |
 | HU-45 | Suspender una beca (**lado financiero**) | RF-21 | Debe tener | `DetenerProgramados`. La HU completa está en el Área 5. |
+| HU-46 | Alertar la fecha de revisión de una suspensión | RF-21 | Debe tener | `RevisionDeSuspension` + proceso diario. Posponer la revisión está en el Área 5. |
 | HU-47 | Reactivar una beca (**lado financiero**) | RF-21 | Debe tener | `ReanudarDetenidos`. Completa en el Área 5. |
 | HU-48 | Revocar una beca (**lado financiero**) | RF-22 | Debe tener | `CancelarPendientesPorFinDeBeca`. Completa en el Área 5. |
 | HU-49 | Consultar mi calendario y desembolsos | RF-19, RF-20 | Debería tener | Consulta (modelo de lectura) |
-| HU-50 | Reporte de estado financiero por programa | RF-23 | Debería tener | Consulta + `IPresupuestoProgramaPort` |
-
-HU-46 (alertar revisión de suspensión) no tiene efecto en este contexto; es un proceso del Área 5.
+| HU-50 | Reporte de estado financiero por programa | RF-23 | Debería tener | Consulta + `IPresupuestoProgramaPort` (solo lectura) |
 
 ## Subdominios
 
@@ -23,8 +22,9 @@ HU-46 (alertar revisión de suspensión) no tiene efecto en este contexto; es un
 |---|---|---|
 | Programación y confirmación de desembolsos | **Soporte** | Indispensable y con reglas estrictas (OTP, concurrencia, tope por becario), pero no es la ventaja competitiva de la Fundación. |
 | Datos de pago del becario | **Soporte** | Custodia datos sensibles con historial y OTP. |
-| Reporte financiero (HU-50) | **Soporte** | Es una consulta sobre datos de este contexto y del Área 3. |
-| Presupuesto del programa (Área 3) | Soporte, fuera de este documento | Se consume por `IPresupuestoProgramaPort`. |
+| Alertas de revisión de suspensión (HU-46) | **Soporte** | Seguimiento periódico y escalamiento de suspensiones vencidas a partir de eventos de la beca. |
+| Reporte financiero (HU-50) | **Soporte** | Es una consulta sobre datos de este contexto y lectura del Área 3 (`ObtenerResumen`). |
+| Presupuesto del programa (Área 3) | Soporte, fuera de este documento | Lectura por `IPresupuestoProgramaPort.ObtenerResumen`; los movimientos se notifican por eventos. |
 | OTP y 2FA, notificaciones, bitácora | **Genérico** | Se consumen por puertos. |
 
 ## Fuera de alcance
@@ -37,5 +37,5 @@ HU-46 (alertar revisión de suspensión) no tiene efecto en este contexto; es un
 
 | Área | Qué se necesita |
 |---|---|
-| Área 3 | Monto aprobado del periodo, compromiso `Aprobado` si el programa lo exige (RN-17), presupuesto (comprometido/desembolsado/disponible), datos de pago de la universidad aliada (convenio, HU-30). |
-| Área 5 | Estado de la beca (`Activa`/`Renovada` habilitan pagos) y sus eventos de suspensión, reactivación, revocación, conclusión y renovación. |
+| Área 3 | Lectura del presupuesto para HU-50 (`ObtenerResumen`), datos de pago de la universidad aliada (convenio, HU-30) y contexto de beca para alertas (`IContextoDeBecaPort`, HU-46). |
+| Área 5 | Eventos de la beca (`BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `FechaDeRevisionModificada`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`) y consulta de lectura `EstadoParaPagos` antes de confirmar un pago. |
