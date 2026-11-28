@@ -18,6 +18,8 @@ public interface IBecarioRepository
 {
     Task<Becario?> ObtenerPorPostulanteAsync(Guid postulanteId, CancellationToken ct = default);
     Task<Becario?> ObtenerPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default);
+    Task<Becario?> ObtenerPorIdAsync(Guid becarioId, CancellationToken ct = default);
+    Task<IReadOnlyList<Becario>> ObtenerPorIdsAsync(IReadOnlyCollection<Guid> becarioIds, CancellationToken ct = default);
     Task AgregarAsync(Becario becario, CancellationToken ct = default);
 }
 
@@ -29,6 +31,9 @@ public interface ICompromisoRepository
 
     /// <summary>HU-37 FA-3: compromisos Pendientes o Rechazados vencidos y sin alerta emitida.</summary>
     Task<IReadOnlyList<Guid>> ObtenerIdsPorAlertarAsync(DateTimeOffset ahora, CancellationToken ct = default);
+
+    /// <summary>HU-38: compromisos En revisión de esos programas (bandeja del Coordinador).</summary>
+    Task<IReadOnlyList<CompromisoDelBecario>> EnRevisionDeProgramasAsync(IReadOnlyCollection<Guid> programaIds, CancellationToken ct = default);
 }
 
 // ── Aceptar (pasos 3–8, FA-1, FA-3 a FA-5) ─────────────────────────────────────

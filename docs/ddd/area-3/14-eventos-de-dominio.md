@@ -40,8 +40,8 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `CompromisoRequerido` *(HU-35, implementado)* | CompromisoDelBecario | CompromisoId, BecaId, BecarioId, **FechaLimite** (para cargar el compromiso; el Área 6 programa el recordatorio) | Comunicaciones (Becario: debe cargarlo), Auditoría |
 | `CompromisoCargado` *(HU-37)* | CompromisoDelBecario | CompromisoId, versión, archivo | Comunicaciones (Coordinador: por revisar), Auditoría |
 | `CompromisoNoEntregadoATiempo` *(HU-37)* | CompromisoDelBecario | CompromisoId, BecaId, fecha límite | Comunicaciones (alerta al Coordinador), Auditoría (actor Sistema) |
-| `CompromisoAprobado` | CompromisoDelBecario | CompromisoId, BecaId, Coordinador | **Área 5** (Beca Otorgada → Activa) · **Área 4** (puede programar) · Comunicaciones (Becario y Finanzas) · Auditoría |
-| `CompromisoRechazado` | CompromisoDelBecario | CompromisoId, BecaId, motivo | Comunicaciones (Becario: motivo y fecha para volver a cargar), Auditoría |
+| `CompromisoAprobado` *(HU-38)* | CompromisoDelBecario | CompromisoId, BecaId, Coordinador | **Área 5** (Beca Otorgada → Activa) · **Área 4** (puede programar) · Comunicaciones (Becario y Finanzas) · Auditoría |
+| `CompromisoRechazado` *(HU-38)* | CompromisoDelBecario | CompromisoId, BecaId, motivo | Comunicaciones (Becario: motivo y fecha para volver a cargar), Auditoría |
 
 ## Eventos que consume este contexto
 

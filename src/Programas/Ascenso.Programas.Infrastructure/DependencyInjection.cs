@@ -66,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<IBecarioRepository, BecarioRepository>();
         services.AddScoped<ICompromisoRepository, CompromisoRepository>();
         services.AddScoped<IConsultaEstadoBeca, ConsultaEstadoBeca>();
+        services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeConflictoDeInteresDeclarado>();
         services.AddSingleton<IGeneradorDeDocumentoDelCompromiso, GeneradorDeDocumentoDelCompromisoPdf>();
         foreach (var tipo in ManejadorDeEstadoDeBeca.Estados.Keys)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>

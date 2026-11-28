@@ -815,6 +815,34 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.ToTable("bitacora_auditoria", "programas");
                 });
 
+            modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.ConflictoDeInteres", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DeclaranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("declarante_id");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("persona_id");
+
+                    b.Property<DateTimeOffset>("RecibidoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recibido_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conflictos_de_interes");
+
+                    b.HasIndex("DeclaranteId", "PersonaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_conflictos_de_interes_declarante_id_persona_id");
+
+                    b.ToTable("conflictos_de_interes", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Infrastructure.Persistence.Entities.EstadoDeBeca", b =>
                 {
                     b.Property<Guid>("BecaId")

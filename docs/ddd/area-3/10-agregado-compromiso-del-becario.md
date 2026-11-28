@@ -39,8 +39,8 @@ Pasada la fecha límite **el becario todavía puede cargar** mientras el Coordin
 |---|---|---|---|
 | `Requerir` (fábrica) *(HU-35, implementado)* | `becaId`, `becarioId`, `ofertaId`, `programaId`, `coordinadorId`, texto, `diasParaEntregar`, `ahora` | `CompromisoRequerido` | HU-35 FA-1 |
 | `Cargar` *(HU-37, implementado)* | `becarioId` (dueño), `ReferenciaDeArchivo` (ya validado: formato y tamaño, RD-01), `ahora` | `CompromisoCargado` | HU-37 |
-| `Aprobar` | `coordinadorId` (responsable, sin conflicto), `ahora` | `CompromisoAprobado` | HU-38 |
-| `Rechazar` | `coordinadorId`, `MotivoDeRechazo` (no vacío), `ahora` | `CompromisoRechazado` | HU-38 FA-1 |
+| `Aprobar` *(HU-38, implementado)* | `coordinadorId` (responsable, sin conflicto), `ahora` | `CompromisoAprobado` | HU-38 |
+| `Rechazar` *(HU-38, implementado)* | `coordinadorId`, `MotivoDeRechazo` (no vacío), `ahora` | `CompromisoRechazado` | HU-38 FA-1 |
 | `AlertarVencimiento` *(HU-37, implementado)* | `ahora` | `CompromisoNoEntregadoATiempo` | HU-37 FA-3, CA-37.4 |
 | `HabilitaDesembolsos` *(HU-37, implementado)* | — | — | RN-17, CA-37.3, CA-38.2 |
 
