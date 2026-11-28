@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
@@ -10,6 +11,7 @@ public static class ClaimsDeAscenso
     public const string EmailVerified = "email_verified";
     public const string Amr = "amr";
     public const string ProgramasAutorizados = "programas_autorizados";
+    public const string RolesDelRealm = "realm_access";
 }
 
 public static class PoliticasDeAutorizacion
@@ -23,19 +25,29 @@ public static class ConfiguracionDeSeguridad
 {
     public static IServiceCollection AddSeguridadKeycloak(this IServiceCollection services, IConfiguration configuration)
     {
+        var autoridad = configuration["KEYCLOAK_AUTHORITY"] ?? "http://localhost:8080/realms/ascenso";
+        var audiencia = configuration["KEYCLOAK_AUDIENCE"] ?? "ascenso-postulaciones";
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
-                options.Authority = configuration["KEYCLOAK_AUTHORITY"] ?? "http://localhost:8080/realms/ascenso";
-                options.Audience = configuration["KEYCLOAK_AUDIENCE"] ?? "ascenso-postulaciones";
-                options.RequireHttpsMetadata = false;
+                options.Authority = autoridad;
+                options.Audience = audiencia;
+                options.RequireHttpsMetadata = autoridad.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                options.MapInboundClaims = false; // conservar "sub", "amr" y "realm_access" tal como vienen
+                options.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sub;
+                options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
+                options.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };
             });
 
         services.AddAuthorizationBuilder()
             .AddPolicy(PoliticasDeAutorizacion.Postulante, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole("Postulante")
-                .RequireClaim(ClaimsDeAscenso.EmailVerified, "true"))
+                .RequireAssertion(ctx => string.Equals(
+                    ctx.User.FindFirst(ClaimsDeAscenso.EmailVerified)?.Value,
+                    "true",
+                    StringComparison.OrdinalIgnoreCase)))
             .AddPolicy(PoliticasDeAutorizacion.CoordinadorDelPrograma, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole("Coordinador de programa")
@@ -45,6 +57,25 @@ public static class ConfiguracionDeSeguridad
                 .RequireRole("ServicioInterno"));
 
         return services;
+    }
+
+    /// <summary>Keycloak envía los roles dentro de "realm_access.roles"; se convierten en claims de rol.</summary>
+    private static Task AgregarRolesDelRealm(TokenValidatedContext contexto)
+    {
+        if (contexto.Principal?.Identity is not ClaimsIdentity identidad)
+            return Task.CompletedTask;
+
+        foreach (var claim in identidad.FindAll(ClaimsDeAscenso.RolesDelRealm).ToList())
+        {
+            using var json = JsonDocument.Parse(claim.Value);
+            if (!json.RootElement.TryGetProperty("roles", out var roles) || roles.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var rol in roles.EnumerateArray().Select(r => r.GetString()).OfType<string>())
+                identidad.AddClaim(new Claim(ClaimTypes.Role, rol));
+        }
+
+        return Task.CompletedTask;
     }
 }
 

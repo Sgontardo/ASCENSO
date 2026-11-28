@@ -82,4 +82,16 @@ public sealed class RegistrarPerfilTests
         resultado.EsFallido.Should().BeTrue();
         resultado.Error.Tipo.Should().Be(TipoDeError.ServicioNoDisponible);
     }
+
+    [Fact]
+    public async Task Registrar_con_condicion_academica_invalida_fuera_del_pipeline_retorna_error()
+    {
+        var handler = new RegistrarPerfilCommandHandler(_usuario, _repositorio, _convenios, _calendario, _reloj);
+        var comando = ComandoValido() with { CondicionAcademica = "Graduado" };
+
+        var resultado = await handler.Handle(comando, CancellationToken.None);
+
+        resultado.EsFallido.Should().BeTrue();
+        resultado.Error.Should().Be(PostulanteErrors.CondicionAcademicaInvalida);
+    }
 }

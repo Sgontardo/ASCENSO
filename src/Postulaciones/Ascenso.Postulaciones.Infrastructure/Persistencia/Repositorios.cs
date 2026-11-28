@@ -8,21 +8,6 @@ using Npgsql;
 
 namespace Ascenso.Postulaciones.Infrastructure.Persistencia;
 
-public interface ICifradorDeDatos
-{
-    string Cifrar(string textoPlano);
-    string Descifrar(string textoCifrado);
-}
-
-public sealed class CifradorBase64Simple : ICifradorDeDatos
-{
-    public string Cifrar(string textoPlano) =>
-        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(textoPlano));
-
-    public string Descifrar(string textoCifrado) =>
-        System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(textoCifrado));
-}
-
 public sealed class RepositorioDePostulantes(
     PostulacionesDbContext db,
     ICifradorDeDatos cifrador,
@@ -31,14 +16,17 @@ public sealed class RepositorioDePostulantes(
 {
     public async Task<Postulante?> ObtenerPorCuentaAsync(CuentaId cuentaId, CancellationToken cancellationToken = default)
     {
-        var reg = await db.Postulantes.AsNoTracking()
+        // Lectura con seguimiento: el token de concurrencia (xmin) queda asociado al agregado
+        // dentro de la unidad de trabajo. Si se leyera con AsNoTracking, ActualizarAsync tendría
+        // que releer la fila y perdería la versión original (D-A1-04).
+        var reg = await db.Postulantes
             .FirstOrDefaultAsync(x => x.CuentaId == cuentaId.Valor, cancellationToken);
         return reg is null ? null : MapearADominio(reg);
     }
 
     public async Task<Postulante?> ObtenerPorIdAsync(PostulanteId id, CancellationToken cancellationToken = default)
     {
-        var reg = await db.Postulantes.AsNoTracking()
+        var reg = await db.Postulantes
             .FirstOrDefaultAsync(x => x.Id == id.Valor, cancellationToken);
         return reg is null ? null : MapearADominio(reg);
     }
@@ -92,10 +80,13 @@ public sealed class RepositorioDePostulantes(
         RegistrarEventos(postulante);
     }
 
-    public async Task ActualizarAsync(Postulante postulante, CancellationToken cancellationToken = default)
+    public Task ActualizarAsync(Postulante postulante, CancellationToken cancellationToken = default)
     {
-        var reg = await db.Postulantes.FirstOrDefaultAsync(x => x.Id == postulante.Id.Valor, cancellationToken);
-        if (reg is null) return;
+        // Se usa la instancia ya rastreada por la lectura del agregado: reconsultar la fila
+        // reiniciaría el xmin original y anularía la detección del cambio concurrente (D-A1-04).
+        var reg = db.Postulantes.Local.FirstOrDefault(x => x.Id == postulante.Id.Valor)
+            ?? throw new InvalidOperationException(
+                $"El postulante {postulante.Id.Valor} debe leerse con seguimiento en la misma unidad de trabajo antes de actualizarse.");
 
         reg.TipoIdentificacion = postulante.Identificacion.Tipo.ToString();
         reg.NumeroIdentificacion = postulante.Identificacion.NumeroNormalizado;
@@ -111,6 +102,7 @@ public sealed class RepositorioDePostulantes(
         reg.ActualizadoEn = postulante.ActualizadoEn;
 
         RegistrarEventos(postulante);
+        return Task.CompletedTask;
     }
 
     private void RegistrarEventos(Postulante postulante)
@@ -187,6 +179,11 @@ public sealed class UnidadDeTrabajo(PostulacionesDbContext db) : IUnidadDeTrabaj
                 throw new ExcepcionDeReglaDeNegocioEnPersistencia(PostulanteErrors.CuentaYaTienePerfil, ex);
 
             throw;
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // El xmin cambió entre la lectura y el guardado (D-A1-04): la API lo responde como 409.
+            throw new ExcepcionDeReglaDeNegocioEnPersistencia(PostulanteErrors.Concurrencia, ex);
         }
     }
 }
