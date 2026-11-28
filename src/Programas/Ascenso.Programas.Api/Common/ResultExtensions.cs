@@ -58,7 +58,10 @@ public static class ResultExtensions
         ConvenioErrors.DocumentoInvalido.Codigo,
         CarreraErrors.NombreInvalido.Codigo,
         CostoErrors.MontoInvalido.Codigo,
-        CostoErrors.PeriodoRequerido.Codigo
+        CostoErrors.PeriodoRequerido.Codigo,
+        // HU-31: solicitud sin costos o corrección sin justificación válida.
+        CostoErrors.SinCostos.Codigo,
+        CostoErrors.JustificacionInvalida.Codigo
     ];
 
     public static ActionResult ToProblemDetails(this Result result)
@@ -86,6 +89,9 @@ public static class ResultExtensions
             // Programa.DonanteNoRegistrado, Programa.PeriodoInexistente) son reglas de negocio → 422 por defecto.
             "Donante.NoEncontrado" => StatusCodes.Status404NotFound,
             "Universidad.NoEncontrada" => StatusCodes.Status404NotFound,
+            // HU-31: costo inexistente → 404; costo ya usado en cálculos (CA-31.4, RD-10) → 409.
+            "Costo.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Costo.YaUsadoEnCalculos" => StatusCodes.Status409Conflict,
             UniversidadErrors.CodigoIdentificacionDuplicada => StatusCodes.Status409Conflict,
             var codigo when ErroresDeFormatoDeUniversidades.Contains(codigo) => StatusCodes.Status400BadRequest,
             DonanteErrors.CodigoIdentificacionDuplicada => StatusCodes.Status409Conflict,
@@ -114,6 +120,9 @@ public static class ResultExtensions
             var existente = error.Detalles?.FirstOrDefault(d => d.Codigo == "universidadExistenteId")?.Elemento;
             if (existente is not null) problemDetails.Extensions["universidadExistenteId"] = existente;
         }
+        // HU-31 (FA-2): la carrera señalada por el error de costo.
+        else if (error.Detalles is { Count: > 0 } detalles && detalles.All(d => d.Codigo == "carreraId"))
+            problemDetails.Extensions["carreras"] = detalles.Select(d => d.Elemento).ToList();
         else if (error.Detalles is { Count: > 0 })
             problemDetails.Extensions["faltantes"] = error.Detalles
                 .Select(d => new { codigo = d.Codigo, elemento = d.Elemento })

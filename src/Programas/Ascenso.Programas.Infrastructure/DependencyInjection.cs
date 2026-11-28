@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IUniversidadAliadaRepository, UniversidadAliadaRepository>();
         services.AddScoped<IUniversidadesElegiblesReader, UniversidadesAliadasReader>();
         services.AddScoped<IProgramasQueUsanUniversidad, ProgramasQueUsanUniversidadReader>();
+        services.AddScoped<IUsoDeCostosDeMatricula, UsoDeCostosDeMatriculaReader>();
         services.AddScoped<VencimientoDeConvenios>();
         services.AddTransient<TrabajoVencerConvenios>();
 

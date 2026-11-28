@@ -127,6 +127,44 @@ public class UniversidadesAliadasController : ControllerBase
         return resultado.EsFallo ? resultado.ToProblemDetails() : NoContent();
     }
 
+    /// <summary>HU-31 (CA-31.2): historial de costos por carrera y periodo, con sus correcciones.</summary>
+    [HttpGet("{id:guid}/costos")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioInterno)]
+    [ProducesResponseType(typeof(IReadOnlyList<HistorialDeCostosDeCarreraDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<HistorialDeCostosDeCarreraDto>>> HistorialDeCostos(Guid id, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new HistorialDeCostosQuery(id), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
+    }
+
+    /// <summary>HU-31 (CA-31.1, FA-2): costos de matrícula de un periodo nuevo, todo o nada.</summary>
+    [HttpPost("{id:guid}/costos")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RegistrarCostos(Guid id, [FromBody] RegistrarCostosRequest request, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new RegistrarCostosDeMatriculaCommand(id, request.PeriodoAcademicoId, request.Costos), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : CreatedAtAction(nameof(HistorialDeCostos), new { id }, null);
+    }
+
+    /// <summary>HU-31 (FA-1, CA-31.4): corrige un costo que no se usó en ningún cálculo, con justificación.</summary>
+    [HttpPut("{id:guid}/costos/{carreraId:guid}/{periodoId:guid}")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> CorregirCosto(Guid id, Guid carreraId, Guid periodoId, [FromBody] CorregirCostoRequest request, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new CorregirCostoDeMatriculaCommand(id, carreraId, periodoId, request.Monto, request.Justificacion), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : NoContent();
+    }
+
     /// <summary>Paso 1 del cambio de datos bancarios: envía el código de un solo uso para estos datos (RN-11).</summary>
     [HttpPost("{id:guid}/datos-bancarios/solicitud")]
     [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
@@ -221,3 +259,9 @@ public class ConveniosController : ControllerBase
         return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
     }
 }
+
+/// <summary>HU-31: cuerpo del registro de costos de un periodo.</summary>
+public sealed record RegistrarCostosRequest(Guid PeriodoAcademicoId, IReadOnlyList<CostoDeCarreraDto> Costos);
+
+/// <summary>HU-31 FA-1: cuerpo de la corrección de un costo.</summary>
+public sealed record CorregirCostoRequest(decimal Monto, string Justificacion);

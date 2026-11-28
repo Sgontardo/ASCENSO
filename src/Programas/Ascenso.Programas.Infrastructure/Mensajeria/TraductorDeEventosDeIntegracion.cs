@@ -65,6 +65,12 @@ public sealed class TraductorDeEventosDeIntegracion
         [typeof(CarreraDelConvenioRetirada)] = e => e is CarreraDelConvenioRetirada c ? new { c.UniversidadId, c.CarreraId, c.Nombre } : null!,
         [typeof(DatosBancariosDeLaUniversidadCambiados)] = e => e is DatosBancariosDeLaUniversidadCambiados d
             ? new { d.UniversidadId, d.Banco, d.CuentaEnmascarada } : null!,
+
+        // HU-31 · costos de matrícula por periodo
+        [typeof(CostoDeMatriculaRegistrado)] = e => e is CostoDeMatriculaRegistrado c
+            ? new { c.UniversidadId, c.PeriodoAcademicoId, c.Costos } : null!,
+        [typeof(CostoDeMatriculaCorregido)] = e => e is CostoDeMatriculaCorregido c
+            ? new { c.UniversidadId, c.CarreraId, c.PeriodoAcademicoId, c.MontoAnterior, c.MontoNuevo, c.Justificacion } : null!,
     };
 
     /// <summary>Tipos de evento que tienen traducción (los demás no salen del servicio).</summary>
