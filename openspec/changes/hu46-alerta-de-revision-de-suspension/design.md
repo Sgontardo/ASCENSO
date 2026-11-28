@@ -6,7 +6,7 @@ Ver `proposal.md` y `specs/desembolsos/spec.md`. Extiende `Ascenso.Desembolsos` 
 
 Restricciones:
 - **Cada área es un microservicio.** La suspensión y sus operaciones (suspender, posponer la revisión, reactivar, revocar) son de Seguimiento (Área 5); este servicio solo reacciona a sus eventos.
-- El Coordinador responsable del programa y los nombres del becario y del programa los provee el Área 3.
+- El Coordinador responsable del programa y los nombres del becario y del programa se consultan por `IContextoDeBecaPort` (origen y contrato por acordar: el Área 3 conoce el responsable por `programaId`, pero la beca es del Área 5 y el perfil del becario nace en el Área 1).
 - Los correos los envía Comunicaciones (Área 6); los roles y la verificación en dos pasos, Keycloak (Área 7).
 - Es un proceso en segundo plano: no hay un usuario actor, el actor de la bitácora es el sistema.
 
@@ -78,7 +78,7 @@ El mensaje de outbox lleva los datos del aviso y el enlace a la beca (`ENLACE_BE
 Consulta de solo lectura: `ObtenerAlertasDeRevisionDeSuspension`, con `IRequiereProgramaACargo` y el `AlcanceDelProgramaBehavior`; solo devuelve alertas de suspensiones Vigentes (join con el agregado), por lo que las resueltas desaparecen sin escribir nada más.
 | Método y ruta (`/api/desembolsos`) | Caso de uso | Autorización |
 |---|---|---|
-| `GET /alertas/revision-de-suspension` | consulta `ObtenerAlertasDeRevisionDeSuspension` | `CoordinadorDelComite` (rol `Coordinador` + `amr` con `otp`) con alcance por programa |
+| `GET /alertas/revision-de-suspension` | consulta `ObtenerAlertasDeRevisionDeSuspension` | `Coordinador` (rol `Coordinador` + `amr` con `otp` y alcance por programa, provisional hasta alinear con Área 7 / `Ascenso.Seguridad`) |
 El trabajo diario y los consumidores de eventos no se exponen por HTTP.
 
 ## Risks / Trade-offs
@@ -87,7 +87,7 @@ El trabajo diario y los consumidores de eventos no se exponen por HTTP.
 - [Eventos perdidos o atrasados] → entrega "al menos una vez", versión de estado y la verificación contra la réplica antes de avisar.
 - [El Coordinador responsable no se obtiene] → el aviso se reintenta cada corrida y queda log técnico; si persiste, hay que definir un plan (Open Questions).
 - [Cambio de día y zona horaria] → todo se calcula con `IReloj.Hoy()` en la zona horaria configurada.
-- [La alerta guarda el nombre del becario y del programa] → solo nombres (sin identificación ni datos de pago); retención acordada con el Área 6.
+- [La alerta guarda el nombre del becario y del programa] → solo nombres (sin identificación ni datos de pago); política de retención pendiente de acordar con el Área 6.
 - [Reiniciar la cuenta al posponer es un supuesto] → decisión nuestra, no del documento; se confirma con el profesor.
 
 ## Migration Plan
@@ -96,7 +96,8 @@ Migración que agrega `revisiones_de_suspension` (`suspension_id` PK, `beca_id`,
 
 ## Open Questions
 
-- Quién es el "Coordinador responsable" cuando un programa tiene varios coordinadores o ninguno asignado, y de qué servicio sale (Área 3 o claims de Keycloak del Área 7).
+- Quién es el "Coordinador responsable" cuando un programa tiene varios coordinadores o ninguno asignado, y cómo se resuelve `IContextoDeBecaPort` por `becaId` (hoy el Área 3 no expone ese contrato; además, en el Área 7 el alcance del Coordinador no viaja en claims del JWT sino en `GET /autorizacion/contexto/{usuarioId}`, D-A7-06).
+- Incorporación de `RevisionDeSuspensionVencida` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`) y política de retención de las alertas con el Área 6.
 - Contrato de `BecaSuspendida` (con `suspensionId` y `programaId`) y de `FechaDeRevisionModificada` con el Área 5.
 - Ruta del enlace a la beca (la define el frontend).
 - Hora del día y zona horaria del proceso.

@@ -32,5 +32,5 @@ El presupuesto del programa debe reflejar el pago real (RF-20), y confirmar que 
   - `Ascenso.Desembolsos`: método `ConfirmarPago` del agregado `CalendarioDeDesembolsos`, API de confirmación, consulta de estado de la beca y detección de pagos posteriores a un cambio de estado.
   - Seguimiento (Área 5): se **consulta** el estado de la beca de forma síncrona antes de confirmar.
   - Programas y presupuesto (Área 3): **consume** `DesembolsoPagado` para trasladar el monto de comprometido a desembolsado.
-  - Identidad (Área 7): OTP. Comunicaciones (Área 6): notificación al Becario.
+  - OTP de operaciones sensibles (dueño definitivo y contrato por acordar con el Área 7, ver `area-7/19` §3). Comunicaciones (Área 6): notificación al Becario al consumir `DesembolsoPagado`.
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `08-value-objects.md`, `10-eventos-de-dominio.md`, `11-casos-de-uso.md`, `12-consistencia-y-concurrencia.md`, `13-trazabilidad-reglas.md`.

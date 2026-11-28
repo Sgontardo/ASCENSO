@@ -6,7 +6,7 @@ Ver `proposal.md` y `specs/desembolsos/spec.md`. Extiende `Ascenso.Desembolsos` 
 
 Restricciones:
 - La beca y su estado son del Área 5; el presupuesto es del Área 3. **Cada área es un microservicio**: no hay transacción compartida (la decisión 5 del DDD queda resuelta por consistencia eventual).
-- El OTP lo provee Identidad (Área 7), mediante el puerto de la HU-41.
+- El OTP usa el puerto `IServicioOtp` introducido en la HU-41 (dueño definitivo y contrato por acordar con el Área 7, ver `docs/ddd/area-7/19-decisiones-y-supuestos.md`, §3).
 
 ## Goals / Non-Goals
 
@@ -76,4 +76,6 @@ Migración que agrega `confirmado_en`, `pago_registrado` (fecha, monto, método,
 - Confirmar con el cruce que la consulta síncrona previa `EstadoParaPagos` (lectura, no reacción) es aceptable.
 - Contrato HTTP de `EstadoParaPagos` con Seguimiento y su tiempo de espera.
 - Contrato de `DesembolsoPagado` con el Área 3 y si necesita una respuesta de confirmación.
+- Contrato HTTP de `IConvenioUniversidadPort` con el Área 3 (para resolver los datos bancarios sin máscara de `UniversidadAliada` al confirmar un pago directo).
+- Dueño y contrato definitivo del servicio de OTP (pendiente con Área 7 desde la HU-41).
 - Si el Área 5 podrá ofrecer una "reserva de pago" que bloquee cambios de estado durante la confirmación (elimina la ventana).

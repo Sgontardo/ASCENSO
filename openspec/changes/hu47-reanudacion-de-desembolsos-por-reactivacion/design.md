@@ -41,3 +41,4 @@ No requiere migración. Rollback: no aplica.
 ## Open Questions
 
 - Campo `periodoVigente` en `BecaReactivada` (Área 5).
+- Notificación a finanzas por `DesembolsoReanudado` / `DesembolsoCancelado` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`).

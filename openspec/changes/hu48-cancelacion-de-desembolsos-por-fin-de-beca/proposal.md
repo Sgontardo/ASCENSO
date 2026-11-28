@@ -30,5 +30,5 @@ Cuando una beca se revoca (HU-48) o concluye (HU-58), ambas en el microservicio 
   - `Ascenso.Desembolsos`: método `CancelarPendientesPorFinDeBeca`, manejadores de `BecaRevocada` y `BecaConcluida`.
   - Seguimiento (Área 5): **publica** `BecaRevocada` y `BecaConcluida`.
   - Programas y presupuesto (Área 3): **consume** `DesembolsoCancelado`.
-  - Comunicaciones (Área 6): notifica a finanzas.
+  - Comunicaciones (Área 6): notifica a finanzas (el catálogo del Área 6 ya contempla `BecaRevocada` para finanzas, pero aún no `PagoPosteriorAlCambioDeEstado` ni `DesembolsoCancelado`; por acordar).
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `10-eventos-de-dominio.md`, `12-consistencia-y-concurrencia.md`.

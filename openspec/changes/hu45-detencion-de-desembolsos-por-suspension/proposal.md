@@ -28,5 +28,5 @@ Cuando el Coordinador suspende una beca (HU-45, microservicio Seguimiento), sus 
 - **Microservicios:**
   - `Ascenso.Desembolsos`: método `DetenerProgramados`, manejador de `BecaSuspendida`, réplica.
   - Seguimiento (Área 5): **publica** `BecaSuspendida` (HU-45 del Área 5).
-  - Comunicaciones (Área 6): notifica a finanzas.
+  - Comunicaciones (Área 6): notifica a finanzas (pendiente incorporar `DesembolsoDetenido` y la regla de aviso agrupado en el catálogo del Área 6).
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md` (sección "Efecto de la beca"), `10-eventos-de-dominio.md` (consumidos), `12-consistencia-y-concurrencia.md`.

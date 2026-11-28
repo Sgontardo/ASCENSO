@@ -27,6 +27,6 @@ Hoy no hay una vista consolidada del presupuesto disponible por programa y repor
 - **Trazabilidad:** RF-23 · HU-50 (CA-50.1 a CA-50.5, FA-1 a FA-5) · reglas RN-04, RN-05, RN-12, RN-03, RN-22 · RNF de procesamiento en segundo plano y consultas sin afectar lo transaccional.
 - **Microservicios:**
   - `Ascenso.Desembolsos`: consulta, exportación y trabajo en segundo plano. Sin cambios de dominio.
-  - Programas y presupuesto (Área 3): **se consulta** el presupuesto total, los aportes por donante y el comprometido por categoría (`IPresupuestoProgramaPort`). Contrato por acordar.
-  - Comunicaciones (Área 6): aviso al terminar un reporte en segundo plano.
+  - Programas y presupuesto (Área 3): **se consulta** el presupuesto total, los aportes por donante y el comprometido por categoría (`IPresupuestoProgramaPort.ObtenerResumen`; hoy el contrato publicado en Área 3 solo cubre reservas y movimientos de desembolso, por lo que esta ampliación queda por acordar).
+  - Comunicaciones (Área 6): aviso al terminar un reporte en segundo plano (`ReporteFinancieroListo`, pendiente de incorporar al catálogo del Área 6).
 - **Documentación de referencia:** `docs/ddd/area-4/11-casos-de-uso.md`, `12-consistencia-y-concurrencia.md`, `13-trazabilidad-reglas.md`.

@@ -30,7 +30,7 @@ El "resuelto" de un Fallido o Devuelto se deduce de que existe un desembolso con
 `DesembolsoDevuelto(becaId, desembolsoId, monto)` y `DesembolsoCancelado(becaId, desembolsoId, monto, causa)` salen por outbox hacia el Área 3, que mueve desembolsado → comprometido y libera el comprometido, respectivamente.
 
 ### 3. Estado de la beca desde la réplica
-`ReprogramarDesembolsoHandler` lee `becas_para_pagos` para armar `EstadoBecaParaPagos`. Si la réplica no tiene la beca, usa `IBecaOtorgadaPort`. No hay consulta síncrona a Seguimiento porque no se mueve dinero.
+`ReprogramarDesembolsoHandler` lee `becas_para_pagos` para armar `EstadoBecaParaPagos`. Si la réplica no tiene la beca, usa `IBecaOtorgadaPort` (respaldo HTTP por acordar con el Área 5, dueña de `Beca`). No hay consulta síncrona a Seguimiento porque no se mueve dinero.
 
 ### 4. Casos de uso y API
 | Método y ruta (`/api/desembolsos`) | Caso de uso | Autorización |
@@ -58,4 +58,4 @@ Migración que agrega los campos de falla y devolución a `desembolsos`. Rollbac
 ## Open Questions
 
 - Devolución parcial (decisión 2 del DDD): ¿se divide el desembolso en dos o queda Devuelto por lo devuelto? Confirmar con el profesor.
-- Contrato de `DesembolsoDevuelto` y `DesembolsoCancelado` con el Área 3.
+- Contrato de `DesembolsoDevuelto` y `DesembolsoCancelado` con el Área 3, y si se conserva `IBecaOtorgadaPort` como respaldo HTTP con el Área 5.

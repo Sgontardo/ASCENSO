@@ -30,5 +30,5 @@ Cuando el Coordinador reactiva una beca suspendida (HU-47, microservicio Seguimi
   - `Ascenso.Desembolsos`: método `ReanudarDetenidos`, manejador de `BecaReactivada`.
   - Seguimiento (Área 5): **publica** `BecaReactivada` (HU-47 del Área 5).
   - Programas y presupuesto (Área 3): **consume** `DesembolsoCancelado`.
-  - Comunicaciones (Área 6): notifica a finanzas.
+  - Comunicaciones (Área 6): notifica a finanzas (pendiente incorporar el aviso a finanzas en el catálogo del Área 6, donde `BecaReactivada` hoy solo notifica al Becario).
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `10-eventos-de-dominio.md`, `12-consistencia-y-concurrencia.md`.

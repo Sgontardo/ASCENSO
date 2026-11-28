@@ -37,7 +37,7 @@ Un calendario por beca y periodo (`becaId` + `periodo`). La raíz protege la sum
 
 ### 3. Réplica local de las becas
 Tabla `becas_para_pagos` (`beca_id` PK, `becario_id`, `programa_id`, `universidad_id`, `estado`, `monto_aprobado_del_periodo`, `periodo`, `compromiso_exigido`, `compromiso_aprobado`, `version_de_estado`, `actualizada_en`), alimentada por manejadores de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`; los cambios de estado los agregan las HU-45, 47 y 48). `compromiso_exigido` viene en `BecaOtorgada` y `compromiso_aprobado` se deduce de `BecaActivada`. Los manejadores son idempotentes (`eventos_procesados`) y descartan eventos con `version_de_estado` más vieja.
-Sirve para la bandeja y para validar al programar (que no mueve dinero). `IBecaOtorgadaPort.Obtener(becaId)` (HTTP al Área 3) queda como respaldo cuando la réplica no tiene la beca.
+Sirve para la bandeja y para validar al programar (que no mueve dinero). `IBecaOtorgadaPort.Obtener(becaId)` queda como respaldo HTTP por acordar (correspondería al Área 5 como dueña de `Beca`, ya que el Área 3 no posee la entidad `Beca`, D-A3-03).
 **Alternativa:** consultar siempre al Área 3 y al Área 5 por HTTP. Se descarta porque la bandeja necesita listar y filtrar muchas becas.
 
 ### 4. Casos de uso, autorización y endpoints
@@ -72,6 +72,7 @@ Migración que agrega las tablas de calendario, desembolsos y réplica. Rollback
 
 ## Open Questions
 
-- Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`; y si el Área 3 conserva la API de respaldo.
-- Calendario de periodos académicos (Área 7, HU de calendario): de dónde salen las fechas de inicio y fin del periodo.
+- Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`; y si el Área 5 (dueña de `Beca`) ofrece el respaldo HTTP `IBecaOtorgadaPort`.
+- Incorporación de `BecarioDebeRegistrarDatosDePago` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`, donde hoy se usa `BecaActivada` para pedir datos de pago).
+- Contrato HTTP de `IConsultaDePeriodo` con Calendario Académico (Área 7, `area-7/10` §4) para las fechas de inicio y fin del periodo.
 - Moneda del monto aprobado (decisión 1 del DDD del Área 4).
