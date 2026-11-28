@@ -66,6 +66,10 @@ public sealed class TraductorDeEventosDeIntegracion
         [typeof(DatosBancariosDeLaUniversidadCambiados)] = e => e is DatosBancariosDeLaUniversidadCambiados d
             ? new { d.UniversidadId, d.Banco, d.CuentaEnmascarada } : null!,
 
+        // HU-32 · cifras nuevas para la actualización en vivo (SignalR en el servicio de notificaciones)
+        [typeof(PresupuestoDelProgramaActualizado)] = e => e is PresupuestoDelProgramaActualizado p
+            ? new { p.ProgramaId, p.CoordinadorId, p.PresupuestoTotal, p.Comprometido, p.Desembolsado, p.Disponible, p.Cupo, p.CupoDisponible } : null!,
+
         // HU-33 · reservas de presupuesto y cupo
         [typeof(PresupuestoReservado)] = e => e is PresupuestoReservado r
             ? new { r.ProgramaId, r.ReservaId, r.Origen, r.OrigenId, r.PeriodoAcademicoId, r.Monto, r.Disponible, r.CupoDisponible } : null!,

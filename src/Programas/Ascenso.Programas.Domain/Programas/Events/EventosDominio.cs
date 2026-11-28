@@ -129,3 +129,18 @@ public sealed record PresupuestoLiberado(
     decimal Monto,
     decimal Disponible,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
+/// HU-32 (CA-32.4): cifras nuevas del programa tras cualquier cambio (aporte, ajuste, reserva, liberación, registro o
+/// aprobación). Lo publica el proyector del modelo de lectura; el servicio de notificaciones lo empuja por SignalR.
+/// </summary>
+public sealed record PresupuestoDelProgramaActualizado(
+    Guid ProgramaId,
+    Guid CoordinadorId,
+    decimal PresupuestoTotal,
+    decimal Comprometido,
+    decimal Desembolsado,
+    decimal Disponible,
+    int Cupo,
+    int CupoDisponible,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
