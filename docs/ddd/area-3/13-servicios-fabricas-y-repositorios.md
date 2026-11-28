@@ -68,7 +68,7 @@ public sealed class CalculadoraDeMontoDeOferta
 | `ICompensaciones` *(HU-30)* | Aplicación | Deshacer efectos fuera de la base (documento ya guardado) si la transacción se revierte. |
 | `IPostulacionesSeleccionadasReader` *(HU-34, implementado: tabla `postulaciones_seleccionadas`)* | Área 2 (bandeja por eventos) + Área 1 | Postulación En evaluación, dentro del corte o propuesta desde la lista de espera, sin discrepancia (precondición HU-34, CA-34.3, CA-34.4). |
 | `IBecasVigentesReader` | Modelo de lectura del historial | Becas vigentes del postulante para el no doble beneficio. |
-| `IConsultaEstadoBeca` | Área 5 | Que la beca siga Otorgada antes de aprobar el compromiso (HU-38 FA-3). |
+| `IConsultaEstadoBeca` *(HU-37, implementado: réplica `estados_de_beca` con los eventos de beca del Área 5)* | Área 5 | Que la beca siga Otorgada antes de aprobar el compromiso (HU-38 FA-3). |
 | `IUsoDeCostosDeMatricula` | Este contexto + Áreas 4 y 5 | Si un costo ya se usó en algún cálculo (CA-31.4). |
 | `ICiclosDelPrograma` | Área 1 | Si el programa tiene un ciclo Abierto (HU-27 FA-6). |
 | `IConflictoDeInteresPort` | Área 7 | Que el Coordinador no tenga conflicto declarado con el becario (precondición HU-38). |

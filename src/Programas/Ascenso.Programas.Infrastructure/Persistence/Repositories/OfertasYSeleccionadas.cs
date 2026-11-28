@@ -89,6 +89,9 @@ public sealed class BecarioRepository : IBecarioRepository
     public Task<Becario?> ObtenerPorPostulanteAsync(Guid postulanteId, CancellationToken ct = default)
         => _context.Becarios.FirstOrDefaultAsync(b => b.PostulanteId == postulanteId, ct);
 
+    public Task<Becario?> ObtenerPorUsuarioAsync(Guid usuarioId, CancellationToken ct = default)
+        => _context.Becarios.FirstOrDefaultAsync(b => b.UsuarioId == usuarioId, ct);
+
     public async Task AgregarAsync(Becario becario, CancellationToken ct = default) => await _context.Becarios.AddAsync(becario, ct);
 }
 
@@ -101,6 +104,18 @@ public sealed class CompromisoRepository : ICompromisoRepository
 
     public async Task AgregarAsync(CompromisoDelBecario compromiso, CancellationToken ct = default) => await _context.Compromisos.AddAsync(compromiso, ct);
 
+    private IQueryable<CompromisoDelBecario> ConVersiones => _context.Compromisos.Include("_versiones");
+
     public Task<CompromisoDelBecario?> ObtenerPorBecaAsync(Guid becaId, CancellationToken ct = default)
-        => _context.Compromisos.FirstOrDefaultAsync(c => c.BecaId == becaId, ct);
+        => ConVersiones.FirstOrDefaultAsync(c => c.BecaId == becaId, ct);
+
+    public Task<CompromisoDelBecario?> ObtenerPorIdAsync(Guid compromisoId, CancellationToken ct = default)
+        => ConVersiones.FirstOrDefaultAsync(c => c.Id == compromisoId, ct);
+
+    public async Task<IReadOnlyList<Guid>> ObtenerIdsPorAlertarAsync(DateTimeOffset ahora, CancellationToken ct = default)
+        => await _context.Compromisos.AsNoTracking()
+            .Where(c => !c.AlertaDeVencimientoEmitida && c.FechaLimiteDeEntrega < ahora
+                        && (c.Estado == EstadoCompromiso.Pendiente || c.Estado == EstadoCompromiso.Rechazado))
+            .Select(c => c.Id)
+            .ToListAsync(ct);
 }

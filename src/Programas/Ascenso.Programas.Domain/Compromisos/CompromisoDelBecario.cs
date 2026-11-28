@@ -18,6 +18,8 @@ public enum EstadoCompromiso
 /// </summary>
 public sealed class CompromisoDelBecario : AggregateRoot
 {
+    private readonly List<VersionDelCompromiso> _versiones = new();
+
     public Guid Id { get; private set; }
     public Guid BecaId { get; private set; }
     public Guid BecarioId { get; private set; }
@@ -28,7 +30,16 @@ public sealed class CompromisoDelBecario : AggregateRoot
     public DateTimeOffset FechaLimiteDeEntrega { get; private set; }
     public EstadoCompromiso Estado { get; private set; }
     public DateTimeOffset RequeridoEn { get; private set; }
+    public bool AlertaDeVencimientoEmitida { get; private set; }
     public int Version { get; private set; }
+
+    /// <summary>INV-COM-04: todas las versiones cargadas, de la primera a la última.</summary>
+    public IReadOnlyList<VersionDelCompromiso> Versiones => _versiones.OrderBy(v => v.Numero).ToList().AsReadOnly();
+
+    /// <summary>HU-37 FA-2: motivo del último rechazo, para mostrarlo en el aviso.</summary>
+    public string? MotivoDelUltimoRechazo => Estado == EstadoCompromiso.Rechazado
+        ? _versiones.OrderByDescending(v => v.Numero).FirstOrDefault()?.MotivoDeRechazo
+        : null;
 
     /// <summary>RN-17 (INV-COM-05): solo un compromiso Aprobado habilita los desembolsos.</summary>
     public bool HabilitaDesembolsos => Estado == EstadoCompromiso.Aprobado;
@@ -66,6 +77,51 @@ public sealed class CompromisoDelBecario : AggregateRoot
             compromiso.FechaLimiteDeEntrega, ahora));
         return Result.Success(compromiso);
     }
+
+    /// <summary>HU-37 paso 3 (INV-COM-01, FA-4): ¿puede este becario cargar ahora? Se valida antes de subir el archivo.</summary>
+    public Result PuedeCargar(Guid becarioId)
+    {
+        if (becarioId != BecarioId) return Result.Failure(CompromisoErrors.NoEsDelBecario);
+        return Estado switch
+        {
+            EstadoCompromiso.EnRevision => Result.Failure(CompromisoErrors.EnRevision),
+            EstadoCompromiso.Aprobado => Result.Failure(CompromisoErrors.YaAprobado),
+            _ => Result.Success()
+        };
+    }
+
+    /// <summary>
+    /// HU-37 paso 5 (CA-37.1, CA-37.2): versión nueva y estado En revisión. Pasada la fecha límite todavía se puede
+    /// cargar mientras el Coordinador no dé de baja la beca (FA-3).
+    /// </summary>
+    public Result Cargar(Guid becarioId, ArchivoFirmado archivo, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(archivo);
+        var puede = PuedeCargar(becarioId);
+        if (puede.EsFallo) return puede;
+
+        var version = VersionDelCompromiso.Nueva(Id, _versiones.Count + 1, archivo, ahora);
+        _versiones.Add(version);
+        Estado = EstadoCompromiso.EnRevision;
+        Version++;
+        Raise(new CompromisoCargado(Id, BecaId, BecarioId, ProgramaId, CoordinadorId, version.Numero, archivo.Ruta, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// HU-37 FA-3 (CA-37.4, INV-COM-07): si sigue sin entregarse (Pendiente o Rechazado) y la fecha límite pasó, alerta
+    /// al Coordinador una sola vez. Devuelve si emitió la alerta.
+    /// </summary>
+    public bool AlertarVencimiento(DateTimeOffset ahora)
+    {
+        if (AlertaDeVencimientoEmitida || ahora <= FechaLimiteDeEntrega) return false;
+        if (Estado is not (EstadoCompromiso.Pendiente or EstadoCompromiso.Rechazado)) return false;
+
+        AlertaDeVencimientoEmitida = true;
+        Version++;
+        Raise(new CompromisoNoEntregadoATiempo(Id, BecaId, BecarioId, ProgramaId, CoordinadorId, FechaLimiteDeEntrega, ahora));
+        return true;
+    }
 }
 
 /// <summary>HU-35 FA-1: compromiso Pendiente; el Área 6 avisa al becario que debe cargarlo (HU-37).</summary>
@@ -81,6 +137,25 @@ public sealed record CompromisoRequerido(
 
 public static class CompromisoErrors
 {
+    public static readonly Error NoEncontrado = new("Compromiso.NoEncontrado",
+        "La beca no tiene compromiso: su programa no lo exige o la beca no es suya.");
+
+    public static readonly Error NoEsDelBecario = new("Compromiso.NoEsDelBecario", "El compromiso no es suyo.");
+
+    public static readonly Error EnRevision = new("Compromiso.EnRevision",
+        "El compromiso ya está en revisión: podrá cargar otra versión cuando el Coordinador lo resuelva.");
+
+    public static readonly Error YaAprobado = new("Compromiso.YaAprobado", "El compromiso ya fue aprobado.");
+
+    public static readonly Error ArchivoInvalido = new("Compromiso.ArchivoInvalido",
+        "El compromiso firmado debe ser un PDF, JPG o PNG de hasta 10 MB.");
+
+    public static readonly Error ArchivoNoGuardado = new("Compromiso.ArchivoNoGuardado",
+        "No se pudo guardar el compromiso firmado; intente de nuevo.");
+
+    public static readonly Error BecaNoOtorgada = new("Compromiso.BecaNoOtorgada",
+        "La beca ya no está Otorgada: no se puede cargar el compromiso.");
+
     public static readonly Error DatosIncompletos = new("Compromiso.DatosIncompletos",
         "El compromiso necesita la beca, el becario, la oferta y el programa.");
 

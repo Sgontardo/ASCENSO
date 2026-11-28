@@ -38,8 +38,8 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `OfertaExpirada` *(HU-36)* | OfertaDeBeca | OfertaId, PostulacionId, fecha límite | **este contexto** (libera la reserva) · **Área 2** · Comunicaciones (Postulante y Coordinador) · Auditoría (actor Sistema) |
 | `BecarioHabilitado` *(HU-35, implementado)* | Becario | BecarioId, UsuarioId, PostulanteId | **Área 7** (rol Becario/a), Comunicaciones (pedir datos de pago, HU-40), Auditoría |
 | `CompromisoRequerido` *(HU-35, implementado)* | CompromisoDelBecario | CompromisoId, BecaId, BecarioId, **FechaLimite** (para cargar el compromiso; el Área 6 programa el recordatorio) | Comunicaciones (Becario: debe cargarlo), Auditoría |
-| `CompromisoCargado` | CompromisoDelBecario | CompromisoId, versión, archivo | Comunicaciones (Coordinador: por revisar), Auditoría |
-| `CompromisoNoEntregadoATiempo` | CompromisoDelBecario | CompromisoId, BecaId, fecha límite | Comunicaciones (alerta al Coordinador), Auditoría (actor Sistema) |
+| `CompromisoCargado` *(HU-37)* | CompromisoDelBecario | CompromisoId, versión, archivo | Comunicaciones (Coordinador: por revisar), Auditoría |
+| `CompromisoNoEntregadoATiempo` *(HU-37)* | CompromisoDelBecario | CompromisoId, BecaId, fecha límite | Comunicaciones (alerta al Coordinador), Auditoría (actor Sistema) |
 | `CompromisoAprobado` | CompromisoDelBecario | CompromisoId, BecaId, Coordinador | **Área 5** (Beca Otorgada → Activa) · **Área 4** (puede programar) · Comunicaciones (Becario y Finanzas) · Auditoría |
 | `CompromisoRechazado` | CompromisoDelBecario | CompromisoId, BecaId, motivo | Comunicaciones (Becario: motivo y fecha para volver a cargar), Auditoría |
 
