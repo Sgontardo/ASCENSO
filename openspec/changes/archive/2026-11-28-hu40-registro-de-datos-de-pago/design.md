@@ -107,7 +107,7 @@ Todas las respuestas devuelven solo el DTO enmascarado (`•••• 1234`).
 
 ## Risks / Trade-offs
 
-- [El claim `becarioId` y el de `identificacion` dependen de cómo el Área 7 configure Keycloak] → constantes en un solo lugar (`ClaimsDeAscenso`), acordadas con el Área 7.
+- [El claim `becarioId` y el de `identificacion` dependen de cómo el Área 7 configure Keycloak] → constantes en un solo lugar (`ClaimsDeAscenso`), pendientes de confirmar con el Área 7 (ver `docs/ddd/area-7/19-decisiones-y-supuestos.md`, §3).
 - [El contrato HTTP con Seguimiento aún no existe] → el puerto `IConsultaEstadoBeca` y el adaptador simulado aíslan la decisión; solo cambia el adaptador.
 - [El transporte del outbox hacia el Área 6 no está definido] → el despachador usa un adaptador HTTP configurable y, en desarrollo, uno que solo registra en el log.
 - [Las reglas de cuenta por banco no vienen del PRD] → tabla configurable; si falta el banco, el registro se rechaza con un mensaje claro.
