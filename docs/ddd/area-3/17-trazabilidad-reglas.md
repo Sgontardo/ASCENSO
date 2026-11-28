@@ -41,7 +41,8 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | INV-PRG-17 versión revisada | HU-28 versión desactualizada y decisiones simultáneas |
 | INV-PRG-18 historial de revisiones | HU-28 historial de dos devoluciones y una aprobación |
 | INV-PRG-13 liberar una sola vez | CA-33.5, CA-35.3, CA-36.1, CA-36.4 |
-| Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (prueba de integración con PostgreSQL, dos transacciones) |
+| Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (`ObtenerParaReservarAsync` con `FOR UPDATE`; pruebas de integración con PostgreSQL: 2 y 10 reservas simultáneas) |
+| RI-33.1 a RI-33.3 | HU-33 (design decisiones 2 y 3; `Reserva.OrigenYaReservado`, idempotencia por `OperacionId`) |
 | Cálculo de comprometido y disponible | CA-32.1, CA-32.3 |
 | INV-DON-02 identificación única | CA-29.1 |
 | INV-UNI-02 / 03 convenio válido | CA-30.1, CA-30.3 (`UniversidadAliadaTests`, `ApiUniversidadesAliadasTests`) |

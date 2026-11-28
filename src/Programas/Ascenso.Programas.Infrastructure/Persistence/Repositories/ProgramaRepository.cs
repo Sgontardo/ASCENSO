@@ -24,10 +24,28 @@ public class ProgramaRepository : IProgramaDeBecaRepository
 
     public async Task<ProgramaDeBeca?> ObtenerPorIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _context.Programas
-            .Include(p => p.Aportes)
-            .Include(p => p.Ajustes)
-            .FirstOrDefaultAsync(p => p.Id == id, ct);
+        return await Completos.FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
+    private IQueryable<ProgramaDeBeca> Completos => _context.Programas
+        .Include(p => p.Aportes)
+        .Include(p => p.Ajustes)
+        .Include(p => p.Reservas)
+        .AsSplitQuery();
+
+    /// <summary>
+    /// HU-33 (paso 2, FA-3, CA-33.4): bloquea la fila del programa hasta el fin de la transacción del comando; una
+    /// segunda reserva del mismo programa espera aquí y luego lee los datos ya confirmados. Requiere transacción
+    /// abierta (la abre el <c>TransaccionBehavior</c>).
+    /// </summary>
+    public async Task<ProgramaDeBeca?> ObtenerParaReservarAsync(Guid id, CancellationToken ct = default)
+    {
+        var bloqueado = await _context.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM programas.programas_de_beca WHERE id = {id} FOR UPDATE")
+            .ToListAsync(ct);
+        if (bloqueado.Count == 0) return null;
+
+        return await Completos.FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
     /// <summary>
@@ -36,9 +54,7 @@ public class ProgramaRepository : IProgramaDeBecaRepository
     /// </summary>
     public async Task<IReadOnlyList<ProgramaDeBeca>> ObtenerPendientesDeAprobacionAsync(CancellationToken ct = default)
     {
-        var pendientes = await _context.Programas
-            .Include(p => p.Aportes)
-            .Include(p => p.Ajustes)
+        var pendientes = await Completos
             .Where(p => p.Estado == EstadoPrograma.PendienteDeAprobacion)
             .ToListAsync(ct);
 

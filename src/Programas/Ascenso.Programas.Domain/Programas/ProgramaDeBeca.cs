@@ -1,3 +1,4 @@
+using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Domain.Programas.Events;
 using Ascenso.Programas.Domain.Shared;
 
@@ -20,6 +21,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
     // ── Estado interno ────────────────────────────────────────────────────────
     private readonly List<Aporte> _aportes = new();
     private readonly List<AjusteDeAporte> _ajustes = new();
+    private readonly List<ReservaDePresupuesto> _reservas = new();
     // No readonly: Infraestructura reconstruye la lista al leer (columna JSON). Solo se modifica con Aprobar/Devolver.
     private List<DecisionDeRevision> _historialDeRevisiones = new();
 
@@ -40,6 +42,9 @@ public sealed class ProgramaDeBeca : AggregateRoot
 
     /// <summary>HU-29 FA-4: correcciones de aportes, inmutables (RD-10).</summary>
     public IReadOnlyCollection<AjusteDeAporte> Ajustes => _ajustes.AsReadOnly();
+
+    /// <summary>HU-33: reservas Vigentes y Liberadas (historial completo).</summary>
+    public IReadOnlyCollection<ReservaDePresupuesto> Reservas => _reservas.AsReadOnly();
 
     /// <summary>
     /// HU-27: elegibilidad, permanencia, renovación y plazos. Null hasta el primer guardado.
@@ -77,11 +82,17 @@ public sealed class ProgramaDeBeca : AggregateRoot
         Dinero.Sumar(_aportes.Select(a => a.Monto)
             .Concat(_ajustes.Select(a => Dinero.Crear(a.Monto.Valor).Valor)));   // RD-09: aportes + ajustes
 
-    /// <summary>
-    /// HU-29: presupuesto que queda para comprometer. Hoy no hay reservas ni desembolsos, así que es el total;
-    /// la HU-33 le restará el comprometido y el desembolsado (INV-PRG-04: nunca negativo).
-    /// </summary>
-    public Dinero Disponible => PresupuestoTotal;
+    /// <summary>HU-33 (CA-32.1): Σ lo no desembolsado de las reservas Vigentes.</summary>
+    public Dinero Comprometido => Dinero.Crear(_reservas.Where(r => r.EstaVigente).Sum(r => r.Pendiente)).Valor;
+
+    /// <summary>HU-33 (CA-32.1): Σ lo desembolsado de todas las reservas (Vigentes y Liberadas).</summary>
+    public Dinero Desembolsado => Dinero.Crear(_reservas.Sum(r => r.MontoDesembolsado.Valor)).Valor;
+
+    /// <summary>HU-33: total − comprometido − desembolsado. Nunca negativo (INV-PRG-04, CA-33.6).</summary>
+    public Dinero Disponible => Dinero.Crear(PresupuestoTotal.Valor - Comprometido.Valor - Desembolsado.Valor).Valor;
+
+    /// <summary>HU-33 (CA-32.2): cupo menos las reservas Vigentes que lo ocupan.</summary>
+    public int CupoDisponible => Cupo.Valor - _reservas.Count(r => r.EstaVigente && r.OcupaCupo);
 
     /// <summary>Monto del aporte más sus ajustes.</summary>
     public Dinero NetoDelAporte(Guid aporteId)
@@ -415,5 +426,68 @@ public sealed class ProgramaDeBeca : AggregateRoot
             : Result.Failure(RevisionErrors.VersionDesactualizada(versionRevisada, VersionDeRevision));
 
     /// <summary>Cada cambio del agregado cambia lo que la Dirección revisa: sube la versión.</summary>
+    // ── Presupuesto y cupo (HU-33) ────────────────────────────────────────────
+
+    /// <summary>
+    /// HU-33 pasos 3–5, FA-1, FA-2: valida y reserva en una sola operación. El repositorio cargó el programa con
+    /// bloqueo (<c>FOR UPDATE</c>), así que el cálculo usa los datos transaccionales. Un rechazo del negocio es un
+    /// resultado (con su evento), no un error.
+    /// </summary>
+    public Result<ResultadoDeReserva> Reservar(SolicitudDeReserva solicitud, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+        if (Estado != EstadoPrograma.Vigente) return Result.Failure<ResultadoDeReserva>(ProgramaErrors.NoVigente);   // INV-PRG-06
+
+        var repetida = _reservas.FirstOrDefault(r => r.OperacionId == solicitud.OperacionId);
+        if (repetida is not null)                                                                                    // idempotente
+            return Result.Success(ResultadoDeReserva.DeAceptada(repetida.Id, repetida.MontoReservado.Valor, Disponible.Valor, CupoDisponible));
+
+        var monto = Dinero.Crear(solicitud.Monto);
+        if (solicitud.Monto <= 0 || monto.EsFallo) return Result.Failure<ResultadoDeReserva>(ReservaErrors.MontoInvalido);
+        if (solicitud.Origen == OrigenDeReserva.Beca) return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenInvalido);
+        if (solicitud.OrigenId == Guid.Empty) return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenRequerido);
+        if (solicitud.PeriodoAcademicoId == Guid.Empty) return Result.Failure<ResultadoDeReserva>(ReservaErrors.PeriodoRequerido);
+        if (_reservas.Any(r => r.EstaVigente && r.OrigenId == solicitud.OrigenId))                                    // RI-33.1
+            return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenYaReservado);
+
+        if (solicitud.Monto > Disponible.Valor)                                                                      // FA-1, CA-33.2
+            return Result.Success(Rechazar(solicitud, MotivoDeRechazo.PresupuestoInsuficiente, ahora));
+        if (solicitud.Origen == OrigenDeReserva.Oferta && CupoDisponible <= 0)                                       // FA-2, CA-33.3
+            return Result.Success(Rechazar(solicitud, MotivoDeRechazo.SinCupoDisponible, ahora));
+
+        var reserva = ReservaDePresupuesto.Crear(Id, solicitud, monto.Valor, ahora);
+        _reservas.Add(reserva);
+        RegistrarCambio();
+        Raise(new PresupuestoReservado(Id, reserva.Id, solicitud.Origen.ToString(), solicitud.OrigenId, solicitud.PeriodoAcademicoId,
+            solicitud.Monto, Disponible.Valor, CupoDisponible, ahora));
+        return Result.Success(ResultadoDeReserva.DeAceptada(reserva.Id, solicitud.Monto, Disponible.Valor, CupoDisponible));
+    }
+
+    private ResultadoDeReserva Rechazar(SolicitudDeReserva s, MotivoDeRechazo motivo, DateTimeOffset ahora)
+    {
+        // RI-33.2: el rechazo queda en la bitácora aunque el presupuesto no cambie.
+        Raise(new ReservaDePresupuestoRechazada(Id, s.Origen.ToString(), s.OrigenId, s.Monto, Disponible.Valor, CupoDisponible,
+            motivo.ToString(), ahora));
+        return ResultadoDeReserva.DeRechazada(motivo, s.Monto, Disponible.Valor, CupoDisponible);
+    }
+
+    /// <summary>
+    /// HU-33 FA-4 (CA-33.5): libera lo no desembolsado de la reserva del origen y su cupo. Si ya estaba liberada,
+    /// devuelve 0 sin otro evento (CA-36.4). Devuelve el monto liberado.
+    /// </summary>
+    public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora)
+    {
+        var reservas = _reservas.Where(r => r.OrigenId == origenId).ToList();
+        if (reservas.Count == 0) return Result.Failure<decimal>(ReservaErrors.NoEncontrada);
+
+        var vigente = reservas.FirstOrDefault(r => r.EstaVigente);
+        if (vigente is null) return Result.Success(0m);
+
+        var liberado = vigente.Liberar(operacionId, ahora);
+        RegistrarCambio();
+        Raise(new PresupuestoLiberado(Id, vigente.Id, vigente.Origen.ToString(), origenId, liberado, Disponible.Valor, ahora));
+        return Result.Success(liberado);
+    }
+
     private void RegistrarCambio() => VersionDeRevision++;
 }

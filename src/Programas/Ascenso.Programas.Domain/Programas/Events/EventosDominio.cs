@@ -96,3 +96,36 @@ public sealed record AporteAjustado(
     string Justificacion,
     decimal PresupuestoTotal,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-33 paso 5: monto (y cupo, si es oferta) comprometido; lleva el disponible resultante.</summary>
+public sealed record PresupuestoReservado(
+    Guid ProgramaId,
+    Guid ReservaId,
+    string Origen,
+    Guid OrigenId,
+    Guid PeriodoAcademicoId,
+    decimal Monto,
+    decimal Disponible,
+    int CupoDisponible,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-33 FA-1/FA-2: no se reservó; lleva el monto pedido, el disponible y el motivo.</summary>
+public sealed record ReservaDePresupuestoRechazada(
+    Guid ProgramaId,
+    string Origen,
+    Guid OrigenId,
+    decimal MontoSolicitado,
+    decimal Disponible,
+    int CupoDisponible,
+    string Motivo,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>HU-33 FA-4: se liberó lo no desembolsado de una reserva (y su cupo).</summary>
+public sealed record PresupuestoLiberado(
+    Guid ProgramaId,
+    Guid ReservaId,
+    string Origen,
+    Guid OrigenId,
+    decimal Monto,
+    decimal Disponible,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);

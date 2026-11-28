@@ -161,4 +161,45 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             .ToDictionary(c => c.GetProperty("nombre").GetString()!, c => c.GetProperty("id").GetGuid());
         return new UniversidadDePrueba(u.GetProperty("id").GetGuid(), rif, carreras);
     }
+
+    public sealed record ProgramaDePrueba(Guid Id, Guid CoordinadorId);
+
+    /// <summary>
+    /// HU-33: programa Vigente por el flujo real (Dirección registra, el Coordinador configura y envía, la Dirección
+    /// aprueba) con el presupuesto y el cupo dados.
+    /// </summary>
+    public async Task<ProgramaDePrueba> RegistrarProgramaVigenteAsync(decimal presupuesto = 5_000m, int cupo = 1)
+    {
+        var coordinador = Guid.NewGuid();
+        var registro = await Cliente("Direccion").PostAsJsonAsync("/api/programas", new
+        {
+            Nombre = "Beca Vigente " + Guid.NewGuid().ToString()[..8],
+            PeriodoInicioId = Guid.NewGuid(),
+            Cobertura = new { Tipo = 1 },
+            Cupo = cupo,
+            DuracionPeriodos = 4,
+            PermiteAcumulacion = false,
+            ExigeCompromiso = false,
+            CoordinadorId = coordinador,
+            Aportes = new[] { new { DonanteId = await RegistrarDonanteAsync(), Monto = presupuesto } }
+        });
+        registro.EnsureSuccessStatusCode();
+        var id = (await registro.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var universidad = await RegistrarUniversidadAsync();
+        var coord = Cliente("Coordinador", usuarioId: coordinador);
+        (await coord.PutAsJsonAsync($"/api/programas/{id}/configuracion", new
+        {
+            Universidades = new[] { new { UniversidadId = universidad.Id, CarreraIds = new[] { universidad.Carreras["Ingeniería Informática"] } } },
+            Condiciones = new[] { new { Nombre = "Promedio mínimo", TipoDeDato = 1, Minimo = 15m, Obligatoria = true, Consecuencia = 2, EsPromedioMinimo = true } },
+            Renovacion = new { PromedioMinimo = 14m, VentanaDeSolicitudEnDias = 30, ExcepcionAConclusionAutomatica = false },
+            Plazos = new { DiasParaResponderOferta = 10, DuracionMaximaDePausaEnDias = 180, DiasParaReporteAcademico = 20, DiasDeAntelacionDeRecordatorios = 5 }
+        })).EnsureSuccessStatusCode();
+        (await coord.PostAsync($"/api/programas/{id}/configuracion/enviar", null)).EnsureSuccessStatusCode();
+
+        var resumen = await Cliente("Direccion").GetFromJsonAsync<JsonElement>($"/api/programas/{id}/resumen-de-revision");
+        (await Cliente("Direccion").PostAsJsonAsync($"/api/programas/{id}/aprobacion",
+            new { VersionRevisada = resumen.GetProperty("versionDeRevision").GetInt32(), Comentario = "Aprobado" })).EnsureSuccessStatusCode();
+        return new ProgramaDePrueba(id, coordinador);
+    }
 }

@@ -66,6 +66,14 @@ public sealed class TraductorDeEventosDeIntegracion
         [typeof(DatosBancariosDeLaUniversidadCambiados)] = e => e is DatosBancariosDeLaUniversidadCambiados d
             ? new { d.UniversidadId, d.Banco, d.CuentaEnmascarada } : null!,
 
+        // HU-33 · reservas de presupuesto y cupo
+        [typeof(PresupuestoReservado)] = e => e is PresupuestoReservado r
+            ? new { r.ProgramaId, r.ReservaId, r.Origen, r.OrigenId, r.PeriodoAcademicoId, r.Monto, r.Disponible, r.CupoDisponible } : null!,
+        [typeof(ReservaDePresupuestoRechazada)] = e => e is ReservaDePresupuestoRechazada r
+            ? new { r.ProgramaId, r.Origen, r.OrigenId, r.MontoSolicitado, r.Disponible, r.CupoDisponible, r.Motivo } : null!,
+        [typeof(PresupuestoLiberado)] = e => e is PresupuestoLiberado l
+            ? new { l.ProgramaId, l.ReservaId, l.Origen, l.OrigenId, l.Monto, l.Disponible } : null!,
+
         // HU-31 · costos de matrícula por periodo
         [typeof(CostoDeMatriculaRegistrado)] = e => e is CostoDeMatriculaRegistrado c
             ? new { c.UniversidadId, c.PeriodoAcademicoId, c.Costos } : null!,

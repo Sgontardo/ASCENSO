@@ -74,6 +74,17 @@ public static class ConfiguracionDeSeguridad
                     || ((c.User.IsInRole(TiposDeUsuario.Direccion) || c.User.IsInRole(TiposDeUsuario.Coordinador))
                         && TieneSegundoFactor(c.User))));
 
+            // HU-33: reservar y liberar lo piden otros servicios (HU-34, renovaciones del Área 5); nunca una persona.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaReservasDePresupuesto, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion));
+
+            // HU-32/HU-33: cifras del programa; Dirección, Finanzas o Coordinador (responsable, lo verifica el alcance) con 2FA.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaPresupuestoDelPrograma, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador)
+                .RequireAssertion(c => TieneSegundoFactor(c.User)));
+
             // Eventos de integración: rol de servicio, o Dirección con 2FA para pruebas manuales; nunca anónimo.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()

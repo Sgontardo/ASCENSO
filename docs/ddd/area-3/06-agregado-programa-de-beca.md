@@ -24,7 +24,7 @@ El estado se guarda como el enum `EstadoPrograma`, pero las transiciones las dec
 | `PresupuestoTotal` | Σ `Aporte.Monto` + Σ `AjusteDeAporte.Monto` | CA-26.1, CA-26.4, CA-29.2 |
 | `Comprometido` | Σ (`MontoReservado` − `MontoDesembolsado`) de las reservas Vigentes | CA-32.1, CA-32.3 |
 | `Desembolsado` | Σ `MontoDesembolsado` de todas las reservas (Vigentes y Liberadas) | CA-32.1 |
-| `Disponible` | `PresupuestoTotal` − `Comprometido` − `Desembolsado`. Hasta la HU-33 no hay reservas, así que hoy `Disponible` = `PresupuestoTotal`. | CA-32.1 (50.000 − 20.000 − 12.000 = 18.000), CA-29.5 |
+| `Disponible` | `PresupuestoTotal` − `Comprometido` − `Desembolsado` *(HU-33, implementado)*. El ajuste negativo de un aporte tampoco puede dejarlo bajo cero (CA-29.5). | CA-32.1 (50.000 − 20.000 − 12.000 = 18.000), CA-29.5 |
 | `CupoOcupado` | cantidad de reservas Vigentes con `OcupaCupo` (ofertas Emitidas y becas que ocupan cupo) | CA-32.2 |
 | `CupoDisponible` | `Cupo` − `CupoOcupado` | CA-32.2 (10 − 2 − 6 = 2) |
 
@@ -61,15 +61,23 @@ stateDiagram-v2
 | `PuedePublicarCiclos` | — | — (verdadero solo en Vigente) | HU-28 (CA-28.4), consulta de la HU-03 |
 | `RegistrarAporte` | `NuevoAporte(DonanteId, Dinero, PeriodoAcademicoId?, FechaDelAporte?, ReferenciaDelAcuerdo?)`, `registradoPor`, `ahora` | `AporteRegistrado` | HU-29. `AgregarAporte` (HU-26) delega aquí; los aportes iniciales de `Registrar` toman periodo = `PeriodoInicioId`, fecha = `ahora` y una referencia estándar |
 | `RegistrarAjuste` | `AporteOriginalId`, `MontoDeAjuste` (±, ≠ 0), `Justificacion`, `registradoPor`, `ahora` | `AporteAjustado` | HU-29 FA-4, CA-29.5 |
-| `Reservar` | `SolicitudDeReserva` (origen, id, periodo, monto, ocupa cupo, `OperacionId`), `ahora` | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-33 |
+| `Reservar` *(HU-33, implementado)* | `SolicitudDeReserva` (origen `Oferta` o `Renovacion`, id, periodo, monto, `OperacionId`), `ahora`. El agregado decide el cupo: la oferta lo ocupa, la renovación no. Devuelve `Result<ResultadoDeReserva>`: aceptada o rechazada (`PresupuestoInsuficiente`, `SinCupoDisponible`) con el monto pedido, el disponible y el cupo; los errores de entrada (`Programa.NoVigente`, `Reserva.MontoInvalido`, `Reserva.OrigenInvalido`, `Reserva.OrigenRequerido`, `Reserva.PeriodoRequerido`, `Reserva.OrigenYaReservado`) no dejan evento. Se llama con el programa cargado con `FOR UPDATE` (`IProgramaRepository.ObtenerParaReservarAsync`). | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-33 |
 | `TransferirReservaABeca` | `ofertaId`, `becaId`, `ahora` | — (sin cambio de cifras) | HU-35 |
 | `ImputarDesembolso` | `becaId`, `Dinero`, `OperacionId` | `DesembolsoImputado` | Área 4 (`ConfirmarDesembolso`) |
 | `RevertirDesembolso` | `becaId`, `Dinero`, `OperacionId` | `DesembolsoRevertido` | Área 4 (`RevertirDesembolso`) |
-| `Liberar` | `origenId`, `OperacionId`, `ahora` | `PresupuestoLiberado` (programa, monto, operación de origen) | HU-33 FA-4, HU-35 FA-2, HU-36, Área 5 |
+| `Liberar` *(HU-33, implementado)* | `origenId`, `OperacionId`, `ahora`. Devuelve el monto liberado (lo no desembolsado); si ya estaba liberada, 0 y sin evento; sin reserva del origen, `Reserva.NoEncontrada`. | `PresupuestoLiberado` (programa, monto, operación de origen) | HU-33 FA-4, HU-35 FA-2, HU-36, Área 5 |
 | `VerificarCompletitud()` | — | — (devuelve `ResultadoDeCompletitud` con todos los faltantes) | HU-27 paso 8 |
 | `EsResponsable(usuarioId)` | — | — | CA-26.5, CA-27.6 |
 
 Los métodos que reciben `OperacionId` son **idempotentes**: si la operación ya se aplicó, devuelven éxito sin repetir el efecto ni el evento (CA-36.4, reintentos del Área 4).
+
+## Reglas implícitas (HU-33, implementadas)
+
+| Id | Regla | Error |
+|---|---|---|
+| RI-33.1 | Un mismo origen (oferta o renovación) tiene a lo sumo una reserva Vigente; tras liberarla puede reservar otra vez. | `Reserva.OrigenYaReservado` |
+| RI-33.2 | El rechazo de una reserva se confirma en la transacción y queda en la bitácora aunque el presupuesto no cambie. | — (resultado `Rechazada`) |
+| RI-33.3 | Liberar devuelve solo lo no desembolsado; lo desembolsado sigue contando en `Desembolsado`. | — |
 
 ## Invariantes
 

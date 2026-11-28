@@ -1,3 +1,4 @@
+using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Infrastructure.Persistence.Conversiones;
 using System.Text.Json;
 using Ascenso.Programas.Domain.Donantes;
@@ -179,6 +180,33 @@ public class BecasDbContext : DbContext
 
             builder.Navigation(p => p.Ajustes)
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            // HU-33: reservas de presupuesto y cupo (Vigentes y Liberadas).
+            builder.HasMany(p => p.Reservas)
+                .WithOne()
+                .HasForeignKey(r => r.ProgramaId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Navigation(p => p.Reservas)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // ── HU-33: reservas de presupuesto ─────────────────────────────────
+        modelBuilder.Entity<ReservaDePresupuesto>(builder =>
+        {
+            builder.ToTable("reservas_de_presupuesto");
+            builder.HasKey(r => r.Id);
+            builder.Property(r => r.Id).ValueGeneratedNever();
+            builder.Property(r => r.Origen).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property(r => r.Estado).HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property(r => r.MontoReservado).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
+            builder.Property(r => r.MontoDesembolsado).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
+            builder.Property(r => r.ReservadaEn).IsRequired();
+            builder.Ignore(r => r.EstaVigente);
+            builder.Ignore(r => r.Pendiente);
+            // Idempotencia (design decisión 3): una operación produce a lo sumo una reserva.
+            builder.HasIndex(r => r.OperacionId).IsUnique();
+            builder.HasIndex(r => new { r.ProgramaId, r.OrigenId });
         });
 
         // ── 3.1.2 Configuración de Aporte ──────────────────────────────────
