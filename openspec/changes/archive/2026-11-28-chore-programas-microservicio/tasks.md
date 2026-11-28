@@ -59,7 +59,7 @@ Se entrega en **dos PR**. Antes del PR 1 hay que avisar al equipo de no tocar `s
 - [x] 10.1 Recorrer los escenarios de `specs/programas-y-fondos/spec.md` y comprobar que cada uno tiene su prueba. Todas las suites en verde y sin advertencias.
 - [x] 10.2 Revisar los 10 criterios de "servicio listo" del plan; anotar como pendiente `condiciones-de-otorgamiento` (decisión 7, HU-33).
 - [x] 10.3 Actualizar `docs/ddd/area-3/19` (deuda filas 4 y 5) y la guía de la base común.
-- [ ] 10.4 Un commit y PR hacia `develop`. Archivar el change después del merge.
+- [x] 10.4 Un commit y PR hacia `develop` (PR #61). Change archivado después del merge.
 
 ## Workflow follow-up
 - Avisar al Área 2 que `condiciones-de-otorgamiento` llega con la HU-33.
