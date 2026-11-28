@@ -5,7 +5,7 @@
 Ver `proposal.md` y `specs/desembolsos/spec.md`. Extiende el microservicio `Ascenso.Desembolsos` creado en la HU-40: reutiliza el esqueleto, la bitácora, el outbox, los behaviors y `DatosDePagoDelBecario`. El modelo está en `docs/ddd/area-4/07-agregado-datos-de-pago.md`; el OTP en `08-value-objects.md` (`ComprobanteOtp`) y `12-consistencia-y-concurrencia.md`.
 
 Restricciones:
-- La emisión y la validación del OTP las provee Identidad y Acceso (Área 7); su contrato no está definido.
+- La emisión y la validación del OTP aún no tienen dueño definitivo ni contrato: el Área 7 lo propuso en `docs/ddd/area-7/19-decisiones-y-supuestos.md` (§3), pero no tiene HU ni implementación asignada.
 - El aviso al correo del becario lo envía Comunicaciones (Área 6).
 
 ## Goals / Non-Goals
@@ -18,7 +18,7 @@ Restricciones:
 **Non-Goals:**
 - Que los desembolsos Programados se paguen con los datos nuevos (CA-41.6, FA-5): se verifica en la HU-43, donde existe el calendario.
 - La verificación en dos pasos del inicio de sesión (Keycloak).
-- Implementar el servicio de OTP: es del Área 7.
+- Definir ni implementar el proveedor definitivo del OTP de operaciones sensibles (pendiente con el Área 7; el adaptador queda detrás de `IServicioOtp`).
 
 ## Decisions
 
@@ -70,5 +70,6 @@ Migración que agrega `datos_de_pago_historial`. Rollback: revertir la migració
 
 ## Open Questions
 
-- Contrato HTTP del OTP con Identidad (Área 7): endpoints, formato de la huella y reintentos.
+- Quién implementa el servicio de OTP de operaciones sensibles (propuesta abierta en `docs/ddd/area-7/19-decisiones-y-supuestos.md`, §3) y su contrato HTTP (`IDENTIDAD_URL`, endpoints, formato de la huella y reintentos).
+- Nombres definitivos de los claims del JWT (`becarioId` vs. `sub`, `amr` con `otp` para 2FA de sesión; pendientes con Área 7).
 - Si el aviso al becario debe indicar quién hizo el cambio (finanzas o el propio becario).

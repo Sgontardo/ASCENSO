@@ -17,7 +17,7 @@ Ver `proposal.md` y `specs/desembolsos/spec.md`. Es una consulta con exportació
 ## Decisions
 
 ### 1. Fuentes de las cifras
-- **Área 3** (`IPresupuestoProgramaPort.ObtenerResumen(programaId, periodo)`): presupuesto total, aportes por donante, comprometido por categoría (ofertas emitidas, becas, renovaciones pendientes) y montos liberados. Adaptador HTTP y simulado (solo `Development` y pruebas).
+- **Área 3** (`IPresupuestoProgramaPort.ObtenerResumen(programaId, periodo)`): presupuesto total, aportes por donante, comprometido por categoría (ofertas emitidas, becas, renovaciones pendientes) y montos liberados. Adaptador HTTP y simulado (solo `Development` y pruebas). *(Nota: el contrato actualmente publicado en `docs/ddd/area-3/03-bounded-context-y-context-map.md` aún no incluye `ObtenerResumen`; queda por acordar con el Área 3).*
 - **Este servicio**: desembolsado (Pagados menos Devueltos), desembolsos Fallidos o Devueltos sin resolver, becas por estado (réplica `becas_para_pagos`).
 La fecha de corte es el instante de la consulta; el reporte la muestra siempre, porque el presupuesto del Área 3 es eventualmente consistente.
 
@@ -28,7 +28,7 @@ La fecha de corte es el instante de la consulta; el reporte la muestra siempre, 
 `IExportadorDeReporte { FormatoDeExportacion Formato; Generar(ReporteFinancieroDto) }` con `ExportadorCsv` y `ExportadorPdf` (por ejemplo, QuestPDF). Ningún DTO contiene nombres, identificaciones ni datos socioeconómicos, así que el archivo no puede filtrarlos por construcción. Los archivos se guardan en Firebase (`IAlmacenDeArchivos`, la misma cuenta de la Fundación) y se entrega una URL de descarga con vigencia limitada.
 
 ### 4. Segundo plano
-Un reporte de todos los programas o de varios periodos se encola en Hangfire; el endpoint responde `202` con un id de seguimiento, y al terminar se publica `ReporteFinancieroListo` por outbox para que Comunicaciones notifique al usuario. Los reportes pequeños se generan en la misma solicitud.
+Un reporte de todos los programas o de varios periodos se encola en Hangfire; el endpoint responde `202` con un id de seguimiento, y al terminar se publica `ReporteFinancieroListo` por outbox para que Comunicaciones notifique al usuario (evento pendiente de agregar al catálogo del Área 6). Los reportes pequeños se generan en la misma solicitud.
 
 ### 5. API y autorización
 | Método y ruta (`/api/desembolsos`) | Caso de uso | Autorización |
@@ -37,7 +37,7 @@ Un reporte de todos los programas o de varios periodos se encola en Hangfire; el
 | `GET /reportes/financiero/{id}` | `ObtenerEstadoDelReporte` | mismo |
 | `GET /reportes/financiero/{id}/archivo` | descarga | mismo |
 
-Para `Coordinador`, un `AlcanceDelProgramaBehavior` verifica que cada programa solicitado esté en sus programas a cargo (claim). La bitácora registra `ReporteFinancieroExportado` solo cuando se genera el archivo.
+Para `Coordinador`, un `AlcanceDelProgramaBehavior` verifica que cada programa solicitado esté en sus programas a cargo (provisionalmente desde claim del JWT hasta integrar la consulta de contexto de autorización del Área 7, D-A7-06). La bitácora registra `ReporteFinancieroExportado` solo cuando se genera el archivo.
 
 ## Risks / Trade-offs
 
@@ -52,6 +52,8 @@ Migración que agrega la tabla `reportes_financieros` (id, solicitante, criterio
 
 ## Open Questions
 
-- Contrato de `ObtenerResumen` con el Área 3 (campos y desglose del comprometido).
+- Ampliación de contrato del Área 3 con `ObtenerResumen(programaId, periodo)` (hoy `IPresupuestoProgramaPort` en `docs/ddd/area-3/03-bounded-context-y-context-map.md` solo expone reservas y movimientos de desembolso) y datos del donante.
+- Incorporación de `ReporteFinancieroListo` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`).
+- Transición del alcance por programa del Coordinador hacia `GET /autorizacion/contexto/{usuarioId}` del Área 7 (D-A7-06).
 - Retención de los archivos exportados en Firebase.
 - Si el reporte por donante necesita los datos del donante del Área 3 (nombre) o solo su id.

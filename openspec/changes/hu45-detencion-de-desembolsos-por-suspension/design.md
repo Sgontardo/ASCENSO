@@ -38,7 +38,7 @@ Todos incluyen `becaId`, `versionDeEstado` (entero creciente por beca) e `instan
 El manejador `BecaSuspendidaHandler` primero revisa `eventos_procesados` (por id de evento) y luego compara `versionDeEstado` con `becas_para_pagos.version_de_estado`; si es menor o igual, lo ignora. Si procede, actualiza la réplica (estado, datos de la suspensión, versión), carga el calendario del periodo vigente, llama a `DetenerProgramados` y guarda, todo en una transacción local. Un evento que falla se reintenta (Hangfire).
 
 ### 4. Notificación a finanzas
-`DesembolsoDetenido` sale por outbox; Comunicaciones agrupa los desembolsos de una misma beca en un solo aviso a finanzas.
+`DesembolsoDetenido` sale por outbox; se propone que Comunicaciones agrupe los desembolsos de una misma beca en un solo aviso a finanzas (pendiente de incorporar al catálogo del Área 6).
 
 ## Risks / Trade-offs
 
@@ -53,4 +53,4 @@ Migración que agrega a `becas_para_pagos` los campos de la suspensión (motivo,
 ## Open Questions
 
 - Contrato definitivo de `BecaSuspendida` con el Área 5 (campos y `versionDeEstado`).
-- Si Comunicaciones debe agrupar el aviso a finanzas por beca o por programa.
+- Incorporación de `DesembolsoDetenido` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`, donde hoy `BecaSuspendida` solo notifica al Becario) y si el aviso a finanzas se agrupa por beca o por programa.

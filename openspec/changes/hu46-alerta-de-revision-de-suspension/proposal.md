@@ -31,6 +31,6 @@ Una beca suspendida con fecha de revisión es dinero retenido: sus desembolsos e
 - **Microservicios:**
   - `Ascenso.Desembolsos`: nuevo agregado `RevisionDeSuspension`, proceso diario, panel de alertas del Coordinador. Reutiliza la réplica `becas_para_pagos` (HU-42, HU-45).
   - Seguimiento (Área 5): **publica** `BecaSuspendida` (se agregan `suspensionId` y `programaId`), `BecaReactivada`, `BecaRevocada` y el nuevo `FechaDeRevisionModificada`. La operación de posponer la revisión es suya.
-  - Programas (Área 3): se **consulta** el Coordinador responsable del programa y los nombres del becario y del programa (`IContextoDeBecaPort`). Contrato por acordar.
-  - Comunicaciones (Área 6): **consume** `RevisionDeSuspensionVencida` por outbox para el correo al Coordinador y, desde el tercer aviso, a la Dirección.
+  - Programas (Área 3) / áreas vecinas: se necesita consultar el Coordinador responsable del programa y los nombres del becario y del programa (`IContextoDeBecaPort`); hoy no existe endpoint por `becaId` en Área 3. Origen y contrato por acordar.
+  - Comunicaciones (Área 6): **consume** `RevisionDeSuspensionVencida` por outbox para el correo al Coordinador y, desde el tercer aviso, a la Dirección (evento aún no incluido en el catálogo del Área 6; por acordar).
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md` (sección "Efecto de la beca"), `10-eventos-de-dominio.md`, `11-casos-de-uso.md`, `12-consistencia-y-concurrencia.md`, `13-trazabilidad-reglas.md`.

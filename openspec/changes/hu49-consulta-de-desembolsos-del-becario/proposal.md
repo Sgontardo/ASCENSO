@@ -27,5 +27,5 @@ El Becario necesita saber cuándo recibirá el dinero y si algo requiere su aten
 - **Trazabilidad:** RF-19, RF-20 (necesidad del Becario en el PRD) · HU-49 (CA-49.1 a CA-49.4, FA-1 a FA-4) · RNF de protección de datos personales.
 - **Microservicios:**
   - `Ascenso.Desembolsos`: consulta de solo lectura. Sin cambios de dominio, sin eventos.
-  - Identidad y Acceso (Área 7): el JWT identifica al Becario.
+  - Identidad y Acceso (Área 7): el JWT identifica al Becario (claim exacto pendiente de confirmar con el Área 7, ver `docs/ddd/area-7/19-decisiones-y-supuestos.md`, §3).
 - **Documentación de referencia:** `docs/ddd/area-4/11-casos-de-uso.md`, `02-lenguaje-ubicuo.md`, `13-trazabilidad-reglas.md`.

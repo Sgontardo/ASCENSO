@@ -43,3 +43,4 @@ Migración que agrega la tabla `conciliaciones_pendientes`. Rollback: revertir l
 
 - Si la bandeja de conciliación debe permitir al Administrador financiero marcar un caso como resuelto con una nota.
 - Contrato de `BecaConcluida` con el Área 5 (campo `causa`).
+- Incorporación de `PagoPosteriorAlCambioDeEstado` y `DesembolsoCancelado` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`).
