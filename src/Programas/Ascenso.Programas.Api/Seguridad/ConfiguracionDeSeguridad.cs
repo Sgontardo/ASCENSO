@@ -66,6 +66,14 @@ public static class ConfiguracionDeSeguridad
                 .RequireRole(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
+            // HU-30: convenios para el Área 1; rol de servicio, o Dirección o Coordinador con 2FA.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaConveniosParaIntegracion, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(c =>
+                    c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || ((c.User.IsInRole(TiposDeUsuario.Direccion) || c.User.IsInRole(TiposDeUsuario.Coordinador))
+                        && TieneSegundoFactor(c.User))));
+
             // Eventos de integración: rol de servicio, o Dirección con 2FA para pruebas manuales; nunca anónimo.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()

@@ -1,6 +1,7 @@
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Donantes;
 using Ascenso.Programas.Application.Programas.Aportes;
+using Ascenso.Programas.Application.Universidades;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Application.Events;
 using Ascenso.Programas.Domain.Shared;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Ascenso.Programas.Infrastructure.Auditing;
 using Ascenso.Programas.Infrastructure.Notifications;
 using Ascenso.Programas.Infrastructure.Persistence;
+using Ascenso.Programas.Infrastructure.Persistence.Conversiones;
 using Ascenso.Programas.Infrastructure.Persistence.Repositories;
 using Ascenso.Programas.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +50,25 @@ public static class DependencyInjection
         services.AddScoped<IDonanteRepository>(sp => sp.GetRequiredService<DonanteRepository>());
         services.AddScoped<IDonanteReader>(sp => sp.GetRequiredService<DonanteRepository>());
         services.AddScoped<IAportesReader, AportesReader>();
+
+        // HU-30: universidades aliadas. Los datos bancarios se cifran con PROGRAMAS_CLAVE_CIFRADO (sin valor por defecto).
+        CifradoDeDatosSensibles.ConfigurarDesde(configuration[CifradoDeDatosSensibles.ClaveDeConfiguracion]);
+        services.AddScoped<ICompensaciones, Compensaciones>();
+        services.AddScoped<IUniversidadAliadaRepository, UniversidadAliadaRepository>();
+        services.AddScoped<IUniversidadesElegiblesReader, UniversidadesAliadasReader>();
+        services.AddScoped<IProgramasQueUsanUniversidad, ProgramasQueUsanUniversidadReader>();
+        services.AddScoped<VencimientoDeConvenios>();
+        services.AddTransient<TrabajoVencerConvenios>();
+
+        // Documentos del convenio en Firebase (CA-30.5) si está configurado; en desarrollo, el almacén local
+        // (AgregarAdaptadoresSimuladosDeDesarrollo). Fuera de desarrollo, sin Firebase el servicio no arranca.
+        var bucket = configuration[AlmacenFirebase.ClaveBucket];
+        if (!string.IsNullOrWhiteSpace(bucket))
+        {
+            var credenciales = configuration[AlmacenFirebase.ClaveCredenciales]
+                ?? throw new InvalidOperationException($"Falta {AlmacenFirebase.ClaveCredenciales} para usar Firebase Storage. Ver .env.example.");
+            services.AddSingleton<IAlmacenDeDocumentos>(_ => new AlmacenFirebase(bucket, credenciales));
+        }
 
         AgregarOutbox(services);
         AgregarDespachoDeEventos(services, configuration, cadena);
@@ -113,14 +134,35 @@ public static class DependencyInjection
         }
     }
 
+    public const string ClaveCarpetaDelAlmacenLocal = "Almacen:CarpetaLocal";
+
     /// <summary>
-    /// HU-27 (tarea 4.3): catálogo simulado de universidades con convenio Vigente. Llamar solo en Development y
-    /// pruebas; la HU-30 lo reemplaza por la lectura del agregado UniversidadAliada.
+    /// HU-30 (D-A2-08): adaptadores simulados solo para Development y pruebas. Almacén de documentos en una carpeta
+    /// local (si Firebase no está configurado) y OTP simulado (hasta que el Área 7 publique su API).
     /// </summary>
-    public static IServiceCollection AddUniversidadesElegiblesSimuladas(this IServiceCollection services)
+    public static IServiceCollection AgregarAdaptadoresSimuladosDeDesarrollo(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IUniversidadesElegiblesReader, UniversidadesElegiblesSimuladas>();
+        if (services.All(d => d.ServiceType != typeof(IAlmacenDeDocumentos)))
+        {
+            var carpeta = configuration[ClaveCarpetaDelAlmacenLocal]
+                          ?? Path.Combine(Path.GetTempPath(), "ascenso-programas-documentos");
+            services.AddSingleton<IAlmacenDeDocumentos>(_ => new AlmacenLocalSimulado(carpeta));
+        }
+
+        services.AddSingleton<ServicioOtpSimulado>();
+        services.AddSingleton<IServicioOtp>(sp => sp.GetRequiredService<ServicioOtpSimulado>());
         return services;
+    }
+
+    /// <summary>Fuera de desarrollo, el servicio no arranca sin los adaptadores reales (D-A2-08).</summary>
+    public static void VerificarAdaptadoresRequeridos(IServiceCollection services)
+    {
+        if (services.All(d => d.ServiceType != typeof(IAlmacenDeDocumentos)))
+            throw new InvalidOperationException(
+                $"Falta el almacén de documentos: configure {AlmacenFirebase.ClaveBucket} y {AlmacenFirebase.ClaveCredenciales} (ver .env.example).");
+        if (services.All(d => d.ServiceType != typeof(IServicioOtp)))
+            throw new InvalidOperationException(
+                "Falta el servicio de códigos de un solo uso del Área 7 (Identidad). El OTP simulado solo existe en desarrollo.");
     }
 }
 
@@ -134,8 +176,29 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
     public Task StartAsync(CancellationToken ct)
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        // HU-30 (paso 8): vencimiento diario de convenios a las 00:05 hora de Caracas.
+        _trabajos.AddOrUpdate<TrabajoVencerConvenios>(TrabajoVencerConvenios.Id, t => t.Ejecutar(), Cron.Daily(0, 5),
+            new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+
+    private static TimeZoneInfo ZonaHorariaDeCaracas()
+    {
+        foreach (var id in new[] { "America/Caracas", "Venezuela Standard Time" })
+            if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zona)) return zona;
+        return TimeZoneInfo.CreateCustomTimeZone("Caracas", TimeSpan.FromHours(-4), "Caracas", "Caracas");
+    }
+}
+
+/// <summary>HU-30 (paso 8, CA-30.4): trabajo diario de Hangfire que vence los convenios cuya fecha de fin pasó.</summary>
+public sealed class TrabajoVencerConvenios
+{
+    public const string Id = "programas-vencer-convenios";
+    private readonly VencimientoDeConvenios _vencimiento;
+
+    public TrabajoVencerConvenios(VencimientoDeConvenios vencimiento) => _vencimiento = vencimiento;
+
+    public Task Ejecutar() => _vencimiento.VencerCumplidosAsync(CancellationToken.None);
 }

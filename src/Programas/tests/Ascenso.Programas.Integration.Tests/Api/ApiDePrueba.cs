@@ -38,6 +38,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
         builder.UseSetting("Hangfire:Habilitado", "false");
+        builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
+        builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
@@ -110,4 +112,53 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
     /// <summary>RIF de empresa válido y distinto en cada llamada.</summary>
     public static string IdentificacionNueva() => "J" + Random.Shared.NextInt64(100_000_000, 1_000_000_000);
+
+    // ── HU-30 (tarea 5.3): universidades aliadas reales para las pruebas de la HU-27 y la HU-30 ──
+
+    public sealed record UniversidadDePrueba(Guid Id, string Rif, IReadOnlyDictionary<string, Guid> Carreras);
+
+    public static readonly byte[] PdfDePrueba = System.Text.Encoding.ASCII.GetBytes("%PDF-1.7 convenio de prueba");
+
+    /// <summary>RIF de universidad válido y distinto en cada llamada.</summary>
+    public static string RifNuevo() => "J-" + Random.Shared.Next(10_000_000, 100_000_000) + "-" + Random.Shared.Next(0, 10);
+
+    public static object DatosDeUniversidad(
+        string? rif = null, object[]? carreras = null, string inicio = "2026-01-01", string fin = "2028-12-31") => new
+    {
+        Nombre = "Universidad de prueba " + Guid.NewGuid().ToString()[..6],
+        Identificacion = rif ?? RifNuevo(),
+        Convenio = new { Resumen = "Convenio marco de becas", Inicio = inicio, Fin = fin },
+        Carreras = carreras ?? new object[]
+        {
+            new { Nombre = "Ingeniería Informática", PeriodoAcademicoId = Guid.NewGuid(), Costo = 1_200m },
+            new { Nombre = "Derecho", PeriodoAcademicoId = Guid.NewGuid(), Costo = 1_200m }
+        },
+        Contacto = new { Nombre = "María Gómez", Cargo = "Coordinadora de becas", Correo = "becas@universidad.edu.ve", Telefono = "0212-4074444" },
+        DatosBancarios = new { Banco = "Banco Mercantil", TipoDeCuenta = 1, NumeroDeCuenta = "01050123450000001234", Titular = "Universidad" }
+    };
+
+    /// <summary>Formulario multipart: el campo "datos" en JSON y el PDF del convenio en "documento".</summary>
+    public static MultipartFormDataContent Multipart(object datos, byte[]? documento = null)
+    {
+        var formulario = new MultipartFormDataContent
+        {
+            { new StringContent(JsonSerializer.Serialize(datos, new JsonSerializerOptions(JsonSerializerDefaults.Web))), "datos" }
+        };
+        var archivo = new ByteArrayContent(documento ?? PdfDePrueba);
+        archivo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        formulario.Add(archivo, "documento", "convenio.pdf");
+        return formulario;
+    }
+
+    /// <summary>Registra por la API una universidad con convenio Vigente y dos carreras; devuelve sus ids.</summary>
+    public async Task<UniversidadDePrueba> RegistrarUniversidadAsync()
+    {
+        var rif = RifNuevo();
+        var respuesta = await Cliente("Direccion").PostAsync("/api/programas/universidades", Multipart(DatosDeUniversidad(rif)));
+        respuesta.EnsureSuccessStatusCode();
+        var u = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        var carreras = u.GetProperty("carreras").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("nombre").GetString()!, c => c.GetProperty("id").GetGuid());
+        return new UniversidadDePrueba(u.GetProperty("id").GetGuid(), rif, carreras);
+    }
 }

@@ -1,5 +1,6 @@
-using Ascenso.Programas.Domain.Donantes;
+﻿using Ascenso.Programas.Domain.Donantes;
 using Ascenso.Programas.Domain.Programas;
+using Ascenso.Programas.Domain.Universidades;
 using Ascenso.Programas.Domain.Shared;
 using Microsoft.AspNetCore.Mvc;
 
@@ -44,6 +45,22 @@ public static class ResultExtensions
         "Dinero.DecimalesExcesivos"
     ];
 
+    // HU-30 (design decisión 9): formatos inválidos de la universidad, del convenio, de la carrera y del costo → 400.
+    private static readonly HashSet<string> ErroresDeFormatoDeUniversidades =
+    [
+        UniversidadErrors.NombreInvalido.Codigo,
+        UniversidadErrors.IdentificacionInvalida.Codigo,
+        UniversidadErrors.ContactoInvalido.Codigo,
+        UniversidadErrors.DatosBancariosInvalidos.Codigo,
+        UniversidadErrors.IntegracionInvalida.Codigo,
+        ConvenioErrors.FechasInvalidas.Codigo,
+        ConvenioErrors.ResumenInvalido.Codigo,
+        ConvenioErrors.DocumentoInvalido.Codigo,
+        CarreraErrors.NombreInvalido.Codigo,
+        CostoErrors.MontoInvalido.Codigo,
+        CostoErrors.PeriodoRequerido.Codigo
+    ];
+
     public static ActionResult ToProblemDetails(this Result result)
     {
         if (result.EsExito)
@@ -68,6 +85,9 @@ public static class ResultExtensions
             // HU-29: los demás (Donante.Inactivo, Programa.DisponibleInsuficiente, Aporte.Inexistente, Aporte.NetoNegativo,
             // Programa.DonanteNoRegistrado, Programa.PeriodoInexistente) son reglas de negocio → 422 por defecto.
             "Donante.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Universidad.NoEncontrada" => StatusCodes.Status404NotFound,
+            UniversidadErrors.CodigoIdentificacionDuplicada => StatusCodes.Status409Conflict,
+            var codigo when ErroresDeFormatoDeUniversidades.Contains(codigo) => StatusCodes.Status400BadRequest,
             DonanteErrors.CodigoIdentificacionDuplicada => StatusCodes.Status409Conflict,
             var codigo when ErroresDeFormatoDeDonantesYAportes.Contains(codigo) => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status422UnprocessableEntity
@@ -88,6 +108,12 @@ public static class ResultExtensions
             if (existente is not null) problemDetails.Extensions["donanteExistenteId"] = existente;
         }
         // HU-27: todos los faltantes de completitud juntos (configuracion-completitud.spec.md §1).
+        // HU-30 (CA-30.2): el id de la universidad ya registrada.
+        else if (error.Codigo == UniversidadErrors.CodigoIdentificacionDuplicada)
+        {
+            var existente = error.Detalles?.FirstOrDefault(d => d.Codigo == "universidadExistenteId")?.Elemento;
+            if (existente is not null) problemDetails.Extensions["universidadExistenteId"] = existente;
+        }
         else if (error.Detalles is { Count: > 0 })
             problemDetails.Extensions["faltantes"] = error.Detalles
                 .Select(d => new { codigo = d.Codigo, elemento = d.Elemento })

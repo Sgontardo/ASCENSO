@@ -1,4 +1,4 @@
-using Ascenso.Programas.Integration.Tests.Apoyo;
+﻿using Ascenso.Programas.Integration.Tests.Apoyo;
 using System.Security.Claims;
 using Ascenso.Programas.Api.Seguridad;
 using Ascenso.Programas.Application.Abstractions;
@@ -92,24 +92,29 @@ public class SeguridadYEntornoTests
         scope.ServiceProvider.GetRequiredService<IUsuarioActual>().Should().BeOfType<UsuarioActualDesdeClaims>();
     }
 
-    // ── 4.3 Lector simulado de universidades ──────────────────────────────────
+    // ── HU-30: adaptadores simulados solo en desarrollo (D-A2-08) ──────────────
 
     [Fact]
-    public async Task Development_RegistraLasUniversidadesSimuladasConDatosSembrados()
+    public void Development_UsaElAlmacenLocalYElOtpSimulados_YUniversidadesReales()
     {
         using var api = new ApiDePrueba(_bd);
+        using var scope = api.Services.CreateScope();
 
-        var lector = api.Services.GetRequiredService<IUniversidadesElegiblesReader>();
-
-        lector.Should().BeOfType<UniversidadesElegiblesSimuladas>();
-        (await lector.ObtenerAsync()).Should().Contain(u => u.UniversidadId == UniversidadesElegiblesSimuladas.UniversidadCatolica);
+        scope.ServiceProvider.GetRequiredService<Ascenso.Programas.Application.Universidades.IAlmacenDeDocumentos>()
+            .Should().BeOfType<Ascenso.Programas.Infrastructure.Adapters.AlmacenLocalSimulado>();
+        scope.ServiceProvider.GetRequiredService<Ascenso.Programas.Application.Universidades.IServicioOtp>()
+            .Should().BeOfType<Ascenso.Programas.Infrastructure.Adapters.ServicioOtpSimulado>();
+        scope.ServiceProvider.GetRequiredService<IUniversidadesElegiblesReader>()
+            .Should().BeOfType<Ascenso.Programas.Infrastructure.Persistence.Repositories.UniversidadesAliadasReader>();
     }
 
     [Fact]
-    public void Production_NoRegistraElLectorSimulado()
+    public void Production_SinFirebaseNiOtpReal_NoArranca()
     {
         using var api = new ApiDePrueba(_bd).WithWebHostBuilder(b => b.UseEnvironment("Production"));
 
-        api.Services.GetService<IUniversidadesElegiblesReader>().Should().BeNull();
+        var arrancar = () => api.Services;
+
+        arrancar.Should().Throw<InvalidOperationException>().WithMessage("*FIREBASE_STORAGE_BUCKET*");
     }
 }

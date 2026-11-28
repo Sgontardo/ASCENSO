@@ -21,15 +21,16 @@ public static class ClaimsDeAscenso
     public const string SegundoFactor = "otp";
 
     /// <summary>Rol de servicio a servicio para entregar eventos de integración (design decisión 8).</summary>
-    public const string RolIntegracion = "Integracion";
+    public const string RolIntegracion = TiposDeUsuario.Integracion;
 
     /// <summary>Tipos de usuario del Área 3; deben existir como roles del realm "ascenso".</summary>
     public static readonly IReadOnlyList<string> TiposDeUsuarioDelArea =
-        [TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador, TiposDeUsuario.AdministradorFinanciero];
+        [TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Integracion];
 
     public const string PoliticaDireccion = "RequiereDireccion2FA";
     public const string PoliticaCoordinador = "RequiereCoordinador2FA";
     public const string PoliticaUsuarioInterno = "RequiereUsuarioInterno2FA";
     public const string PoliticaFinanzasODireccion = "RequiereFinanzasODireccion2FA";
     public const string PoliticaIntegracionDeEventos = "IntegracionDeEventos";
+    public const string PoliticaConveniosParaIntegracion = "ConveniosParaIntegracion";
 }

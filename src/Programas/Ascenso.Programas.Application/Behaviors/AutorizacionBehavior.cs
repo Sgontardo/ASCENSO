@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Domain.Programas;
@@ -28,7 +28,9 @@ public sealed class AutorizacionBehavior<TRequest, TResponse> : IPipelineBehavio
     {
         var requisito = typeof(TRequest).GetCustomAttribute<RequiereTipoDeUsuarioAttribute>(inherit: true);
 
-        if (requisito is null || !requisito.Permite(_actual.Rol) || (requisito.Requiere2FA && !_actual.Tiene2FA))
+        // Las cuentas de servicio (rol Integracion) no tienen segundo factor: su credencial es la del cliente en Keycloak.
+        var exige2FA = requisito?.Requiere2FA == true && _actual.Rol != TiposDeUsuario.Integracion;
+        if (requisito is null || !requisito.Permite(_actual.Rol) || (exige2FA && !_actual.Tiene2FA))
             return FabricaDeRespuestas.Fallo<TResponse>(ProgramaErrors.AccesoDenegado);
 
         return await next();

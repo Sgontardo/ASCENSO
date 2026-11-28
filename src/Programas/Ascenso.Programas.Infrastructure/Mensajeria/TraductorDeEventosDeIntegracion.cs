@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Ascenso.Programas.Domain.Donantes.Events;
 using Ascenso.Programas.Domain.Programas.Events;
 using Ascenso.Programas.Domain.Shared;
+using Ascenso.Programas.Domain.Universidades.Events;
 
 namespace Ascenso.Programas.Infrastructure.Mensajeria;
 
@@ -52,6 +53,18 @@ public sealed class TraductorDeEventosDeIntegracion
             ? new { a.ProgramaId, a.AporteId, a.DonanteId, a.PeriodoAcademicoId, a.Monto, a.PresupuestoTotal } : null!,
         [typeof(AporteAjustado)] = e => e is AporteAjustado a
             ? new { a.ProgramaId, a.AjusteId, a.AporteOriginalId, a.Monto, a.Justificacion, a.PresupuestoTotal } : null!,
+
+        // HU-30 · universidades aliadas (sin contacto designado ni número de cuenta completo)
+        [typeof(UniversidadAliadaRegistrada)] = e => e is UniversidadAliadaRegistrada u
+            ? new { u.UniversidadId, u.Nombre, u.ConvenioId, u.Inicio, u.Fin, u.Carreras } : null!,
+        [typeof(ConvenioRenovado)] = e => e is ConvenioRenovado c
+            ? new { c.UniversidadId, c.ConvenioId, c.ConvenioAnteriorId, c.Inicio, c.Fin } : null!,
+        [typeof(ConvenioVencido)] = e => e is ConvenioVencido c
+            ? new { c.UniversidadId, c.ConvenioId, c.Fin, c.ProgramaIds } : null!,
+        [typeof(CarreraDelConvenioAgregada)] = e => e is CarreraDelConvenioAgregada c ? new { c.UniversidadId, c.CarreraId, c.Nombre } : null!,
+        [typeof(CarreraDelConvenioRetirada)] = e => e is CarreraDelConvenioRetirada c ? new { c.UniversidadId, c.CarreraId, c.Nombre } : null!,
+        [typeof(DatosBancariosDeLaUniversidadCambiados)] = e => e is DatosBancariosDeLaUniversidadCambiados d
+            ? new { d.UniversidadId, d.Banco, d.CuentaEnmascarada } : null!,
     };
 
     /// <summary>Tipos de evento que tienen traducción (los demás no salen del servicio).</summary>

@@ -2,6 +2,7 @@ using Ascenso.Programas.Infrastructure.Persistence.Conversiones;
 using System.Text.Json;
 using Ascenso.Programas.Domain.Donantes;
 using Ascenso.Programas.Domain.Programas;
+using Ascenso.Programas.Domain.Universidades;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,11 @@ public class BecasDbContext : DbContext
     public DbSet<BitacoraEntryEntity> Bitacora => Set<BitacoraEntryEntity>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
+    public DbSet<UniversidadAliada> Universidades => Set<UniversidadAliada>();
+    public DbSet<Convenio> Convenios => Set<Convenio>();
+
+    /// <summary>Índice único del RIF de la universidad (CA-30.2); <see cref="UnitOfWork"/> traduce su violación.</summary>
+    public const string IndiceIdentificacionDeUniversidad = "ix_universidades_aliadas_identificacion_normalizada";
 
     /// <summary>Índice único de la identificación del donante (CA-29.1); <see cref="UnitOfWork"/> traduce su violación.</summary>
     public const string IndiceIdentificacionDelDonante = "ix_donantes_identificacion_normalizada";
@@ -279,6 +285,116 @@ public class BecasDbContext : DbContext
 
             builder.Ignore(d => d.EventosDominio);
             builder.Ignore(d => d.PuedeAportar);
+        });
+
+        // ── HU-30: UniversidadAliada con convenios, carreras y costos ────────
+        modelBuilder.Entity<UniversidadAliada>(builder =>
+        {
+            builder.ToTable("universidades_aliadas");
+            builder.HasKey(u => u.Id);
+            builder.Property(u => u.Id).ValueGeneratedNever();
+
+            builder.Property(u => u.Nombre)
+                .HasConversion(v => v.Valor, s => NombreDeUniversidad.Crear(s).Valor)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            builder.OwnsOne(u => u.Identificacion, id =>
+            {
+                id.Property(i => i.Valor).HasColumnName("identificacion").HasMaxLength(20).IsRequired();
+                id.Property(i => i.Normalizada).HasColumnName("identificacion_normalizada").HasMaxLength(20).IsRequired();
+                id.HasIndex(i => i.Normalizada).IsUnique().HasDatabaseName(IndiceIdentificacionDeUniversidad);
+            });
+            builder.Navigation(u => u.Identificacion).IsRequired();
+
+            builder.OwnsOne(u => u.Contacto, c =>
+            {
+                c.Property(x => x.Nombre).HasColumnName("contacto_nombre").HasMaxLength(150).IsRequired();
+                c.Property(x => x.Cargo).HasColumnName("contacto_cargo").HasMaxLength(100).IsRequired();
+                c.Property(x => x.Correo).HasColumnName("contacto_correo").HasMaxLength(254).IsRequired();
+                c.Property(x => x.Telefono).HasColumnName("contacto_telefono").HasMaxLength(30).IsRequired();
+            });
+            builder.Navigation(u => u.Contacto).IsRequired();
+
+            // Datos bancarios cifrados en una sola columna (design decisión 4).
+            builder.Property(u => u.DatosBancarios)
+                .HasColumnName("datos_bancarios")
+                .HasConversion(DatosBancariosCifrados.Convertidor)
+                .IsRequired();
+
+            builder.OwnsOne(u => u.Integracion, i =>
+            {
+                i.Property(x => x.UrlDeLaApi).HasColumnName("integracion_url").HasMaxLength(500);
+                i.Property(x => x.FormatoDeNotas).HasColumnName("integracion_formato").HasConversion<int>();
+                i.Property(x => x.EscalaMinima).HasColumnName("integracion_escala_minima").HasPrecision(6, 2);
+                i.Property(x => x.EscalaMaxima).HasColumnName("integracion_escala_maxima").HasPrecision(6, 2);
+            });
+
+            builder.Property(u => u.RegistradaEn).IsRequired();
+            builder.Property(u => u.Version).IsConcurrencyToken().IsRequired();
+
+            builder.HasMany(u => u.Convenios).WithOne().HasForeignKey(c => c.UniversidadId).OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(u => u.Convenios).UsePropertyAccessMode(PropertyAccessMode.Field);
+            builder.HasMany(u => u.Carreras).WithOne().HasForeignKey(c => c.UniversidadId).OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(u => u.Carreras).UsePropertyAccessMode(PropertyAccessMode.Field);
+            builder.HasMany(u => u.Costos).WithOne().HasForeignKey(c => c.UniversidadId).OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(u => u.Costos).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            builder.Ignore(u => u.ConvenioVigente);
+            builder.Ignore(u => u.CarrerasActivas);
+            builder.Ignore(u => u.EventosDominio);
+        });
+
+        modelBuilder.Entity<Convenio>(builder =>
+        {
+            builder.ToTable("convenios");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Id).ValueGeneratedNever();
+            builder.Property(c => c.Resumen)
+                .HasConversion(v => v.Valor, s => ResumenDelConvenio.Crear(s).Valor)
+                .HasMaxLength(2_000)
+                .IsRequired();
+            builder.OwnsOne(c => c.Documento, d =>
+            {
+                d.Property(x => x.Ruta).HasColumnName("documento_ruta").HasMaxLength(500).IsRequired();
+                d.Property(x => x.TipoMime).HasColumnName("documento_tipo").HasMaxLength(100).IsRequired();
+                d.Property(x => x.TamanoEnBytes).HasColumnName("documento_tamano").IsRequired();
+            });
+            builder.Navigation(c => c.Documento).IsRequired();
+            builder.OwnsOne(c => c.Vigencia, v =>
+            {
+                v.Property(x => x.Inicio).HasColumnName("inicio").IsRequired();
+                v.Property(x => x.Fin).HasColumnName("fin").IsRequired();
+            });
+            builder.Navigation(c => c.Vigencia).IsRequired();
+            builder.Property(c => c.Estado).HasConversion<int>().IsRequired();
+            builder.Property(c => c.RegistradoEn).IsRequired();
+        });
+
+        modelBuilder.Entity<CarreraDelConvenio>(builder =>
+        {
+            builder.ToTable("carreras_del_convenio");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Id).ValueGeneratedNever();
+            builder.Property(c => c.Nombre)
+                .HasConversion(v => v.Valor, s => NombreDeCarrera.Crear(s).Valor)
+                .HasMaxLength(150)
+                .IsRequired();
+            builder.Property(c => c.AgregadaEn).IsRequired();
+            builder.Ignore(c => c.EstaActiva);
+        });
+
+        modelBuilder.Entity<CostoDeMatriculaDeReferencia>(builder =>
+        {
+            builder.ToTable("costos_de_matricula");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Id).ValueGeneratedNever();
+            builder.Property(c => c.Monto)
+                .HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor)
+                .HasPrecision(18, 2)
+                .IsRequired();
+            builder.HasIndex(c => new { c.UniversidadId, c.CarreraId, c.PeriodoAcademicoId }).IsUnique();
+            builder.Property(c => c.RegistradoEn).IsRequired();
         });
 
         // ── Cambio técnico: outbox (D-A3-01) y eventos recibidos (design decisiones 6 y 8) ──

@@ -50,7 +50,7 @@ public sealed class CalculadoraDeMontoDeOferta
 |---|---|
 | `IProgramaRepository` *(HU-26, ampliado)* | `AgregarAsync`, `ObtenerPorIdAsync`, `ObtenerParaReservarAsync` (**`SELECT … FOR UPDATE`**, HU-33), `ExisteNombreAsync(periodo, nombre)` |
 | `IDonanteRepository` | `AgregarAsync`, `ObtenerPorIdAsync`, `ExisteIdentificacionAsync`, `ObtenerPorIdentificacionAsync` (FA-1: ofrecer el existente) |
-| `IUniversidadAliadaRepository` | `AgregarAsync`, `ObtenerPorIdAsync`, `ExisteIdentificacionAsync`, `ObtenerConConvenioVencidoAsync(hoy)` |
+| `IUniversidadAliadaRepository` *(HU-30)* | `AgregarAsync`, `ObtenerPorIdAsync`, `ObtenerPorIdentificacionAsync(normalizada)` (FA-1: ofrecer la existente), `BuscarAsync(texto)`, `ObtenerIdsConConvenioVencidoAsync(hoy)` |
 | `IOfertaRepository` | `AgregarAsync`, `ObtenerPorIdAsync`, `ObtenerEmitidasVencidasAsync(ahora, lote)`, `ExisteActivaParaPostulacionAsync` |
 | `ICompromisoRepository` | `AgregarAsync`, `ObtenerPorIdAsync`, `ObtenerPorBecaAsync`, `ObtenerVencidosSinAlertaAsync(ahora)` |
 | `IBecarioRepository` | `AgregarAsync`, `ObtenerPorPostulanteAsync` |
@@ -62,7 +62,10 @@ public sealed class CalculadoraDeMontoDeOferta
 | `IPeriodoAcademicoReader` *(HU-26)* | Área 7 (calendario académico) | Existencia del periodo. |
 | `IUsuarioReader` *(HU-26)* | Área 7 | Que el Coordinador asignado tenga ese tipo de usuario. |
 | `IDonanteReader` *(HU-26)* | Este contexto | Donantes activos e inactivos al registrar aportes. |
-| `IUniversidadesElegiblesReader` | Este contexto | Universidades con convenio Vigente y sus carreras (CA-27.2, CA-27.3). |
+| `IUniversidadesElegiblesReader` *(HU-30, real)* | Este contexto | Universidades disponibles hoy con sus carreras activas (CA-27.2, CA-27.3); también alimenta las rutas de convenios del Área 1. |
+| `IProgramasQueUsanUniversidad` *(HU-30)* | Este contexto | Programas cuya configuración incluye la universidad (aviso al vencer el convenio). |
+| `IServicioOtp` *(HU-30)* | Área 7 (simulado en desarrollo) | Emitir y validar el código de un solo uso ligado a la huella de la operación (RN-11). |
+| `ICompensaciones` *(HU-30)* | Aplicación | Deshacer efectos fuera de la base (documento ya guardado) si la transacción se revierte. |
 | `IPostulacionesSeleccionadasReader` | Área 2 (bandeja por eventos) + Área 1 | Postulación En evaluación, dentro del corte o propuesta desde la lista de espera, sin discrepancia (precondición HU-34, CA-34.3, CA-34.4). |
 | `IBecasVigentesReader` | Modelo de lectura del historial | Becas vigentes del postulante para el no doble beneficio. |
 | `IConsultaEstadoBeca` | Área 5 | Que la beca siga Otorgada antes de aprobar el compromiso (HU-38 FA-3). |

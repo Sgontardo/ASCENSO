@@ -19,12 +19,16 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
 
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
+    /// <summary>Clave AES-256 de prueba para los datos bancarios (HU-30); la misma para el fixture y la API.</summary>
+    public static readonly string ClaveDeCifrado = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
     /// <summary>Opciones del contexto con la misma configuración que la aplicación (Npgsql, snake_case, esquema).</summary>
     public DbContextOptions<BecasDbContext> Opciones { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
         await _contenedor.StartAsync();
+        Ascenso.Programas.Infrastructure.Persistence.Conversiones.CifradoDeDatosSensibles.ConfigurarDesde(ClaveDeCifrado);
         Opciones = BecasDbContext.Opciones(new DbContextOptionsBuilder<BecasDbContext>(), CadenaDeConexion).Options;
         await using var contexto = new BecasDbContext(Opciones);
         await contexto.Database.MigrateAsync();

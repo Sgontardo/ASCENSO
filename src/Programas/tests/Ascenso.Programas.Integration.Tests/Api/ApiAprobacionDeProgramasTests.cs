@@ -1,4 +1,4 @@
-using Ascenso.Programas.Integration.Tests.Apoyo;
+﻿using Ascenso.Programas.Integration.Tests.Apoyo;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -41,6 +41,7 @@ public class ApiAprobacionDeProgramasTests : IClassFixture<ApiDePrueba>
         registro.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await registro.Content.ReadFromJsonAsync<ProgramaRegistradoDto>())!.Id;
 
+        var universidad = await _api.RegistrarUniversidadAsync();
         var coord = _api.Cliente("Coordinador", usuarioId: coordinador);
         (await coord.PutAsJsonAsync($"/api/programas/{id}/configuracion", new
         {
@@ -48,8 +49,8 @@ public class ApiAprobacionDeProgramasTests : IClassFixture<ApiDePrueba>
             {
                 new
                 {
-                    UniversidadId = UniversidadesElegiblesSimuladas.UniversidadCatolica,
-                    CarreraIds = new[] { UniversidadesElegiblesSimuladas.IngenieriaInformatica }
+                    UniversidadId = universidad.Id,
+                    CarreraIds = new[] { universidad.Carreras["Ingeniería Informática"] }
                 }
             },
             Condiciones = new[] { new { Nombre = "Promedio mínimo", TipoDeDato = 1, Minimo = 15m, Obligatoria = true, Consecuencia = 2, EsPromedioMinimo = true } },

@@ -1,4 +1,4 @@
-using Ascenso.Programas.Integration.Tests.Apoyo;
+﻿using Ascenso.Programas.Integration.Tests.Apoyo;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,12 +13,23 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 /// HU-27 tarea 5.4: endpoints de configuración de extremo a extremo (CA-27.1 a CA-27.6, FA-1, FA-6, RN-12).
 /// </summary>
 [Collection(ColeccionPostgreSql.Nombre)]
-public class ApiConfiguracionDelProgramaTests : IClassFixture<ApiDePrueba>
+public class ApiConfiguracionDelProgramaTests : IClassFixture<ApiDePrueba>, IAsyncLifetime
 {
     private readonly ApiDePrueba _api;
-    private static readonly Guid Catolica = UniversidadesElegiblesSimuladas.UniversidadCatolica;
-    private static readonly Guid Informatica = UniversidadesElegiblesSimuladas.IngenieriaInformatica;
-    private static readonly Guid Derecho = UniversidadesElegiblesSimuladas.Derecho;
+    // HU-30: universidad aliada real, registrada por la API antes de cada prueba (ya no hay catálogo simulado).
+    private Guid Catolica;
+    private Guid Informatica;
+    private Guid Derecho;
+
+    public async Task InitializeAsync()
+    {
+        var universidad = await _api.RegistrarUniversidadAsync();
+        Catolica = universidad.Id;
+        Informatica = universidad.Carreras["Ingeniería Informática"];
+        Derecho = universidad.Carreras["Derecho"];
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     public ApiConfiguracionDelProgramaTests(ApiDePrueba api) => _api = api;
 
@@ -43,7 +54,7 @@ public class ApiConfiguracionDelProgramaTests : IClassFixture<ApiDePrueba>
     }
 
     /// <summary>CA-27.1: una universidad con dos carreras, promedio 15/20 con suspensión, renovación y plazos.</summary>
-    private static object ConfiguracionCompleta(Guid? carreraExtra = null) => new
+    private object ConfiguracionCompleta(Guid? carreraExtra = null) => new
     {
         Universidades = new[] { new { UniversidadId = Catolica, CarreraIds = carreraExtra is null ? new[] { Informatica, Derecho } : new[] { Informatica, carreraExtra.Value } } },
         Condiciones = new[] { new { Nombre = "Promedio mínimo", TipoDeDato = 1, Minimo = 15m, Obligatoria = true, Consecuencia = 2, EsPromedioMinimo = true } },
@@ -120,7 +131,7 @@ public class ApiConfiguracionDelProgramaTests : IClassFixture<ApiDePrueba>
         var cliente = _api.Cliente("Coordinador", usuarioId: coordinador);
 
         var respuesta = await cliente.PutAsJsonAsync($"/api/programas/{id}/configuracion",
-            ConfiguracionCompleta(carreraExtra: UniversidadesElegiblesSimuladas.Medicina));
+            ConfiguracionCompleta(carreraExtra: Guid.NewGuid()));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await respuesta.Content.ReadAsStringAsync()).Should().Contain(ConfiguracionErrors.CodigoCarreraFueraDelConvenio);
