@@ -16,6 +16,10 @@ public static class PostulanteErrors
         "Perfil.IdentificacionDuplicada",
         "Ya existe un perfil registrado con esa identificación.");
 
+    public static readonly Error Concurrencia = Error.Conflicto(
+        "Perfil.Concurrencia",
+        "El perfil fue modificado por otra solicitud; vuelva a cargarlo e intente de nuevo.");
+
     public static readonly Error UniversidadOCarreraNoElegible = Error.ReglaDeNegocio(
         "Perfil.UniversidadOCarreraNoElegible",
         "Solo pueden postular estudiantes de universidades aliadas con convenio vigente en carreras de su convenio.");

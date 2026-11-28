@@ -61,10 +61,11 @@ Modelo de referencia:
 - Servicio de dominio `ValidadorDeElegibilidadAcademica` usado por los comandos de registro y actualización (RD-105).
 - Puerto `ICalendarioAcademico` (Área 7, HU-78): `PeriodoActual()`. El periodo del perfil lo propone el sistema y no se edita a mano.
 
-### 3. Identificación única
+### 3. Identificación única y concurrencia
 
 - Índice único `ux_postulantes_identificacion (tipo, numero_normalizado)`; el repositorio traduce la violación del índice a `Perfil.IdentificacionDuplicada`, así dos registros simultáneos no pasan ambos (CA-01.4).
 - El mensaje de error no incluye datos del perfil existente (FA-3).
+- El repositorio entrega el agregado **con seguimiento** y `Actualizar` reutiliza esa instancia de la unidad de trabajo: el `xmin` original llega al `UPDATE` y un cambio concurrente entre la lectura y el guardado se traduce en `409` (D-A1-04).
 
 ### 4. Confidencialidad (RD-103)
 

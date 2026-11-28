@@ -1,4 +1,10 @@
-## ADDED Requirements
+# postulaciones Specification
+
+## Purpose
+
+Gestión del ciclo de vida de postulaciones y perfil del postulante del Área 1 en ASCENSO: registro y actualización del perfil académico y socioeconómico, validación de convenios vigentes, verificación documental, elegibilidad y confidencialidad de datos sensibles.
+
+## Requirements
 
 ### Requirement: Registro del perfil con los campos mínimos
 

@@ -6,6 +6,12 @@ using NSubstitute;
 
 namespace Ascenso.Postulaciones.Application.Tests.Postulantes;
 
+/// <summary>
+/// Confidencialidad de los datos socioeconómicos (CA-01.5, RD-103). El escenario del Coordinador responsable
+/// se prueba aquí con el doble de <see cref="IRepositorioDePostulantes"/>; su integración real
+/// (<c>TienePostulacionEnviadaEnProgramasAsync</c> consultando la tabla <c>postulaciones</c>) y la copia del
+/// perfil al enviar (CA-01.6) se completan en HU-05, cuando exista esa tabla.
+/// </summary>
 public sealed class ObtenerPerfilTests
 {
     private static readonly DateTimeOffset Ahora = new(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);

@@ -10,10 +10,15 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(
     builder.Configuration,
-    usarAdaptadoresSimulados: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"));
+    usarAdaptadoresSimulados: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"),
+    permitirClaveDeCifradoEfimera: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"));
 
 builder.Services.AddSeguridadKeycloak(builder.Configuration);
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    // Los campos faltantes los señala FluentValidation para devolver el contrato de errores común (FA-1).
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -45,8 +50,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthentication();
-app.UseAuthorization();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

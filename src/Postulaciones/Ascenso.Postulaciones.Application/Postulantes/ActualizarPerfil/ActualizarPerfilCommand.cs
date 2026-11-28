@@ -50,12 +50,14 @@ public sealed class ActualizarPerfilCommandValidator : AbstractValidator<Actuali
             .WithMessage("La condición académica debe ser Matriculado o Admitido.");
 
         RuleFor(x => x.IngresoFamiliar)
-            .NotNull().WithMessage("El ingreso familiar es obligatorio.")
+            .NotNull().WithMessage("El ingreso familiar es obligatorio.");
+        RuleFor(x => x.IngresoFamiliar)
             .GreaterThanOrEqualTo(0m).When(x => x.IngresoFamiliar.HasValue)
             .WithMessage("El ingreso familiar debe ser mayor o igual a cero.");
 
         RuleFor(x => x.Integrantes)
-            .NotNull().WithMessage("La composición familiar es obligatoria.")
+            .NotNull().WithMessage("La composición familiar es obligatoria.");
+        RuleFor(x => x.Integrantes)
             .GreaterThanOrEqualTo(1).When(x => x.Integrantes.HasValue)
             .WithMessage("La composición familiar debe tener al menos un integrante.");
     }

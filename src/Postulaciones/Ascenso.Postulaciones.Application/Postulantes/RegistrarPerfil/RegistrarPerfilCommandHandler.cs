@@ -58,7 +58,12 @@ public sealed class RegistrarPerfilCommandHandler(
                 "El servicio de calendario académico no está disponible en este momento.");
         }
 
-        var condicion = Enum.Parse<CondicionAcademica>(request.CondicionAcademica, ignoreCase: true);
+        if (!Enum.TryParse<CondicionAcademica>(request.CondicionAcademica, ignoreCase: true, out var condicion) ||
+            !Enum.IsDefined(condicion))
+        {
+            return PostulanteErrors.CondicionAcademicaInvalida;
+        }
+
         var academicosResult = DatosAcademicos.Crear(
             new UniversidadId(request.UniversidadId),
             new CarreraId(request.CarreraId),
