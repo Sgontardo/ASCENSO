@@ -10,6 +10,9 @@ public static class TiposDeUsuario
     public const string AdministradorFinanciero = "AdministradorFinanciero";
     /// <summary>Cuenta de servicio de otra área (client credentials): sin persona, sin 2FA (design HU-30, decisión 7).</summary>
     public const string Integracion = "Integracion";
+
+    /// <summary>HU-35: el postulante responde su oferta (solo sesión iniciada; la HU no exige segundo factor).</summary>
+    public const string Postulante = "Postulante";
 }
 
 /// <summary>

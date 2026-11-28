@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddScoped<IUsoDeCostosDeMatricula, UsoDeCostosDeMatriculaReader>();
         services.AddScoped<IVistaDePresupuesto, VistaDePresupuesto>();
         services.AddScoped<IOfertaRepository, OfertaRepository>();
+        services.AddScoped<IBecarioRepository, BecarioRepository>();
+        services.AddScoped<ICompromisoRepository, CompromisoRepository>();
         services.AddScoped<IBecasVigentesReader, BecasVigentesReader>();
         services.AddScoped<IPostulacionesSeleccionadasReader, PostulacionesSeleccionadasReader>();
         services.AddSingleton<IGeneradorDeCartaDeOtorgamiento, GeneradorDeCartaPdf>();

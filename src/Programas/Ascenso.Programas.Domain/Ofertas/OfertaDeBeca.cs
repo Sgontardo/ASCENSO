@@ -60,6 +60,12 @@ public sealed class OfertaDeBeca : AggregateRoot
     public Guid ReservaId { get; private set; }
     public EstadoOferta Estado { get; private set; }
     public DateTimeOffset EmitidaEn { get; private set; }
+    public DateTimeOffset? RespondidaEn { get; private set; }
+    public string? MotivoDeRechazo { get; private set; }
+
+    /// <summary>HU-35: id de la beca que crea el Área 5 al recibir <see cref="OfertaAceptada"/> (D-A3-03).</summary>
+    public Guid? BecaId { get; private set; }
+
     public int Version { get; private set; }
 
     private OfertaDeBeca() { }
@@ -120,10 +126,73 @@ public sealed class OfertaDeBeca : AggregateRoot
             oferta.FechaLimiteDeRespuesta, carta.Ruta, datos.Origen.ToString(), ahora));
         return Result.Success(oferta);
     }
+
+    /// <summary>
+    /// HU-35 pasos 4–6 (CA-35.1, FA-3 a FA-5): solo el dueño, solo Emitida, solo antes de la fecha límite y si la regla B
+    /// no lo impide. La beca la crea el Área 5 con <paramref name="becaId"/> al recibir <see cref="OfertaAceptada"/>.
+    /// </summary>
+    public Result Aceptar(Guid postulanteId, VerificacionDeDobleBeneficio verificacion, Guid becaId, Guid becarioId, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(verificacion);
+        var puede = PuedeResponder(postulanteId, ahora);
+        if (puede.EsFallo) return puede;
+        if (verificacion.Impide) return Result.Failure(OfertaErrors.DobleBeneficio);                       // FA-4, CA-35.6
+
+        Estado = EstadoOferta.Aceptada;
+        RespondidaEn = ahora;
+        BecaId = becaId;
+        Version++;
+        Raise(new OfertaAceptada(Id, ProgramaId, CicloId, PostulacionId, PostulanteId, becaId, becarioId, PeriodoAcademicoId,
+            MontoPorPeriodo.Valor, DuracionEnPeriodos, _condiciones.ToList(), ExigeCompromiso, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>HU-35 FA-2 (CA-35.3): rechazo con motivo opcional; la reserva la libera la aplicación en la misma transacción.</summary>
+    public Result Rechazar(Guid postulanteId, string? motivo, DateTimeOffset ahora)
+    {
+        var puede = PuedeResponder(postulanteId, ahora);
+        if (puede.EsFallo) return puede;
+        var texto = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim();
+        if (texto is { Length: > 500 }) return Result.Failure(OfertaErrors.MotivoDemasiadoLargo);
+
+        Estado = EstadoOferta.Rechazada;
+        RespondidaEn = ahora;
+        MotivoDeRechazo = texto;
+        Version++;
+        Raise(new OfertaRechazada(Id, ProgramaId, CicloId, PostulacionId, PostulanteId, texto, ahora));
+        return Result.Success();
+    }
+
+    private Result PuedeResponder(Guid postulanteId, DateTimeOffset ahora)
+    {
+        if (postulanteId != PostulanteId) return Result.Failure(OfertaErrors.NoEsDelPostulante);           // INV-OFE-06
+        if (Estado != EstadoOferta.Emitida) return Result.Failure(OfertaErrors.YaRespondida(Estado));      // FA-5, INV-OFE-05
+        if (ahora > FechaLimiteDeRespuesta) return Result.Failure(OfertaErrors.Vencida);                   // FA-3, CA-35.4
+        return Result.Success();
+    }
 }
 
 public static class OfertaErrors
 {
+    public const string CodigoYaRespondida = "Oferta.YaRespondida";
+
+    /// <summary>HU-35 FA-5: lleva el estado actual para informarlo.</summary>
+    public static Error YaRespondida(EstadoOferta estado) => new(CodigoYaRespondida,
+        $"La oferta ya está {estado}: la respuesta no tiene efecto.", [new DetalleDeError("estado", estado.ToString())]);
+
+    public static readonly Error NoEncontrada = new("Oferta.NoEncontrada", "La oferta indicada no existe.");
+
+    public static readonly Error NoEsDelPostulante = new("Oferta.NoEsDelPostulante", "La oferta no es suya.");
+
+    public static readonly Error Vencida = new("Oferta.Vencida",
+        "La fecha límite para responder ya pasó: la oferta expiró y no admite respuesta.");
+
+    public static readonly Error DobleBeneficio = new("Oferta.DobleBeneficio",
+        "No puede aceptar: ya tiene una beca de cobertura completa vigente (no doble beneficio). Puede rechazar esta oferta o renunciar a la otra beca.");
+
+    public static readonly Error MotivoDemasiadoLargo = new("Oferta.MotivoDemasiadoLargo",
+        "El motivo del rechazo admite hasta 500 caracteres.");
+
     public static readonly Error CartaRequerida = new("Oferta.CartaRequerida",
         "La oferta necesita su carta de otorgamiento guardada.");
 

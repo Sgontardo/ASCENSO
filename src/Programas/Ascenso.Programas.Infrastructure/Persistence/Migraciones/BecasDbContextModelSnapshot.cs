@@ -24,6 +24,108 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Programas.Domain.Becarios.Becario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("HabilitadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("habilitado_en");
+
+                    b.Property<string>("Identificacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("identificacion");
+
+                    b.Property<Guid>("OfertaDeOrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oferta_de_origen_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_becarios");
+
+                    b.HasIndex("PostulanteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_becarios_postulante_id");
+
+                    b.ToTable("becarios", "programas");
+                });
+
+            modelBuilder.Entity("Ascenso.Programas.Domain.Compromisos.CompromisoDelBecario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<Guid>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinador_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset>("FechaLimiteDeEntrega")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_limite_de_entrega");
+
+                    b.Property<Guid>("OfertaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oferta_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("RequeridoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requerido_en");
+
+                    b.Property<string>("TextoDeObligaciones")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("texto_de_obligaciones");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_compromisos_del_becario");
+
+                    b.HasIndex("BecaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_compromisos_del_becario_beca_id");
+
+                    b.HasIndex("ProgramaId", "Estado")
+                        .HasDatabaseName("ix_compromisos_del_becario_programa_id_estado");
+
+                    b.ToTable("compromisos_del_becario", "programas");
+                });
+
             modelBuilder.Entity("Ascenso.Programas.Domain.Donantes.Donante", b =>
                 {
                     b.Property<Guid>("Id")
@@ -59,6 +161,10 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
 
                     b.Property<Guid>("CarreraId")
                         .HasColumnType("uuid")
@@ -100,6 +206,11 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto_por_periodo");
 
+                    b.Property<string>("MotivoDeRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_de_rechazo");
+
                     b.Property<string>("Origen")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -125,6 +236,10 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.Property<Guid>("ReservaId")
                         .HasColumnType("uuid")
                         .HasColumnName("reserva_id");
+
+                    b.Property<DateTimeOffset?>("RespondidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondida_en");
 
                     b.Property<string>("TipoDeCobertura")
                         .IsRequired()

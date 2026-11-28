@@ -85,6 +85,11 @@ public static class ConfiguracionDeSeguridad
                 .RequireRole(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
+            // HU-35: el postulante responde su oferta; la HU solo exige sesión iniciada.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaPostulante, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(TiposDeUsuario.Postulante));
+
             // Eventos de integración: rol de servicio, o Dirección con 2FA para pruebas manuales; nunca anónimo.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()

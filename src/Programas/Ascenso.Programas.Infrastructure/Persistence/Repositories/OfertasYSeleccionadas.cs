@@ -1,3 +1,5 @@
+using Ascenso.Programas.Domain.Compromisos;
+using Ascenso.Programas.Domain.Becarios;
 using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Domain.Programas;
@@ -34,9 +36,9 @@ public sealed class BecasVigentesReader : IBecasVigentesReader
 
     public BecasVigentesReader(BecasDbContext context) => _context = context;
 
-    public async Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, Guid? excluirOferta = null, CancellationToken ct = default)
         => await _context.Ofertas.AsNoTracking()
-            .Where(o => o.PostulanteId == postulanteId && Vigentes.Contains(o.Estado))
+            .Where(o => o.PostulanteId == postulanteId && Vigentes.Contains(o.Estado) && (excluirOferta == null || o.Id != excluirOferta))
             .Select(o => new BecaVigente(o.ProgramaId, o.PeriodoAcademicoId, o.TipoDeCobertura == TipoCobertura.Total))
             .ToListAsync(ct);
 }
@@ -59,9 +61,39 @@ public sealed class PostulacionesSeleccionadasReader : IPostulacionesSeleccionad
                 .ToListAsync(ct))
             .Select(p => p.ADto()).ToList();
 
+    public async Task<string?> IdentificacionAsync(Guid postulacionId, CancellationToken ct = default)
+        => await _context.PostulacionesSeleccionadas.AsNoTracking()
+            .Where(p => p.PostulacionId == postulacionId).Select(p => p.Identificacion).FirstOrDefaultAsync(ct);
+
     public async Task RetirarDeLaBandejaAsync(Guid postulacionId, CancellationToken ct = default)
     {
         var fila = await _context.PostulacionesSeleccionadas.FirstOrDefaultAsync(p => p.PostulacionId == postulacionId, ct);
         if (fila is not null) fila.AtendidaEn = DateTimeOffset.UtcNow;
     }
+}
+
+/// <summary>HU-35: becarios (uno por postulante).</summary>
+public sealed class BecarioRepository : IBecarioRepository
+{
+    private readonly BecasDbContext _context;
+
+    public BecarioRepository(BecasDbContext context) => _context = context;
+
+    public Task<Becario?> ObtenerPorPostulanteAsync(Guid postulanteId, CancellationToken ct = default)
+        => _context.Becarios.FirstOrDefaultAsync(b => b.PostulanteId == postulanteId, ct);
+
+    public async Task AgregarAsync(Becario becario, CancellationToken ct = default) => await _context.Becarios.AddAsync(becario, ct);
+}
+
+/// <summary>HU-35 a HU-38: compromisos del becario.</summary>
+public sealed class CompromisoRepository : ICompromisoRepository
+{
+    private readonly BecasDbContext _context;
+
+    public CompromisoRepository(BecasDbContext context) => _context = context;
+
+    public async Task AgregarAsync(CompromisoDelBecario compromiso, CancellationToken ct = default) => await _context.Compromisos.AddAsync(compromiso, ct);
+
+    public Task<CompromisoDelBecario?> ObtenerPorBecaAsync(Guid becaId, CancellationToken ct = default)
+        => _context.Compromisos.FirstOrDefaultAsync(c => c.BecaId == becaId, ct);
 }
