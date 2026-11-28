@@ -2,6 +2,7 @@ using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones.Consultas;
 using Ascenso.Evaluacion.Application.Rubricas;
+using Ascenso.Evaluacion.Application.Tests.Apoyo;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
 using NSubstitute;
@@ -14,8 +15,8 @@ public class ConsultasDelEvaluadorTests
 {
     private readonly EscenarioDelEvaluador _e = new();
 
-    private ObtenerMiBandejaHandler Bandeja() => new(_e.Lectura, _e.Postulaciones, _e.Evaluador);
-    private ObtenerMiEvaluacionHandler Detalle() => new(_e.Lectura, _e.Postulaciones, _e.Evaluador);
+    private ObtenerMiBandejaHandler Bandeja() => new(_e.Lectura, _e.Postulaciones, _e.Evaluador, new RelojFijo());
+    private ObtenerMiEvaluacionHandler Detalle() => new(_e.Lectura, _e.Postulaciones, _e.Evaluador, new RelojFijo());
     private ObtenerExpedienteDeMiEvaluacionHandler Expediente() => new(_e.Lectura, _e.Expedientes, _e.Rubricas, _e.Evaluador);
 
     private static readonly RubricaDto Rubrica = new(Guid.NewGuid(), Guid.NewGuid(), "Congelada",
@@ -83,6 +84,64 @@ public class ConsultasDelEvaluadorTests
         var bandeja = (await Bandeja().Handle(new ObtenerMiBandeja(), default)).Valor;
 
         bandeja.Single().NombreDelPostulante.Should().BeEmpty();
+    }
+
+    // ── Adicional en la bandeja (HU-22 RD-91) ──
+
+    private static EvaluacionDelEvaluador FilaAdicional(
+        PostulacionId postulacion, EstadoEvaluacion estado, DateTimeOffset? fechaPropia) => new(
+        EvaluacionId.Nuevo(), ProgramaId.Nuevo(), CicloId.Nuevo(), postulacion, estado,
+        false, Ahora.AddDays(-1), Limite, RevisionCerrada: true,
+        EsAdicional: true, FechaLimiteAdicional: fechaPropia);
+
+    [Fact]
+    public async Task RD_91_LaAdicional_MuestraSuFechaLimitePropiaYNoLaDelCiclo()
+    {
+        var fechaPropia = Ahora.AddDays(3);
+        _e.Lectura.DelEvaluador(_e.Evaluador.Id, Arg.Any<CancellationToken>())
+            .Returns(new[] { FilaAdicional(_e.Postulacion, EstadoEvaluacion.Asignada, fechaPropia) });
+
+        var dto = (await Bandeja().Handle(new ObtenerMiBandeja(), default)).Valor.Single();
+
+        dto.EsAdicional.Should().BeTrue();
+        dto.FechaLimiteAdicional.Should().Be(fechaPropia);
+        dto.FechaLimiteDeRevision.Should().Be(fechaPropia, "el campo de fecha presenta la fecha aplicable");
+        dto.PuedeActuar.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RD_94_LaAdicionalVencida_SeMuestraPeroNoAdmiteAccion()
+    {
+        _e.Lectura.DelEvaluador(_e.Evaluador.Id, Arg.Any<CancellationToken>())
+            .Returns(new[] { FilaAdicional(_e.Postulacion, EstadoEvaluacion.EnBorrador, Ahora.AddDays(-1)) });
+
+        var dto = (await Bandeja().Handle(new ObtenerMiBandeja(), default)).Valor.Single();
+
+        dto.EsAdicional.Should().BeTrue();
+        dto.PuedeActuar.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LaAdicionalEnviada_NoAdmiteAccion()
+    {
+        _e.Lectura.DelEvaluador(_e.Evaluador.Id, Arg.Any<CancellationToken>())
+            .Returns(new[] { FilaAdicional(_e.Postulacion, EstadoEvaluacion.Enviada, Ahora.AddDays(3)) });
+
+        var dto = (await Bandeja().Handle(new ObtenerMiBandeja(), default)).Valor.Single();
+
+        dto.PuedeActuar.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LaOrdinaria_ConservaEsAdicionalFalsoYPuedeActuar()
+    {
+        _e.Lectura.DelEvaluador(_e.Evaluador.Id, Arg.Any<CancellationToken>()).Returns(new[] { _e.Fila(_e.Evaluacion) });
+
+        var dto = (await Bandeja().Handle(new ObtenerMiBandeja(), default)).Valor.Single();
+
+        dto.EsAdicional.Should().BeFalse();
+        dto.FechaLimiteAdicional.Should().BeNull();
+        dto.PuedeActuar.Should().BeTrue();
     }
 
     // ── Detalle ──

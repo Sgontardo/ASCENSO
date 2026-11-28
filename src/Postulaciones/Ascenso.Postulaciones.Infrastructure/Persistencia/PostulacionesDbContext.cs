@@ -1,0 +1,116 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Ascenso.Postulaciones.Infrastructure.Persistencia;
+
+public sealed class PostulanteRegistro
+{
+    public Guid Id { get; set; }
+    public string CuentaId { get; set; } = string.Empty;
+    public string TipoIdentificacion { get; set; } = string.Empty;
+    public string NumeroIdentificacion { get; set; } = string.Empty;
+    public string Correo { get; set; } = string.Empty;
+    public string Telefono { get; set; } = string.Empty;
+    public string Direccion { get; set; } = string.Empty;
+    public Guid UniversidadId { get; set; }
+    public Guid CarreraId { get; set; }
+    public string PeriodoAcademico { get; set; } = string.Empty;
+    public string CondicionAcademica { get; set; } = string.Empty;
+    public string IngresoFamiliarCifrado { get; set; } = string.Empty;
+    public string IntegrantesCifrado { get; set; } = string.Empty;
+    public DateTimeOffset CreadoEn { get; set; }
+    public DateTimeOffset ActualizadoEn { get; set; }
+    public uint Version { get; set; }
+}
+
+public sealed class BitacoraRegistro
+{
+    public Guid Id { get; set; }
+    public string Actor { get; set; } = string.Empty;
+    public string Evento { get; set; } = string.Empty;
+    public string Entidad { get; set; } = string.Empty;
+    public Guid EntidadId { get; set; }
+    public string DatosJson { get; set; } = "{}";
+    public DateTimeOffset OcurridoEn { get; set; }
+}
+
+public sealed class OutboxRegistro
+{
+    public Guid EventoId { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public int Version { get; set; } = 1;
+    public DateTimeOffset OcurridoEn { get; set; }
+    public string Actor { get; set; } = string.Empty;
+    public Guid? ProgramaId { get; set; }
+    public Guid? PersonaId { get; set; }
+    public string DatosJson { get; set; } = "{}";
+    public DateTimeOffset? ProcesadoEn { get; set; }
+}
+
+public sealed class EventoProcesadoRegistro
+{
+    public Guid EventoId { get; set; }
+    public DateTimeOffset ProcesadoEn { get; set; }
+}
+
+public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbContext> options) : DbContext(options)
+{
+    public const string Esquema = "postulaciones";
+
+    public DbSet<PostulanteRegistro> Postulantes => Set<PostulanteRegistro>();
+    public DbSet<BitacoraRegistro> Bitacora => Set<BitacoraRegistro>();
+    public DbSet<OutboxRegistro> Outbox => Set<OutboxRegistro>();
+    public DbSet<EventoProcesadoRegistro> EventosProcesados => Set<EventoProcesadoRegistro>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Esquema);
+
+        modelBuilder.Entity<PostulanteRegistro>(e =>
+        {
+            e.ToTable("postulantes");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.CuentaId).HasMaxLength(128).IsRequired();
+            e.Property(x => x.TipoIdentificacion).HasMaxLength(4).IsRequired();
+            e.Property(x => x.NumeroIdentificacion).HasMaxLength(32).IsRequired();
+            e.Property(x => x.Correo).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Telefono).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Direccion).HasMaxLength(500).IsRequired();
+            e.Property(x => x.PeriodoAcademico).HasMaxLength(32).IsRequired();
+            e.Property(x => x.CondicionAcademica).HasMaxLength(32).IsRequired();
+            e.Property(x => x.IngresoFamiliarCifrado).IsRequired();
+            e.Property(x => x.IntegrantesCifrado).IsRequired();
+            e.Property(x => x.Version).IsRowVersion();
+
+            e.HasIndex(x => x.CuentaId).IsUnique().HasDatabaseName("ux_postulantes_cuenta_id");
+            e.HasIndex(x => new { x.TipoIdentificacion, x.NumeroIdentificacion })
+                .IsUnique()
+                .HasDatabaseName("ux_postulantes_identificacion");
+        });
+
+        modelBuilder.Entity<BitacoraRegistro>(e =>
+        {
+            e.ToTable("bitacora");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Actor).HasMaxLength(128).IsRequired();
+            e.Property(x => x.Evento).HasMaxLength(128).IsRequired();
+            e.Property(x => x.Entidad).HasMaxLength(64).IsRequired();
+            e.Property(x => x.DatosJson).HasColumnType("jsonb").IsRequired();
+        });
+
+        modelBuilder.Entity<OutboxRegistro>(e =>
+        {
+            e.ToTable("outbox");
+            e.HasKey(x => x.EventoId);
+            e.Property(x => x.Nombre).HasMaxLength(128).IsRequired();
+            e.Property(x => x.Actor).HasMaxLength(128).IsRequired();
+            e.Property(x => x.DatosJson).HasColumnType("jsonb").IsRequired();
+            e.HasIndex(x => x.ProcesadoEn);
+        });
+
+        modelBuilder.Entity<EventoProcesadoRegistro>(e =>
+        {
+            e.ToTable("eventos_procesados");
+            e.HasKey(x => x.EventoId);
+        });
+    }
+}

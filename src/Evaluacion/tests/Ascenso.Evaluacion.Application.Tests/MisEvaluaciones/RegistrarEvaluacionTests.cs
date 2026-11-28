@@ -1,8 +1,10 @@
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones.Registrar;
+using Ascenso.Evaluacion.Application.Rankings.Consolidar;
 using Ascenso.Evaluacion.Application.Tests.Apoyo;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
+using Ascenso.Evaluacion.Domain.Rankings;
 using FluentValidation.TestHelper;
 using NSubstitute;
 using static Ascenso.Evaluacion.Application.Tests.MisEvaluaciones.EscenarioDelEvaluador;
@@ -17,7 +19,20 @@ public class RegistrarEvaluacionTests
     private readonly EscenarioDelEvaluador _e = new();
 
     private GuardarBorradorDeEvaluacionHandler Borrador() => new(_e.Evaluaciones, _e.Ciclos, _e.Evaluador, new RelojFijo());
-    private EnviarEvaluacionHandler Envio() => new(_e.Evaluaciones, _e.Ciclos, _e.Evaluador, new RelojFijo());
+
+    private EnviarEvaluacionHandler Envio()
+    {
+        _e.Lectura.UnaDelEvaluador(_e.Evaluador.Id, Arg.Any<EvaluacionId>(), Arg.Any<CancellationToken>())
+            .Returns(ci => _e.Todas
+                .Where(e => e.EvaluadorId == _e.Evaluador.Id && e.Id == ci.Arg<EvaluacionId>())
+                .Select(e => _e.Fila(e))
+                .FirstOrDefault());
+
+        return new EnviarEvaluacionHandler(
+            _e.Evaluaciones, _e.Ciclos, _e.Lectura, _e.LecturaDeRevision, _e.Rankings,
+            new PreparacionDeLaConsolidacion(_e.CatalogoDeCiclos, _e.Postulaciones, _e.Condiciones),
+            new ServicioDeConsolidacion(), new PoliticaDeLineaDeCorte(), _e.Evaluador, new RelojFijo());
+    }
 
     private NotaSolicitada Nota(decimal? puntuacion, string? comentario) => new(_e.Merito.Valor, puntuacion, comentario);
 

@@ -47,4 +47,68 @@ public static class RankingErrors
     public static Error CondicionesNoDisponibles(string detalle) => new(
         CodigoCondicionesNoDisponibles,
         $"No se pudieron obtener las condiciones de otorgamiento del programa: {detalle}");
+
+    // ── HU-22: resolución de discrepancias ──
+
+    /// <summary>HU-22 FA-1/CA-22.3: la decisión justificada exige un texto no vacío.</summary>
+    public static readonly Error JustificacionDeDiscrepanciaRequerida = new(
+        "Ranking.JustificacionDeDiscrepanciaRequerida",
+        "Debe justificar la decisión sobre la discrepancia.");
+
+    /// <summary>HU-22: la postulación no tiene una discrepancia pendiente que resolver.</summary>
+    public static readonly Error SinDiscrepanciaPendiente = new(
+        "Ranking.SinDiscrepanciaPendiente",
+        "La postulación no tiene una discrepancia pendiente que resolver.");
+
+    /// <summary>RD-93: mientras una adicional esté vigente no se acepta otra solicitud ni una decisión justificada.</summary>
+    public static readonly Error EvaluacionAdicionalVigente = new(
+        "Ranking.EvaluacionAdicionalVigente",
+        "La postulación ya tiene una evaluación adicional vigente: espere su envío o su vencimiento.");
+
+    /// <summary>La postulación no está En evaluación en el ciclo indicado.</summary>
+    public static readonly Error PostulacionNoEncontrada = new(
+        "Ranking.PostulacionNoEncontrada",
+        "No se encontró la postulación En evaluación en este ciclo.");
+
+    // ── HU-23: resolución de casos límite ──
+
+    /// <summary>HU-23: el caso límite no existe en el ranking del ciclo.</summary>
+    public static readonly Error CasoLimiteNoEncontrado = new(
+        "Ranking.CasoLimiteNoEncontrado",
+        "No se encontró el caso límite en el ranking de este ciclo.");
+
+    /// <summary>HU-23: solo un caso límite pendiente puede resolverse.</summary>
+    public static readonly Error CasoLimiteYaResuelto = new(
+        "Ranking.CasoLimiteYaResuelto",
+        "El caso límite ya fue resuelto.");
+
+    /// <summary>HU-23 CA-23.3/FA-3: toda decisión final exige un texto no vacío.</summary>
+    public static readonly Error JustificacionDeDecisionFinalRequerida = new(
+        "Ranking.JustificacionDeDecisionFinalRequerida",
+        "Es obligatorio justificar la decisión final");
+
+    /// <summary>HU-23 CA-23.2/FA-2: en un empate se selecciona exactamente la cantidad de cupos en disputa.</summary>
+    public static readonly Error CantidadDeSeleccionadasInvalida = new(
+        "Ranking.CantidadDeSeleccionadasInvalida",
+        "En un empate debe seleccionar exactamente la cantidad de cupos en disputa.");
+
+    /// <summary>HU-23: la selección debe referirse a postulaciones del caso, sin repetirlas y con estado válido.</summary>
+    public static readonly Error SeleccionDeCasoLimiteInvalida = new(
+        "Ranking.SeleccionDeCasoLimiteInvalida",
+        "Las postulaciones seleccionadas deben pertenecer al caso límite, no repetirse y estar en la lista de espera.");
+
+    /// <summary>HU-23: el orden indicado para la lista de espera debe ser una permutación de las no seleccionadas.</summary>
+    public static readonly Error OrdenDeListaDeEsperaInvalido = new(
+        "Ranking.OrdenDeListaDeEsperaInvalido",
+        "El orden indicado para la lista de espera no corresponde a las postulaciones no seleccionadas del empate.");
+
+    /// <summary>HU-23: la selección no puede superar el cupo restante del ciclo.</summary>
+    public static readonly Error CupoInsuficienteParaSeleccion = new(
+        "Ranking.CupoInsuficienteParaSeleccion",
+        "La selección supera el cupo restante del ciclo.");
+
+    /// <summary>HU-23 FA-5: la selección excede el presupuesto restante, indicando el monto disponible.</summary>
+    public static Error PresupuestoInsuficienteParaSeleccion(decimal disponible) => new(
+        "Ranking.PresupuestoInsuficienteParaSeleccion",
+        $"La selección excede el presupuesto restante disponible de {disponible.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}.");
 }

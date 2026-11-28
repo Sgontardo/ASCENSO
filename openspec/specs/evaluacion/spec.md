@@ -529,12 +529,18 @@ En la primera asignación del ciclo, el Coordinador MUST fijar la fecha límite 
 - **THEN** se asigna y la fecha límite de revisión no cambia
 
 ### Requirement: No se asigna con la revisión cerrada
-El sistema MUST NOT asignar evaluadores si el periodo de revisión del ciclo está cerrado, y MUST informar que la revisión del ciclo ya se cerró. (HU-16 precondiciones, RD-55)
+El sistema MUST NOT asignar evaluadores mediante HU-16 si el periodo de revisión del ciclo está cerrado, y MUST informar que la revisión del ciclo ya se cerró. La única excepción MUST ser la asignación de una evaluación adicional solicitada conforme a HU-22, sin reabrir el periodo ni alterar su fecha límite. (HU-16 precondiciones, RD-55; HU-22, RD-91)
 
 #### Scenario: Periodo de revisión cerrado
 - **GIVEN** un ciclo con el periodo de revisión cerrado
-- **WHEN** el Coordinador intenta asignar una postulación
+- **WHEN** el Coordinador intenta asignar una postulación mediante HU-16
 - **THEN** no se asigna y se informa que la revisión del ciclo está cerrada
+
+#### Scenario: RD-91 Excepción de evaluación adicional
+- **GIVEN** un ciclo con revisión Cerrada, ranking Preliminar y una postulación En discrepancia
+- **WHEN** el Coordinador solicita una adicional válida conforme a HU-22
+- **THEN** se crea la evaluación Asignada con su fecha límite propia
+- **AND** el periodo sigue Cerrado y la fecha límite de revisión no cambia
 
 ### Requirement: Bandeja de asignación del ciclo
 Al abrir la asignación de evaluadores del ciclo, el sistema MUST mostrar el estado de la rúbrica, si es la primera asignación, la fecha límite si ya existe y cada postulación En evaluación con sus evaluaciones válidas y Anuladas, su mínimo y si Requiere reasignación. (HU-16 pasos 1 a 3, FA-3)
@@ -680,10 +686,10 @@ Una evaluación Anulada MUST NOT admitir ninguna nueva declaración: el evaluado
 - **THEN** el sistema lo rechaza
 
 ### Requirement: Sin declaraciones con la revisión cerrada
-Con el periodo de revisión del ciclo cerrado, el sistema MUST NOT registrar ninguna declaración, con o sin conflicto, y MUST sugerir al evaluador informar al Coordinador por mensajería. El vencimiento de la fecha límite de revisión, sin cierre del periodo, MUST NOT impedir declarar. (HU-17 FA-5, RD-62)
+Con el periodo de revisión cerrado, el sistema MUST NOT registrar declaraciones de evaluaciones ordinarias y MUST sugerir informar al Coordinador por mensajería. Solo una adicional de HU-22 MUST permitir declarar antes de su envío y hasta su fecha límite; una adicional vencida o ya Enviada MUST rechazarlas. El vencimiento de la fecha límite de revisión, sin cierre, MUST NOT impedir declarar. (HU-17 FA-5, RD-62; HU-22, RD-91)
 
 #### Scenario: FA-5 Periodo de revisión cerrado
-- **GIVEN** una evaluación Asignada de un ciclo con el periodo de revisión cerrado
+- **GIVEN** una evaluación Asignada ordinaria de un ciclo con el periodo de revisión cerrado
 - **WHEN** el evaluador intenta declarar conflicto de interés
 - **THEN** no se registra nada y se le sugiere informar al Coordinador por mensajería
 
@@ -691,6 +697,16 @@ Con el periodo de revisión del ciclo cerrado, el sistema MUST NOT registrar nin
 - **GIVEN** una evaluación Asignada cuya fecha límite de revisión ya pasó, con el periodo de revisión abierto
 - **WHEN** el evaluador declara sin conflicto
 - **THEN** la declaración se registra
+
+#### Scenario: RD-91 Declaración de una adicional vigente
+- **GIVEN** una adicional Asignada o En borrador, con revisión Cerrada y fecha límite propia no vencida
+- **WHEN** su evaluador registra la declaración con o sin conflicto antes de enviarla
+- **THEN** la declaración se acepta conforme a HU-17 y la revisión permanece Cerrada
+
+#### Scenario: Declaración de una adicional vencida o enviada
+- **GIVEN** una adicional vencida o ya Enviada con la revisión Cerrada
+- **WHEN** su evaluador intenta registrar o cambiar una declaración
+- **THEN** el sistema lo rechaza y la evaluación no cambia
 
 ### Requirement: Exclusión futura del miembro con conflicto
 Un miembro que declaró conflicto con un postulante MUST quedar excluido como evaluador de cualquier otra postulación de ese postulante en el mismo ciclo. (RN-02, HU-17 CA-17.5, RD-52)
@@ -701,13 +717,18 @@ Un miembro que declaró conflicto con un postulante MUST quedar excluido como ev
 - **THEN** ese miembro no aparece como opción
 
 ### Requirement: Bandeja del evaluador
-El Miembro del comité MUST ver en su bandeja sus evaluaciones no Anuladas de todos los programas en que integra el comité, con el nombre del postulante, la universidad, la carrera, el estado, si ya declaró y la fecha límite de revisión. (HU-17 paso 1, RD-60)
+El Miembro del comité MUST ver en su bandeja sus evaluaciones no Anuladas de todos los programas en que integra el comité, con el nombre del postulante, la universidad, la carrera, el estado, si ya declaró y la fecha límite aplicable: la de revisión para una ordinaria o la fecha propia para una adicional. (HU-17 paso 1, RD-60; HU-22, RD-91)
 
 #### Scenario: Ver la bandeja
 - **GIVEN** un evaluador con una evaluación Asignada en el programa A, otra en el programa B y una Anulada
 - **WHEN** abre su bandeja
 - **THEN** ve las dos evaluaciones no Anuladas con el nombre, la universidad y la carrera del postulante
 - **AND** no ve la evaluación Anulada
+
+#### Scenario: Fecha límite de una adicional
+- **GIVEN** un ciclo con revisión Cerrada y una adicional cuya fecha límite propia aún no vence
+- **WHEN** el miembro abre su bandeja
+- **THEN** la adicional aparece como Asignada o En borrador y muestra su fecha límite propia, no la fecha de revisión del ciclo
 
 ### Requirement: Acceso del evaluador a su evaluación
 Solo el evaluador asignado, con rol de Miembro del comité y sesión con verificación en dos pasos, MUST poder declarar sobre su evaluación y ver su expediente. El servidor MUST verificarlo a partir del token en cada operación. Para cualquier otro usuario, la evaluación MUST responderse como no encontrada, sin revelar que existe. (RF-37, RD-56)
@@ -826,10 +847,10 @@ El sistema MUST rechazar el guardado y el envío de una evaluación sin la decla
 - **THEN** el sistema lo rechaza indicando que primero debe declarar el conflicto de interés
 
 ### Requirement: Sin guardar ni enviar con la revisión cerrada
-Con el periodo de revisión del ciclo cerrado, el sistema MUST NOT guardar ni enviar la evaluación, y MUST informar que la revisión del ciclo terminó. El vencimiento de la fecha límite de revisión, sin cierre del periodo, MUST NOT impedirlo. (HU-18 FA-4, RD-68)
+Con el periodo cerrado, el sistema MUST NOT guardar ni enviar evaluaciones ordinarias y MUST informar que la revisión terminó. Solo una adicional de HU-22 MUST aceptar borrador y envío antes de su fecha límite; una adicional vencida MUST rechazarlos. El vencimiento de la fecha límite de revisión, sin cierre del periodo, MUST NOT impedirlo. (HU-18 FA-4, RD-68; HU-22, RD-91)
 
 #### Scenario: FA-4 Periodo de revisión cerrado
-- **GIVEN** una evaluación En borrador y el periodo de revisión del ciclo cerrado
+- **GIVEN** una evaluación En borrador ordinaria y el periodo de revisión del ciclo cerrado
 - **WHEN** el evaluador intenta enviar o guardar
 - **THEN** el sistema lo rechaza informando que la revisión del ciclo terminó
 
@@ -837,6 +858,16 @@ Con el periodo de revisión del ciclo cerrado, el sistema MUST NOT guardar ni en
 - **GIVEN** el periodo de revisión abierto con la fecha límite ya vencida
 - **WHEN** el evaluador envía su evaluación completa
 - **THEN** la evaluación queda Enviada
+
+#### Scenario: RD-91 Envío de una adicional vigente
+- **GIVEN** una adicional Asignada o En borrador con declaración sin conflicto, revisión Cerrada y fecha propia no vencida
+- **WHEN** el miembro guarda su borrador o envía la evaluación completa
+- **THEN** el sistema lo acepta aplicando las mismas validaciones de HU-18 y la revisión permanece Cerrada
+
+#### Scenario: Adicional vencida no admite notas
+- **GIVEN** una adicional Asignada o En borrador cuya fecha límite propia venció
+- **WHEN** el miembro intenta guardar o enviar
+- **THEN** el sistema lo rechaza sin cambiar notas, puntaje ni estado y la discrepancia sigue pendiente
 
 ### Requirement: La evaluación Enviada no se modifica
 Una evaluación Enviada MUST NOT admitir un nuevo borrador ni un nuevo envío: el sistema MUST rechazarlos informando que ya fue enviada, y sus notas y su puntaje MUST NOT cambiar. (HU-18 postcondiciones, CA-18.5)
@@ -984,23 +1015,29 @@ Un periodo de revisión cerrado MUST NOT reabrirse. Intentar cerrarlo otra vez M
 - **THEN** el sistema lo rechaza informando que la revisión no comenzó
 
 ### Requirement: Sin cambios en las evaluaciones tras el cierre
-Con el periodo de revisión cerrado, el sistema MUST rechazar el envío y el borrador de evaluaciones, las declaraciones de conflicto y las asignaciones de evaluadores. (HU-19 Requisito, CA-19.5, RD-55)
+Con el periodo cerrado, el sistema MUST rechazar envíos y borradores ordinarios, sus declaraciones y las asignaciones de HU-16. MUST aceptar únicamente las operaciones de una adicional HU-22 expresamente permitidas antes de su fecha límite, sin reabrir el periodo. Las Enviadas MUST conservarse sin cambios. (HU-19 Requisito, CA-19.5, RD-55; HU-22, RD-91)
 
 #### Scenario: CA-19.5 Sin nuevos envíos
 - **GIVEN** el periodo de revisión cerrado
-- **WHEN** un evaluador intenta enviar una evaluación
+- **WHEN** un evaluador intenta enviar una evaluación ordinaria
 - **THEN** el sistema lo rechaza informando que la revisión del ciclo terminó
 
 #### Scenario: Sin asignaciones tras el cierre
 - **GIVEN** el periodo de revisión cerrado
-- **WHEN** el Coordinador intenta asignar un evaluador
+- **WHEN** el Coordinador intenta asignar un evaluador mediante HU-16
 - **THEN** el sistema lo rechaza informando que la revisión del ciclo está cerrada
 
+#### Scenario: Excepción limitada a la adicional
+- **GIVEN** una adicional vigente solicitada conforme a HU-22
+- **WHEN** el miembro declara, guarda o envía antes de su fecha límite
+- **THEN** solo esa evaluación admite la operación
+- **AND** las demás evaluaciones y el periodo Cerrado no cambian
+
 ### Requirement: Visibilidad cruzada para el evaluador
-Con el periodo cerrado, el evaluador cuya evaluación de una postulación está Enviada MUST poder ver las puntuaciones, los comentarios y el puntaje de las demás evaluaciones Enviadas de esa postulación, con el nombre de cada evaluador. Las evaluaciones Anuladas MUST NOT mostrarse. Con el periodo abierto, MUST rechazarse. (RN-08, HU-19 paso 8, CA-19.3, RD-75)
+Con el periodo cerrado, el evaluador ordinario cuya evaluación está Enviada MUST poder ver las demás evaluaciones Enviadas con nombre, notas, comentarios y puntaje; las Anuladas MUST NOT mostrarse. El evaluador adicional MUST NOT recibir nunca puntuaciones previas por esta vía, incluso tras enviar. Con el periodo abierto, MUST rechazarse. (RN-08, HU-19 CA-19.3, RD-75; HU-22 CA-22.5)
 
 #### Scenario: CA-19.3 Visibilidad cruzada
-- **GIVEN** el periodo cerrado y dos evaluaciones Enviadas de una postulación, de Ana Pérez y Luis Gómez
+- **GIVEN** el periodo cerrado y dos evaluaciones ordinarias Enviadas de una postulación, de Ana Pérez y Luis Gómez
 - **WHEN** Ana Pérez abre las puntuaciones del comité de esa postulación
 - **THEN** ve las puntuaciones, los comentarios y el puntaje de Luis Gómez, con su nombre, junto a los suyos
 
@@ -1008,6 +1045,12 @@ Con el periodo cerrado, el evaluador cuya evaluación de una postulación está 
 - **GIVEN** el periodo de revisión abierto
 - **WHEN** un evaluador pide las puntuaciones del comité de su postulación
 - **THEN** el sistema lo rechaza informando que se muestran al cerrar la revisión
+
+#### Scenario: CA-22.5 El adicional no recibe puntuaciones cruzadas
+- **GIVEN** el periodo cerrado y una adicional Asignada o ya Enviada
+- **WHEN** su evaluador solicita directamente las puntuaciones del comité
+- **THEN** el servidor le niega el acceso a las puntuaciones anteriores
+- **AND** no recibe sus notas, comentarios ni puntajes, aunque su propia adicional ya esté Enviada
 
 ### Requirement: Sin acceso a puntuaciones de lo no evaluado
 Con el periodo cerrado, el sistema MUST negar a un evaluador las puntuaciones de una postulación que no evaluó: si la evaluación es de otro evaluador, MUST responderse como inexistente; si su propia evaluación está Anulada, MUST negarse el acceso. (RN-02, RN-08, HU-19 CA-19.4, RD-56, RD-75)
@@ -1162,7 +1205,7 @@ El Coordinador responsable MUST poder consultar el ranking del ciclo con su esta
 - **AND** no se registra un nuevo DiscrepanciaDetectada para esa postulación
 
 ### Requirement: Emitir el ranking definitivo
-El Coordinador MUST poder emitir el ranking Preliminar indicando una fecha futura de vigencia de la lista de espera. El sistema MUST bloquear si hay discrepancias o empates en el corte sin resolver (no por `PresupuestoInsuficiente`), dejarlo Emitido e inmutable, y registrar `RankingEmitido` y `PostulacionRechazada` por cada `BajoPuntajeMinimo`. (RF-09, RF-29, CA-20.5 a CA-20.7, FA-2, FA-3, RD-08, RD-84, RD-85)
+El Coordinador MUST poder emitir el ranking Preliminar indicando una fecha futura de vigencia de la lista de espera. El sistema MUST bloquear si hay discrepancias o empates en el corte sin resolver (no por `PresupuestoInsuficiente`), dejarlo Emitido e inmutable, conformar atómicamente la `ListaDeEspera` del ciclo y registrar `RankingEmitido`, `ListaDeEsperaConformada` y `PostulacionRechazada` por cada `BajoPuntajeMinimo`. (RF-09, RF-10, RF-29, CA-20.5 a CA-20.7, CA-24.1, FA-2, FA-3, RD-08, RD-84, RD-85, RD-102)
 
 #### Scenario: CA-20.5 Bloqueo por discrepancia sin resolver
 - **GIVEN** un ranking Preliminar con una postulación En discrepancia sin resolver
@@ -1178,6 +1221,7 @@ El Coordinador MUST poder emitir el ranking Preliminar indicando una fecha futur
 - **GIVEN** un ranking Preliminar sin discrepancias ni empates pendientes, con una postulación de 85,00 DentroDelCorte, una de 70,00 en ListaDeEspera y una de 55,00 BajoPuntajeMinimo (mínimo 60,00)
 - **WHEN** el Coordinador emite el ranking con una fecha de vigencia futura
 - **THEN** el ranking queda Emitido y se registra RankingEmitido con seleccionadas, lista de espera y vigencia
+- **AND** se conforma la `ListaDeEspera` con la de 70,00 en posición 1 y se registra `ListaDeEsperaConformada`
 - **AND** se registra PostulacionRechazada para la postulación de 55,00 y esta no figura en la lista de espera
 
 #### Scenario: PresupuestoInsuficiente sin resolver no bloquea la emisión
@@ -1186,7 +1230,7 @@ El Coordinador MUST poder emitir el ranking Preliminar indicando una fecha futur
 - **THEN** el ranking queda Emitido respetando la línea de corte propuesta
 
 ### Requirement: Concurrencia, bitácora y acceso del ranking
-Solo el Coordinador responsable del programa con verificación en dos pasos (`amr: otp`) MUST poder consolidar, consultar y emitir el ranking; ciclos de otro programa MUST responder 404. Consolidación y emisión MUST consultar servicios externos fuera del bloqueo y serializarse con `FOR UPDATE` sobre el ciclo. Toda operación exitosa MUST registrarse en la bitácora inmutable; los rechazos MUST NOT dejar registro. (RF-35, RF-37, RN-03, RD-46, RD-86)
+Solo el Coordinador responsable del programa o, en consulta y casos límite, la Jefatura activa del comité con `amr: otp` MUST acceder al ranking del ciclo; ciclos de otro programa MUST responder 404. Consolidación, emisión y resolución de casos límite MUST consultar puertos externos fuera del bloqueo y serializarse con `FOR UPDATE` sobre el ciclo. Toda operación exitosa MUST ir a la bitácora; los rechazos MUST NOT dejar registro. (RF-35, RF-37, RN-03, RD-46, RD-86, RD-99, RD-101)
 
 #### Scenario: Coordinador de otro programa o sin 2FA
 - **GIVEN** un Coordinador que no tiene a cargo el programa o un Coordinador sin verificación en dos pasos
@@ -1194,14 +1238,117 @@ Solo el Coordinador responsable del programa con verificación en dos pasos (`am
 - **THEN** el servidor niega el acceso (403) y no modifica el ranking
 
 #### Scenario: Miembro del comité no accede al ranking del Coordinador
-- **GIVEN** un Miembro del comité evaluador autenticado
-- **WHEN** intenta consolidar o emitir el ranking
+- **GIVEN** un Miembro del comité evaluador autenticado sin jefatura (o cualquier miembro intentando consolidar o emitir)
+- **WHEN** intenta consultar, consolidar, emitir o resolver casos límite del ranking
 - **THEN** el servidor niega el acceso (403)
+
+#### Scenario: Jefatura activa del comité consulta el ranking Preliminar
+- **GIVEN** un miembro activo designado como Jefatura del comité autenticado con `amr: otp`
+- **WHEN** consulta `GET /ranking` del ciclo de su programa
+- **THEN** recibe el ranking con sus posiciones y casos límite pendientes, pero no puede consolidar ni emitir
 
 #### Scenario: Bitácora atómica de emisión y rechazo limpio
 - **GIVEN** un ranking Preliminar con una discrepancia sin resolver
 - **WHEN** el Coordinador intenta emitirlo
 - **THEN** no se registra ningún evento en la bitácora
+
+### Requirement: Conformar la lista de espera al emitir el ranking
+Al emitirse el ranking, el sistema MUST conformar la lista de espera del ciclo en la misma transacción con las postulaciones elegibles bajo el corte en posiciones `1, 2, 3…`, conservando su estado `En evaluación`, y MUST registrar `ListaDeEsperaConformada` en bitácora y outbox con cada posición y la vigencia para notificar a cada postulante. (RF-10, CA-24.1, CA-24.2, CA-24.6, RD-102)
+
+#### Scenario: CA-24.1 Conformación ordenada
+- **GIVEN** un ranking Preliminar con línea de corte en la posición 10 y 6 postulaciones debajo sobre el puntaje mínimo
+- **WHEN** el Coordinador emite el ranking con una fecha de vigencia futura
+- **THEN** la lista de espera del ciclo se conforma con esas 6 postulaciones en posiciones 1 a 6
+- **AND** se registra `ListaDeEsperaConformada` en bitácora y outbox en la misma transacción
+
+#### Scenario: CA-24.2 La postulación sigue En evaluación
+- **GIVEN** una postulación registrada en la lista de espera tras emitirse el ranking
+- **WHEN** se consulta su estado en el contexto de Postulaciones o Evaluación
+- **THEN** sigue `En evaluación` sin cambios de estado ni eventos hacia Postulaciones
+
+#### Scenario: CA-24.6 Notificación al postulante en outbox
+- **GIVEN** un ranking emitido con postulaciones en lista de espera y vigencia al 2026-12-30
+- **WHEN** se confirma la emisión
+- **THEN** `ListaDeEsperaConformada` en el outbox incluye cada postulante con su posición y la vigencia 2026-12-30
+
+#### Scenario: Emisión sin postulaciones en lista de espera
+- **GIVEN** un ranking emitido donde todas las postulaciones elegibles quedaron dentro del corte o bajo el mínimo
+- **WHEN** se emite el ranking
+- **THEN** se conforma la lista de espera vacía con su vigencia y `ListaDeEsperaConformada` registra 0 entradas
+
+### Requirement: Proponer siguiente postulante al liberarse cupo y presupuesto
+Al recibirse una liberación de cupo (`OfertaRechazada`, `OfertaExpirada`, `BecaRevocada`) sobre una lista vigente y abierta, el sistema MUST buscar la primera entrada `EnEspera` cuyo monto quepa en el presupuesto liberado, marcarla `Propuesta` sin emitir oferta ni saltar entradas pendientes, y registrar `PostulanteDeListaDeEsperaPropuesto`. (RF-10, RF-16, D-06, CA-24.3 a CA-24.5, FA-5, RD-103)
+
+#### Scenario: CA-24.3 Propuesta de la primera entrada
+- **GIVEN** una lista vigente con la primera entrada `EnEspera` de monto 1.000,00
+- **WHEN** expira una oferta y libera 1.000,00
+- **THEN** la primera entrada queda en estado `Propuesta` y se registra `PostulanteDeListaDeEsperaPropuesto` en bitácora y outbox para el Coordinador
+
+#### Scenario: CA-24.4 Salta la que no cabe en el presupuesto liberado
+- **GIVEN** una lista vigente con posición 1 (`EnEspera`, monto 1.000,00) y posición 2 (`EnEspera`, monto 700,00)
+- **WHEN** se libera un cupo con presupuesto de 800,00
+- **THEN** la posición 1 permanece `EnEspera`, la posición 2 pasa a `Propuesta` y se registra `PostulanteDeListaDeEsperaPropuesto` para la posición 2
+
+#### Scenario: CA-24.5 y FA-5 Sin autoasignación ni salto automático
+- **GIVEN** una entrada marcada `Propuesta` cuyo Coordinador aún no emite carta ni decide en Área 3
+- **WHEN** llega una segunda liberación o se consulta la lista
+- **THEN** la entrada propuesta sigue visible como `Propuesta`
+- **AND** no se emite oferta automática y la siguiente liberación solo evalúa entradas en estado `EnEspera`
+
+### Requirement: Casos alternos de lista vacía, monto insuficiente y lista vencida
+Si al liberarse cupo no existen entradas `EnEspera`, el sistema MUST registrar `CupoReintegradoPorListaVacia` para informar al Coordinador. Si ninguna entrada `EnEspera` cabe en el presupuesto liberado, MUST registrar `PresupuestoLiberadoInsuficienteParaListaDeEspera` con ambos montos. Si la lista está vencida o cerrada, MUST NOT proponer a nadie. (FA-1 a FA-3, RD-105)
+
+#### Scenario: FA-1 Lista vacía reintegra cupo y presupuesto
+- **GIVEN** una lista de espera vigente sin entradas en estado `EnEspera`
+- **WHEN** se libera un cupo con presupuesto de 1.000,00
+- **THEN** no se propone a nadie y se registra `CupoReintegradoPorListaVacia` con el monto liberado en bitácora y outbox
+
+#### Scenario: FA-2 Ninguna postulación cabe en el monto liberado
+- **GIVEN** una lista vigente cuya primera entrada `EnEspera` tiene monto 1.000,00
+- **WHEN** se libera un cupo con presupuesto de 800,00
+- **THEN** ninguna entrada cambia a `Propuesta` y se registra `PresupuestoLiberadoInsuficienteParaListaDeEspera` indicando 800,00 liberados y 1.000,00 de la primera
+
+#### Scenario: FA-3 Lista vencida no propone a nadie
+- **GIVEN** una lista de espera cuya fecha de vigencia ya venció (o que ya está cerrada)
+- **WHEN** llega una liberación de cupo y presupuesto
+- **THEN** el sistema no propone ninguna postulación ni emite eventos de propuesta
+
+### Requirement: Retirar postulación de la lista al emitirse la oferta
+Al recibirse `OfertaEmitida` desde Área 3 para una postulación de la lista, el sistema MUST marcar su entrada como `Llamada`, retirándola de las pendientes y conservando el orden relativo y posiciones de las demás. Si la postulación no figura en la lista o ya estaba `Llamada`, MUST terminar de forma idempotente sin error. (HU-24 paso 7, RD-104)
+
+#### Scenario: Postulación propuesta sale al emitirse su oferta
+- **GIVEN** una lista con posición 1 (`EnEspera`), posición 2 (`Propuesta`) y posición 3 (`EnEspera`)
+- **WHEN** el Área 3 notifica `OfertaEmitida` para la posición 2
+- **THEN** la posición 2 pasa a estado `Llamada`
+- **AND** las posiciones 1 y 3 permanecen `EnEspera` conservando su orden relativo
+
+#### Scenario: Oferta emitida de postulación fuera de la lista
+- **GIVEN** una lista conformada y un evento `OfertaEmitida` de una postulación ya seleccionada dentro del corte
+- **WHEN** se procesa el evento
+- **THEN** no se modifica ninguna entrada de la lista y el evento queda registrado como procesado
+
+### Requirement: Consulta, seguridad, idempotencia y concurrencia de la lista de espera
+Solo el Coordinador responsable con JWT y `amr: otp` MUST poder consultar la lista (`FA-4`: posición, postulante, puntaje, monto, estado y vigencia). Los endpoints de integración MUST exigir rol autorizado; los eventos MUST ser idempotentes por `EventoId` y serializarse con `FOR UPDATE` sobre el ciclo, sin revertirse ante fallo del outbox. (RF-35, RF-37, RN-03, RD-106, RD-107)
+
+#### Scenario: FA-4 Consulta de la lista de espera
+- **GIVEN** una lista de espera conformada para el ciclo de un programa
+- **WHEN** el Coordinador responsable autenticado con `amr: otp` consulta la lista de espera
+- **THEN** recibe la fecha de vigencia, si está vigente o cerrada, y cada entrada con posición, postulante, puntaje consolidado, monto estimado y estado
+
+#### Scenario: Acceso restringido al Coordinador responsable con 2FA
+- **GIVEN** un Coordinador de otro programa, un miembro del comité o un usuario sin `amr: otp`
+- **WHEN** intenta consultar `GET /lista-de-espera`
+- **THEN** el servidor responde 403 o 404 según el alcance sin exponer entradas
+
+#### Scenario: Evento duplicado es idempotente
+- **GIVEN** un evento de liberación de cupo ya procesado con el mismo `EventoId`
+- **WHEN** el evento vuelve a recibirse por redespacho HTTP o mensajería
+- **THEN** no se propone una segunda postulación ni se duplican registros en bitácora ni outbox
+
+#### Scenario: Dos liberaciones simultáneas no proponen la misma postulación
+- **GIVEN** una lista con entradas 1 y 2 de monto 1.000,00 cada una y dos eventos distintos de liberación de 1.000,00 ejecutándose al mismo tiempo
+- **WHEN** ambos comandos se procesan en paralelo
+- **THEN** cada liberación propone una postulación distinta (primero la 1 y luego la 2), sin proponer dos veces la misma
 
 ### Requirement: Calcular la discrepancia entre evaluadores
 Durante la consolidación, el sistema MUST calcular para cada postulación En evaluación la diferencia entre el mayor y el menor puntaje de sus evaluaciones Enviadas, excluir las Anuladas y expresar el resultado con dos decimales. Con una sola evaluación MUST NOT calcular discrepancia. (RF-09, HU-21 pasos 1 y 2, FA-2, RD-07)
@@ -1307,3 +1454,272 @@ Al terminar una consolidación con discrepancias pendientes, el sistema MUST pub
 - **WHEN** falla temporalmente el despacho del outbox hacia Comunicaciones
 - **THEN** la consolidación, las marcas y la bitácora permanecen guardadas
 - **AND** el mensaje en outbox se conserva pendiente para reintento sin duplicar el evento de origen
+
+### Requirement: Consulta de la discrepancia y sus opciones
+El Coordinador responsable MUST poder consultar una postulación En discrepancia con sus evaluaciones Enviadas, evaluadores, puntuaciones, comentarios, puntajes y consolidado. La consulta MUST indicar la fecha límite de una adicional pendiente y los miembros elegibles; si no hay ninguno, MUST ofrecer solo confirmar el puntaje o incorporar un miembro (HU-14). (HU-22 paso 1, FA-3)
+
+#### Scenario: El Coordinador revisa las evaluaciones
+- **GIVEN** un ranking Preliminar con una postulación En discrepancia y evaluaciones Enviadas de 85,00 y 60,00 con comentarios
+- **WHEN** el Coordinador abre la discrepancia
+- **THEN** ve ambas evaluaciones con evaluador, puntuaciones, comentarios y puntaje, el consolidado 72,50 y las dos formas de resolución disponibles
+
+#### Scenario: FA-3 Sin miembros disponibles
+- **GIVEN** una postulación En discrepancia cuyos miembros activos ya la evaluaron o tienen conflicto con el postulante
+- **WHEN** el Coordinador abre la discrepancia
+- **THEN** la lista de miembros elegibles está vacía
+- **AND** solo se le ofrece confirmar el puntaje con justificación o incorporar un miembro mediante HU-14
+
+### Requirement: Solicitud de una evaluación adicional
+Con la postulación En discrepancia y el ranking Preliminar, el Coordinador MUST poder elegir un miembro activo que no tenga conflicto ni ninguna evaluación previa de esa postulación y fijar una fecha límite futura. El sistema MUST crear una evaluación Asignada, registrar `EvaluacionAdicionalSolicitada` y publicar el aviso al miembro con esa fecha. (RN-02, RN-03, HU-22 pasos 2 y 3)
+
+#### Scenario: Solicitud válida con revisión Cerrada
+- **GIVEN** una postulación En discrepancia, el ranking Preliminar y un tercer miembro activo sin conflicto ni evaluación previa
+- **WHEN** el Coordinador solicita una adicional con fecha límite futura
+- **THEN** la evaluación queda Asignada sin reabrir la revisión ni cambiar su fecha límite
+- **AND** se registra `EvaluacionAdicionalSolicitada` y se publica el aviso al miembro con la fecha límite propia
+
+#### Scenario: Miembro no elegible
+- **GIVEN** un miembro inactivo, con conflicto o con una evaluación previa de la postulación, incluida una Anulada
+- **WHEN** se solicita directamente una adicional para ese miembro
+- **THEN** el servidor rechaza la solicitud y no crea evaluación, bitácora ni aviso
+
+#### Scenario: Fecha límite no futura
+- **GIVEN** un miembro elegible
+- **WHEN** el Coordinador fija una fecha límite anterior o igual al momento actual
+- **THEN** la solicitud se rechaza sin crear la evaluación
+
+### Requirement: Resolución mediante una evaluación adicional
+Al enviarse a tiempo la adicional asignada, el sistema MUST incluir su puntaje con todas las demás evaluaciones Enviadas, recalcular el consolidado y el ranking Preliminar, quitar entonces la marca y registrar `DiscrepanciaResuelta` con forma `EvaluacionAdicional`. Una consolidación posterior MUST reevaluar esa resolución conforme a RD-87. (HU-22 paso 5, CA-22.1, RD-92)
+
+#### Scenario: CA-22.1 Evaluación adicional
+- **GIVEN** una postulación con evaluaciones Enviadas de 85,00 y 60,00, umbral 20,00 y marca En discrepancia
+- **WHEN** el tercer evaluador envía a tiempo su evaluación adicional con puntaje 70,00
+- **THEN** el consolidado es 71,67, la marca se quita y el ranking sigue Preliminar recalculado
+- **AND** se registra `DiscrepanciaResuelta` con forma `EvaluacionAdicional`
+
+#### Scenario: RD-92 La diferencia restante no impide la resolución inmediata
+- **GIVEN** el caso CA-22.1, cuya diferencia entre 85,00 y 60,00 sigue siendo 25,00 tras la adicional
+- **WHEN** termina el envío que resuelve
+- **THEN** la posición queda con `EnDiscrepancia` falso y forma `EvaluacionAdicional`, aunque 25,00 supere el umbral
+
+#### Scenario: Una consolidación posterior reevalúa
+- **GIVEN** la discrepancia anterior ya resuelta mediante `EvaluacionAdicional`
+- **WHEN** el Coordinador ejecuta después otra consolidación con los mismos tres puntajes y umbral 20,00
+- **THEN** la discrepancia de 25,00 vuelve a quedar pendiente conforme a HU-21 FA-3
+
+### Requirement: Confirmación del puntaje con decisión justificada
+El Coordinador MUST poder confirmar el consolidado de una postulación En discrepancia con una justificación no vacía. El sistema MUST quitar la marca sin cambiar el consolidado ni las evaluaciones y registrar `DiscrepanciaResuelta` con forma `DecisionJustificada` y la justificación; recálculos posteriores MUST conservarla. (RN-03, HU-22 FA-1, CA-22.2)
+
+#### Scenario: CA-22.2 y FA-1 Decisión justificada
+- **GIVEN** una postulación En discrepancia con consolidado 72,50
+- **WHEN** el Coordinador confirma con la justificación "Los comentarios explican la diferencia de criterio"
+- **THEN** la marca se quita, el consolidado sigue siendo 72,50 y las evaluaciones no cambian
+- **AND** la bitácora contiene `DiscrepanciaResuelta`, la forma `DecisionJustificada` y esa justificación
+
+#### Scenario: CA-22.3 y FA-2 Sin justificación
+- **GIVEN** una postulación En discrepancia
+- **WHEN** el Coordinador intenta confirmar sin justificación o con solo espacios
+- **THEN** el sistema no resuelve, mantiene la marca y no registra `DiscrepanciaResuelta`
+
+### Requirement: Una sola vía de resolución activa por postulación
+Mientras una adicional esté Asignada o En borrador y no vencida, el sistema MUST NOT aceptar otra solicitud ni una decisión justificada para la misma postulación. Si vence o queda Anulada, el Coordinador MUST poder elegir nuevamente cualquiera de las dos vías. Solo el envío de esa adicional asignada MUST resolver por esta forma. La exclusión entre vías MUST validarse de forma atómica por ciclo. (RD-93)
+
+#### Scenario: Solicitud o confirmación con una adicional vigente
+- **GIVEN** una postulación con una adicional Asignada cuya fecha límite no venció
+- **WHEN** el Coordinador pide otra adicional o intenta confirmar el puntaje
+- **THEN** el sistema rechaza la operación y conserva la adicional y la marca actuales
+
+#### Scenario: Conflicto declarado por el evaluador adicional
+- **GIVEN** una adicional Asignada
+- **WHEN** su evaluador declara conflicto antes de enviarla
+- **THEN** la adicional queda Anulada, la marca sigue y no se registra `DiscrepanciaResuelta`
+- **AND** el Coordinador puede pedir otra adicional o confirmar con justificación
+
+#### Scenario: Dos solicitudes simultáneas con evaluadores distintos
+- **GIVEN** dos solicitudes de evaluación adicional para la misma postulación En discrepancia, cada una con un evaluador elegible distinto
+- **WHEN** se procesan al mismo tiempo
+- **THEN** solo una crea la adicional y la otra informa que el caso fue modificado
+
+### Requirement: Evaluaciones Enviadas intocables al resolver
+El sistema MUST NOT permitir modificar, excluir del consolidado ni descartar evaluaciones Enviadas para resolver una discrepancia, por ningún actor ni vía. Toda resolución MUST conservar sus notas, comentarios, puntaje e historial. (RN-03, HU-22 requisito OpenSpec, FA-5, CA-22.4)
+
+#### Scenario: CA-22.4 y FA-5 Intento de modificación
+- **GIVEN** una evaluación Enviada de una postulación En discrepancia
+- **WHEN** el Coordinador intenta cambiar sus notas, comentarios o puntaje
+- **THEN** el sistema lo rechaza y la evaluación conserva íntegramente su contenido
+
+#### Scenario: Intento de exclusión o descarte
+- **GIVEN** evaluaciones Enviadas de 85,00 y 60,00
+- **WHEN** el Coordinador intenta excluir una para eliminar la discrepancia o alterar el consolidado
+- **THEN** el sistema lo rechaza y ambas siguen contando en el consolidado y en la discrepancia
+
+### Requirement: Expediente del evaluador adicional sin antecedentes de puntuación
+Al abrir una adicional, el miembro MUST recibir el expediente y la rúbrica sin puntuaciones, comentarios ni puntajes de evaluaciones anteriores. Esta ceguera MUST aplicarse en el servidor y mantenerse después de su propio envío. (RN-02, RN-08, HU-22 paso 4, CA-22.5)
+
+#### Scenario: CA-22.5 Evaluador adicional ciego
+- **GIVEN** una adicional Asignada y dos evaluaciones anteriores Enviadas con puntuaciones y comentarios
+- **WHEN** el miembro declara sin conflicto y abre el expediente
+- **THEN** ve el expediente, la rúbrica y únicamente sus propias notas
+- **AND** no recibe puntuaciones, comentarios ni puntajes anteriores
+
+### Requirement: Vencimiento de la evaluación adicional
+Si una adicional no está Enviada al vencer su fecha límite, un proceso programado MUST avisar una sola vez al Coordinador. La marca MUST conservarse y el ranking MUST NOT poder emitirse; el sistema MUST NOT reabrir la revisión ni cambiar el estado de la evaluación a uno distinto de los oficiales. (HU-22 FA-4, RF-26, RD-94)
+
+#### Scenario: FA-4 La adicional no llega a tiempo
+- **GIVEN** una adicional Asignada o En borrador cuya fecha límite venció
+- **WHEN** se ejecuta el proceso programado
+- **THEN** el Coordinador recibe un único aviso con la postulación y la fecha vencida
+- **AND** la marca sigue, el ranking permanece Preliminar y no puede emitirse
+- **AND** el Coordinador puede pedir otra adicional o confirmar con justificación
+
+#### Scenario: El aviso de vencimiento no se repite
+- **GIVEN** una adicional cuyo vencimiento ya fue notificado
+- **WHEN** el proceso vuelve a ejecutarse
+- **THEN** no publica otro aviso para esa evaluación
+
+#### Scenario: Adicional enviada a tiempo
+- **GIVEN** una adicional Enviada antes de su fecha límite
+- **WHEN** el proceso se ejecuta después de esa fecha
+- **THEN** no se publica aviso de vencimiento
+
+### Requirement: Precondiciones y acceso a la resolución
+Solo el Coordinador responsable con JWT, rol y 2FA MUST consultar y resolver. Ambas vías exigen postulación En discrepancia, ranking Preliminar y ausencia de conflicto del Coordinador con el postulante. El servidor MUST rechazar cualquier otro caso sin efectos; un ciclo de otro programa MUST tratarse como inexistente. (RN-02, RF-37, HU-22 precondiciones)
+
+#### Scenario: Ranking no Preliminar o postulación sin marca
+- **GIVEN** un ranking Emitido o una postulación que no está En discrepancia
+- **WHEN** el Coordinador intenta pedir una adicional o confirmar el puntaje
+- **THEN** el sistema rechaza la operación sin crear evaluaciones ni registros
+
+#### Scenario: Coordinador con conflicto
+- **GIVEN** un Coordinador responsable que declaró conflicto con el postulante
+- **WHEN** intenta pedir una adicional o confirmar el puntaje
+- **THEN** se le niega la decisión y la discrepancia permanece sin cambios
+
+#### Scenario: Acceso fuera de alcance o sin segundo factor
+- **GIVEN** un Coordinador de otro programa, un usuario sin rol de Coordinador o sin 2FA
+- **WHEN** intenta consultar o resolver la discrepancia
+- **THEN** recibe acceso denegado o recurso no encontrado, según el alcance, sin revelar datos ni producir cambios
+
+### Requirement: Atomicidad de bitácora, ranking y avisos
+`EvaluacionAdicionalSolicitada` y `DiscrepanciaResuelta` MUST guardarse en bitácora con actor, fecha y datos de la resolución, en la misma transacción que su cambio. Los avisos MUST salir por outbox sin revertir el negocio si falla su entrega. Un rechazo MUST NOT dejar registros, y el resumen final MUST NOT alertar discrepancias ya resueltas. (RN-03, RF-35, RD-95)
+
+#### Scenario: Falla de bitácora al resolver
+- **GIVEN** una resolución válida por cualquiera de las dos formas
+- **WHEN** no puede confirmarse la bitácora
+- **THEN** tampoco se confirman la resolución, la evaluación adicional ni el recálculo del ranking
+
+#### Scenario: Operación rechazada sin rastro
+- **GIVEN** una confirmación sin justificación o una solicitud con miembro no elegible
+- **WHEN** termina la operación
+- **THEN** no se registra `EvaluacionAdicionalSolicitada` ni `DiscrepanciaResuelta` y no se publica aviso
+
+#### Scenario: Falla temporal de entrega del aviso
+- **GIVEN** una solicitud de adicional confirmada con su bitácora y outbox
+- **WHEN** falla temporalmente la entrega al servicio de notificaciones
+- **THEN** la evaluación Asignada y la bitácora permanecen guardadas y el mensaje se conserva para reintento
+
+#### Scenario: RD-95 Resumen final sin alerta de una discrepancia resuelta
+- **GIVEN** una adicional cuyo puntaje mantiene la diferencia por encima del umbral
+- **WHEN** el envío recalcula y resuelve la discrepancia en la misma operación
+- **THEN** el evento de ranking recalculado no incluye esa postulación como discrepancia pendiente de alertar
+
+### Requirement: Consulta del caso límite y sus opciones
+El Coordinador responsable o la Jefatura activa del comité MUST poder consultar el detalle de un caso límite del ranking Preliminar. En `Empate` MUST mostrar las postulaciones empatadas, su puntaje, evaluaciones con comentarios, monto y los `N` cupos en disputa; en `PresupuestoInsuficiente` MUST mostrar la que no cabe, presupuesto restante y las siguientes cuyo monto sí cabe. Si el decisor tiene conflicto con algún involucrado MUST negar el acceso. (HU-23 paso 2, FA-1, FA-4, RD-100)
+
+#### Scenario: Consulta de empate en la línea de corte
+- **GIVEN** un ranking Preliminar con un caso límite `Empate` entre 3 postulaciones de 78,50 y 1 cupo en disputa
+- **WHEN** el Coordinador responsable o la Jefatura sin conflictos abre el caso límite
+- **THEN** ve las 3 postulaciones empatadas con su puntaje consolidado, evaluaciones Enviadas con comentarios, monto estimado y `N = 1` cupo en disputa
+
+#### Scenario: FA-1 Consulta de presupuesto insuficiente
+- **GIVEN** un ranking Preliminar con `PresupuestoInsuficiente` (presupuesto restante 800,00, siguiente postulación de 1.000,00 y otra posterior de 700,00)
+- **WHEN** el decisor consulta el caso límite
+- **THEN** ve la postulación de 1.000,00 que no cabe, el presupuesto restante de 800,00 y la candidata posterior de 700,00 que sí cabe
+
+#### Scenario: FA-4 Consulta negada por conflicto de interés del decisor
+- **GIVEN** un caso límite en que el decisor tiene conflicto declarado con al menos uno de los postulantes involucrados
+- **WHEN** intenta consultar o resolver ese caso límite
+- **THEN** el servidor le niega el acceso para que decida el otro rol (Coordinador o Jefatura)
+
+### Requirement: Resolver empate en la línea de corte
+En `Empate` con `M` postulaciones y `N` cupos en disputa, el decisor MUST seleccionar exactamente `N` involucradas con justificación no vacía por cada una y dentro del presupuesto restante. Las seleccionadas MUST pasar a `DentroDelCorte`, las demás encabezar `ListaDeEspera` en el orden indicado y actualizarse `LineaDeCorte`. Sin justificación MUST responder `"Es obligatorio justificar la decisión final"`. (RF-10, CA-23.1 a CA-23.3, FA-2, FA-3, FA-5, RD-96, RD-98)
+
+#### Scenario: CA-23.1 Empate resuelto
+- **GIVEN** 3 postulantes empatados con 78,50, montos dentro del presupuesto restante y 1 cupo en disputa
+- **WHEN** el Coordinador selecciona 1 postulación con justificación e indica el orden de las otras dos para lista de espera
+- **THEN** la seleccionada queda en `DentroDelCorte`, las otras dos encabezan `ListaDeEspera` en ese orden y el caso queda resuelto
+
+#### Scenario: CA-23.2 y FA-2 Cantidad distinta de N
+- **GIVEN** un empate con 1 cupo en disputa
+- **WHEN** el decisor intenta seleccionar 0 o 2 postulaciones
+- **THEN** el sistema rechaza la operación sin guardar ni resolver el caso
+
+#### Scenario: CA-23.3 y FA-3 Justificación vacía
+- **GIVEN** un empate con 1 cupo en disputa
+- **WHEN** el decisor selecciona 1 postulación sin justificación o con solo espacios
+- **THEN** el sistema la rechaza con el mensaje `"Es obligatorio justificar la decisión final"` y no guarda cambios
+
+#### Scenario: FA-5 Selección excede el presupuesto restante
+- **GIVEN** un empate con 2 cupos en disputa, presupuesto restante de 1.500,00 y postulantes empatados de 1.000,00 y 900,00
+- **WHEN** el decisor intenta confirmar una selección cuya suma supera 1.500,00
+- **THEN** el sistema rechaza la selección indicando el presupuesto restante de 1.500,00
+
+### Requirement: Resolver caso límite por presupuesto insuficiente
+En `PresupuestoInsuficiente`, el decisor MUST poder dejar el cupo sin asignar con justificación obligatoria, o seleccionar una o más postulaciones posteriores de `ListaDeEspera` que quepan en el cupo y presupuesto restantes con justificación por cada una. La postulación que no cupo MUST quedar primera en `ListaDeEspera` y las seleccionadas pasar a `DentroDelCorte`. (RF-10, FA-1, CA-23.4, FA-3, FA-5, RD-97, RD-98)
+
+#### Scenario: CA-23.4 Seleccionar postulación posterior que cabe
+- **GIVEN** 1 cupo restante, presupuesto restante de 800,00, siguiente postulación de 1.000,00 y una posterior en lista de espera de 700,00
+- **WHEN** la Jefatura elige la de 700,00 con justificación
+- **THEN** la de 700,00 queda en `DentroDelCorte`, la de 1.000,00 queda primera en `ListaDeEspera` y se actualiza `LineaDeCorte`
+
+#### Scenario: FA-1 Dejar el cupo sin asignar con justificación
+- **GIVEN** un caso de `PresupuestoInsuficiente`
+- **WHEN** el decisor elige dejar el cupo sin asignar con una justificación no vacía
+- **THEN** el caso queda resuelto sin agregar seleccionados y la postulación que no cupo queda primera en `ListaDeEspera`
+
+#### Scenario: FA-5 Selección posterior excede el presupuesto restante
+- **GIVEN** un presupuesto restante de 800,00 y una postulación posterior de 900,00
+- **WHEN** el decisor intenta seleccionarla para resolver el caso
+- **THEN** el sistema la rechaza indicando el presupuesto restante disponible
+
+### Requirement: Autorización de Coordinador o Jefatura y conflicto de interés
+Solo el Coordinador responsable del programa o el miembro activo designado como Jefatura del comité del programa, con JWT y verificación en dos pasos (`amr: otp`), MUST poder resolver casos límite. Un miembro del comité sin jefatura MUST recibir acceso denegado; si el decisor tiene conflicto con algún postulante involucrado o seleccionado MUST rechazarse. (RN-02, RF-37, CA-23.5, FA-4, RD-99, RD-100)
+
+#### Scenario: CA-23.5 Jefatura del comité habilitada
+- **GIVEN** un miembro activo designado como Jefatura del comité del programa autenticado con `amr: otp` y sin conflictos
+- **WHEN** resuelve un caso límite del ciclo
+- **THEN** la decisión se acepta y queda registrada con el rol `JefaturaDelComite`
+
+#### Scenario: CA-23.5 Miembro del comité sin jefatura denegado
+- **GIVEN** un miembro del comité que no es la Jefatura designada
+- **WHEN** intenta consultar o resolver un caso límite
+- **THEN** el servidor le niega el acceso (403) y el caso permanece sin cambios
+
+#### Scenario: FA-4 Conflicto con uno de los involucrados
+- **GIVEN** el Coordinador responsable (con conflicto en Área 7) o la Jefatura (con conflicto declarado en el ciclo) respecto a un postulante del caso
+- **WHEN** intenta resolver el caso límite
+- **THEN** el servidor rechaza la decisión (403) permitiendo que decida el otro rol sin conflicto
+
+### Requirement: Inmutabilidad, concurrencia y bitácora de CasoLimiteResuelto
+Solo un caso límite pendiente de un ranking `Preliminar` MUST poder resolverse. Dos resoluciones simultáneas MUST serializarse por ciclo con `FOR UPDATE` (RD-101). Toda resolución exitosa MUST quedar en la bitácora inmutable como `CasoLimiteResuelto` con tipo, decisor, rol, involucradas, seleccionadas y justificaciones en la misma transacción, sin emitir notificaciones; un rechazo MUST NOT dejar registro. (RN-03, RF-35, CA-23.6)
+
+#### Scenario: CA-23.6 Bitácora completa sin notificaciones
+- **GIVEN** una resolución válida de un caso límite
+- **WHEN** se confirma la operación
+- **THEN** la bitácora registra `CasoLimiteResuelto` con tipo, decisor, rol, involucradas, seleccionadas y justificaciones en la misma transacción
+- **AND** no se envía ninguna notificación a postulantes ni comité
+
+#### Scenario: Ranking Emitido o caso ya resuelto
+- **GIVEN** un caso límite ya resuelto o perteneciente a un ranking `Emitido`
+- **WHEN** el decisor intenta resolverlo nuevamente
+- **THEN** el sistema lo rechaza sin modificar posiciones ni bitácora
+
+#### Scenario: Resolución simultánea serializada
+- **GIVEN** el Coordinador y la Jefatura resolviendo simultáneamente el mismo caso límite
+- **WHEN** ambas solicitudes se ejecutan en paralelo
+- **THEN** solo una resuelve el caso y la otra es rechazada por caso ya resuelto o concurrencia
+
+#### Scenario: Rechazo sin rastro en bitácora
+- **GIVEN** una solicitud rechazada por justificación vacía o conflicto de interés
+- **WHEN** termina la operación
+- **THEN** no se registra `CasoLimiteResuelto` en la bitácora

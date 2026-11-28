@@ -1,0 +1,12 @@
+global using Ascenso.Programas.Application.Abstractions;
+global using Ascenso.Programas.Application.Behaviors;
+global using Ascenso.Programas.Application.Events;
+global using Ascenso.Programas.Application.Programas.Abstractions;
+global using Ascenso.Programas.Application.Programas.CambiarCoordinador;
+global using Ascenso.Programas.Application.Programas.Modificar;
+global using Ascenso.Programas.Application.Programas.Registrar;
+global using Ascenso.Programas.Domain.Programas;
+global using Ascenso.Programas.Domain.Shared;
+global using FluentAssertions;
+global using NSubstitute;
+global using Xunit;

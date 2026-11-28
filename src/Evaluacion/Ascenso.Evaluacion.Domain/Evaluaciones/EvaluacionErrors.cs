@@ -96,6 +96,17 @@ public static class EvaluacionErrors
         "Evaluacion.PuntuacionesAccesoDenegado",
         "Solo los evaluadores con evaluación enviada en esta postulación pueden ver las puntuaciones del comité.");
 
+    // ── HU-22: evaluación adicional ──
+
+    /// <summary>
+    /// RD-91, RD-94: una evaluación adicional vencida no admite declaración, borrador ni envío; su estado, sus
+    /// notas y su puntaje se conservan y la discrepancia sigue pendiente.
+    /// </summary>
+    public static readonly Error AdicionalVencida = new(
+        "Evaluacion.AdicionalVencida",
+        "La fecha límite de la evaluación adicional venció: ya no se puede declarar, guardar ni enviar.");
+
+
     private static string Numero(decimal valor) =>
         valor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }

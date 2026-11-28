@@ -20,7 +20,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | RD-01 | Formato y tamaño de archivos | `ValidacionBehavior` del comando `CargarCompromisoFirmado` (PDF, máximo definido por el Área 1) |
 | RD-09 | El presupuesto total es la suma de sus aportes; no se escribe a mano | `ProgramaDeBeca.PresupuestoTotal` sin setter; DTO de entrada sin `presupuestoTotal` |
 | RD-10 | Aportes y costos de matrícula no se editan ni se borran; se corrigen con un registro nuevo | `Aporte` y `AjusteDeAporte` inmutables; `CostoDeMatriculaDeReferencia` + `CorregirCosto` solo si no se usó; triggers de solo inserción en `aporte` y `ajuste_de_aporte` |
-| RD-11 | La beca se crea al aceptar la oferta; la postulación queda Otorgada aunque la oferta se rechace o expire | `OfertaDeBeca.Aceptar` → `OfertaDeBecaAceptada` → Área 5; rechazar y expirar no publican nada hacia la postulación |
+| RD-11 | La beca se crea al aceptar la oferta; la postulación queda Otorgada aunque la oferta se rechace o expire | `OfertaDeBeca.Aceptar` → `OfertaAceptada` → Área 5; rechazar y expirar no publican nada hacia la postulación |
 | RD-12 | Validar y reservar presupuesto y cupo es una sola operación atómica sobre los datos transaccionales | `ProgramaDeBeca.Reservar` con el programa `FOR UPDATE`; HU-32 lee del modelo de lectura, nunca decide |
 | RD-15 | Una beca Otorgada puede revocarse (compromiso no entregado) | Área 5; aquí solo `CompromisoNoEntregadoATiempo` avisa al Coordinador |
 
@@ -41,13 +41,19 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | INV-PRG-17 versión revisada | HU-28 versión desactualizada y decisiones simultáneas |
 | INV-PRG-18 historial de revisiones | HU-28 historial de dos devoluciones y una aprobación |
 | INV-PRG-13 liberar una sola vez | CA-33.5, CA-35.3, CA-36.1, CA-36.4 |
-| Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (prueba de integración con PostgreSQL, dos transacciones) |
+| Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (`ObtenerParaReservarAsync` con `FOR UPDATE`; pruebas de integración con PostgreSQL: 2 y 10 reservas simultáneas) |
+| Emisión de ofertas (INV-OFE-01, 02, 09) | CA-34.1 a CA-34.7 (`EmitirOfertaCommand`, `OfertaDeBeca.Emitir`, índice único parcial `ix_ofertas_de_beca_postulacion_vigente`, carta PDF, compensación del archivo) |
+| Modelo de lectura del presupuesto | CA-32.1 a CA-32.5 (`ComprometidoPor`, `ProyectorDelPresupuesto`, `vista_presupuesto_de_programas`, `PresupuestoDelProgramaActualizado`) |
+| RI-33.1 a RI-33.3 | HU-33 (design decisiones 2 y 3; `Reserva.OrigenYaReservado`, idempotencia por `OperacionId`) |
 | Cálculo de comprometido y disponible | CA-32.1, CA-32.3 |
 | INV-DON-02 identificación única | CA-29.1 |
-| INV-UNI-02 / 03 convenio válido | CA-30.1, CA-30.3 |
-| INV-UNI-01 RIF único | CA-30.2 |
-| `VencerSiCorresponde` | CA-30.4 |
-| INV-UNI-05 / 06 costos por periodo | CA-31.1, CA-31.4 |
+| INV-UNI-02 / 03 convenio válido | CA-30.1, CA-30.3 (`UniversidadAliadaTests`, `ApiUniversidadesAliadasTests`) |
+| INV-UNI-01 RIF único | CA-30.2 (consulta previa y `ix_universidades_aliadas_identificacion_normalizada`) |
+| `VencerSiCorresponde` | CA-30.4 (`VencimientoDeConvenios`, lector por fecha) |
+| Documento en Firebase | CA-30.5 (`IAlmacenDeDocumentos`, compensación al revertir) |
+| INV-UNI-08 datos bancarios con OTP | Nota de la HU-30, RN-11 (`IServicioOtp`, huella de la operación) |
+| INV-UNI-05 / 06 costos por periodo | CA-31.1, CA-31.4 (`RegistrarCostos`, `CorregirCosto`, `IUsoDeCostosDeMatricula` sobre `usos_de_costos`, índice único `costos_de_matricula (universidad, carrera, periodo)`) |
+| RI-31.1 a RI-31.3 | HU-31 (design decisión 1; `Carrera.NoEncontrada`, `Costo.SinCambios`) |
 | Costo copiado en la oferta | CA-31.2, CA-31.3 |
 | `CalculadoraDeMontoDeOferta` sin costo | CA-31.5 |
 | INV-OFE-01 todo o nada | CA-34.1, CA-34.7 |

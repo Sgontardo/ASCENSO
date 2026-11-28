@@ -1,5 +1,6 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.Rankings;
+using Ascenso.Evaluacion.Application.Rankings.CasosLimite;
 using Ascenso.Evaluacion.Application.Rankings.Consolidar;
 using Ascenso.Evaluacion.Application.Rankings.Consultas;
 using Ascenso.Evaluacion.Application.Rankings.Emitir;
@@ -30,8 +31,10 @@ public class RankingApplicationTests
     private readonly ICondicionesDelPrograma _condiciones = Substitute.For<ICondicionesDelPrograma>();
     private readonly ILecturaDeRevision _lecturaRevision = Substitute.For<ILecturaDeRevision>();
     private readonly IRankingRepository _rankings = Substitute.For<IRankingRepository>();
+    private readonly IListaDeEsperaRepository _listas = Substitute.For<IListaDeEsperaRepository>();
     private readonly ILecturaDeRanking _lecturaRanking = Substitute.For<ILecturaDeRanking>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
+    private readonly IComiteEvaluadorRepository _comites = Substitute.For<IComiteEvaluadorRepository>();
 
     private CicloDeEvaluacion _ciclo;
     private Ranking? _rankingGuardado;
@@ -39,6 +42,8 @@ public class RankingApplicationTests
     public RankingApplicationTests()
     {
         _usuario.Id.Returns(_coordinador);
+        _usuario.Rol.Returns("Coordinador");
+        _usuario.ProgramasACargo.Returns(new HashSet<ProgramaId> { _programa });
         _catalogoDeCiclos.Obtener(_cicloId, Arg.Any<CancellationToken>())
             .Returns(new CicloDePostulacion(_cicloId, _programa, Ahora.AddDays(-10)));
 
@@ -80,13 +85,16 @@ public class RankingApplicationTests
     }
 
     private ConsolidarEvaluacionesHandler ConsolidarHandler() => new(
-        _catalogoDeCiclos, _ciclos, _postulaciones, _condiciones, _lecturaRevision, _rankings,
-        new ServicioDeConsolidacion(), new PoliticaDeLineaDeCorte(), new RelojFijo());
+        _ciclos, _lecturaRevision, _rankings,
+        new ServicioDeConsolidacion(), new PoliticaDeLineaDeCorte(),
+        new PreparacionDeLaConsolidacion(_catalogoDeCiclos, _postulaciones, _condiciones), new RelojFijo());
 
     private EmitirRankingHandler EmitirHandler() => new(
-        _catalogoDeCiclos, _ciclos, _rankings, _usuario, new RelojFijo());
+        _catalogoDeCiclos, _ciclos, _rankings, _listas, _usuario, new RelojFijo());
 
-    private ObtenerRankingHandler ObtenerHandler() => new(_catalogoDeCiclos, _lecturaRanking);
+    private ObtenerRankingHandler ObtenerHandler() =>
+        new(_catalogoDeCiclos, _lecturaRanking,
+            new ResolutorDeDecisor(_usuario, _comites));
 
     [Fact]
     public async Task CA_20_1_A_CA_20_3_Consolidar_CreaPreliminarOrdenadoYAgregaAlRepositorio()

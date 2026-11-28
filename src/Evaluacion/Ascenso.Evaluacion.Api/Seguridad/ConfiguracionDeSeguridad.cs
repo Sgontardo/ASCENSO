@@ -39,11 +39,25 @@ public static class ConfiguracionDeSeguridad
                 .RequireRole(ClaimsDeAscenso.RolCoordinador)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
 
+            // HU-23: consultar el ranking y resolver casos límite con Coordinador o Jefatura activa del comité (RD-99).
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorOJefaturaDelComite, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolCoordinador, ClaimsDeAscenso.RolMiembroDelComite)
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
             // HU-17: el alcance no es un programa sino el dueño de la evaluación, que verifica cada handler (RD-56).
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaEvaluadorDelComite, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolMiembroDelComite)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
+            // HU-24 RD-107: eventos de Área 3/4 con rol de integración o Coordinador con 2FA; nunca anónimo.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(contexto =>
+                    contexto.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || (contexto.User.IsInRole(ClaimsDeAscenso.RolCoordinador)
+                        && TieneSegundoFactor(contexto.User))));
         });
 
         return services;

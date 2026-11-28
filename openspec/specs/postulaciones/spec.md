@@ -1,0 +1,175 @@
+# postulaciones Specification
+
+## Purpose
+
+Gestión del ciclo de vida de postulaciones y perfil del postulante del Área 1 en ASCENSO: registro y actualización del perfil académico y socioeconómico, validación de convenios vigentes, verificación documental, elegibilidad y confidencialidad de datos sensibles.
+
+## Requirements
+
+### Requirement: Registro del perfil con los campos mínimos
+
+El sistema MUST registrar el perfil solo si están completos los campos mínimos: identificación (tipo y número), correo, teléfono, dirección, universidad, carrera, periodo académico actual, condición académica (Matriculado o Admitido), ingreso familiar y composición familiar. Si falta alguno, MUST NOT guardar nada y MUST señalar cada campo faltante. El perfil registrado MUST quedar asociado a la cuenta y habilitado para postular (RF-01, HU-01 FA-1).
+
+#### Scenario: CA-01.1 Registro válido
+
+- **GIVEN** un postulante con su cuenta y su correo verificados y sin perfil
+- **WHEN** guarda su perfil con todos los campos mínimos, una universidad aliada con convenio vigente y una carrera elegible de ese convenio
+- **THEN** el perfil queda registrado y asociado a su cuenta
+- **AND** el postulante queda habilitado para iniciar una postulación
+- **AND** se registra `PerfilDePostulanteRegistrado` en la bitácora
+
+#### Scenario: CA-01.2 Campo mínimo faltante
+
+- **GIVEN** un perfil sin ingreso familiar declarado
+- **WHEN** el postulante guarda
+- **THEN** el perfil no se registra
+- **AND** la respuesta señala el ingreso familiar como obligatorio
+
+#### Scenario: FA-1 Varios campos faltantes
+
+- **GIVEN** un perfil sin teléfono ni dirección
+- **WHEN** el postulante guarda
+- **THEN** el perfil no se registra
+- **AND** la respuesta lista ambos campos para que el formulario conserve lo ya escrito y los señale
+
+### Requirement: Datos socioeconómicos válidos
+
+El sistema MUST rechazar el perfil cuando el ingreso familiar declarado es negativo o cuando la composición familiar no tiene al menos un integrante, y MUST indicar el valor permitido (RF-01, HU-01 FA-2).
+
+#### Scenario: FA-2 Ingreso negativo
+
+- **GIVEN** un perfil con ingreso familiar -100
+- **WHEN** el postulante guarda
+- **THEN** el perfil no se registra
+- **AND** se indica que el ingreso debe ser mayor o igual a cero
+
+#### Scenario: FA-2 Composición familiar vacía
+
+- **GIVEN** un perfil con una composición familiar de cero integrantes
+- **WHEN** el postulante guarda
+- **THEN** el perfil no se registra
+- **AND** se indica que debe haber al menos un integrante
+
+### Requirement: Solo universidades aliadas y carreras elegibles
+
+El sistema MUST ofrecer solo universidades aliadas con convenio Vigente y, para la elegida, solo las carreras elegibles de su convenio. Al guardar, el servidor MUST validar de nuevo ambas, sin confiar en la lista mostrada (RD-105). Si el postulante no encuentra su universidad o carrera, MUST informar que solo pueden postular estudiantes de universidades aliadas en carreras de su convenio (RF-01, HU-01 FA-4).
+
+#### Scenario: CA-01.3 Universidad con convenio vencido
+
+- **GIVEN** una universidad cuyo convenio está vencido
+- **WHEN** el postulante abre la lista de universidades
+- **THEN** esa universidad no aparece
+
+#### Scenario: CA-01.3 Carrera fuera del convenio
+
+- **GIVEN** una universidad aliada cuyo convenio no incluye Medicina
+- **WHEN** el postulante abre la lista de carreras de esa universidad
+- **THEN** Medicina no aparece
+
+#### Scenario: RD-105 Universidad no elegible enviada directamente al servicio
+
+- **GIVEN** una solicitud al servicio con una universidad sin convenio vigente
+- **WHEN** se intenta guardar el perfil
+- **THEN** el perfil no se registra
+- **AND** se informa que solo pueden postular estudiantes de universidades aliadas en carreras de su convenio
+
+### Requirement: Identificación única
+
+El sistema MUST NOT registrar dos perfiles con la misma identificación. La identificación MUST compararse normalizada: tipo (V, E o P) más número sin puntos, guiones ni espacios y en mayúsculas (RD-102). Ante un duplicado, el sistema MUST rechazar el registro sin mostrar ningún dato del perfil existente (RF-01, HU-01 paso 8 y FA-3).
+
+#### Scenario: CA-01.4 Identificación ya registrada
+
+- **GIVEN** un perfil existente con la identificación V-12345678
+- **WHEN** otro postulante intenta registrar la identificación V-12345678
+- **THEN** el registro se rechaza
+- **AND** se informa que ya existe un perfil con esa identificación, sin mostrar sus datos
+
+#### Scenario: RD-102 Identificación escrita con otro formato
+
+- **GIVEN** un perfil existente con la identificación V-12345678
+- **WHEN** otro postulante intenta registrar "v 12.345.678"
+- **THEN** el registro se rechaza por identificación ya registrada
+
+#### Scenario: RD-102 Registros simultáneos con la misma identificación
+
+- **GIVEN** dos postulantes que guardan al mismo tiempo la identificación V-12345678
+- **WHEN** ambas solicitudes se procesan
+- **THEN** solo una queda registrada
+- **AND** la otra se rechaza por identificación ya registrada
+
+### Requirement: Un perfil por cuenta
+
+Cada cuenta de acceso MUST tener a lo sumo un perfil de postulante, identificado por el `sub` del token. Solo una cuenta con el correo verificado MUST poder registrar o actualizar un perfil (RD-101, precondición de HU-01).
+
+#### Scenario: RD-101 Segundo registro desde la misma cuenta
+
+- **GIVEN** una cuenta que ya tiene perfil
+- **WHEN** intenta registrar otro perfil
+- **THEN** el registro se rechaza e indica que debe actualizar el perfil existente
+
+#### Scenario: RD-101 Cuenta sin correo verificado
+
+- **GIVEN** una cuenta cuyo correo no está verificado
+- **WHEN** intenta registrar su perfil
+- **THEN** se le niega el acceso
+
+### Requirement: Actualización del perfil
+
+El postulante MUST poder actualizar su perfil con las mismas validaciones del registro. Al guardar cambios, el sistema MUST registrar `PerfilDePostulanteActualizado` con quién, cuándo y los nombres de los campos cambiados, y MUST NOT copiar a la bitácora ni a los eventos los valores de ingreso o composición familiar (RD-104). Si no cambió ningún campo, el sistema MUST NOT registrar el evento. Las postulaciones ya enviadas MUST conservar los datos con que se enviaron (RF-01, HU-01 FA-5, RD-03).
+
+#### Scenario: FA-5 Actualización válida
+
+- **GIVEN** un perfil registrado
+- **WHEN** el postulante cambia su teléfono y su ingreso familiar
+- **THEN** los cambios se guardan
+- **AND** se registra `PerfilDePostulanteActualizado` con los campos "teléfono" e "ingreso familiar", sin sus valores
+
+#### Scenario: FA-5 Actualización inválida
+
+- **GIVEN** un perfil registrado
+- **WHEN** el postulante cambia la identificación a una que pertenece a otro perfil
+- **THEN** el cambio no se guarda y el perfil queda como estaba
+
+#### Scenario: CA-01.6 Copia al enviar
+
+- **GIVEN** una postulación Recibida enviada con la carrera Ingeniería Informática
+- **WHEN** el postulante cambia su carrera en el perfil a Ingeniería Civil
+- **THEN** la postulación conserva Ingeniería Informática
+
+### Requirement: Confidencialidad de los datos socioeconómicos
+
+El sistema MUST mostrar el ingreso familiar y la composición familiar solo al propio postulante, al Coordinador responsable de un programa en el que el postulante tiene una postulación enviada y al comité evaluador a través del expediente de una postulación En evaluación (RD-103). Cualquier otro usuario MUST recibir el perfil sin esos datos. Los eventos de integración MUST NOT llevar datos socioeconómicos (RF-01, HU-01 CA-01.5).
+
+#### Scenario: CA-01.5 Usuario sin función sobre sus postulaciones
+
+- **GIVEN** un perfil registrado y un Coordinador de otro programa en el que el postulante no ha postulado
+- **WHEN** ese Coordinador consulta el perfil
+- **THEN** no ve el ingreso familiar ni la composición familiar
+
+#### Scenario: RD-103 Coordinador responsable
+
+- **GIVEN** un postulante con una postulación Recibida en un programa
+- **WHEN** el Coordinador responsable de ese programa consulta el perfil
+- **THEN** ve el ingreso familiar y la composición familiar
+
+#### Scenario: RD-103 El propio postulante
+
+- **GIVEN** un perfil registrado
+- **WHEN** su dueño lo consulta
+- **THEN** ve todos sus datos, incluidos los socioeconómicos
+
+### Requirement: Bitácora del perfil
+
+Cada registro y cada actualización del perfil MUST quedar en la bitácora del Área 1, en la misma transacción que el cambio, con actor, fecha y hora del servidor y evento. Las entradas MUST NOT poder editarse ni eliminarse (RN-03, HU-01 paso 10).
+
+#### Scenario: RN-03 Registro en la bitácora
+
+- **GIVEN** un perfil que se registra correctamente
+- **WHEN** termina la operación
+- **THEN** la bitácora tiene una entrada `PerfilDePostulanteRegistrado` con el postulante como actor y la hora del servidor
+
+#### Scenario: RN-03 Falla al guardar
+
+- **GIVEN** un error de base de datos al guardar el perfil
+- **WHEN** termina la operación
+- **THEN** no existe el perfil ni la entrada de bitácora

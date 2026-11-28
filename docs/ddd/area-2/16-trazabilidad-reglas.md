@@ -68,6 +68,23 @@
 | RD-88 | `RankingConsolidado.Discrepancias` publica en outbox el resumen completo y coherente con `DiscrepanciaDetectada` (sin notas ni puntajes individuales) para enviar una única alerta por consolidación si hay pendientes (HU-21 CA-21.4) | `Ranking.AplicarConsolidacion` + `RankingConsolidado` |
 | RD-89 | Compatibilidad hacia atrás de `RankingConsolidado`: ausencia del campo `discrepancias` o valor `null` deserializa a lista vacía no nula (HU-21) | `RankingConsolidado` |
 | RD-90 | `EnDiscrepancia` es marca derivada de `TieneDiscrepanciaSinResolver`, sin columna en PostgreSQL ni transición de estado en Postulación (HU-21 CA-21.5) | `PosicionEnRanking` + `PosicionEnRankingDto` |
+| RD-91 | Solo una adicional HU-22 puede declarar, guardar y enviar con revisión Cerrada hasta su `FechaLimiteAdicional`; una ordinaria sigue bloqueada y una adicional `Enviada` no admite declaraciones (HU-22) | `Evaluacion.AdmiteDeclaracion / AdmiteRegistrarNotas` |
+| RD-92 | Al enviarse a tiempo una adicional asignada, resuelve la discrepancia en esa misma operación aunque el rango siga sobre el umbral; una consolidación posterior la reevalúa por RD-87 (HU-22 CA-22.1) | `Ranking.RecalcularYResolverPorEvaluacionAdicional` |
+| RD-93 | Mientras haya una adicional vigente (`FechaLimiteAdicional > ahora`), no se permite otra adicional ni confirmación justificada; se valida en dominio con `FOR UPDATE` sobre el ciclo (HU-22) | `EvaluacionAdicionalVigente` + `Ranking.AsegurarResolucionPendiente` |
+| RD-94 | El vencimiento sin envío no crea un estado `Vencida` ni reabre la revisión: avisa una vez por evaluación (`EvaluacionAdicionalVencida`) y vuelve a habilitar ambas vías de resolución (HU-22 FA-4) | `Evaluacion.RegistrarVencimientoAdicional` + `AlertarEvaluacionesAdicionalesVencidas` |
+| RD-95 | En el envío adicional que recalcula y resuelve, `RankingConsolidado`, su resumen y `DiscrepanciaDetectada` se emiten tras resolver, sin alertar esa postulación (HU-22) | `Ranking.RecalcularYResolverPorEvaluacionAdicional` |
+| RD-96 | En `Empate`, `CuposEnDisputa` (`N`) nunca supera ni `cupoRestante` ni la cantidad máxima de empatados que caben juntos en `PresupuestoRestante`; el decisor elige exactamente `N` con justificación no vacía por cada una (HU-23 CA-23.1 a CA-23.3) | `PoliticaDeLineaDeCorte` + `Ranking.ResolverCasoLimite` |
+| RD-97 | En `PresupuestoInsuficiente`, el decisor puede dejar el cupo sin asignar (con justificación general) o elegir `1..cupoRestante` posteriores de `ListaDeEspera` que quepan juntas en presupuesto (cada una justificada); las que no cupieron quedan primeras en `ListaDeEspera` (HU-23 FA-1, CA-23.4) | `Ranking.ResolverCasoLimite` |
+| RD-98 | Al resolver un caso límite, las seleccionadas pasan a `DentroDelCorte`, las no seleccionadas encabezan `ListaDeEspera` en el orden indicado, se renumeran posiciones y se recalcula `LineaDeCorte`; `Recalcular` (FA-6) reconstruye casos límite si cambian las condiciones (HU-23) | `Ranking.ResolverCasoLimite` + `CalcularYReemplazar` |
+| RD-99 | Solo el Coordinador responsable del programa o la Jefatura activa del comité (`JefaturaId` en HU-14), con JWT y `amr: otp`, pueden consultar `GET /ranking` y resolver casos límite; un miembro sin jefatura recibe 403 (HU-23 CA-23.5) | `CoordinadorOJefaturaDelComite` + `ResolutorDeDecisor` |
+| RD-100 | El decisor no puede tener conflicto con ninguno de los postulantes involucrados ni seleccionados (Área 7 para Coordinador; conflictos del ciclo en `Evaluacion` para Jefatura); con conflicto se rechaza con 403 para que decida el otro rol (HU-23 FA-4) | `ResolutorDeConflictosDelDecisor` + `Ranking.ResolverCasoLimite` |
+| RD-101 | `ResolverCasoLimite` consulta ciclo y conflictos externos fuera del bloqueo y toma `CicloDeEvaluacion` con `FOR UPDATE` en la misma transacción (HU-23) | `ResolverCasoLimiteHandler` |
+| RD-102 | `EmitirRanking` conforma atómicamente `ListaDeEspera` con `ParaListaDeEspera` (`1, 2, 3…`) y registra `ListaDeEsperaConformada` con entradas y vigencia para `CA-24.6`, sin cambiar el estado `En evaluación` (`CA-24.2`) | `EmitirRankingHandler` + `ListaDeEspera.Conformar` |
+| RD-103 | `ProponerSiguiente` solo evalúa entradas `EnEspera` por orden ascendente eligiendo la primera con `MontoEstimado <= montoLiberado`; una `Propuesta` no se salta ni se autoasigna (`CA-24.3`–`CA-24.5`, `FA-5`, `D-06`) | `ListaDeEspera.ProponerSiguiente` |
+| RD-104 | `RegistrarOfertaEmitida` pasa la entrada a `Llamada` conservando posiciones relativas de las restantes y es idempotente si la postulación no estaba en la lista (HU-24 paso 7) | `ListaDeEspera.RegistrarOfertaEmitida` |
+| RD-105 | Lista vencida/cerrada (`hoy > Vigencia.Hasta`) no propone (`FA-3`); sin `EnEspera` registra `CupoReintegradoPorListaVacia` (`FA-1`); sin entrada que quepa registra `PresupuestoLiberadoInsuficienteParaListaDeEspera` (`FA-2`) | `ListaDeEspera.ProponerSiguiente` |
+| RD-106 | `ProponerSiguienteAlLiberarseCupo` y `RetirarDeListaDeEsperaAlEmitirOferta` verifican `eventos_procesados` (`EventoId, Manejador`) y toman `FOR UPDATE` sobre el ciclo antes de mutar `ListaDeEspera` | `ProponerSiguienteAlLiberarseCupo` + `RetirarDeListaDeEsperaAlEmitirOferta` |
+| RD-107 | `GET /lista-de-espera` exige `Coordinador` + `amr: otp` + programa a cargo (`FA-4`, `RD-46`); `/api/evaluacion/integracion/eventos/...` exige política `IntegracionDeEventos` (`Integracion`, o `Coordinador` + `amr: otp`) | `ListaDeEsperaController` + `IntegracionEventosController` |
 | D-06 | El sistema propone, el coordinador emite | `ListaDeEspera.ProponerSiguiente` no crea ofertas |
 
 **Prueba de aceptación ↔ prueba unitaria:** cada CA con números del `spec.md` se convierte en una prueba de dominio sin base de datos. Mínimo:
@@ -111,6 +128,13 @@
 | CA-20.3 / 20.4 | Cupo 2 → corte en posición 2; cupo 5, presupuesto 3.000, becas de 1.000 → corte en posición 3 |
 | CA-21.1 / 21.2 / 21.3 | Umbral 20: 85-60 marca (25,00); 80-60 no marca; 70-75-95 marca (25,00) |
 | CA-21.4 / 21.5 | Dos marcadas → un único `RankingConsolidado` con ambas en `Discrepancias` (outbox/integración); `EnDiscrepancia = true` y postulación sigue `En evaluación` (API) |
-| CA-22.1 | 85, 60 + adicional 70 → 71,67 y sin marca |
+| CA-22.1 | 85, 60 + adicional 70 → 71,67 y sin marca (`EnDiscrepancia = false`, forma `EvaluacionAdicional`) aunque siga 25,00 |
+| CA-22.2 / 22.3 | Confirmar con justificación → sin marca y `DiscrepanciaResuelta` (`DecisionJustificada`); espacios/vacía → rechazada sin cambios |
+| CA-22.4 | Evaluaciones Enviadas inmodificables e inexcluibles al resolver (dominio + ausencia en OpenAPI) |
+| CA-22.5 | Evaluador adicional Asignada o Enviada → `PoliticaDeVisibilidad` y expediente/`puntuaciones-del-comite` sin notas ni puntajes previos |
+| CA-23.1 / 23.2 / 23.3 | Empate 3 de 78,50 y 1 cupo → 1 dentro y 2 primero en espera; elegir 2 o sin justificación (`"Es obligatorio justificar la decisión final"`) → rechazado |
 | CA-23.4 | Presupuesto 800, siguiente 1.000, posterior 700 elegida → 700 dentro, 1.000 primera en lista |
-| CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 |
+| CA-23.5 / 23.6 | Jefatura activa habilitada (`JefaturaDelComite`), miembro sin jefatura → 403; conflicto del decisor → 403; bitácora `CasoLimiteResuelto` sin notificaciones |
+| CA-24.1 / 24.2 / 24.6 | Corte 10 y 6 bajo corte → `ListaDeEspera` con 6 entradas (`1..6`), siguen `En evaluación`, outbox `ListaDeEsperaConformada` con posición y vigencia |
+| CA-24.3 / 24.5 | Expiración libera 1.000, 1.ª=1.000 → `Propuesta` + `PostulanteDeListaDeEsperaPropuesto`; segunda liberación no salta la `Propuesta` ni emite oferta |
+| CA-24.4 | Liberado 800, lista [1.000, 700] → se propone la de 700 (salta la de 1.000 que sigue `EnEspera`) |
