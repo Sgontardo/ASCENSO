@@ -12,7 +12,7 @@ namespace Ascenso.Programas.Api.Controllers;
 /// Administrador Financiero o Dirección con 2FA (CA-29.6, RN-12); la API vuelve a verificarlo en AutorizacionBehavior.
 /// </summary>
 [ApiController]
-[Route("api/donantes")]
+[Route("api/programas/donantes")]
 [Produces("application/json")]
 [Authorize(Policy = "RequiereFinanzasODireccion2FA")]
 public class DonantesController : ControllerBase
@@ -82,5 +82,5 @@ public class DonantesController : ControllerBase
     }
 }
 
-/// <summary>Cuerpo de <c>POST api/donantes</c>.</summary>
+/// <summary>Cuerpo de <c>POST api/programas/donantes</c>.</summary>
 public sealed record RegistrarDonanteRequest(string? Nombre, TipoDeDonante Tipo, string? Identificacion, ContactoDto? Contacto);

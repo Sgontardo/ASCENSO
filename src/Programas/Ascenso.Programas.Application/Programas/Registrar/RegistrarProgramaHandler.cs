@@ -22,6 +22,7 @@ public class RegistrarProgramaHandler
     private readonly IReloj _reloj;
     private readonly IBitacora _bitacora;
     private readonly INotificador _notificador;
+    private readonly IBandejaDeSalida _bandeja;
 
     public RegistrarProgramaHandler(
         IProgramaRepository programas,
@@ -31,7 +32,8 @@ public class RegistrarProgramaHandler
         IUsuarioActual actual,
         IReloj reloj,
         IBitacora bitacora,
-        INotificador notificador)
+        INotificador notificador,
+        IBandejaDeSalida bandeja)
     {
         _programas = programas;
         _periodos = periodos;
@@ -41,6 +43,7 @@ public class RegistrarProgramaHandler
         _reloj = reloj;
         _bitacora = bitacora;
         _notificador = notificador;
+        _bandeja = bandeja;
     }
 
     public async Task<Result<ProgramaRegistradoDto>> Handle(
@@ -139,6 +142,9 @@ public class RegistrarProgramaHandler
                 PresupuestoTotal = programa.PresupuestoTotal.Valor,
                 programa.CoordinadorId
             }), ct);
+
+        // Cambio técnico (design decisión 6): el evento sale del servicio por el outbox, en esta misma transacción.
+        await _bandeja.EntregarEventosAsync(programa, _actual, ct);
 
         // 10. Notificar al Coordinador responsable (CA-26.5)
         // Regla: si falla la notificación, el registro sigue válido y se encola/reintenta (2.3.9)

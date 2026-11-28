@@ -12,6 +12,7 @@ public class RegistrarProgramaHandlerTests
     private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
     private readonly IBitacora _bitacora = Substitute.For<IBitacora>();
+    private readonly IBandejaDeSalida _bandeja = Substitute.For<IBandejaDeSalida>();
     private readonly INotificador _notificador = Substitute.For<INotificador>();
 
     private readonly RegistrarProgramaHandler _handler;
@@ -39,7 +40,7 @@ public class RegistrarProgramaHandlerTests
             .Returns(ci => ci.Arg<IEnumerable<Guid>>().ToList());
 
         _handler = new RegistrarProgramaHandler(
-            _programas, _periodos, _donantes, _usuarios, _actual, _reloj, _bitacora, _notificador);
+            _programas, _periodos, _donantes, _usuarios, _actual, _reloj, _bitacora, _notificador, _bandeja);
     }
 
     private RegistrarProgramaCommand CrearComandoValido() => new(
@@ -239,5 +240,17 @@ public class RegistrarProgramaHandlerTests
 
         resultado.EsExito.Should().BeTrue();
         resultado.Valor.PresupuestoTotal.Should().Be(15000m);
+    }
+
+    [Fact]
+    public async Task Handle_CambioTecnico_EntregaProgramaDeBecaRegistradoALaBandejaDeSalida()
+    {
+        var resultado = await _handler.Handle(CrearComandoValido(), CancellationToken.None);
+
+        await _bandeja.Received(1).AgregarAsync(
+            Arg.Is<Ascenso.Programas.Domain.Shared.DomainEvent>(e =>
+                e is Ascenso.Programas.Domain.Programas.Events.ProgramaDeBecaRegistrado
+                && ((Ascenso.Programas.Domain.Programas.Events.ProgramaDeBecaRegistrado)e).ProgramaId == resultado.Valor.Id),
+            _actual.UsuarioId, "Direccion", Arg.Any<CancellationToken>());
     }
 }

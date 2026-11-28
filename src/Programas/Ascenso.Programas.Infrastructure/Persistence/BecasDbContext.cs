@@ -18,6 +18,8 @@ public class BecasDbContext : DbContext
     public DbSet<AjusteDeAporte> AjustesDeAporte => Set<AjusteDeAporte>();
     public DbSet<Donante> Donantes => Set<Donante>();
     public DbSet<BitacoraEntryEntity> Bitacora => Set<BitacoraEntryEntity>();
+    public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
+    public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
 
     /// <summary>Índice único de la identificación del donante (CA-29.1); <see cref="UnitOfWork"/> traduce su violación.</summary>
     public const string IndiceIdentificacionDelDonante = "ix_donantes_identificacion_normalizada";
@@ -277,6 +279,29 @@ public class BecasDbContext : DbContext
 
             builder.Ignore(d => d.EventosDominio);
             builder.Ignore(d => d.PuedeAportar);
+        });
+
+        // ── Cambio técnico: outbox (D-A3-01) y eventos recibidos (design decisiones 6 y 8) ──
+        modelBuilder.Entity<MensajeDeOutbox>(builder =>
+        {
+            builder.ToTable("outbox");
+            builder.HasKey(m => m.Id);
+            builder.Property(m => m.Id).ValueGeneratedNever();
+            builder.Property(m => m.Tipo).HasMaxLength(100).IsRequired();
+            builder.Property(m => m.Correlacion).HasMaxLength(100).IsRequired();
+            builder.Property(m => m.Contenido).HasColumnType("jsonb").IsRequired();
+            builder.Property(m => m.UltimoError).HasMaxLength(2000);
+            // El despachador busca los pendientes en orden de ocurrencia.
+            builder.HasIndex(m => new { m.EnviadoEn, m.OcurridoEn });
+        });
+
+        modelBuilder.Entity<EventoProcesado>(builder =>
+        {
+            builder.ToTable("eventos_procesados");
+            builder.HasKey(e => e.EventoId);
+            builder.Property(e => e.EventoId).ValueGeneratedNever();
+            builder.Property(e => e.Tipo).HasMaxLength(100).IsRequired();
+            builder.Property(e => e.Origen).HasMaxLength(100).IsRequired();
         });
 
         // ── Bitácora (specs/bitacora-auditoria.spec.md) ─────────────────────

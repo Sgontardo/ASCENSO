@@ -56,7 +56,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
 
     private static async Task<Guid> AporteInicialAsync(HttpClient cliente, Guid programaId)
     {
-        var aportes = await Json(await cliente.GetAsync($"/api/aportes?programaId={programaId}"));
+        var aportes = await Json(await cliente.GetAsync($"/api/programas/aportes?programaId={programaId}"));
         return aportes.EnumerateArray().First().GetProperty("aporteId").GetGuid();
     }
 
@@ -67,7 +67,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
     {
         var identificacion = ApiDePrueba.IdentificacionNueva();
 
-        var r = await _api.Cliente(Finanzas).PostAsJsonAsync("/api/donantes", Donante(identificacion));
+        var r = await _api.Cliente(Finanzas).PostAsJsonAsync("/api/programas/donantes", Donante(identificacion));
 
         r.StatusCode.Should().Be(HttpStatusCode.Created);
         r.Headers.Location.Should().NotBeNull();
@@ -82,7 +82,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
         var identificacion = ApiDePrueba.IdentificacionNueva();
         var existente = await _api.RegistrarDonanteAsync(identificacion);
 
-        var r = await _api.Cliente(Finanzas).PostAsJsonAsync("/api/donantes",
+        var r = await _api.Cliente(Finanzas).PostAsJsonAsync("/api/programas/donantes",
             Donante(identificacion.ToLowerInvariant().Insert(1, "-"), "Otro nombre"));
 
         r.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -94,7 +94,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
     [Fact]
     public async Task Alta_IdentificacionConFormatoInvalido_400()
     {
-        var r = await _api.Cliente(Finanzas).PostAsJsonAsync("/api/donantes", Donante("ABC-1"));
+        var r = await _api.Cliente(Finanzas).PostAsJsonAsync("/api/programas/donantes", Donante("ABC-1"));
 
         r.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -106,16 +106,16 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
         var id = await _api.RegistrarDonanteAsync(nombre: nombre);
         var cliente = _api.Cliente(Finanzas);
 
-        var busqueda = await Json(await cliente.GetAsync($"/api/donantes?buscar={Uri.EscapeDataString(nombre)}"));
+        var busqueda = await Json(await cliente.GetAsync($"/api/programas/donantes?buscar={Uri.EscapeDataString(nombre)}"));
         var resumen = busqueda.EnumerateArray().Should().ContainSingle().Subject;
         resumen.GetProperty("id").GetGuid().Should().Be(id);
         resumen.GetProperty("identificacionEnmascarada").GetString().Should().Contain("*****");
 
-        var detalle = await cliente.GetAsync($"/api/donantes/{id}");
+        var detalle = await cliente.GetAsync($"/api/programas/donantes/{id}");
         detalle.StatusCode.Should().Be(HttpStatusCode.OK);
         (await Json(detalle)).GetProperty("identificacion").GetString().Should().NotContain("*");
 
-        (await cliente.GetAsync($"/api/donantes/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await cliente.GetAsync($"/api/programas/donantes/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -124,11 +124,11 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
         var id = await _api.RegistrarDonanteAsync();
         var cliente = _api.Cliente(Finanzas);
 
-        var r = await cliente.PutAsJsonAsync($"/api/donantes/{id}/contacto",
+        var r = await cliente.PutAsJsonAsync($"/api/programas/donantes/{id}/contacto",
             new { Persona = "Luis Gómez", Correo = "compras@empresa.com", Telefono = "0212-5559876" });
 
         r.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var detalle = await Json(await cliente.GetAsync($"/api/donantes/{id}"));
+        var detalle = await Json(await cliente.GetAsync($"/api/programas/donantes/{id}"));
         detalle.GetProperty("contacto").GetProperty("correo").GetString().Should().Be("compras@empresa.com");
     }
 
@@ -139,7 +139,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
         var programa = await ProgramaAsync(donante);
         var cliente = _api.Cliente(Finanzas);
 
-        (await cliente.PostAsync($"/api/donantes/{donante}/desactivacion", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await cliente.PostAsync($"/api/programas/donantes/{donante}/desactivacion", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var r = await cliente.PostAsJsonAsync($"/api/programas/{programa}/aportes", Aporte(donante, 1_000m));
 
         r.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
@@ -205,7 +205,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
 
         foreach (var filtro in new[] { $"programaId={programa}", $"donanteId={donante}" })
         {
-            var consultado = (await Json(await cliente.GetAsync($"/api/aportes?{filtro}"))).EnumerateArray().Single();
+            var consultado = (await Json(await cliente.GetAsync($"/api/programas/aportes?{filtro}"))).EnumerateArray().Single();
             consultado.GetProperty("monto").GetDecimal().Should().Be(50_000m);
             consultado.GetProperty("neto").GetDecimal().Should().Be(48_000m);
             consultado.GetProperty("ajustes").EnumerateArray().Single().GetProperty("monto").GetDecimal().Should().Be(-2_000m);
@@ -221,7 +221,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
         var cliente = _api.Cliente(Finanzas);
         await cliente.PostAsJsonAsync($"/api/programas/{programa}/aportes", Aporte(donante, 7_000m, periodo));
 
-        var porPeriodo = await Json(await cliente.GetAsync($"/api/aportes?periodoId={periodo}"));
+        var porPeriodo = await Json(await cliente.GetAsync($"/api/programas/aportes?periodoId={periodo}"));
 
         porPeriodo.EnumerateArray().Should().ContainSingle().Which.GetProperty("monto").GetDecimal().Should().Be(7_000m);
     }
@@ -229,7 +229,7 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
     [Fact]
     public async Task CA293_ConsultaSinCriterio_400()
     {
-        (await _api.Cliente(Finanzas).GetAsync("/api/aportes")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await _api.Cliente(Finanzas).GetAsync("/api/programas/aportes")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -254,11 +254,11 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
     {
         var coordinador = _api.Cliente("Coordinador");
 
-        (await coordinador.PostAsJsonAsync("/api/donantes", Donante(ApiDePrueba.IdentificacionNueva())))
+        (await coordinador.PostAsJsonAsync("/api/programas/donantes", Donante(ApiDePrueba.IdentificacionNueva())))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await coordinador.PostAsJsonAsync($"/api/programas/{Guid.NewGuid()}/aportes", Aporte(Guid.NewGuid(), 1m)))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await coordinador.GetAsync($"/api/aportes?programaId={Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await coordinador.GetAsync($"/api/programas/aportes?programaId={Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -266,14 +266,14 @@ public class ApiDonantesYAportesTests : IClassFixture<ApiDePrueba>
     {
         var sin2FA = _api.Cliente(Finanzas, con2FA: false);
 
-        (await sin2FA.PostAsJsonAsync("/api/donantes", Donante(ApiDePrueba.IdentificacionNueva())))
+        (await sin2FA.PostAsJsonAsync("/api/programas/donantes", Donante(ApiDePrueba.IdentificacionNueva())))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
     public async Task Direccion_Con2FA_PuedeRegistrarDonantes()
     {
-        (await _api.Cliente("Direccion").PostAsJsonAsync("/api/donantes", Donante(ApiDePrueba.IdentificacionNueva())))
+        (await _api.Cliente("Direccion").PostAsJsonAsync("/api/programas/donantes", Donante(ApiDePrueba.IdentificacionNueva())))
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 

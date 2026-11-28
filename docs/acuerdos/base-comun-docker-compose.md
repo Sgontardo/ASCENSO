@@ -42,6 +42,16 @@ La consola de Keycloak queda en http://localhost:8080 con el usuario administrad
 
 **Si ya tienes PostgreSQL instalado en Windows**, ese servidor ocupa el puerto 5432 y tus servicios se conectarían a él en lugar de al contenedor: la autenticación falla con `28P01`. Pon `POSTGRES_PORT=5433` en tu `.env`: el contenedor queda en el 5433 de tu máquina y los servicios que corres con `dotnet run` usan ese mismo valor. Dentro del compose no cambia nada: los contenedores siguen usando `postgres:5432`. Lo mismo con `KEYCLOAK_PORT` si el 8080 está ocupado.
 
+## Servicios activos en el compose
+
+| Servicio | Estado | Puerto en tu máquina |
+|---|---|---|
+| `programas` (Área 3) | Activo: Dockerfile, migraciones, Hangfire, `/salud` | `PROGRAMAS_PORT` (5003 por defecto) |
+
+`docker compose up -d --build` construye y levanta Programas junto con PostgreSQL y Keycloak. Si algún puerto está ocupado en tu máquina (otro proyecto en Docker, un PostgreSQL instalado), cámbialo en `.env`: `POSTGRES_PORT`, `KEYCLOAK_PORT`, `PROGRAMAS_PORT`. Dentro del compose los servicios siguen usando sus puertos internos.
+
+Cada servicio sobreescribe en el compose lo que es solo suyo: su base (`POSTGRES_DB`), su audiencia de Keycloak (`KEYCLOAK_AUDIENCIA`) y el puerto interno de PostgreSQL. Lo común (usuario y contraseña de PostgreSQL, realm, destinos de eventos) sale de `.env`.
+
 ## Correr un servicio mientras no tenga Dockerfile
 
 Con `dotnet run`, contra el PostgreSQL y el Keycloak del compose:

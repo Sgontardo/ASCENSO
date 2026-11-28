@@ -21,6 +21,7 @@ public sealed class CambiarCoordinadorHandler : IRequestHandler<CambiarCoordinad
     private readonly IReloj _reloj;
     private readonly IBitacora _bitacora;
     private readonly INotificador _notificador;
+    private readonly IBandejaDeSalida _bandeja;
 
     public CambiarCoordinadorHandler(
         IProgramaRepository programas,
@@ -28,7 +29,8 @@ public sealed class CambiarCoordinadorHandler : IRequestHandler<CambiarCoordinad
         IUsuarioActual actual,
         IReloj reloj,
         IBitacora bitacora,
-        INotificador notificador)
+        INotificador notificador,
+        IBandejaDeSalida bandeja)
     {
         _programas = programas;
         _usuarios = usuarios;
@@ -36,6 +38,7 @@ public sealed class CambiarCoordinadorHandler : IRequestHandler<CambiarCoordinad
         _reloj = reloj;
         _bitacora = bitacora;
         _notificador = notificador;
+        _bandeja = bandeja;
     }
 
     public async Task<Result> Handle(CambiarCoordinadorCommand cmd, CancellationToken ct)
@@ -69,6 +72,9 @@ public sealed class CambiarCoordinadorHandler : IRequestHandler<CambiarCoordinad
                     CoordinadorAnterior = coordinadorAnterior,
                     CoordinadorNuevo = cmd.NuevoCoordinadorId
                 }), ct);
+
+            // Cambio técnico (design decisión 6): el evento sale del servicio por el outbox, en esta misma transacción.
+            await _bandeja.EntregarEventosAsync(programa, _actual, ct);
 
             try
             {

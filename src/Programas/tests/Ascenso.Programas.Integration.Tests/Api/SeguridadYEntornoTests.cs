@@ -30,10 +30,11 @@ public class SeguridadYEntornoTests
     }
 
     [Fact]
-    public void Claims_SubTipoY2FA_SeLeenDelToken()
+    public void Claims_SubTipoY2FA_SeLeenDelTokenDeKeycloak()
     {
         var id = Guid.NewGuid();
-        var usuario = Usuario(new Claim("sub", id.ToString()), new Claim(ClaimTypes.Role, "Coordinador"), new Claim("2fa", "true"));
+        var usuario = Usuario(new Claim("sub", id.ToString()), new Claim(ClaimTypes.Role, "Coordinador"),
+            new Claim("amr", "pwd"), new Claim("amr", "otp"));
 
         usuario.UsuarioId.Should().Be(id);
         usuario.Rol.Should().Be("Coordinador");
@@ -41,10 +42,22 @@ public class SeguridadYEntornoTests
     }
 
     [Fact]
-    public void Claims_NameIdentifierSirveComoIdentificador()
+    public void Claims_ElTipoDeUsuarioEsElRolDelAreaEntreLosRolesDelRealm()
     {
-        var id = Guid.NewGuid();
-        Usuario(new Claim(ClaimTypes.NameIdentifier, id.ToString())).UsuarioId.Should().Be(id);
+        // Keycloak también envía roles por defecto (default-roles-ascenso, offline_access…)
+        Usuario(new Claim(ClaimTypes.Role, "default-roles-ascenso"), new Claim(ClaimTypes.Role, "offline_access"),
+                new Claim(ClaimTypes.Role, "AdministradorFinanciero"))
+            .Rol.Should().Be("AdministradorFinanciero");
+    }
+
+    [Fact]
+    public void Claims_SoloSubIdentificaAlUsuario_YElClaim2faNoReemplazaAAmr()
+    {
+        // Cambio técnico (design decisión 4): sin TestAuthHandler, solo valen los claims que emite Keycloak.
+        var usuario = Usuario(new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()), new Claim("2fa", "true"));
+
+        usuario.UsuarioId.Should().Be(Guid.Empty);
+        usuario.Tiene2FA.Should().BeFalse();
     }
 
     [Fact]
@@ -57,7 +70,7 @@ public class SeguridadYEntornoTests
     [Fact]
     public void Claims_SinSegundoFactor_NoTiene2FA()
     {
-        Usuario(new Claim("2fa", "false"), new Claim("amr", "pwd")).Tiene2FA.Should().BeFalse();
+        Usuario(new Claim("amr", "pwd")).Tiene2FA.Should().BeFalse();
     }
 
     [Fact]

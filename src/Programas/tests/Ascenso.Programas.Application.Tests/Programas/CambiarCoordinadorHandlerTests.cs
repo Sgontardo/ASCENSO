@@ -10,6 +10,7 @@ public class CambiarCoordinadorHandlerTests
     private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
     private readonly IBitacora _bitacora = Substitute.For<IBitacora>();
+    private readonly IBandejaDeSalida _bandeja = Substitute.For<IBandejaDeSalida>();
     private readonly INotificador _notificador = Substitute.For<INotificador>();
 
     private readonly CambiarCoordinadorHandler _handler;
@@ -26,7 +27,7 @@ public class CambiarCoordinadorHandlerTests
         _usuarios.EsCoordinadorAsync(_coordinadorNuevoId, Arg.Any<CancellationToken>()).Returns(true);
 
         _handler = new CambiarCoordinadorHandler(
-            _programas, _usuarios, _actual, _reloj, _bitacora, _notificador);
+            _programas, _usuarios, _actual, _reloj, _bitacora, _notificador, _bandeja);
     }
 
     private ProgramaDeBeca CrearPrograma() =>
@@ -101,5 +102,21 @@ public class CambiarCoordinadorHandlerTests
         res.EsExito.Should().BeTrue();
         await _bitacora.DidNotReceive().RegistrarAsync(Arg.Any<BitacoraEntry>(), Arg.Any<CancellationToken>());
         await _notificador.DidNotReceive().NotificarCoordinadorAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_CambioTecnico_EntregaCoordinadorDeProgramaAsignadoALaBandejaDeSalida()
+    {
+        var programa = CrearPrograma();
+        programa.LimpiarEventos();
+        _programas.ObtenerPorIdAsync(programa.Id, Arg.Any<CancellationToken>()).Returns(programa);
+
+        var r = await _handler.Handle(new CambiarCoordinadorCommand(programa.Id, _coordinadorNuevoId,
+            "Reasignación de responsabilidades."), CancellationToken.None);
+
+        r.EsExito.Should().BeTrue();
+        await _bandeja.Received(1).AgregarAsync(
+            Arg.Is<Ascenso.Programas.Domain.Shared.DomainEvent>(e => e is Ascenso.Programas.Domain.Programas.Events.CoordinadorDeProgramaAsignado),
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }

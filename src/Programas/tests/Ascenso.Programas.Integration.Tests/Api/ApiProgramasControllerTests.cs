@@ -20,13 +20,7 @@ public class ApiProgramasControllerTests : IClassFixture<ApiDePrueba>
         _factory = factory;
     }
 
-    private HttpClient CrearCliente(string rol = "Direccion", bool tiene2Fa = true)
-    {
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Test-Role", rol);
-        client.DefaultRequestHeaders.Add("X-Test-2FA", tiene2Fa ? "true" : "false");
-        return client;
-    }
+    private HttpClient CrearCliente(string rol = "Direccion", bool tiene2Fa = true) => _factory.Cliente(rol, tiene2Fa);
 
     // ── 3.3.8 Test de API: flujo completo CA-26.1 de extremo a extremo ─────────
 
