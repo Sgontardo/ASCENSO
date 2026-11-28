@@ -1,6 +1,6 @@
 # 12 · Value Objects
 
-*Sin identidad · inmutables · se validan al nacer (fábrica que devuelve `Result<T>`) · se comparan por valor.* En C# son `record` o `sealed record`. Los marcados *(HU-26)* ya existen en `src/Becas.Domain/Programas/`.
+*Sin identidad · inmutables · se validan al nacer (fábrica que devuelve `Result<T>`) · se comparan por valor.* En C# son `record` o `sealed record`. Los marcados *(HU-26)* ya existen en `src/Programas/Ascenso.Programas.Domain/Programas/`.
 
 ## Dinero y presupuesto
 

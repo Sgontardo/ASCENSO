@@ -25,7 +25,7 @@
 | D-A3-07 | **Contrato `ICondicionesDelPrograma`** (cupo disponible, disponible y monto estimado) para la línea de corte del Área 2, y `IBecasVigentesPort` para el Área 1, servido desde el historial. | — | Cierra la decisión 11 del Área 2. |
 | D-A3-08 | **Los rechazos de negocio también van a la bitácora.** `ReservaDePresupuestoRechazada` y `PostulacionRechazadaPorDobleBeneficio` se registran aunque la operación no se confirme: `TransaccionBehavior` revierte el cambio y luego escribe, en una transacción corta aparte, solo los eventos marcados `IEventoDeRechazo`. | Perderlos con el rollback (HU-33 FA-1 exige registrarlos). | Decidido. |
 | D-A3-09 | **Programa Vigente con ciclo Abierto o becas vigentes no cambia su configuración** (HU-27 FA-6). Para la ruta mínima, cualquier cambio de configuración de un programa Vigente se rechaza (`Configuracion.ProgramaVigente`). La "nueva configuración que aplica desde el siguiente ciclo" queda como mejora (versionar `ConfiguracionDelPrograma` con `AplicaDesdeCicloId`). | Modelar ya las versiones: más complejidad sin HU que la ejerza en la ruta mínima. | Bajo. Revisar si el script de prueba del profesor lo exige. |
-| D-A3-10 | **Microservicio `Ascenso.Programas`** con la estructura de [18](18-arquitectura-hexagonal-y-antipatrones.md), como el Área 2 (D-A2-04). | Seguir con `src/Becas.*` en la raíz de `src/`. | Medio: mover la HU-26 en la primera HU nueva (HU-29). |
+| D-A3-10 | **Microservicio `Ascenso.Programas`** con la estructura de [18](18-arquitectura-hexagonal-y-antipatrones.md), como el Área 2 (D-A2-04). | Seguir con `src/Becas.*` en la raíz de `src/`. | Hecho (`chore/programas-microservicio`, PR 1): `src/Programas/Ascenso.Programas.sln`. |
 | D-A3-11 | **Moneda única** de la Fundación para todos los montos (`Dinero` sin código de moneda). | `Dinero` con moneda: el PRD no menciona otra. | Bajo. |
 | D-A3-12 | **2FA** para Dirección, Coordinador y Administrador financiero en todas las operaciones del área; **OTP** solo donde lo pide el Avance: cambiar los datos bancarios de una universidad. Postulante y Becario sin 2FA. | OTP en todo: el PRD lo restringe a desembolsar, revocar y datos de pago. | Decidido. |
 | D-A3-13 | **NetArchTest** para las pruebas de arquitectura, como la HU-26 y el Área 2. | ArchUnitNET: mismo objetivo, otro paquete; mezclar los dos complica la solución. | Bajo. Cambiar si el equipo prefiere ArchUnitNET. |
@@ -33,16 +33,16 @@
 
 ## Deuda técnica de la HU-26
 
-La HU-29 corrigió lo que pertenece a su propio alcance (filas 2, 3, 4 y 8). Las piezas de infraestructura que cambian todas las HU del área (filas 1, 5 y 6) pasan a un **cambio técnico propio**, `chore/programas-postgresql-y-estructura` (design de la HU-29, decisión 9), para que el commit de cada HU se pueda revisar contra su spec.
+La HU-29 corrigió lo que pertenece a su propio alcance (filas 2, 3, 4 y 8). Las piezas de infraestructura que cambian todas las HU del área (filas 1, 5 y 6) pasan a un **cambio técnico propio**, `chore/programas-microservicio` (design de la HU-29, decisión 9; change `2026-11-28-chore-programas-microservicio`), para que el commit de cada HU se pueda revisar contra su spec.
 
 | # | Qué hay hoy | Qué debe haber | Se corrige en |
 |---|---|---|---|
-| 1 | `UseSqlite` y `EnsureCreated` en `DependencyInjection.cs` y `Program.cs`; la tarea 3.1.4 dice "migración" pero no hay migraciones. | PostgreSQL (Npgsql) con migraciones de EF Core y `xmin` (D-A2-05). | `chore/programas-postgresql-y-estructura` |
+| 1 | `UseSqlite` y `EnsureCreated` en `DependencyInjection.cs` y `Program.cs`; la tarea 3.1.4 dice "migración" pero no hay migraciones. | PostgreSQL (Npgsql) con migraciones de EF Core. Se mantiene `VersionDeRevision` como token de concurrencia en lugar de `xmin` (design del cambio técnico, decisión 2). | Hecho (`chore/programas-microservicio`, PR 1) |
 | 2 | `AutorizacionBehavior` exige Dirección para todos los `ICommand`. | Atributo por comando + `AlcanceDelProgramaBehavior`. | Hecho (HU-27 y HU-29: `[RequiereTipoDeUsuario]` con Administrador financiero) |
 | 3 | `Aporte` sin periodo académico, fecha del aporte ni referencia del acuerdo; `AgregarAporte` sin evento; el error de monto inválido reutiliza `SinAportes`. | `RegistrarAporte` completo con `AporteRegistrado` y `Aporte.MontoInvalido`. | Hecho (HU-29) |
-| 4 | La bitácora se escribe en los handlers; los manejadores de `EventosBitacoraHandlers.cs` nunca se publican. | D-A3-01: la unidad de trabajo escribe bitácora y outbox. | Bitácora hecha (HU-27 a HU-29: eventos publicados y manejadores en la misma transacción). Outbox: `chore/programas-postgresql-y-estructura` |
-| 5 | Notificación al Coordinador sin outbox. | Outbox + despachador Hangfire (D-A2-09). | `chore/programas-postgresql-y-estructura` |
-| 6 | `src/Becas.*` en la raíz; Ids como `Guid`. | `src/Programas/Ascenso.Programas.*`, Ids tipados (D-A3-10). | `chore/programas-postgresql-y-estructura` |
+| 4 | La bitácora se escribe en los handlers; los manejadores de `EventosBitacoraHandlers.cs` nunca se publican. | D-A3-01: la unidad de trabajo escribe bitácora y outbox. | Bitácora hecha (HU-27 a HU-29: eventos publicados y manejadores en la misma transacción). Outbox: `chore/programas-microservicio` (PR 2) |
+| 5 | Notificación al Coordinador sin outbox. | Outbox + despachador Hangfire (D-A2-09). | `chore/programas-microservicio` (PR 2) |
+| 6 | `src/Becas.*` en la raíz; Ids como `Guid`. | `src/Programas/Ascenso.Programas.*` (D-A3-10); Ids tipados. | Carpetas: hecho (`chore/programas-microservicio`, PR 1). Ids tipados: pendiente, sin HU asignada. |
 | 7 | `AumentarCupo` no registra evento. | `CupoDelProgramaAumentado`. | HU-33 |
 | 8 | El change de la HU-26 está en `openspec/changes/area-3-programas-fondos/…`, sin `.openspec.yaml` y con `specs/bitacora-auditoria.spec.md`. | Formato del equipo: `openspec/changes/archive/2026-11-xx-hu26-…/` con `specs/programas-y-fondos/spec.md`. | Hecho (PR #11) |
 
