@@ -2,7 +2,7 @@
 
 **HU:** HU-26, HU-27, HU-28, HU-29 (aportes y ajustes), HU-32, HU-33 · **RF:** RF-11, RF-12, RF-13
 
-Ya implementado en parte por la HU-26 (`src/Becas.Domain/Programas/ProgramaDeBeca.cs`). Este documento describe el agregado **completo**; lo marcado *(HU-26)* ya existe, el resto lo agregan las HU que se indican.
+Ya implementado en parte por la HU-26 (`src/Programas/Ascenso.Programas.Domain/Programas/ProgramaDeBeca.cs`). Este documento describe el agregado **completo**; lo marcado *(HU-26)* ya existe, el resto lo agregan las HU que se indican.
 
 ## Estado
 

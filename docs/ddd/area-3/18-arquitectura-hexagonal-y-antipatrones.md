@@ -4,7 +4,7 @@
 
 *DDD dice qué poner en el centro; la arquitectura dice cómo protegerlo (Clase 09, slide 33). Las dependencias apuntan hacia el dominio.*
 
-Estructura objetivo del microservicio, igual que el Área 2 (D-A2-04). La HU-26 vive hoy en `src/Becas.*` y `tests/Becas.*`; se mueve a esta estructura dentro de la primera HU nueva que se implemente (D-A3-10).
+Estructura del microservicio, igual que el Área 2 (D-A2-04). Desde el cambio técnico `chore/programas-microservicio` el código vive aquí, con PostgreSQL y migraciones; `Ascenso.Programas.Contracts` se agrega cuando otra área consuma sus contratos (D-A3-10).
 
 ```
 src/Programas/

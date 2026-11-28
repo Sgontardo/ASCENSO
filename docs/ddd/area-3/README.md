@@ -6,7 +6,7 @@ Esta carpeta contiene el **modelo de dominio** de la capability `programas-y-fon
 
 **Regla de oro:** *el código debe hablar como habla el negocio.* Los nombres de estos documentos son los nombres de las clases, métodos, eventos y tablas.
 
-Fuentes: PRD de ASCENSO (RF-11 a RF-18), documento de Avance con las historias de usuario del Área 3 (HU-26 a HU-39), reglas RN/RD del área, consultas con el profesor (22-oct, 5-nov, 12-nov y 14-nov), Clase 08 (DDD), Clase 09 (Arquitectura) y la implementación de referencia de la HU-26 (`src/Becas.*`).
+Fuentes: PRD de ASCENSO (RF-11 a RF-18), documento de Avance con las historias de usuario del Área 3 (HU-26 a HU-39), reglas RN/RD del área, consultas con el profesor (22-oct, 5-nov, 12-nov y 14-nov), Clase 08 (DDD), Clase 09 (Arquitectura) y la implementación de referencia de la HU-26 (`src/Programas/Ascenso.Programas.*`).
 
 ## Contenido
 

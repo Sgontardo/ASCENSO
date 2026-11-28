@@ -40,6 +40,8 @@ En `.env`, como mínimo: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_U
 
 La consola de Keycloak queda en http://localhost:8080 con el usuario administrador del `.env`.
 
+**Si ya tienes PostgreSQL instalado en Windows**, ese servidor ocupa el puerto 5432 y tus servicios se conectarían a él en lugar de al contenedor: la autenticación falla con `28P01`. Pon `POSTGRES_PORT=5433` en tu `.env`: el contenedor queda en el 5433 de tu máquina y los servicios que corres con `dotnet run` usan ese mismo valor. Dentro del compose no cambia nada: los contenedores siguen usando `postgres:5432`. Lo mismo con `KEYCLOAK_PORT` si el 8080 está ocupado.
+
 ## Correr un servicio mientras no tenga Dockerfile
 
 Con `dotnet run`, contra el PostgreSQL y el Keycloak del compose:
