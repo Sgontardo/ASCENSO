@@ -33,8 +33,8 @@ stateDiagram-v2
 | `Emitir` (fábrica) *(HU-34, implementado)* | `ofertaId` (el mismo de la reserva), `DatosDeOferta` (postulación, ciclo, programa, postulante, universidad, carrera, periodo, origen), tipo de cobertura y costo aplicado (copias), monto por periodo (de `CalculadoraDeMontoDeOferta`), duración, condiciones de permanencia (copiadas como texto), `exigeCompromiso`, `diasParaResponder`, carta (`ReferenciaDeArchivo` del PDF en Firebase), `ReservaId`, `ahora`. Errores: `Oferta.CartaRequerida`, `Oferta.ReservaRequerida`, `Oferta.MontoInvalido`, `Oferta.DuracionInvalida`, `Oferta.PlazoDeRespuestaInvalido`. | `OfertaEmitida` | HU-34 pasos 5–8 |
 | `Aceptar` *(HU-35, implementado)* | `postulanteId` (debe ser el dueño), `VerificacionDeDobleBeneficio` (regla B), `ahora` | `OfertaAceptada` | HU-35 pasos 3–6 |
 | `Rechazar` *(HU-35, implementado)* | `postulanteId`, `motivo?`, `ahora` | `OfertaRechazada` | HU-35 FA-2 |
-| `Expirar` | `ahora` | `OfertaExpirada` | HU-36 |
-| `EstaVencida(ahora)` | — | — | HU-36 paso 1 |
+| `Expirar` *(HU-36, implementado)* | `ahora` | `OfertaExpirada` | HU-36 |
+| `EstaVencida(ahora)` *(HU-36, implementado)* | — | — | HU-36 paso 1 |
 
 ## Invariantes
 

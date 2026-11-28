@@ -71,6 +71,8 @@ public static class DependencyInjection
         services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDePostulanteDeListaDeEsperaPropuesto>();
         services.AddScoped<VencimientoDeConvenios>();
         services.AddTransient<TrabajoVencerConvenios>();
+        services.AddScoped<ExpiracionDeOfertas>();
+        services.AddTransient<TrabajoExpirarOfertas>();
 
         // Documentos del convenio en Firebase (CA-30.5) si está configurado; en desarrollo, el almacén local
         // (AgregarAdaptadoresSimuladosDeDesarrollo). Fuera de desarrollo, sin Firebase el servicio no arranca.
@@ -191,6 +193,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         // HU-30 (paso 8): vencimiento diario de convenios a las 00:05 hora de Caracas.
         _trabajos.AddOrUpdate<TrabajoVencerConvenios>(TrabajoVencerConvenios.Id, t => t.Ejecutar(), Cron.Daily(0, 5),
             new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
+        // HU-36: expiración de ofertas no respondidas cada 5 minutos (doc 15).
+        _trabajos.AddOrUpdate<TrabajoExpirarOfertas>(TrabajoExpirarOfertas.Id, t => t.Ejecutar(), "*/5 * * * *");
         return Task.CompletedTask;
     }
 
@@ -205,6 +209,17 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 }
 
 /// <summary>HU-30 (paso 8, CA-30.4): trabajo diario de Hangfire que vence los convenios cuya fecha de fin pasó.</summary>
+/// <summary>HU-36: trabajo de Hangfire que expira las ofertas Emitidas con la fecha límite vencida.</summary>
+public sealed class TrabajoExpirarOfertas
+{
+    public const string Id = "programas-expirar-ofertas";
+    private readonly ExpiracionDeOfertas _expiracion;
+
+    public TrabajoExpirarOfertas(ExpiracionDeOfertas expiracion) => _expiracion = expiracion;
+
+    public Task Ejecutar() => _expiracion.ExpirarVencidasAsync(CancellationToken.None);
+}
+
 public sealed class TrabajoVencerConvenios
 {
     public const string Id = "programas-vencer-convenios";

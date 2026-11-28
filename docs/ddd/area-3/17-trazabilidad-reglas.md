@@ -44,6 +44,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (`ObtenerParaReservarAsync` con `FOR UPDATE`; pruebas de integración con PostgreSQL: 2 y 10 reservas simultáneas) |
 | Emisión de ofertas (INV-OFE-01, 02, 09) | CA-34.1 a CA-34.7 (`EmitirOfertaCommand`, `OfertaDeBeca.Emitir`, índice único parcial `ix_ofertas_de_beca_postulacion_vigente`, carta PDF, compensación del archivo) |
 | Respuesta a la oferta (INV-OFE-03, 05, 06, 07; INV-BCR-01; INV-COM-05) | CA-35.1 a CA-35.6 (`AceptarOfertaCommand`, `RechazarOfertaCommand`, `Becario.Habilitar`, `CompromisoDelBecario.Requerir`) |
+| Expiración de ofertas (INV-OFE-04, 08; INV-PRG-13) | CA-36.1 a CA-36.5 (`OfertaDeBeca.Expirar`, `ExpiracionDeOfertas` cada 5 minutos, una transacción por oferta, liberación idempotente) |
 | Modelo de lectura del presupuesto | CA-32.1 a CA-32.5 (`ComprometidoPor`, `ProyectorDelPresupuesto`, `vista_presupuesto_de_programas`, `PresupuestoDelProgramaActualizado`) |
 | RI-33.1 a RI-33.3 | HU-33 (design decisiones 2 y 3; `Reserva.OrigenYaReservado`, idempotencia por `OperacionId`) |
 | Cálculo de comprometido y disponible | CA-32.1, CA-32.3 |

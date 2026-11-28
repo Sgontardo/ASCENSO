@@ -22,6 +22,9 @@ public interface IOfertaRepository
 
     /// <summary>INV-OFE-02: ¿la postulación ya tiene una oferta Emitida o Aceptada?</summary>
     Task<bool> ExisteVigenteParaPostulacionAsync(Guid postulacionId, CancellationToken ct = default);
+
+    /// <summary>HU-36: ofertas que siguen Emitidas con la fecha límite anterior a <paramref name="ahora"/>.</summary>
+    Task<IReadOnlyList<Guid>> ObtenerIdsEmitidasVencidasAsync(DateTimeOffset ahora, CancellationToken ct = default);
 }
 
 /// <summary>HU-34: postulación seleccionada en un ranking emitido o propuesta desde la lista de espera (bandeja).</summary>
