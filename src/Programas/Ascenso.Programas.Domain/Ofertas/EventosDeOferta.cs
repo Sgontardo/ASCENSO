@@ -53,6 +53,19 @@ public sealed record OfertaRechazada(
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
 
 /// <summary>
+/// HU-36: la oferta venció sin respuesta. El Área 2 propone al siguiente de la lista de espera; el Área 6 avisa al
+/// postulante y al Coordinador. La reserva se libera en la misma transacción (PresupuestoLiberado).
+/// </summary>
+public sealed record OfertaExpirada(
+    Guid OfertaId,
+    Guid ProgramaId,
+    Guid CicloId,
+    Guid PostulacionId,
+    Guid PostulanteId,
+    DateTimeOffset FechaLimiteDeRespuesta,
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+/// <summary>
 /// HU-34 FA-1: la revalidación del no doble beneficio impide la oferta. El Área 1 registra la postulación como
 /// Rechazada con el motivo "no doble beneficio"; el Área 2 propone al siguiente de la lista de espera.
 /// </summary>

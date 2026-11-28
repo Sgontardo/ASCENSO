@@ -31,7 +31,7 @@ Consultas de lectura (HU-32, HU-39, bandejas) devuelven DTOs, nunca entidades. E
 
 | Proceso | Frecuencia | HU | Idempotencia |
 |---|---|---|---|
-| `ExpirarOfertasVencidas` | Cada 5 minutos | HU-36 | Solo toma ofertas que siguen Emitidas; la liberación usa `OperacionId = OfertaId` (CA-36.4). |
+| `ExpirarOfertasVencidas` *(HU-36, implementado: `ExpiracionDeOfertas` + `TrabajoExpirarOfertas`)* | Cada 5 minutos | HU-36 | Solo toma ofertas que siguen Emitidas; la liberación usa `OperacionId = OfertaId` (CA-36.4). |
 | `VencerConveniosCumplidos` | Diario 00:05 | HU-30 | Solo convenios que siguen Vigentes. |
 | `AlertarCompromisosVencidos` | Diario 00:10 | HU-37 FA-3 | Bandera `AlertaDeVencimientoEmitida`. |
 | `DespacharOutbox` | Cada minuto | Todas | Marca de entregado por mensaje; reintento con espera creciente. |

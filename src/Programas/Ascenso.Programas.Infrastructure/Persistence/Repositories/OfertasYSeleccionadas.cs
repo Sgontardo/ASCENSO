@@ -23,6 +23,13 @@ public sealed class OfertaRepository : IOfertaRepository
 
     public Task<bool> ExisteVigenteParaPostulacionAsync(Guid postulacionId, CancellationToken ct = default)
         => _context.Ofertas.AnyAsync(o => o.PostulacionId == postulacionId && Vigentes.Contains(o.Estado), ct);
+
+    public async Task<IReadOnlyList<Guid>> ObtenerIdsEmitidasVencidasAsync(DateTimeOffset ahora, CancellationToken ct = default)
+        => await _context.Ofertas.AsNoTracking()
+            .Where(o => o.Estado == EstadoOferta.Emitida && o.FechaLimiteDeRespuesta < ahora)
+            .OrderBy(o => o.FechaLimiteDeRespuesta)
+            .Select(o => o.Id)
+            .ToListAsync(ct);
 }
 
 /// <summary>

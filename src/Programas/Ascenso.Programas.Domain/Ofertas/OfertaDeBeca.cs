@@ -163,6 +163,24 @@ public sealed class OfertaDeBeca : AggregateRoot
         return Result.Success();
     }
 
+    /// <summary>HU-36 paso 1: sigue Emitida y su fecha límite ya pasó.</summary>
+    public bool EstaVencida(DateTimeOffset ahora) => Estado == EstadoOferta.Emitida && ahora > FechaLimiteDeRespuesta;
+
+    /// <summary>
+    /// HU-36 paso 2 (INV-OFE-04, INV-OFE-08, CA-36.5): solo una oferta Emitida con la fecha límite vencida pasa a
+    /// Expirada (que no es Rechazada). La reserva la libera la aplicación en la misma transacción.
+    /// </summary>
+    public Result Expirar(DateTimeOffset ahora)
+    {
+        if (Estado != EstadoOferta.Emitida) return Result.Failure(OfertaErrors.YaRespondida(Estado));      // FA-1, CA-36.3, CA-36.4
+        if (ahora <= FechaLimiteDeRespuesta) return Result.Failure(OfertaErrors.NoVencida);
+
+        Estado = EstadoOferta.Expirada;
+        Version++;
+        Raise(new OfertaExpirada(Id, ProgramaId, CicloId, PostulacionId, PostulanteId, FechaLimiteDeRespuesta, ahora));
+        return Result.Success();
+    }
+
     private Result PuedeResponder(Guid postulanteId, DateTimeOffset ahora)
     {
         if (postulanteId != PostulanteId) return Result.Failure(OfertaErrors.NoEsDelPostulante);           // INV-OFE-06
@@ -189,6 +207,9 @@ public static class OfertaErrors
 
     public static readonly Error DobleBeneficio = new("Oferta.DobleBeneficio",
         "No puede aceptar: ya tiene una beca de cobertura completa vigente (no doble beneficio). Puede rechazar esta oferta o renunciar a la otra beca.");
+
+    public static readonly Error NoVencida = new("Oferta.NoVencida",
+        "La fecha límite de la oferta todavía no ha pasado: no puede expirar.");
 
     public static readonly Error MotivoDemasiadoLargo = new("Oferta.MotivoDemasiadoLargo",
         "El motivo del rechazo admite hasta 500 caracteres.");
