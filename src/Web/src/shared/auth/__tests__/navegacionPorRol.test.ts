@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import { navegacionPorRol } from "@/shared/auth/navegacionPorRol";
+import type { RolAscenso, UsuarioSesion } from "@/shared/auth/tipos";
+
+function usuario(roles: RolAscenso[], esJefaturaDelComite = false): UsuarioSesion {
+  return {
+    id: "usuario-1",
+    nombre: "Usuario de Prueba",
+    roles,
+    programas: [],
+    esJefaturaDelComite,
+    conSegundoFactor: true,
+  };
+}
+
+describe("navegacionPorRol", () => {
+  it("el Postulante solo ve postulación y seguimiento", () => {
+    const rutas = navegacionPorRol(usuario(["Postulante"])).map((item) => item.ruta);
+
+    expect(rutas).toEqual(expect.arrayContaining(["/postulacion", "/seguimiento"]));
+    expect(rutas).not.toContain("/evaluacion");
+    expect(rutas).not.toContain("/desembolsos");
+  });
+
+  it("el Coordinador ve evaluación y programas, pero no desembolsos", () => {
+    const rutas = navegacionPorRol(usuario(["Coordinador"])).map((item) => item.ruta);
+
+    expect(rutas).toEqual(expect.arrayContaining(["/evaluacion", "/programas"]));
+    expect(rutas).not.toContain("/desembolsos");
+    expect(rutas).not.toContain("/postulacion");
+  });
+
+  it("el MiembroDelComite sin Jefatura solo ve Mis evaluaciones", () => {
+    const items = navegacionPorRol(usuario(["MiembroDelComite"], false));
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ etiqueta: "Mis evaluaciones", ruta: "/evaluacion" });
+  });
+
+  it("con Jefatura activa se habilita Ranking y casos límite con su distintivo", () => {
+    const items = navegacionPorRol(usuario(["MiembroDelComite"], true));
+
+    expect(items.map((item) => item.etiqueta)).toEqual([
+      "Mis evaluaciones",
+      "Ranking y casos límite",
+    ]);
+    expect(items[1].requiereJefatura).toBe(true);
+    expect(items[1].distintivo).toBe("Jefatura");
+  });
+
+  it("sin sesión no hay navegación", () => {
+    expect(navegacionPorRol(null)).toEqual([]);
+  });
+});

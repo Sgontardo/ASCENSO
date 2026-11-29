@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta institucional extraída de Figma (00 · Fundamentos y componentes). */
+  --color-marca-verde: #007a37;
+  --color-marca-verde-50: #e5f2ea;
+  --color-marca-amarillo: #fbc332;
+  --color-marca-amarillo-50: #fef6dd;
+  --color-marca-celeste: #38b2e3;
+  --color-marca-celeste-oscuro: #16749c;
+  --color-marca-celeste-50: #e6f5fb;
+  --color-estado-peligro: #c93b3b;
+  --color-estado-peligro-50: #fbeaea;
+  --color-neutro-tinta: #0e2419;
+  --color-neutro-fondo: #f5f6f1;
+  --color-neutro-superficie: #ffffff;
+  --color-neutro-borde: #e2e6df;
+  --color-neutro-texto-2: #55665c;
+  --color-neutro-texto-3: #8a978f;
+
+  /* Tipografía oficial: Plus Jakarta Sans. */
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --text-titulo-1: 28px;
+  --text-titulo-1--line-height: 1.2;
+  --text-titulo-1--letter-spacing: -0.6px;
+  --text-titulo-1--font-weight: 700;
+
+  --text-titulo-2: 20px;
+  --text-titulo-2--line-height: 1.2;
+  --text-titulo-2--letter-spacing: -0.3px;
+  --text-titulo-2--font-weight: 700;
+
+  --text-titulo-3: 16px;
+  --text-titulo-3--line-height: 1.45;
+  --text-titulo-3--font-weight: 600;
+
+  --text-cuerpo-fuerte: 14px;
+  --text-cuerpo-fuerte--line-height: 1.45;
+  --text-cuerpo-fuerte--font-weight: 600;
+
+  --text-cuerpo: 14px;
+  --text-cuerpo--line-height: 1.45;
+  --text-cuerpo--font-weight: 400;
+
+  --text-pequeno: 12px;
+  --text-pequeno--line-height: 1.45;
+  --text-pequeno--font-weight: 500;
+
+  --text-etiqueta: 11px;
+  --text-etiqueta--line-height: 1.45;
+  --text-etiqueta--letter-spacing: 0.6px;
+  --text-etiqueta--font-weight: 700;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-neutro-fondo);
+    color: var(--color-neutro-tinta);
+  }
+}

@@ -1,0 +1,105 @@
+import type { RolAscenso, UsuarioSesion } from "./tipos";
+
+export type AreaDeNegocio =
+  | "postulacion"
+  | "evaluacion"
+  | "programas"
+  | "desembolsos"
+  | "seguimiento"
+  | "comunicaciones"
+  | "identidad";
+
+export interface ItemDeNavegacion {
+  clave: string;
+  etiqueta: string;
+  ruta: string;
+  area: AreaDeNegocio;
+  roles: RolAscenso[];
+  /** Solo se muestra a quien tenga Jefatura del comité activa. */
+  requiereJefatura?: boolean;
+  /** Distintivo visual junto a la opción (p. ej. "Jefatura"). */
+  distintivo?: string;
+}
+
+/**
+ * Catálogo declarativo del menú del portal. Cada área agrega aquí sus entradas sin tocar
+ * `ShellDelPortal`; el orden del arreglo es el orden del sidebar.
+ */
+export const NAVEGACION: ItemDeNavegacion[] = [
+  {
+    clave: "postulacion",
+    etiqueta: "Postulación",
+    ruta: "/postulacion",
+    area: "postulacion",
+    roles: ["Postulante"],
+  },
+  {
+    clave: "seguimiento",
+    etiqueta: "Mi seguimiento",
+    ruta: "/seguimiento",
+    area: "seguimiento",
+    roles: ["Postulante", "Becario"],
+  },
+  {
+    clave: "evaluacion",
+    etiqueta: "Evaluación",
+    ruta: "/evaluacion",
+    area: "evaluacion",
+    roles: ["Coordinador", "Direccion"],
+  },
+  {
+    clave: "mis-evaluaciones",
+    etiqueta: "Mis evaluaciones",
+    ruta: "/evaluacion",
+    area: "evaluacion",
+    roles: ["MiembroDelComite"],
+  },
+  {
+    clave: "ranking",
+    etiqueta: "Ranking y casos límite",
+    ruta: "/evaluacion/ranking",
+    area: "evaluacion",
+    roles: ["MiembroDelComite", "Coordinador"],
+    requiereJefatura: true,
+    distintivo: "Jefatura",
+  },
+  {
+    clave: "programas",
+    etiqueta: "Programas",
+    ruta: "/programas",
+    area: "programas",
+    roles: ["Coordinador", "Direccion"],
+  },
+  {
+    clave: "desembolsos",
+    etiqueta: "Desembolsos",
+    ruta: "/desembolsos",
+    area: "desembolsos",
+    roles: ["AdministradorFinanciero", "Direccion"],
+  },
+  {
+    clave: "comunicaciones",
+    etiqueta: "Comunicaciones",
+    ruta: "/comunicaciones",
+    area: "comunicaciones",
+    roles: ["Direccion", "Auditor"],
+  },
+  {
+    clave: "identidad",
+    etiqueta: "Identidad",
+    ruta: "/identidad",
+    area: "identidad",
+    roles: ["Direccion"],
+  },
+];
+
+/** Entradas visibles para el usuario según sus roles y su capacidad de Jefatura del comité. */
+export function navegacionPorRol(usuario: UsuarioSesion | null): ItemDeNavegacion[] {
+  if (!usuario) return [];
+
+  return NAVEGACION.filter(
+    (item) =>
+      item.roles.some((rol) => usuario.roles.includes(rol)) &&
+      (!item.requiereJefatura || usuario.esJefaturaDelComite),
+  );
+}
