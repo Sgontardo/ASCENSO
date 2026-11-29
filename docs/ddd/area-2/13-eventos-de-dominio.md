@@ -41,7 +41,8 @@
 |---|---|---|
 | `PostulacionEnEvaluacion` | Postulación (A1) | `ProyectarPostulacionEnEvaluacion` → guarda la proyección local |
 | `OfertaEmitida` | Otorgamiento (A3) | `RetirarDeListaDeEsperaAlEmitirOferta` → `ListaDeEspera.RegistrarOfertaEmitida` |
-| `OfertaRechazada`, `OfertaExpirada`, `BecaRevocada` | Otorgamiento / Desembolsos (A3/A4) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
+| `OfertaRechazada`, `OfertaExpirada` | Otorgamiento (A3) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
+| `BecaRevocada` | Seguimiento de becas (A5) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
 | `MiembroDesactivadoDelComite` | este contexto | `AnularEvaluacionesDelMiembroDesactivado` |
 
 > `ConflictoDeCoordinadorDeclarado` (proyección local por evento) fue descartado en HU-22 en favor de consulta HTTP/ACL síncrona (`IConflictosDelCoordinador` hacia Área 7) para evitar proyecciones desactualizadas al decidir.

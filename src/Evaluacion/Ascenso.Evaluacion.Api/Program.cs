@@ -75,6 +75,11 @@ app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 
+// Salud del servicio para el compose y el gateway (plan de microservicios criterio 9); sin autenticación.
+app.MapGet("/salud", () => Results.Ok(new { estado = "ok", servicio = "Ascenso.Evaluacion" }))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
+
 app.Run();
 
 /// <summary>Expuesta para las pruebas de integración con WebApplicationFactory.</summary>
