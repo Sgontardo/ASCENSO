@@ -55,6 +55,15 @@ public sealed class EntradaDeListaDeEspera
         LlamadaEn = ahora;
     }
 
+    /// <summary>
+    /// Marca la entrada como rechazada al cerrarse la lista vencida por falta de cupo o presupuesto
+    /// (HU-25 CA-25.1, CA-25.3, RD-108). Conserva la posición y la propuesta previa para trazabilidad.
+    /// </summary>
+    internal void MarcarRechazada()
+    {
+        Estado = EstadoDeEntradaEnListaDeEspera.Rechazada;
+    }
+
     internal ResumenDeEntradaDeListaDeEspera Resumir() =>
         new(PostulacionId, PostulanteId, NombreDelPostulante, Posicion, PuntajeConsolidado.Valor, MontoEstimado.Valor);
 }

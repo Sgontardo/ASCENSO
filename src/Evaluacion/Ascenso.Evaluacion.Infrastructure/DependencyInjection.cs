@@ -213,6 +213,8 @@ public static class DependencyInjection
         services.AddTransient<TrabajoDespacharOutbox>();
         services.AddTransient<TrabajoAlertarRevisionesVencidas>();
         services.AddTransient<TrabajoAlertarEvaluacionesAdicionalesVencidas>();
+        services.AddTransient<TrabajoCerrarListasDeEsperaVencidas>();
+        services.AddScoped<IEjecutorDeCierreDeListaDeEspera, EjecutorDeCierreDeListaDeEspera>();
 
         var destino = configuracion[ClaveDestinoDeEventos];
         if (string.IsNullOrWhiteSpace(destino))
@@ -250,6 +252,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
             TrabajoAlertarRevisionesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
         _trabajos.AddOrUpdate<TrabajoAlertarEvaluacionesAdicionalesVencidas>(
             TrabajoAlertarEvaluacionesAdicionalesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
+        _trabajos.AddOrUpdate<TrabajoCerrarListasDeEsperaVencidas>(
+            TrabajoCerrarListasDeEsperaVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
         return Task.CompletedTask;
     }
 

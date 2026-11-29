@@ -289,4 +289,180 @@ public class ListaDeEsperaTests
         primera.LlamadaEn.Should().Be(Ahora.AddHours(3));
         lista.EventosPendientes.Should().BeEmpty();
     }
+
+    // ── HU-25: cierre de la lista de espera (CA-25.1 a CA-25.4, FA-1 a FA-3, RD-105, RD-108, RD-109) ──
+
+    private static DateTimeOffset ElDiaDeVigencia() =>
+        new(Vigencia.Hasta.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+    [Fact]
+    public void RD_105_Vencio_IncluyeElMismoDiaDeLaFechaHasta()
+    {
+        Vigencia.Vencio(Vigencia.Hasta.AddDays(-1)).Should().BeFalse();
+        Vigencia.Vencio(Vigencia.Hasta).Should().BeTrue();
+        Vigencia.Vencio(Vigencia.Hasta.AddDays(1)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void CA_25_1_Cerrar_AlLlegarLaVigencia_MarcaTodasLasPendientesComoRechazadas()
+    {
+        var lista = Conformada(RankingEmitido(0, null,
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m), ("Carla", 700m, 70m), ("Pedro", 500m, 60m)));
+        lista.Entradas.Should().HaveCount(4);
+        var ahora = ElDiaDeVigencia();
+
+        var resultado = lista.Cerrar(ahora);
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.Should().HaveCount(4);
+        lista.EstaCerrada.Should().BeTrue();
+        lista.CerradaEn.Should().Be(ahora);
+        lista.Entradas.Should().OnlyContain(e => e.Estado == EstadoDeEntradaEnListaDeEspera.Rechazada);
+
+        var cerrada = lista.EventosPendientes.OfType<ListaDeEsperaCerrada>().Should().ContainSingle().Subject;
+        cerrada.CicloId.Should().Be(lista.CicloId);
+        cerrada.ProgramaId.Should().Be(lista.ProgramaId);
+        cerrada.VigenciaHasta.Should().Be(Vigencia.Hasta);
+        cerrada.CantidadDeRechazadas.Should().Be(4);
+        cerrada.PostulacionesRechazadas.Should().BeEquivalentTo(lista.Entradas.Select(e => e.PostulacionId));
+
+        var rechazos = lista.EventosPendientes.OfType<PostulacionRechazada>().ToList();
+        rechazos.Should().HaveCount(4);
+        rechazos.Should().OnlyContain(r =>
+            r.Motivo == ListaDeEspera.MotivoDeRechazoPorCierre
+            && r.PuntajeMinimo == null
+            && r.PuntajeConsolidado > 0m);
+    }
+
+    [Fact]
+    public void FA_1_Cerrar_ListaVacia_LaCierraSinRechazos()
+    {
+        var lista = Conformada(RankingEmitido(2, null, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m)));
+        lista.Entradas.Should().BeEmpty();
+        var ahora = ElDiaDeVigencia();
+
+        var resultado = lista.Cerrar(ahora);
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.Should().BeEmpty();
+        lista.EstaCerrada.Should().BeTrue();
+        lista.CerradaEn.Should().Be(ahora);
+
+        var cerrada = lista.EventosPendientes.OfType<ListaDeEsperaCerrada>().Should().ContainSingle().Subject;
+        cerrada.CantidadDeRechazadas.Should().Be(0);
+        cerrada.PostulacionesRechazadas.Should().BeEmpty();
+        lista.EventosPendientes.OfType<PostulacionRechazada>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CA_25_3_Y_FA_2_Cerrar_ConservaLasLlamadasYRechazaSoloLasPendientes()
+    {
+        var lista = Conformada(RankingEmitido(0, null,
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m), ("Carla", 700m, 70m)));
+        var llamada = lista.Entradas.Single(e => e.Posicion == 1);
+        lista.RegistrarOfertaEmitida(llamada.PostulacionId, Ahora.AddHours(3)).Should().BeTrue();
+        var propuesta = lista.ProponerSiguiente(
+            Dinero.Crear(1000m).Valor, MotivoDeLiberacionDeCupo.OfertaExpirada, Ahora.AddHours(4)).Entrada!;
+        propuesta.Posicion.Should().Be(2);
+        lista.LimpiarEventos();
+
+        var resultado = lista.Cerrar(ElDiaDeVigencia());
+
+        resultado.EsExito.Should().BeTrue();
+        llamada.Estado.Should().Be(EstadoDeEntradaEnListaDeEspera.Llamada);
+        llamada.LlamadaEn.Should().Be(Ahora.AddHours(3));
+        propuesta.Estado.Should().Be(EstadoDeEntradaEnListaDeEspera.Rechazada);
+        lista.Entradas.Single(e => e.Posicion == 3).Estado.Should().Be(EstadoDeEntradaEnListaDeEspera.Rechazada);
+
+        lista.EventosPendientes.OfType<PostulacionRechazada>().Should().HaveCount(2);
+        lista.EventosPendientes.OfType<PostulacionRechazada>()
+            .Should().NotContain(r => r.PostulacionId == llamada.PostulacionId);
+        lista.EventosPendientes.OfType<ListaDeEsperaCerrada>()
+            .Should().ContainSingle().Which.CantidadDeRechazadas.Should().Be(2);
+    }
+
+    [Fact]
+    public void CA_25_4_TrasCerrar_ProponerSiguienteNoProponeA_nadie()
+    {
+        var lista = Conformada(RankingEmitido(0, null, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m)));
+        lista.Cerrar(ElDiaDeVigencia());
+        lista.LimpiarEventos();
+
+        var (resultado, entrada) = lista.ProponerSiguiente(
+            Dinero.Crear(1000m).Valor, MotivoDeLiberacionDeCupo.OfertaExpirada, ElDiaDeVigencia().AddDays(1));
+
+        resultado.Should().Be(ResultadoDePropuesta.ListaVencidaOCerrada);
+        entrada.Should().BeNull();
+        lista.EventosPendientes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void FA_3_Cerrar_EsIdempotenteYSinRepetirEventos()
+    {
+        var lista = Conformada(RankingEmitido(0, null, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m)));
+        var primera = lista.Cerrar(ElDiaDeVigencia());
+        primera.EsExito.Should().BeTrue();
+        var cerradaEn = lista.CerradaEn;
+        lista.LimpiarEventos();
+
+        var segunda = lista.Cerrar(ElDiaDeVigencia().AddDays(1));
+
+        segunda.EsExito.Should().BeTrue();
+        segunda.Valor.Should().BeEmpty();
+        lista.CerradaEn.Should().Be(cerradaEn);
+        lista.EventosPendientes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TrasCerrar_RegistrarOfertaEmitidaSobreRechazada_NoLaPasaALlamada()
+    {
+        var lista = Conformada(RankingEmitido(0, null, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m)));
+        var primera = lista.Entradas.Single(e => e.Posicion == 1);
+        lista.Cerrar(ElDiaDeVigencia()).EsExito.Should().BeTrue();
+        lista.LimpiarEventos();
+
+        var retirada = lista.RegistrarOfertaEmitida(primera.PostulacionId, ElDiaDeVigencia().AddMinutes(1));
+
+        retirada.Should().BeFalse();
+        primera.Estado.Should().Be(EstadoDeEntradaEnListaDeEspera.Rechazada);
+        primera.LlamadaEn.Should().BeNull();
+        lista.EventosPendientes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Cerrar_AntesDeLaVigencia_RetornaAunVigenteSinMutarLaLista()
+    {
+        var lista = Conformada(RankingEmitido(0, null, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m)));
+        var antes = ElDiaDeVigencia().AddDays(-1);
+
+        var resultado = lista.Cerrar(antes);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Should().Be(ListaDeEsperaErrors.AunVigente);
+        lista.EstaCerrada.Should().BeFalse();
+        lista.CerradaEn.Should().BeNull();
+        lista.Entradas.Should().OnlyContain(e => e.Estado == EstadoDeEntradaEnListaDeEspera.EnEspera);
+        lista.EventosPendientes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RD_109_PostulacionRechazada_AdmitePuntajeNuloYConservaMotivoPorDefectoDeHu20()
+    {
+        var porMinimo = new PostulacionRechazada(
+            CicloId.Nuevo(), ProgramaId.Nuevo(), PostulacionId.Nuevo(), PostulanteId.Nuevo(),
+            50m, 20m, Ahora);
+
+        porMinimo.PuntajeMinimo.Should().Be(20m);
+        porMinimo.Motivo.Should().Be(PostulacionRechazada.MotivoPorPuntajeMinimo);
+
+        var porCierre = new PostulacionRechazada(
+            CicloId.Nuevo(), ProgramaId.Nuevo(), PostulacionId.Nuevo(), PostulanteId.Nuevo(),
+            50m, null, Ahora)
+        {
+            Motivo = ListaDeEspera.MotivoDeRechazoPorCierre
+        };
+
+        porCierre.PuntajeMinimo.Should().BeNull();
+        porCierre.Motivo.Should().Be("No otorgada por falta de cupo o presupuesto");
+    }
 }
