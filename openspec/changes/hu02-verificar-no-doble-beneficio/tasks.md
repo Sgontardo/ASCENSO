@@ -41,6 +41,8 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [ ] 6.2 Ejecutar `dotnet test src/Postulaciones/Ascenso.Postulaciones.sln`.
 - [ ] 6.3 Ejecutar `openspec validate hu02-verificar-no-doble-beneficio --strict`.
 
+- [ ] Acordar los estados y la simultaneidad con las Áreas 3 y 5 y agregar un escenario de coberturas completas sin vigencia concurrente.
+
 ## Workflow follow-up
 
 - [ ] Abrir el PR de `feature/hu02-verificar-no-doble-beneficio` hacia `develop`; el merge lo hace Sergio.

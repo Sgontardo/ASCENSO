@@ -73,4 +73,6 @@ Sin cambios de esquema; solo nuevas entradas de bitácora.
 
 ## Open Questions
 
+- Confirmar con el cliente cuáles estados de beca bloquean en cada regla y si dos coberturas completas sin vigencia simultánea bloquean. El PRD usa «activa» y «simultáneas»; RD-05 y RD-106 son supuestos por confirmar con Programas y Becas.
+
 - Si el Área 5 expone la consulta por identificación o por `PersonaId`; se asume identificación normalizada (RD-102).
