@@ -338,7 +338,9 @@ internal sealed class LecturaDeListaDeEspera : ILecturaDeListaDeEspera
             lista.ProgramaId.Valor,
             lista.Vigencia.Hasta,
             estado,
-            entradas.Where(e => e.Estado != nameof(EstadoDeEntradaEnListaDeEspera.Llamada)).ToList(),
-            entradas.Where(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Llamada)).ToList());
+            entradas.Where(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.EnEspera)
+                                || e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Propuesta)).ToList(),
+            entradas.Where(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Llamada)).ToList(),
+            entradas.Where(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Rechazada)).ToList());
     }
 }

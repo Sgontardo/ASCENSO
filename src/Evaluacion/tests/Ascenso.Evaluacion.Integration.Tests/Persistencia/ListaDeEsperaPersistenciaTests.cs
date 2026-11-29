@@ -1,6 +1,7 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.ListasDeEspera;
 using Ascenso.Evaluacion.Application.ListasDeEspera.Integracion;
+using Ascenso.Evaluacion.Application.ListasDeEspera.Vencimiento;
 using Ascenso.Evaluacion.Application.Rankings.Emitir;
 using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comun;
@@ -372,6 +373,257 @@ public class ListaDeEsperaPersistenciaTests
             .Should().Be(2);
     }
 
+    // ── Cierre automático de la lista vencida (HU-25) ──
+
+    [Fact]
+    public async Task ObtenerCiclosConListaVencidaSinCerrar_SoloDevuelveListasAbiertasConVigenciaLlegada()
+    {
+        var vencida = await PrepararEmitido(1, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var _ = vencida.Sp;
+        var cerrada = await PrepararEmitido(1, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var __ = cerrada.Sp;
+        var futura = await PrepararEmitido(1, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var ___ = futura.Sp;
+
+        await AjustarVigencia(vencida.Sp, vencida.Ciclo, "-1 day");
+        await AjustarVigencia(cerrada.Sp, cerrada.Ciclo, "-1 day");
+        await MarcarCerrada(cerrada.Sp, cerrada.Ciclo);
+
+        await using var alcance = vencida.Sp.CreateAsyncScope();
+        var ciclos = await alcance.ServiceProvider.GetRequiredService<IListaDeEsperaRepository>()
+            .ObtenerCiclosConListaVencidaSinCerrar(DateOnly.FromDateTime(DateTime.UtcNow));
+
+        ciclos.Should().ContainSingle().Which.Should().Be(vencida.Ciclo);
+        ciclos.Should().NotContain(cerrada.Ciclo);
+        ciclos.Should().NotContain(futura.Ciclo);
+    }
+
+    [Fact]
+    public async Task CA_25_1_CA_25_2_Y_CA_25_5_CerrarPersisteLaListaRechazosBitacoraYOutboxComoActorSistema()
+    {
+        var escenario = await PrepararEmitido(0,
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m), ("Carla", 700m, 70m));
+        await using var _ = escenario.Sp;
+        await AjustarVigencia(escenario.Sp, escenario.Ciclo, "-1 day");
+
+        var resultado = await EnviarComoSistema(escenario,
+            new CerrarListaDeEsperaVencida(escenario.Ciclo.Valor));
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.YaCerrada.Should().BeFalse();
+        resultado.Valor.CantidadDeRechazadas.Should().Be(3);
+
+        await using var alcance = escenario.Sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        var lista = await db.ListasDeEspera.AsNoTracking().SingleAsync(l => l.CicloId == escenario.Ciclo);
+        lista.EstaCerrada.Should().BeTrue();
+        lista.CerradaEn.Should().NotBeNull();
+        (await EntradasDe(db, escenario.Ciclo))
+            .Should().OnlyContain(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Rechazada));
+
+        var bitacora = await db.Bitacora.AsNoTracking()
+            .Where(b => b.ProgramaId == escenario.Programa.Valor
+                        && (b.Evento == nameof(ListaDeEsperaCerrada)
+                            || b.Evento == nameof(PostulacionRechazada)))
+            .ToListAsync();
+        bitacora.Should().HaveCount(4);
+        bitacora.Should().OnlyContain(b =>
+            b.ActorId == ContextoDeEjecucion.IdDelSistema.Valor && b.ActorRol == ContextoDeEjecucion.RolDelSistema);
+
+        var serializador = new SerializadorDeEventos();
+        var cerrada = (ListaDeEsperaCerrada)serializador.Deserializar(
+            nameof(ListaDeEsperaCerrada),
+            bitacora.Single(b => b.Evento == nameof(ListaDeEsperaCerrada)).Datos);
+        cerrada.CantidadDeRechazadas.Should().Be(3);
+        cerrada.VigenciaHasta.Should().Be(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1));
+
+        var rechazos = bitacora.Where(b => b.Evento == nameof(PostulacionRechazada))
+            .Select(b => (PostulacionRechazada)serializador.Deserializar(nameof(PostulacionRechazada), b.Datos))
+            .ToList();
+        rechazos.Should().HaveCount(3);
+        rechazos.Should().OnlyContain(r =>
+            r.Motivo == ListaDeEspera.MotivoDeRechazoPorCierre && r.PuntajeMinimo == null);
+
+        var eventosOutbox = await db.Outbox.AsNoTracking()
+            .Where(o => db.Bitacora.Any(b => b.EventoId == o.Id && b.ProgramaId == escenario.Programa.Valor))
+            .Select(o => o.Tipo)
+            .ToListAsync();
+        eventosOutbox.Should().Contain(nameof(ListaDeEsperaCerrada));
+        eventosOutbox.Count(t => t == nameof(PostulacionRechazada)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task FA_1_CerrarListaVacia_NoEmiteRechazos()
+    {
+        var escenario = await PrepararEmitido(2, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var _ = escenario.Sp;
+        await AjustarVigencia(escenario.Sp, escenario.Ciclo, "-1 day");
+
+        var resultado = await EnviarComoSistema(escenario,
+            new CerrarListaDeEsperaVencida(escenario.Ciclo.Valor));
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.CantidadDeRechazadas.Should().Be(0);
+
+        await using var alcance = escenario.Sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        (await db.Bitacora.AsNoTracking().CountAsync(b =>
+            b.ProgramaId == escenario.Programa.Valor && b.Evento == nameof(PostulacionRechazada)))
+            .Should().Be(0);
+        var cerrada = (ListaDeEsperaCerrada)new SerializadorDeEventos().Deserializar(
+            nameof(ListaDeEsperaCerrada),
+            (await db.Bitacora.AsNoTracking().SingleAsync(b =>
+                b.ProgramaId == escenario.Programa.Valor && b.Evento == nameof(ListaDeEsperaCerrada))).Datos);
+        cerrada.CantidadDeRechazadas.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CA_25_3_Y_FA_2_CerrarConservaLasLlamadasYRechazaSoloLasPendientes()
+    {
+        var escenario = await PrepararEmitido(0,
+            ("Ana", 1000m, 95m), ("Luis", 1000m, 85m), ("Carla", 700m, 75m));
+        await using var _ = escenario.Sp;
+        var primera = escenario.Lista.Entradas.Single(e => e.Posicion == 1);
+        var retiro = await Enviar(escenario, new RetirarDeListaDeEsperaAlEmitirOferta(
+            Guid.NewGuid(), escenario.Ciclo.Valor, primera.PostulacionId.Valor));
+        retiro.EsExito.Should().BeTrue();
+        await AjustarVigencia(escenario.Sp, escenario.Ciclo, "-1 day");
+
+        var resultado = await EnviarComoSistema(escenario,
+            new CerrarListaDeEsperaVencida(escenario.Ciclo.Valor));
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.CantidadDeRechazadas.Should().Be(2);
+
+        await using var alcance = escenario.Sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        var entradas = await EntradasDe(db, escenario.Ciclo);
+        entradas.Single(e => e.Posicion == 1).Estado.Should().Be(nameof(EstadoDeEntradaEnListaDeEspera.Llamada));
+        entradas.Where(e => e.Posicion != 1)
+            .Should().OnlyContain(e => e.Estado == nameof(EstadoDeEntradaEnListaDeEspera.Rechazada));
+        (await db.Bitacora.AsNoTracking().CountAsync(b =>
+            b.ProgramaId == escenario.Programa.Valor && b.Evento == nameof(PostulacionRechazada)))
+            .Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FA_3_ReejecucionYReanudacionDelJob_NoRepitenEventosYContinuanLosCiclosPendientes()
+    {
+        var primero = await PrepararEmitido(0, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var _ = primero.Sp;
+        var segundo = await PrepararEmitido(0, ("Carla", 1000m, 90m), ("Pedro", 1000m, 80m));
+        await using var __ = segundo.Sp;
+        await AjustarVigencia(primero.Sp, primero.Ciclo, "-1 day");
+        await AjustarVigencia(segundo.Sp, segundo.Ciclo, "-1 day");
+
+        var cierrePrimero = await EnviarComoSistema(primero,
+            new CerrarListaDeEsperaVencida(primero.Ciclo.Valor));
+        cierrePrimero.EsExito.Should().BeTrue();
+        DateTimeOffset? cerradaEnPrimero;
+        await using (var consulta = primero.Sp.CreateAsyncScope())
+        {
+            var db = consulta.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+            cerradaEnPrimero = (await db.ListasDeEspera.AsNoTracking()
+                .SingleAsync(l => l.CicloId == primero.Ciclo)).CerradaEn;
+        }
+
+        var job = primero.Sp.GetRequiredService<TrabajoCerrarListasDeEsperaVencidas>();
+        await job.Ejecutar();
+
+        // El primero ya cerrado no repite eventos; el segundo se cierra en su propio alcance.
+        await using (var consulta = primero.Sp.CreateAsyncScope())
+        {
+            var db = consulta.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+            (await db.ListasDeEspera.AsNoTracking().SingleAsync(l => l.CicloId == primero.Ciclo))
+                .CerradaEn.Should().Be(cerradaEnPrimero);
+            (await db.Bitacora.AsNoTracking().CountAsync(b =>
+                b.ProgramaId == primero.Programa.Valor && b.Evento == nameof(ListaDeEsperaCerrada)))
+                .Should().Be(1);
+            (await db.Bitacora.AsNoTracking().CountAsync(b =>
+                b.ProgramaId == primero.Programa.Valor && b.Evento == nameof(PostulacionRechazada)))
+                .Should().Be(2);
+        }
+
+        await using (var consulta = segundo.Sp.CreateAsyncScope())
+        {
+            var db = consulta.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+            (await db.ListasDeEspera.AsNoTracking().SingleAsync(l => l.CicloId == segundo.Ciclo))
+                .EstaCerrada.Should().BeTrue();
+            (await db.Bitacora.AsNoTracking().CountAsync(b =>
+                b.ProgramaId == segundo.Programa.Valor && b.Evento == nameof(ListaDeEsperaCerrada)))
+                .Should().Be(1);
+            var actor = await db.Bitacora.AsNoTracking()
+                .Where(b => b.ProgramaId == segundo.Programa.Valor && b.Evento == nameof(ListaDeEsperaCerrada))
+                .Select(b => b.ActorRol)
+                .SingleAsync();
+            actor.Should().Be(ContextoDeEjecucion.RolDelSistema);
+        }
+    }
+
+    [Fact]
+    public async Task RD_110_CierreYRetiroConcurrentes_SeSerializanSinEstadosContradictorios()
+    {
+        var escenario = await PrepararEmitido(0,
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var _ = escenario.Sp;
+        await AjustarVigencia(escenario.Sp, escenario.Ciclo, "-1 day");
+        var entrada = escenario.Lista.Entradas.Single(e => e.Posicion == 1);
+
+        var cierre = EnviarComoSistema(escenario, new CerrarListaDeEsperaVencida(escenario.Ciclo.Valor));
+        var retiro = Enviar(escenario, new RetirarDeListaDeEsperaAlEmitirOferta(
+            Guid.NewGuid(), escenario.Ciclo.Valor, entrada.PostulacionId.Valor));
+        var cierreResultado = await cierre;
+        var retiroResultado = await retiro;
+
+        cierreResultado.EsExito.Should().BeTrue();
+        retiroResultado.EsExito.Should().BeTrue();
+        await using var alcance = escenario.Sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        var entradas = await EntradasDe(db, escenario.Ciclo);
+        entradas.Select(e => e.Estado).Should().NotContain("EnEspera").And.NotContain("Propuesta");
+        var primera = entradas.Single(e => e.Posicion == 1);
+        primera.Estado.Should().BeOneOf("Llamada", "Rechazada");
+        entradas.Single(e => e.Posicion == 2).Estado.Should().Be("Rechazada");
+
+        var rechazosEnBitacora = await db.Bitacora.AsNoTracking().CountAsync(b =>
+            b.ProgramaId == escenario.Programa.Valor && b.Evento == nameof(PostulacionRechazada));
+        if (primera.Estado == "Llamada")
+        {
+            retiroResultado.Valor.Retirada.Should().BeTrue();
+            rechazosEnBitacora.Should().Be(1);
+        }
+        else
+        {
+            retiroResultado.Valor.Retirada.Should().BeFalse();
+            rechazosEnBitacora.Should().Be(2);
+        }
+    }
+
+    [Fact]
+    public async Task RD_110_CierreYPropuestaConcurrentes_SeSerializanSinEstadosContradictorios()
+    {
+        var escenario = await PrepararEmitido(0,
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        await using var _ = escenario.Sp;
+        await AjustarVigencia(escenario.Sp, escenario.Ciclo, "-1 day");
+
+        var cierre = EnviarComoSistema(escenario, new CerrarListaDeEsperaVencida(escenario.Ciclo.Valor));
+        var propuesta = Enviar(escenario, new ProponerSiguienteAlLiberarseCupo(
+            Guid.NewGuid(), escenario.Ciclo.Valor, 1000m, MotivoDeLiberacionDeCupo.OfertaExpirada));
+        var cierreResultado = await cierre;
+        var propuestaResultado = await propuesta;
+
+        cierreResultado.EsExito.Should().BeTrue();
+        propuestaResultado.EsExito.Should().BeTrue();
+        propuestaResultado.Valor.Resultado.Should().BeOneOf(
+            nameof(ResultadoDePropuesta.PropuestaEmitida), nameof(ResultadoDePropuesta.ListaVencidaOCerrada));
+
+        await using var alcance = escenario.Sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        (await EntradasDe(db, escenario.Ciclo)).Select(e => e.Estado)
+            .Should().NotContain("EnEspera").And.NotContain("Propuesta");
+    }
+
     // ── Apoyo ──
 
     private sealed record Escenario(
@@ -456,6 +708,31 @@ public class ListaDeEsperaPersistenciaTests
         alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>()
             .EstablecerUsuario(escenario.Coordinador, "Coordinador", [escenario.Programa], tiene2FA: true);
         return await alcance.ServiceProvider.GetRequiredService<ISender>().Send(comando);
+    }
+
+    /// <summary>Ejecuta un comando como actor Sistema, igual que el proceso programado de cierre.</summary>
+    private static async Task<Result<T>> EnviarComoSistema<T>(Escenario escenario, IRequest<Result<T>> comando)
+    {
+        await using var alcance = escenario.Sp.CreateAsyncScope();
+        alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>()
+            .EstablecerSistema(Guid.NewGuid().ToString("N"));
+        return await alcance.ServiceProvider.GetRequiredService<ISender>().Send(comando);
+    }
+
+    private static async Task AjustarVigencia(ServiceProvider sp, CicloId ciclo, string intervalo)
+    {
+        await using var alcance = sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE evaluacion.lista_de_espera SET vigencia_hasta = (CURRENT_DATE + {intervalo}::interval)::date WHERE ciclo_id = {ciclo.Valor}");
+    }
+
+    private static async Task MarcarCerrada(ServiceProvider sp, CicloId ciclo)
+    {
+        await using var alcance = sp.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE evaluacion.lista_de_espera SET esta_cerrada = true, cerrada_en = now() WHERE ciclo_id = {ciclo.Valor}");
     }
 
     private static async Task Confirmar(IServiceProvider sp)
