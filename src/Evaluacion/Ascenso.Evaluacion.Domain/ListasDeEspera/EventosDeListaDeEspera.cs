@@ -53,15 +53,3 @@ public sealed record PresupuestoLiberadoInsuficienteParaListaDeEspera(
     decimal MontoDeLaPrimera,
     MotivoDeLiberacionDeCupo Motivo,
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
-
-/// <summary>
-/// Se cerró la lista de espera al llegar su vigencia: resumen para el aviso al Coordinador y la auditoría
-/// (HU-25 CA-25.2, FA-1, RD-108).
-/// </summary>
-public sealed record ListaDeEsperaCerrada(
-    CicloId CicloId,
-    ProgramaId ProgramaId,
-    DateOnly VigenciaHasta,
-    int CantidadDeRechazadas,
-    IReadOnlyList<PostulacionId> PostulacionesRechazadas,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);

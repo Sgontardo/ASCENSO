@@ -1,7 +1,6 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.Comportamientos;
 using Ascenso.Evaluacion.Application.Evaluaciones.AnularPorDesactivacion;
-using Ascenso.Evaluacion.Application.ListasDeEspera.Vencimiento;
 using Ascenso.Evaluacion.Application.Rankings.CasosLimite;
 using Ascenso.Evaluacion.Application.Rankings.Consolidar;
 using Ascenso.Evaluacion.Domain.Comites;
@@ -49,9 +48,6 @@ public static class DependencyInjection
         // HU-23: decisor (Coordinador responsable o Jefatura activa) y conflictos por rol (RD-99, RD-100).
         services.AddScoped<ResolutorDeDecisor>();
         services.AddScoped<ResolutorDeConflictosDelDecisor>();
-
-        // HU-25: orquestador del cierre automático de listas vencidas (RD-110).
-        services.AddScoped<CerrarListasDeEsperaVencidas>();
 
         return services;
     }

@@ -72,23 +72,15 @@ services:
   #   ports: ["5001:8080"]
   #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
 
-  evaluacion:             # Área 2 · :5002 · /api/evaluacion
-    build: ./src/Evaluacion
-    container_name: ascenso-evaluacion
-    env_file: .env
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      Evaluacion__AplicarMigracionesAlIniciar: "true"   # aplica las migraciones al arrancar (solo desarrollo local)
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"                 # puerto dentro de la red del compose, aunque .env use otro para el host
-      POSTGRES_DB: ascenso_evaluacion
-      KEYCLOAK_URL: http://keycloak:8080
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
-      KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-evaluacion-api}   # cliente del servicio en el realm (Área 7)
-      Hangfire__Habilitado: "true"          # despacho del outbox sobre la misma base del servicio
-    ports: ["${EVALUACION_PORT:-5002}:8080"]   # EVALUACION_PORT en .env si el 5002 está ocupado en tu máquina
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
-    restart: unless-stopped
+  # evaluacion:           # Área 2 · :5002 · /api/evaluacion
+  #   build: ./src/Evaluacion
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_evaluacion
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5002:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
 
   programas:              # Área 3 · :5003 · /api/programas
     build: ./src/Programas

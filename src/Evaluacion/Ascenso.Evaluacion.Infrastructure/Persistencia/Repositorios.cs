@@ -180,22 +180,6 @@ internal sealed class ListaDeEsperaRepository : IListaDeEsperaRepository
     public Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId, CancellationToken ct = default) =>
         _db.ListasDeEspera.SingleOrDefaultAsync(l => l.CicloId == cicloId, ct);
 
-    public async Task<IReadOnlyList<CicloId>> ObtenerCiclosConListaVencidaSinCerrar(
-        DateOnly hoy, CancellationToken ct = default)
-    {
-        // La vigencia es un owned type con conversión; se filtra en SQL para aprovechar el índice
-        // (esta_cerrada, vigencia_hasta) (HU-25 RD-105, RD-110).
-        var ids = await _db.Database.SqlQueryRaw<Guid>(
-                """
-                SELECT ciclo_id AS "Value"
-                FROM evaluacion.lista_de_espera
-                WHERE NOT esta_cerrada AND vigencia_hasta <= {0}
-                """, hoy)
-            .ToListAsync(ct);
-
-        return ids.Select(id => new CicloId(id)).ToList();
-    }
-
     public void Agregar(ListaDeEspera lista) => _db.ListasDeEspera.Add(lista);
 }
 

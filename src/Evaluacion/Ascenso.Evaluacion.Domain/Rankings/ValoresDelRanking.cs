@@ -214,10 +214,10 @@ public sealed record VigenciaDeListaDeEspera
         hasta > hoy ? new VigenciaDeListaDeEspera(hasta) : RankingErrors.VigenciaNoFutura;
 
     /// <summary>
-    /// La lista deja de estar vigente al llegar la fecha <see cref="Hasta"/>: ese mismo día ya no se propone a nadie
-    /// y el proceso programado la cierra (HU-24 FA-3, HU-25 CA-25.1, RD-105).
+    /// La lista sigue vigente inclusive durante el día <see cref="Hasta"/> y pasa a vencida cuando hoy es posterior
+    /// (HU-24 FA-3, RD-105).
     /// </summary>
-    public bool Vencio(DateOnly hoy) => hoy >= Hasta;
+    public bool Vencio(DateOnly hoy) => hoy > Hasta;
 }
 
 /// <summary>Entrada de una postulación En evaluación para el servicio de consolidación (solo puntajes Enviados).</summary>

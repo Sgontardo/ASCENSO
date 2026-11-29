@@ -2,13 +2,12 @@ using Ascenso.Evaluacion.Domain.Comun;
 
 namespace Ascenso.Evaluacion.Domain.ListasDeEspera;
 
-/// <summary>Estado de una entrada de la lista de espera (HU-24 paso 7; HU-25 CA-25.1).</summary>
+/// <summary>Estado de una entrada de la lista de espera (HU-24, paso 7).</summary>
 public enum EstadoDeEntradaEnListaDeEspera
 {
     EnEspera = 1,
     Propuesta = 2,
-    Llamada = 3,
-    Rechazada = 4
+    Llamada = 3
 }
 
 /// <summary>Motivo por el que Área 3/4 libera cupo y presupuesto (HU-24, RD-103).</summary>
@@ -52,9 +51,4 @@ public static class ListaDeEsperaErrors
     public static readonly Error NoEncontrado = new(
         "ListaDeEspera.NoEncontrado",
         "No existe una lista de espera conformada para este ciclo.");
-
-    /// <summary>HU-25: solo se cierra una lista cuya fecha de vigencia ya llegó (RD-105).</summary>
-    public static readonly Error AunVigente = new(
-        "ListaDeEspera.AunVigente",
-        "La lista de espera aún está vigente: solo puede cerrarse al llegar su fecha de vigencia.");
 }

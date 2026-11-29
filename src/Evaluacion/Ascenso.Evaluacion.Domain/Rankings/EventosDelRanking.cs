@@ -60,8 +60,7 @@ public sealed record RankingEmitido(
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
 
 /// <summary>
-/// Postulación rechazada al emitir el ranking por quedar bajo el puntaje mínimo de aprobación (HU-20 CA-20.6, RD-08,
-/// RF-29) o al cerrarse la lista de espera por falta de cupo o presupuesto (HU-25 CA-25.1, RD-109).
+/// Postulación rechazada al emitir el ranking por quedar bajo el puntaje mínimo de aprobación (HU-20 CA-20.6, RD-08, RF-29).
 /// </summary>
 public sealed record PostulacionRechazada(
     CicloId CicloId,
@@ -69,25 +68,8 @@ public sealed record PostulacionRechazada(
     PostulacionId PostulacionId,
     PostulanteId PostulanteId,
     decimal PuntajeConsolidado,
-    decimal? PuntajeMinimo,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn)
-{
-    /// <summary>Motivo con el que HU-20 rechaza por quedar bajo el puntaje mínimo de aprobación.</summary>
-    public const string MotivoPorPuntajeMinimo =
-        "Puntaje consolidado por debajo del puntaje mínimo de aprobación";
-
-    private readonly string _motivo = MotivoPorPuntajeMinimo;
-
-    /// <summary>
-    /// Motivo del rechazo. Es aditivo y retrocompatible (RD-109): los mensajes de HU-20 sin el campo conservan el
-    /// motivo por puntaje mínimo; HU-25 lo fija en "No otorgada por falta de cupo o presupuesto".
-    /// </summary>
-    public string Motivo
-    {
-        get => _motivo;
-        init => _motivo = string.IsNullOrWhiteSpace(value) ? MotivoPorPuntajeMinimo : value;
-    }
-}
+    decimal PuntajeMinimo,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
 
 /// <summary>
 /// El Coordinador o la Jefatura del comité resolvió un caso límite (empate o presupuesto insuficiente) con

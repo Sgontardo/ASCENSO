@@ -135,5 +135,5 @@ public class DeclararTests
     [Fact]
     public void Validador_Conflicto_AceptaCadaCausaDeLaHu() =>
         Enum.GetNames<CausaDeConflicto>().Should().OnlyContain(causa => new DeclararConflictoDeInteresValidator()
-            .Validate(new DeclararConflictoDeInteres(Guid.NewGuid(), causa, "Explicación")).IsValid);
+            .TestValidate(new DeclararConflictoDeInteres(Guid.NewGuid(), causa, "Explicación")).IsValid);
 }

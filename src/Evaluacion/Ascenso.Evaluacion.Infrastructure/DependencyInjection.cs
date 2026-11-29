@@ -17,7 +17,7 @@ namespace Ascenso.Evaluacion.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Destino HTTP de los eventos de integración (Área 6); respaldo retrocompatible de <c>EVENTOS_DESTINOS</c>.</summary>
+    /// <summary>Clave de configuración del destino HTTP de los eventos de integración (Área 6).</summary>
     public const string ClaveDestinoDeEventos = "EVALUACION_EVENTOS_DESTINO_URL";
 
     /// <summary>Clave de configuración de la URL base del ciclo de postulación del Área 1 (HU-03).</summary>
@@ -213,19 +213,13 @@ public static class DependencyInjection
         services.AddTransient<TrabajoDespacharOutbox>();
         services.AddTransient<TrabajoAlertarRevisionesVencidas>();
         services.AddTransient<TrabajoAlertarEvaluacionesAdicionalesVencidas>();
-        services.AddTransient<TrabajoCerrarListasDeEsperaVencidas>();
-        services.AddScoped<IEjecutorDeCierreDeListaDeEspera, EjecutorDeCierreDeListaDeEspera>();
 
-        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion);
-        if (destinos.Count == 0)
+        var destino = configuracion[ClaveDestinoDeEventos];
+        if (string.IsNullOrWhiteSpace(destino))
             services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
         else
-        {
-            services.AddHttpClient();
-            services.AddScoped<IPublicadorDeIntegracion>(proveedor =>
-                new PublicadorDeIntegracionHttp(
-                    proveedor.GetRequiredService<IHttpClientFactory>().CreateClient(), destinos));
-        }
+            services.AddHttpClient<IPublicadorDeIntegracion, PublicadorDeIntegracionHttp>(http =>
+                http.BaseAddress = new Uri(destino));
 
         if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))
             return;
@@ -253,11 +247,9 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoAlertarRevisionesVencidas>(
-            TrabajoAlertarRevisionesVencidas.Id, t => t.Ejecutar(CancellationToken.None), Cron.Hourly());
+            TrabajoAlertarRevisionesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
         _trabajos.AddOrUpdate<TrabajoAlertarEvaluacionesAdicionalesVencidas>(
-            TrabajoAlertarEvaluacionesAdicionalesVencidas.Id, t => t.Ejecutar(CancellationToken.None), Cron.Hourly());
-        _trabajos.AddOrUpdate<TrabajoCerrarListasDeEsperaVencidas>(
-            TrabajoCerrarListasDeEsperaVencidas.Id, t => t.Ejecutar(CancellationToken.None), Cron.Hourly());
+            TrabajoAlertarEvaluacionesAdicionalesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
         return Task.CompletedTask;
     }
 

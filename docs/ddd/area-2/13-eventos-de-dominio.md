@@ -26,14 +26,14 @@
 | `DiscrepanciaResuelta` | Ranking | CicloId, ProgramaId, PostulacionId, Forma (`EvaluacionAdicional` / `DecisionJustificada`), Justificacion?, EvaluacionAdicionalId?, ActorId | Auditoría |
 | `CasoLimiteResuelto` | Ranking | CicloId, ProgramaId, CasoLimiteId, Tipo, DecisorId, RolDecisor, PostulacionesInvolucradas, Seleccionadas, Justificaciones, OrdenListaDeEspera, OcurridoEn | Auditoría (**sin notificaciones**, HU-23 CA-23.6) |
 | `RankingEmitido` | Ranking | CicloId, ProgramaId, CoordinadorId, línea de corte, cupo y presupuesto usados, seleccionadas, lista de espera (orden), rechazadas por mínimo, vigencia | **Otorgamiento** (seleccionadas) · **Postulación** (rechaza las bajo mínimo) · **este contexto** (conforma atómicamente `ListaDeEspera` en `EmitirRanking`, RD-102) · Comunicaciones · Auditoría |
-| `PostulacionRechazada` | Ranking / ListaDeEspera | CicloId, ProgramaId, PostulacionId, PostulanteId, PuntajeConsolidado, `PuntajeMinimo?`, `Motivo` (`"Puntaje consolidado por debajo del puntaje mínimo de aprobación"` en HU-20 o `"No otorgada por falta de cupo o presupuesto"` en HU-25, RD-109), OcurridoEn | **Postulación** (pasa a Rechazada respetando RN-26) · **Comunicaciones** (correo al postulante con resultado y motivo, CA-25.2) · Auditoría |
+| `PostulacionRechazada` | Ranking | CicloId, ProgramaId, PostulacionId, PostulanteId, puntaje consolidado, puntaje mínimo (HU-20 CA-20.6, RF-29) | **Postulación** (pasa a Rechazada) · **Comunicaciones** (aviso "resultado de evaluación" al postulante) · Auditoría |
 | `ListaDeEsperaConformada` | ListaDeEspera | CicloId, ProgramaId, VigenciaHasta, Entradas (`PostulacionId`, `PostulanteId`, `NombreDelPostulante`, `Posicion`, `PuntajeConsolidado`, `MontoEstimado`), OcurridoEn | Comunicaciones (aviso de posición y vigencia a cada postulante, CA-24.6), Auditoría |
 | `PostulanteDeListaDeEsperaPropuesto` | ListaDeEspera | CicloId, ProgramaId, PostulacionId, PostulanteId, NombreDelPostulante, Posicion, PuntajeConsolidado, MontoEstimado, MontoLiberado, Motivo, OcurridoEn | Comunicaciones (aviso al coordinador, CA-24.3/CA-24.4), Otorgamiento (bandeja, D-06), Auditoría |
 | `CupoReintegradoPorListaVacia` | ListaDeEspera | CicloId, ProgramaId, MontoLiberado, Motivo, OcurridoEn | Comunicaciones (aviso de reintegro al coordinador, HU-24 FA-1), Otorgamiento, Auditoría |
 | `PresupuestoLiberadoInsuficienteParaListaDeEspera` | ListaDeEspera | CicloId, ProgramaId, MontoLiberado, PrimeraPostulacionId, MontoDeLaPrimera, Motivo, OcurridoEn | Comunicaciones (aviso al coordinador para caso límite, HU-24 FA-2), Auditoría |
-| `ListaDeEsperaCerrada` | ListaDeEspera | CicloId, ProgramaId, VigenciaHasta, CantidadDeRechazadas, PostulacionesRechazadas, OcurridoEn — actor `Sistema` | Comunicaciones (resumen al coordinador con cantidad de rechazadas, HU-25), Auditoría |
+| `ListaDeEsperaCerrada` | ListaDeEspera | CicloId, PostulacionIds que seguían en espera | **Postulación** (pasa cada una a Rechazada con motivo "No otorgada por falta de cupo o presupuesto") · Comunicaciones · Auditoría |
 
-> `PostulacionRechazada` se registra en Bitácora/Outbox de Evaluación con evolución retrocompatible (`RD-109`); el agregado `Postulacion` del Área 1 lo consume para ejecutar la transición de estado (`RN-26`).
+> `PostulacionRechazada` lo registra el agregado `Postulacion` del Área 1, no este contexto.
 
 ## Eventos que consume este contexto
 
@@ -41,8 +41,7 @@
 |---|---|---|
 | `PostulacionEnEvaluacion` | Postulación (A1) | `ProyectarPostulacionEnEvaluacion` → guarda la proyección local |
 | `OfertaEmitida` | Otorgamiento (A3) | `RetirarDeListaDeEsperaAlEmitirOferta` → `ListaDeEspera.RegistrarOfertaEmitida` |
-| `OfertaRechazada`, `OfertaExpirada` | Otorgamiento (A3) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
-| `BecaRevocada` | Seguimiento de becas (A5) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
+| `OfertaRechazada`, `OfertaExpirada`, `BecaRevocada` | Otorgamiento / Desembolsos (A3/A4) | `ProponerSiguienteAlLiberarseCupo` → `ListaDeEspera.ProponerSiguiente` |
 | `MiembroDesactivadoDelComite` | este contexto | `AnularEvaluacionesDelMiembroDesactivado` |
 
 > `ConflictoDeCoordinadorDeclarado` (proyección local por evento) fue descartado en HU-22 en favor de consulta HTTP/ACL síncrona (`IConflictosDelCoordinador` hacia Área 7) para evitar proyecciones desactualizadas al decidir.

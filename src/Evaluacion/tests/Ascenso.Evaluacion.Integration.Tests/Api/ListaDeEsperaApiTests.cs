@@ -6,7 +6,6 @@ using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
-using Ascenso.Evaluacion.Infrastructure.Mensajeria;
 using Ascenso.Evaluacion.Infrastructure.Persistencia;
 using Ascenso.Evaluacion.Integration.Tests.Apoyo;
 using Microsoft.EntityFrameworkCore;
@@ -227,49 +226,6 @@ public sealed class ListaDeEsperaApiTests : IDisposable
         var lista = (await _coordinador.GetFromJsonAsync<ListaDeEsperaDto>($"{Base}/lista-de-espera"))!;
         lista.Estado.Should().Be("Vencida");
         lista.Entradas.Single().Estado.Should().Be("EnEspera");
-    }
-
-    [Fact]
-    public async Task CA_25_1_A_CA_25_4_Y_RD_112_TrasElCierre_ConsultaCerradaYBloqueaLosLlamados()
-    {
-        await PrepararRanking(0,
-            ("Ana", 1000m, 95m), ("Luis", 1000m, 85m), ("Carla", 700m, 75m));
-        await Emitir();
-
-        var antes = (await _coordinador.GetFromJsonAsync<ListaDeEsperaDto>($"{Base}/lista-de-espera"))!;
-        var llamada = antes.Entradas.Single(e => e.Posicion == 1);
-        var oferta = await _coordinador.PostAsJsonAsync($"{Integracion}/oferta-emitida", new
-        {
-            eventoId = Guid.NewGuid(), cicloId = _ciclo.Valor, postulacionId = llamada.PostulacionId
-        });
-        oferta.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        // FA-3: el mismo día de Vigencia.Hasta (hoy >= Hasta) el proceso programado cierra la lista.
-        await using (var alcance = _api.Services.CreateAsyncScope())
-        {
-            var db = alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE evaluacion.lista_de_espera SET vigencia_hasta = CURRENT_DATE WHERE ciclo_id = {_ciclo.Valor}");
-        }
-
-        await _api.Services.GetRequiredService<TrabajoCerrarListasDeEsperaVencidas>().Ejecutar();
-
-        var despues = (await _coordinador.GetFromJsonAsync<ListaDeEsperaDto>($"{Base}/lista-de-espera"))!;
-        despues.Estado.Should().Be("Cerrada");
-        despues.Entradas.Should().BeEmpty();
-        despues.Llamadas.Should().ContainSingle().Which.Posicion.Should().Be(1);
-        despues.Rechazadas.Should().HaveCount(2);
-        despues.Rechazadas.Should().OnlyContain(e => e.Estado == "Rechazada");
-        despues.Rechazadas.Select(e => e.Posicion).Should().BeEquivalentTo(new[] { 2, 3 });
-
-        // CA-25.4: una liberación posterior no propone a nadie.
-        var liberacion = await _coordinador.PostAsJsonAsync($"{Integracion}/cupo-liberado", new
-        {
-            eventoId = Guid.NewGuid(), cicloId = _ciclo.Valor, montoLiberado = 1000m, motivo = "OfertaExpirada"
-        });
-        liberacion.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await liberacion.Content.ReadFromJsonAsync<ResultadoDeLiberacionDto>())!.Resultado
-            .Should().Be("ListaVencidaOCerrada");
     }
 
     [Fact]
