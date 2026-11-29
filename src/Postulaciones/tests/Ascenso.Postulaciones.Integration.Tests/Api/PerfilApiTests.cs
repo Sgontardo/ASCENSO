@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Domain.Postulantes;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Persistencia;
 using Ascenso.Postulaciones.Integration.Tests.Apoyo;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,6 +54,91 @@ public class PerfilApiTests
 
     private static async Task<JsonDocument> Cuerpo(HttpResponseMessage respuesta) =>
         JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+
+    [Fact]
+    public async Task GuardarPerfilUsaElPeriodoActualYRegistraSuCambioAlActualizar()
+    {
+        using var calendario = new RespuestaDeCalendario { Contenido = "{\"codigo\":\"2026-1\"}" };
+        using var api = new ApiDePrueba(_bd);
+        using var apiConCalendario = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ICalendarioAcademico>(new CalendarioAcademicoHttpAdapter(
+                new HttpClient(calendario, disposeHandler: false) { BaseAddress = new Uri("https://calendario.example/") }))));
+        using var cliente = apiConCalendario.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", ApiDePrueba.Token(Guid.NewGuid().ToString(), new[] { "Postulante" }));
+        var datos = Perfil(NuevaIdentificacion());
+
+        using var registro = await cliente.PostAsJsonAsync("/perfil", datos);
+        registro.StatusCode.Should().Be(HttpStatusCode.Created);
+        var perfilInicial = await cliente.GetFromJsonAsync<JsonElement>("/perfil");
+        perfilInicial.GetProperty("periodoAcademico").GetString().Should().Be("2026-1");
+
+        calendario.Contenido = "{\"codigo\":\"2026-2\"}";
+        using var actualizacion = await cliente.PutAsJsonAsync("/perfil", datos);
+        actualizacion.StatusCode.Should().Be(HttpStatusCode.OK);
+        var perfilActualizado = await cliente.GetFromJsonAsync<JsonElement>("/perfil");
+        perfilActualizado.GetProperty("periodoAcademico").GetString().Should().Be("2026-2");
+
+        await using var scope = apiConCalendario.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        var id = perfilInicial.GetProperty("id").GetGuid();
+        var evento = await db.Bitacora.SingleAsync(x =>
+            x.EntidadId == id && x.Evento == nameof(PerfilDePostulanteActualizado));
+        evento.DatosJson.Should().Contain("periodoAcademico");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "{}")]
+    [InlineData(HttpStatusCode.OK, "no-es-json")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{}")]
+    public async Task CalendarioSinPeriodoValidoDevuelve503YConservaElPerfil(HttpStatusCode estado, string contenido)
+    {
+        using var calendario = new RespuestaDeCalendario { Contenido = "{\"codigo\":\"2026-1\"}" };
+        using var api = new ApiDePrueba(_bd);
+        using var apiConCalendario = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ICalendarioAcademico>(new CalendarioAcademicoHttpAdapter(
+                new HttpClient(calendario, disposeHandler: false) { BaseAddress = new Uri("https://calendario.example/") }))));
+        using var cliente = apiConCalendario.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", ApiDePrueba.Token(Guid.NewGuid().ToString(), new[] { "Postulante" }));
+        var numero = NuevaIdentificacion();
+        using var registro = await cliente.PostAsJsonAsync("/perfil", Perfil(numero));
+        registro.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        calendario.Estado = estado;
+        calendario.Contenido = contenido;
+        using var actualizacion = await cliente.PutAsJsonAsync("/perfil", Perfil(numero, telefono: "04141234567"));
+        actualizacion.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        using var error = await Cuerpo(actualizacion);
+        error.RootElement.GetProperty("codigo").GetString().Should().Be("Area7.NoDisponible");
+        var perfil = await cliente.GetFromJsonAsync<JsonElement>("/perfil");
+        perfil.GetProperty("telefono").GetString().Should().Be("04121234567");
+        perfil.GetProperty("periodoAcademico").GetString().Should().Be("2026-1");
+
+        using var otroCliente = apiConCalendario.CreateClient();
+        otroCliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", ApiDePrueba.Token(Guid.NewGuid().ToString(), new[] { "Postulante" }));
+        using var intento = await otroCliente.PostAsJsonAsync("/perfil", Perfil(NuevaIdentificacion()));
+        intento.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        using var perfilInexistente = await otroCliente.GetAsync("/perfil");
+        perfilInexistente.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    private sealed class RespuestaDeCalendario : HttpMessageHandler
+    {
+        public HttpStatusCode Estado { get; set; } = HttpStatusCode.OK;
+        public string Contenido { get; set; } = "{}";
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage solicitud, CancellationToken cancellationToken)
+        {
+            solicitud.RequestUri!.AbsolutePath.Should().Be("/api/calendario/periodo-actual");
+            return Task.FromResult(new HttpResponseMessage(Estado)
+            {
+                Content = new StringContent(Contenido, System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+    }
 
     [Fact]
     public async Task PostPerfil_ConTodosLosCamposFaltantes_Retorna400YSeñalaCadaCampo_CA012_FA1()
