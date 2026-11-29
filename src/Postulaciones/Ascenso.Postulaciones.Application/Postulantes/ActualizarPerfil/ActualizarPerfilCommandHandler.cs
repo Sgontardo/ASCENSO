@@ -9,6 +9,7 @@ public sealed class ActualizarPerfilCommandHandler(
     IContextoDeUsuario usuario,
     IRepositorioDePostulantes repositorio,
     IConvenios convenios,
+    ICalendarioAcademico calendario,
     IReloj reloj)
     : IRequestHandler<ActualizarPerfilCommand, Result<PerfilDto>>
 {
@@ -51,10 +52,14 @@ public sealed class ActualizarPerfilCommandHandler(
             return PostulanteErrors.CondicionAcademicaInvalida;
         }
 
+        var periodoActual = await PeriodoAcademicoDelPerfil.ConsultarAsync(calendario, cancellationToken);
+        if (periodoActual.EsFallido)
+            return Result.Fallo<PerfilDto>(periodoActual.Error);
+
         var academicosResult = DatosAcademicos.Crear(
             new UniversidadId(request.UniversidadId),
             new CarreraId(request.CarreraId),
-            postulante.Academicos.PeriodoAcademico,
+            periodoActual.Valor,
             condicion);
         if (academicosResult.EsFallido)
             return Result.Fallo<PerfilDto>(academicosResult.Error);

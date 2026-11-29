@@ -46,28 +46,20 @@ public sealed class RegistrarPerfilCommandHandler(
         if (elegibilidad.EsFallido)
             return Result.Fallo<Guid>(elegibilidad.Error);
 
-        string periodoActual;
-        try
-        {
-            periodoActual = await calendario.PeriodoActualAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or TimeoutException)
-        {
-            return Error.ServicioNoDisponible(
-                "Area7.NoDisponible",
-                "El servicio de calendario académico no está disponible en este momento.");
-        }
-
         if (!Enum.TryParse<CondicionAcademica>(request.CondicionAcademica, ignoreCase: true, out var condicion) ||
             !Enum.IsDefined(condicion))
         {
             return PostulanteErrors.CondicionAcademicaInvalida;
         }
 
+        var periodoActual = await PeriodoAcademicoDelPerfil.ConsultarAsync(calendario, cancellationToken);
+        if (periodoActual.EsFallido)
+            return Result.Fallo<Guid>(periodoActual.Error);
+
         var academicosResult = DatosAcademicos.Crear(
             new UniversidadId(request.UniversidadId),
             new CarreraId(request.CarreraId),
-            periodoActual,
+            periodoActual.Valor,
             condicion);
         if (academicosResult.EsFallido)
             return Result.Fallo<Guid>(academicosResult.Error);
