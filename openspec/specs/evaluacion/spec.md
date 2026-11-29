@@ -1296,7 +1296,7 @@ Al recibirse una liberación de cupo (`OfertaRechazada`, `OfertaExpirada`, `Beca
 - **AND** no se emite oferta automática y la siguiente liberación solo evalúa entradas en estado `EnEspera`
 
 ### Requirement: Casos alternos de lista vacía, monto insuficiente y lista vencida
-Si al liberarse cupo no existen entradas `EnEspera`, el sistema MUST registrar `CupoReintegradoPorListaVacia` para informar al Coordinador. Si ninguna entrada `EnEspera` cabe en el presupuesto liberado, MUST registrar `PresupuestoLiberadoInsuficienteParaListaDeEspera` con ambos montos. Si la lista está vencida o cerrada, MUST NOT proponer a nadie. (FA-1 a FA-3, RD-105)
+Si al liberarse cupo no existen entradas `EnEspera`, el sistema MUST registrar `CupoReintegradoPorListaVacia` para informar al Coordinador. Si ninguna entrada `EnEspera` cabe en el presupuesto liberado, MUST registrar `PresupuestoLiberadoInsuficienteParaListaDeEspera` con ambos montos. Si llegó la fecha de vigencia (`hoy >= Vigencia.Hasta`) o la lista está cerrada, MUST NOT proponer a nadie. (FA-1 a FA-3, RD-105)
 
 #### Scenario: FA-1 Lista vacía reintegra cupo y presupuesto
 - **GIVEN** una lista de espera vigente sin entradas en estado `EnEspera`
@@ -1309,7 +1309,7 @@ Si al liberarse cupo no existen entradas `EnEspera`, el sistema MUST registrar `
 - **THEN** ninguna entrada cambia a `Propuesta` y se registra `PresupuestoLiberadoInsuficienteParaListaDeEspera` indicando 800,00 liberados y 1.000,00 de la primera
 
 #### Scenario: FA-3 Lista vencida no propone a nadie
-- **GIVEN** una lista de espera cuya fecha de vigencia ya venció (o que ya está cerrada)
+- **GIVEN** una lista de espera cuya fecha de vigencia ya llegó o venció (`hoy >= Vigencia.Hasta`) o que ya está cerrada
 - **WHEN** llega una liberación de cupo y presupuesto
 - **THEN** el sistema no propone ninguna postulación ni emite eventos de propuesta
 
@@ -1723,3 +1723,123 @@ Solo un caso límite pendiente de un ranking `Preliminar` MUST poder resolverse.
 - **GIVEN** una solicitud rechazada por justificación vacía o conflicto de interés
 - **WHEN** termina la operación
 - **THEN** no se registra `CasoLimiteResuelto` en la bitácora
+
+### Requirement: Cerrar la lista de espera al llegar la fecha de vigencia
+Cuando llega la fecha de vigencia (`hoy >= Vigencia.Hasta`), el proceso programado MUST cerrar la lista de espera y marcar cada postulación pendiente (`EnEspera` o `Propuesta`) como `Rechazada` en la lista. Si la lista está vacía, MUST cerrarla sin cambios ni rechazos; si aún está vigente, MUST NOT cerrarla. (RF-10, RF-26, CA-25.1, FA-1, RD-105, RD-108)
+
+#### Scenario: CA-25.1 Cierre con postulaciones pendientes al llegar la fecha de vigencia
+- **GIVEN** una lista de espera abierta con 4 postulaciones pendientes y vigencia hasta `2027-01-15`
+- **WHEN** el proceso programado se ejecuta al llegar la fecha `2027-01-15`
+- **THEN** la lista queda cerrada (`EstaCerrada = true`) con la fecha y hora de cierre
+- **AND** las 4 postulaciones quedan marcadas como `Rechazada` en la lista con el motivo `"No otorgada por falta de cupo o presupuesto"`
+
+#### Scenario: FA-1 Lista vacía se cierra sin emitir rechazos
+- **GIVEN** una lista de espera abierta sin entradas pendientes cuyo plazo de vigencia ya llegó
+- **WHEN** el proceso programado ejecuta el cierre
+- **THEN** la lista queda cerrada y `ListaDeEsperaCerrada` registra `CantidadDeRechazadas = 0` sin emitir eventos `PostulacionRechazada`
+
+#### Scenario: Lista aún vigente no se cierra
+- **GIVEN** una lista de espera abierta cuya fecha de vigencia es posterior a la fecha actual (`hoy < Vigencia.Hasta`)
+- **WHEN** el proceso programado evalúa las listas pendientes de cierre
+- **THEN** la lista permanece abierta (`EstaCerrada = false`), sus entradas no cambian y no se registran eventos de cierre
+
+### Requirement: Preservar postulaciones ya otorgadas y bloquear llamados posteriores
+Al cerrar una lista vencida, el sistema MUST conservar intactas las entradas en estado `Llamada` (cuya oferta ya fue emitida u otorgada) y pasar a `Rechazada` solo las pendientes. Una vez cerrada la lista, el sistema MUST NOT proponer nuevas postulaciones ante liberaciones de cupo y MUST mostrarla como `Cerrada` en la consulta. (CA-25.3, CA-25.4, FA-2, RD-108, RD-112)
+
+#### Scenario: CA-25.3 y FA-2 Entradas Llamadas permanecen intactas al cerrar
+- **GIVEN** una lista vencida con una entrada en estado `Llamada` (oferta emitida/otorgada) y dos entradas en `EnEspera` o `Propuesta`
+- **WHEN** el proceso programado cierra la lista de espera
+- **THEN** la entrada `Llamada` conserva su estado y fecha de llamada sin emitir `PostulacionRechazada`
+- **AND** únicamente las dos entradas pendientes pasan a `Rechazada`
+
+#### Scenario: CA-25.4 Sin llamados posteriores tras el cierre
+- **GIVEN** una lista de espera cerrada
+- **WHEN** se recibe posteriormente una liberación de cupo y presupuesto para ese ciclo
+- **THEN** el sistema no propone a nadie de la lista y responde `ListaVencidaOCerrada`
+
+#### Scenario: RD-112 Consulta del Coordinador muestra lista cerrada y rechazadas
+- **GIVEN** una lista de espera cerrada con entradas `Llamada` y `Rechazada`
+- **WHEN** el Coordinador responsable autenticado con `amr: otp` consulta `GET /lista-de-espera`
+- **THEN** recibe `Estado = "Cerrada"`, `Entradas` vacío, las `Llamadas` y las `Rechazadas` separadas para trazabilidad
+
+### Requirement: Notificación, bitácora y convergencia a estados finales
+El cierre MUST registrar `ListaDeEsperaCerrada` (para aviso resumen al Coordinador) y `PostulacionRechazada` por cada rechazada con el motivo `"No otorgada por falta de cupo o presupuesto"` y actor `Sistema` en bitácora y outbox, sin modificar directamente el agregado de Postulaciones y conservando compatibilidad con HU-20. (CA-25.2, CA-25.5, RN-03, RN-26, RF-29, RF-35, RD-109)
+
+#### Scenario: CA-25.2 y CA-25.5 Bitácora, outbox y no repetición de pendientes
+- **GIVEN** una lista vencida con 2 postulaciones pendientes al llegar su fecha de vigencia
+- **WHEN** el cierre se confirma en base de datos
+- **THEN** en la misma transacción se guardan en bitácora y outbox un `ListaDeEsperaCerrada` (`CantidadDeRechazadas = 2`) y dos `PostulacionRechazada` con motivo `"No otorgada por falta de cupo o presupuesto"` y actor `Sistema`
+- **AND** ninguna entrada de esa lista permanece en `EnEspera` ni `Propuesta`
+
+#### Scenario: Compatibilidad retroactiva de PostulacionRechazada con HU-20
+- **GIVEN** un evento `PostulacionRechazada` serializado por emisión de ranking bajo puntaje mínimo (HU-20) sin campo `Motivo` explícito
+- **WHEN** se deserializa o se emite desde `Ranking.Emitir`
+- **THEN** conserva su `PuntajeMinimo` aplicado y recibe un `Motivo` no vacío de puntaje insuficiente sin afectar el flujo de HU-20
+
+### Requirement: Idempotencia, reanudación tras interrupción y concurrencia del cierre
+El proceso programado Hangfire MUST cerrar cada ciclo vencido en una transacción independiente tomando `FOR UPDATE` sobre el ciclo y operando como actor `Sistema`. La re-ejecución sobre una lista cerrada o la reanudación tras una interrupción MUST ser idempotentes sin repetir rechazos ni notificaciones ya confirmadas. (FA-3, RF-26, RD-110, RD-111)
+
+#### Scenario: FA-3 Idempotencia y reanudación tras interrupción parcial
+- **GIVEN** dos ciclos con lista de espera vencida donde el primer ciclo se cerró y el segundo quedó pendiente tras una interrupción (o con un fallo transitorio del despachador de outbox)
+- **WHEN** se reanuda el proceso programado de cierre
+- **THEN** el primer ciclo ya cerrado no vuelve a generar `ListaDeEsperaCerrada` ni `PostulacionRechazada`
+- **AND** únicamente el ciclo pendiente se cierra y emite sus eventos en bitácora y outbox
+
+#### Scenario: Concurrencia entre cierre automático y retiro por oferta emitida
+- **GIVEN** una lista de espera vencida cuya entrada `Propuesta` recibe `OfertaEmitida` al mismo tiempo que corre el proceso programado de cierre
+- **WHEN** ambos comandos se ejecutan en paralelo sobre el mismo ciclo
+- **THEN** ambos se serializan con `FOR UPDATE` sobre el ciclo sin estados contradictorios: si el retiro gana, la entrada queda `Llamada` y el cierre no la rechaza; si el cierre gana, la entrada pasa a `Rechazada`
+
+### Requirement: Endpoint de salud del microservicio
+El microservicio `Ascenso.Evaluacion` MUST exponer `GET /salud` sin requerir autenticación ni revelar secretos ni cadenas de conexión, respondiendo `200 OK` con el identificador del servicio para verificaciones de Docker Compose y del API Gateway.
+
+#### Scenario: Consulta de salud sin token responde 200 OK
+- **GIVEN** una solicitud anónima a `GET /salud`
+- **WHEN** el microservicio está levantado
+- **THEN** responde HTTP `200 OK` indicando estado saludable y nombre del servicio `Ascenso.Evaluacion`
+- **AND** no exige token JWT ni expone datos sensibles
+
+### Requirement: Publicación de eventos de integración a múltiples destinos
+Al despachar un mensaje del outbox, el publicador HTTP MUST enviar el sobre común del Área 2 por `POST` a cada URL configurada en `EVENTOS_DESTINOS`. Si falta `EVENTOS_DESTINOS`, MUST aceptar `EVALUACION_EVENTOS_DESTINO_URL` como respaldo, y si ningún destino está configurado MUST registrar en el log sin fallar. Si un destino falla, MUST fallar el despacho para reintento en outbox.
+
+#### Scenario: Publicación exitosa a múltiples destinos en EVENTOS_DESTINOS
+- **GIVEN** `EVENTOS_DESTINOS` configurado con dos URLs válidas separadas por coma
+- **WHEN** el despachador de outbox publica un evento pendiente
+- **THEN** envía exactamente un `POST` con el sobre común (`eventoId`, `tipo`, `origen`, `ocurridoEn`, `correlacion`, `contenido`) a cada destino
+- **AND** marca el mensaje del outbox como procesado
+
+#### Scenario: Fallo de un destino mantiene el outbox pendiente
+- **GIVEN** `EVENTOS_DESTINOS` con dos destinos donde el segundo responde HTTP `500`
+- **WHEN** el despachador de outbox intenta publicar el evento
+- **THEN** la publicación falla sin marcar `ProcesadoEn`
+- **AND** el mensaje permanece pendiente para reintento posterior
+
+#### Scenario: Respaldo con EVALUACION_EVENTOS_DESTINO_URL y modo log
+- **GIVEN** `EVENTOS_DESTINOS` vacío y `EVALUACION_EVENTOS_DESTINO_URL` configurada (o ambas vacías)
+- **WHEN** arranca el servicio y despacha un evento
+- **THEN** usa `EVALUACION_EVENTOS_DESTINO_URL` si existe, o usa el publicador en log cuando ambas están vacías
+
+### Requirement: Receptor estándar de eventos internos entre microservicios
+El servicio MUST exponer `POST /internos/eventos` protegido por `PoliticaIntegracionDeEventos` para recibir sobres del Área 2. MUST despachar `OfertaRechazada`, `OfertaExpirada` y `BecaRevocada` hacia `ProponerSiguienteAlLiberarseCupo`, y `OfertaEmitida` hacia `RetirarDeListaDeEsperaAlEmitirOferta` de forma idempotente por `eventoId`, y responder `200 OK` sin error ante duplicados o tipos no manejados.
+
+#### Scenario: Autorización estricta del receptor interno
+- **GIVEN** una solicitud a `POST /internos/eventos`
+- **WHEN** llega sin token JWT, o con un rol distinto de `Integracion`, o como `Coordinador` sin `amr: otp`
+- **THEN** responde `401 Unauthorized` si no está autenticado o `403 Forbidden` si no cumple la política `IntegracionDeEventos`
+
+#### Scenario: Enrutamiento de evento de liberación de cupo con sobre común
+- **GIVEN** un sobre válido con `tipo` igual a `OfertaExpirada` (o `OfertaRechazada` o `BecaRevocada`) y `contenido` con `cicloId` y `montoLiberado`
+- **WHEN** un cliente con rol `Integracion` envía `POST /internos/eventos`
+- **THEN** ejecuta `ProponerSiguienteAlLiberarseCupo` y responde `200 OK`
+- **AND** si el mismo `eventoId` vuelve a enviarse, responde `200 OK` de forma idempotente sin repetir la propuesta
+
+#### Scenario: Enrutamiento de OfertaEmitida con sobre común
+- **GIVEN** un sobre válido con `tipo` igual a `OfertaEmitida` y `contenido` con `cicloId` y `postulacionId`
+- **WHEN** un cliente autorizado envía `POST /internos/eventos`
+- **THEN** ejecuta `RetirarDeListaDeEsperaAlEmitirOferta` y responde `200 OK` retirando la postulación de las pendientes
+
+#### Scenario: Tipo de evento no manejado se ignora con 200 OK
+- **GIVEN** un sobre válido con `eventoId` y `tipo` igual a `ProgramaDeBecaAprobado`
+- **WHEN** llega a `POST /internos/eventos`
+- **THEN** responde `200 OK` indicando que el evento fue ignorado sin error ni mutación de estado
+- **AND** si falta `eventoId` o `tipo`, o el `contenido` de un evento manejado es inválido, responde `400 Bad Request`
