@@ -46,6 +46,8 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [ ] 6.2 Ejecutar `dotnet test src/Postulaciones/Ascenso.Postulaciones.sln`.
 - [ ] 6.3 Ejecutar `openspec validate hu03-publicar-convocatoria-ciclo --strict`.
 
+- [ ] Probar las ventanas consecutivas, la constancia obligatoria y el cupo disponible reducido por reservas vigentes.
+
 ## Workflow follow-up
 
 - [ ] Abrir el PR de `feature/hu03-publicar-convocatoria-ciclo` hacia `develop`; el merge lo hace Sergio.

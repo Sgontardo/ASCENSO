@@ -53,7 +53,7 @@ El sistema MUST rechazar la publicación si la apertura está en el pasado o si 
 
 ### Requirement: Cupo dentro del disponible del programa
 
-El cupo del ciclo MUST ser mayor que cero y no exceder el cupo disponible del programa, calculado como cupo de becarios menos ofertas emitidas vigentes menos becas vigentes, consultado al Área 3 en el momento de publicar o modificar (RD-112). Si se excede, el sistema MUST mostrar el disponible con su desglose (RF-02, HU-03 FA-2).
+El cupo del ciclo MUST ser mayor que cero y no exceder el cupo disponible del programa, informado por Programas al publicar o modificar (RD-112). Programas considera las reservas vigentes que ocupan cupo. Si se excede, el sistema MUST mostrar el disponible y su desglose de ocupación (RF-02, HU-03 FA-2).
 
 #### Scenario: CA-03.4 Cupo excedido
 
@@ -70,7 +70,7 @@ El cupo del ciclo MUST ser mayor que cero y no exceder el cupo disponible del pr
 
 ### Requirement: Documentos requeridos
 
-El ciclo MUST tener al menos un documento requerido marcado como obligatorio. Cada tipo de documento MUST aparecer una sola vez en el ciclo (RD-111) (RF-02, HU-03 FA-3).
+El ciclo MUST tener al menos un documento requerido marcado como obligatorio. La constancia de inscripción o admisión que acredita la condición declarada en HU-01 MUST ser obligatoria. Cada tipo de documento MUST aparecer una sola vez en el ciclo (RD-111) (RF-02, HU-03 FA-3).
 
 #### Scenario: CA-03.5 Sin documento obligatorio
 
@@ -84,9 +84,15 @@ El ciclo MUST tener al menos un documento requerido marcado como obligatorio. Ca
 - **WHEN** se publica
 - **THEN** se rechaza indicando el tipo repetido
 
+#### Scenario: Falta la constancia académica obligatoria
+
+- **GIVEN** un ciclo con documentos obligatorios que no incluyen una constancia de inscripción o admisión
+- **WHEN** el Coordinador intenta publicarlo
+- **THEN** la publicación se rechaza y se identifica la constancia faltante
+
 ### Requirement: Ventanas sin superposición
 
-El sistema MUST rechazar un ciclo cuya ventana [apertura, cierre] se superponga con la de otro ciclo del mismo programa, indicando el ciclo con el que choca (RD-110). Dos publicaciones simultáneas del mismo programa MUST NOT dejar ventanas superpuestas (RF-02, HU-03 FA-4).
+El sistema MUST rechazar un ciclo cuya ventana [apertura, cierre) se superponga con la de otro ciclo del mismo programa, indicando el ciclo con el que choca (RD-110). Dos publicaciones simultáneas del mismo programa MUST NOT dejar ventanas superpuestas (RF-02, HU-03 FA-4).
 
 #### Scenario: FA-4 Ventana superpuesta
 
@@ -99,6 +105,12 @@ El sistema MUST rechazar un ciclo cuya ventana [apertura, cierre] se superponga 
 - **GIVEN** un ciclo del programa que cierra el 2026-11-24 23:59
 - **WHEN** se publica otro que abre el 2026-11-25 00:00
 - **THEN** se publica
+
+#### Scenario: Ventanas consecutivas
+
+- **GIVEN** un ciclo que cierra a las 10:00
+- **WHEN** se publica otro ciclo del programa que abre a las 10:00
+- **THEN** la comprobación de solapamiento permite la nueva ventana
 
 ### Requirement: Publicación y elegibilidad heredada
 
@@ -130,7 +142,7 @@ Los criterios adicionales (promedio mínimo y umbral de ingreso familiar) MUST s
 
 ### Requirement: Apertura y cierre automáticos
 
-Un proceso programado MUST cambiar el ciclo a Abierto al llegar su apertura y a Cerrado al llegar su cierre, registrando `CicloDePostulacionAbierto` y `CicloDePostulacionCerrado` con actor Sistema. La admisión de envíos MUST decidirse por la ventana y la hora del servidor, aunque el proceso aún no haya corrido (RD-113) (RF-02, HU-03 pasos 7 y 8).
+Un proceso programado MUST cambiar el ciclo a Abierto al llegar su apertura y a Cerrado al llegar su cierre, registrando ambos cambios en bitácora con actor Sistema. HU-07 publica `CicloDePostulacionCerrado` una vez procesadas las postulaciones. La admisión de envíos MUST decidirse por la ventana y la hora del servidor, aunque el proceso aún no haya corrido (RD-113) (RF-02, HU-03 pasos 7 y 8).
 
 #### Scenario: CA-03.2 Apertura y cierre automáticos
 

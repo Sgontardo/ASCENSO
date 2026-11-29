@@ -17,7 +17,7 @@ Modelo de referencia:
 - Endpoint interno `GET /ciclos/{id}` para el Área 2.
 
 **Non-Goals:**
-- Pasar las postulaciones a En verificación al cerrar (HU-07) y la completitud al vencer la subsanación (HU-10): esta HU solo cambia el estado del ciclo y emite `CicloDePostulacionCerrado`.
+- Pasar las postulaciones a En verificación al cerrar (HU-07) y la completitud al vencer la subsanación (HU-10): esta HU cambia el estado del ciclo y deja el cierre en bitácora. HU-07 publica `CicloDePostulacionCerrado` con los totales.
 - Recordatorios de cierre (Área 6).
 - Configurar el programa, sus universidades y carreras o su cupo (Área 3).
 
@@ -43,7 +43,7 @@ Modelo de referencia:
 
 ### 2. Datos del programa (ACL hacia el Área 3)
 
-- `IProgramas.Programa(programaId)` → estado, coordinador responsable, configuración aprobada y `CupoDisponible { CupoDeBecarios, OfertasVigentes, BecasVigentes }`.
+- `IProgramas.Programa(programaId)` → estado, coordinador responsable, configuración aprobada y `CupoDisponible y desglose de cupo total y ocupación calculados por Programas`.
 - `ICalendarioAcademico.Existe(periodo)` (Área 7, HU-78).
 - El comportamiento `AlcanceDelPrograma` comprueba que el `sub` del token es el coordinador responsable que devuelve el Área 3 (CA-03.7).
 
