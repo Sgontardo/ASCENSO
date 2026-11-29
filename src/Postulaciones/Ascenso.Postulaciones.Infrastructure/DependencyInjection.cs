@@ -50,14 +50,32 @@ public static class DependencyInjection
         }
         else
         {
-            var area3Url = configuration["AREA3_PROGRAMAS_URL"] ?? "http://localhost:5003";
             var area7Url = configuration["AREA7_CALENDARIO_URL"] ?? "http://localhost:5007";
 
-            services.AddHttpClient<IConvenios, ConveniosHttpAdapter>(c => c.BaseAddress = new Uri(area3Url));
+            services.AddHttpClient(AutenticacionDeConvenios.ClienteKeycloak)
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+            services.AddHttpClient<IConvenios, ConveniosHttpAdapter>(c =>
+                    c.BaseAddress = BaseDeProgramas(configuration["AREA3_PROGRAMAS_URL"]))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new AutenticacionDeConvenios(
+                    sp.GetRequiredService<IHttpClientFactory>(), configuration));
             services.AddHttpClient<ICalendarioAcademico, CalendarioAcademicoHttpAdapter>(c => c.BaseAddress = new Uri(area7Url));
         }
 
         return services;
+    }
+
+    private static Uri BaseDeProgramas(string? url)
+    {
+        var baseUrl = new UriBuilder(string.IsNullOrWhiteSpace(url) ? "http://localhost:5003" : url);
+        var ruta = baseUrl.Path.TrimEnd('/');
+        if (ruta.EndsWith("/api", StringComparison.Ordinal))
+            ruta += "/programas";
+        else if (!ruta.EndsWith("/api/programas", StringComparison.Ordinal))
+            ruta += "/api/programas";
+
+        baseUrl.Path = ruta + "/";
+        return baseUrl.Uri;
     }
 
     private static void AgregarMensajeria(

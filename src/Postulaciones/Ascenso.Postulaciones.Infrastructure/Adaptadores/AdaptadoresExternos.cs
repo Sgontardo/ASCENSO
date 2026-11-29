@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Ascenso.Postulaciones.Application.Abstracciones;
 
 namespace Ascenso.Postulaciones.Infrastructure.Adaptadores;
@@ -8,25 +10,39 @@ public sealed class ConveniosHttpAdapter(HttpClient httpClient) : IConvenios
     public async Task<IReadOnlyList<UniversidadConvenioDto>> UniversidadesConConvenioVigenteAsync(
         CancellationToken cancellationToken = default)
     {
-        var resultado = await httpClient.GetFromJsonAsync<List<UniversidadConvenioDto>>(
-            "api/convenios/universidades-vigentes",
+        using var respuesta = await httpClient.GetAsync(
+            "convenios/universidades-vigentes",
             cancellationToken);
-        return resultado ?? new List<UniversidadConvenioDto>();
+        return await LeerCatalogoAsync<UniversidadConvenioDto>(respuesta, cancellationToken);
     }
 
     public async Task<IReadOnlyList<CarreraElegibleDto>?> CarrerasElegiblesAsync(
         Guid universidadId,
         CancellationToken cancellationToken = default)
     {
-        var response = await httpClient.GetAsync(
-            $"api/convenios/universidades/{universidadId}/carreras",
+        using var respuesta = await httpClient.GetAsync(
+            $"convenios/universidades/{universidadId}/carreras",
             cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
             return null;
 
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<List<CarreraElegibleDto>>(cancellationToken);
+        return await LeerCatalogoAsync<CarreraElegibleDto>(respuesta, cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<T>> LeerCatalogoAsync<T>(
+        HttpResponseMessage respuesta, CancellationToken cancellationToken)
+    {
+        respuesta.EnsureSuccessStatusCode();
+        try
+        {
+            return await respuesta.Content.ReadFromJsonAsync<List<T>>(cancellationToken)
+                ?? throw new HttpRequestException("Programas no devolvió el catálogo de convenios.");
+        }
+        catch (JsonException ex)
+        {
+            throw new HttpRequestException("Programas devolvió un catálogo de convenios inválido.", ex);
+        }
     }
 }
 
