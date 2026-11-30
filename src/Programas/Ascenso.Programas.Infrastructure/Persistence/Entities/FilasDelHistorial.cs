@@ -36,9 +36,9 @@ public sealed class HistorialBecaFila
 public sealed class HistorialDesembolsoFila
 {
     public Guid DesembolsoId { get; set; }
-    public Guid BecaId { get; set; }
+    public Guid? BecaId { get; set; }
     public decimal Monto { get; set; }
-    public bool Devuelto { get; set; }
+    public decimal MontoDevuelto { get; set; }
     public DateTimeOffset RegistradoEn { get; set; }
 }
 

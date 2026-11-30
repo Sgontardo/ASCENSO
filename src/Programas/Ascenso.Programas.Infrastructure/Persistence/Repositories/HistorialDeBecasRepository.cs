@@ -67,8 +67,11 @@ public sealed class HistorialDeBecasRepository : IHistorialDeBecas
             .ToListAsync(ct);
 
         var ids = becas.Select(b => b.BecaId).ToList();
-        var desembolsado = (await _db.HistorialDesembolsos.AsNoTracking().Where(d => ids.Contains(d.BecaId) && !d.Devuelto).ToListAsync(ct))
-            .GroupBy(d => d.BecaId).ToDictionary(g => g.Key, g => g.Sum(d => d.Monto));
+        var desembolsado = await _db.HistorialDesembolsos.AsNoTracking()
+            .Where(d => d.BecaId.HasValue && ids.Contains(d.BecaId.Value))
+            .GroupBy(d => d.BecaId!.Value)
+            .Select(g => new { BecaId = g.Key, Total = g.Sum(d => d.Monto > d.MontoDevuelto ? d.Monto - d.MontoDevuelto : 0m) })
+            .ToDictionaryAsync(d => d.BecaId, d => d.Total, ct);
         var reportes = (await _db.HistorialReportes.AsNoTracking().Where(r => ids.Contains(r.BecaId)).ToListAsync(ct))
             .GroupBy(r => r.BecaId).ToDictionary(g => g.Key, g => g.OrderBy(r => r.RegistradoEn)
                 .Select(r => new CumplimientoPorPeriodo(r.PeriodoAcademicoId, r.Resultado, r.RegistradoEn)).ToList());

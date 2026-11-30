@@ -972,18 +972,19 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("desembolso_id");
 
-                    b.Property<Guid>("BecaId")
+                    b.Property<Guid?>("BecaId")
                         .HasColumnType("uuid")
                         .HasColumnName("beca_id");
-
-                    b.Property<bool>("Devuelto")
-                        .HasColumnType("boolean")
-                        .HasColumnName("devuelto");
 
                     b.Property<decimal>("Monto")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto");
+
+                    b.Property<decimal>("MontoDevuelto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_devuelto");
 
                     b.Property<DateTimeOffset>("RegistradoEn")
                         .HasColumnType("timestamp with time zone")
