@@ -26,6 +26,7 @@ ningún `.env*` con valores.
 | Variable | Uso |
 |---|---|
 | `NEXT_PUBLIC_API_URL` | API Gateway (`http://localhost:5000`) o servicio local (`http://localhost:5002`). |
+| `POSTULACIONES_API_URL` | Base de Postulaciones para Convocatorias y Mi perfil. Por defecto, `http://127.0.0.1:5001`. |
 | `NEXT_PUBLIC_KEYCLOAK_URL` | URL del realm de Keycloak (Área 7). |
 | `NEXT_PUBLIC_KEYCLOAK_REALM` | Realm del proyecto (p. ej. `ascenso`). |
 | `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | Cliente **público** del frontend (sin secreto). |

@@ -50,4 +50,6 @@ stateDiagram-v2
 | `admiteEnvio(ahora)` | – |
 
 ## Lectura (HU-04)
-Modelo `ConvocatoriaAbiertaView`: solo ciclos Abiertos, ordenados por cierre más próximo; programa, cobertura, período, universidades y carreras, cierre, cupo, criterios, documentos y fecha de subsanación. Si no hay ninguno, muestra los Programados con su apertura. Si el postulante tiene perfil, indica si su universidad y carrera son elegibles y, si no, oculta la acción Postular.
+La consulta pública lista los ciclos publicados cuya ventana [apertura, cierre) contiene la hora del servidor, ordenados por el cierre más próximo. Si el planificador aún no marcó un ciclo como Abierto, la lista y el detalle siguen la ventana. Cuando no hay abiertas, se muestran las próximas aperturas de los ciclos Programados.
+
+Programa, cobertura, universidades y carreras se leen de la copia guardada al publicar. El detalle incluye los criterios, documentos y límite de subsanación. Solo un token de Postulante habilita el indicador de elegibilidad académica (RD-115). Se comprueba que la carrera pertenezca a la universidad del perfil dentro de la convocatoria.

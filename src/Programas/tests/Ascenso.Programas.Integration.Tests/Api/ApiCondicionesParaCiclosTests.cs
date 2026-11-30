@@ -33,10 +33,13 @@ public sealed class ApiCondicionesParaCiclosTests(ApiDePrueba api) : IClassFixtu
         Assert.Equal(1, datos.GetProperty("ofertasVigentes").GetInt32());
         Assert.Equal(0, datos.GetProperty("becasVigentes").GetInt32());
         var elegibilidad = datos.GetProperty("elegibilidad");
+        Assert.StartsWith("Beca Vigente", elegibilidad.GetProperty("nombrePrograma").GetString());
         Assert.Equal(universidad.Id, elegibilidad.GetProperty("universidadesIds")[0].GetGuid());
         Assert.Equal(elegibilidad.GetProperty("carrerasIds")[0].GetGuid(),
             elegibilidad.GetProperty("universidades")[0].GetProperty("carreraIds")[0].GetGuid());
         Assert.Contains(elegibilidad.GetProperty("carrerasIds")[0].GetGuid(), universidad.Carreras.Values);
+        Assert.Equal("Ingeniería Informática",
+            elegibilidad.GetProperty("universidades")[0].GetProperty("carreras")[0].GetProperty("nombre").GetString());
         Assert.Equal(15m, elegibilidad.GetProperty("condiciones")[0].GetProperty("minimo").GetDecimal());
     }
 }

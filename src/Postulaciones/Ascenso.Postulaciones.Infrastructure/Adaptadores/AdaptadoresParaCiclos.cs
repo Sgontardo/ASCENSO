@@ -65,7 +65,8 @@ public sealed class ProgramasParaCiclosSimulado : IProgramasParaCiclos
         var universidad = ConveniosSimuladoAdapter.UniversidadDemoId;
         var carrera = ConveniosSimuladoAdapter.CarreraDemoId;
         var elegibilidad = new ElegibilidadHeredada([universidad], [carrera], "Total", "4 periodos",
-            [new(universidad, [carrera])], [new("Promedio mínimo", "Numero", 15, null, true, null)]);
+            [new(universidad, [carrera], "Universidad de demostración", [new(carrera, "Ingeniería Informática")])],
+            [new("Promedio mínimo", "Numero", 15, null, true, null)], NombrePrograma: "Beca de demostración");
         return Task.FromResult<ProgramaParaCiclo?>(id == ProgramaId
             ? new(id, CoordinadorId, "Vigente", 25, 20, 3, 2, elegibilidad)
             : null);
