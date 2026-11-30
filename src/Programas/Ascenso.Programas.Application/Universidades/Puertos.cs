@@ -10,6 +10,10 @@ public interface IUniversidadAliadaRepository
 {
     Task AgregarAsync(UniversidadAliada universidad, CancellationToken ct = default);
     Task<UniversidadAliada?> ObtenerPorIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Carga la universidad con un bloqueo hasta que se confirme el uso o la corrección del costo.</summary>
+    Task<UniversidadAliada?> ObtenerParaCostoAsync(Guid id, CancellationToken ct = default);
+
     Task<UniversidadAliada?> ObtenerPorIdentificacionAsync(string identificacionNormalizada, CancellationToken ct = default);
     Task<IReadOnlyList<UniversidadAliada>> BuscarAsync(string? texto, CancellationToken ct = default);
 
