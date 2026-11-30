@@ -2,6 +2,7 @@ using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.Ciclos;
 using Ascenso.Postulaciones.Application.Convocatorias;
 using Ascenso.Postulaciones.Application.DobleBeneficio;
+using Ascenso.Postulaciones.Application.Postulaciones;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
 using Ascenso.Postulaciones.Infrastructure.Mensajeria;
@@ -47,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<VerificadorDeDobleBeneficio>();
         services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();
         services.AddScoped<IRepositorioDeCiclos, RepositorioDeCiclos>();
+        services.AddScoped<IPostulacionesPersistencia, PostulacionesPersistencia>();
         services.AddScoped<IConsultaDeConvocatorias, ConsultaDeConvocatorias>();
         services.AddScoped<ICiclosLectura, LectorDeCiclos>();
         services.AddTransient<AbrirYCerrarCiclosJob>();

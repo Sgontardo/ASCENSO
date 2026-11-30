@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorDeApi } from "@/shared/api/errores";
 import { useSesion } from "@/shared/auth/AuthContext";
 import { Alerta, Boton, EstadoVacio } from "@/shared/ui";
 import { formatearFecha } from "@/shared/utils";
-import { apiPostulaciones, type Convocatoria, type Convocatorias, type DetalleConvocatoria } from "./api";
+import { apiPostulaciones, type Convocatoria, type Convocatorias, type DetalleConvocatoria, type MiPostulacion } from "./api";
 import { useConsulta } from "./useConsulta";
 
 function fecha(valor: string) {
@@ -89,20 +90,32 @@ export function ListadoDeConvocatorias() {
 
 function AccionDePostular({ ciclo }: { ciclo: DetalleConvocatoria }) {
   const { usuario } = useSesion();
-  const [estado, setEstado] = useState<{ enviando: boolean; mensaje?: string; error?: boolean }>({ enviando: false });
+  const router = useRouter();
+  const [estado, setEstado] = useState<{ enviando: boolean; mensaje?: string; requierePerfil?: boolean }>({ enviando: false });
 
-  async function verificar() {
+  async function iniciar() {
     setEstado({ enviando: true });
     try {
-      await apiPostulaciones(usuario?.token).obtener(`/ciclos/${ciclo.id}/verificacion-doble-beneficio`, { cache: "no-store" });
-      setEstado({ enviando: false, mensaje: "Verificación completada. La creación de la postulación aún no está habilitada." });
+      const postulacion = await apiPostulaciones(usuario?.token)
+        .enviarPost<MiPostulacion>(`/ciclos/${ciclo.id}/postulaciones`, null);
+      router.push(`/postulacion/${encodeURIComponent(postulacion.id)}`);
     } catch (error) {
-      setEstado({ enviando: false, error: true, mensaje: error instanceof ErrorDeApi
-        ? error.mensaje : "No se pudo verificar la convocatoria. Intenta nuevamente." });
+      if (error instanceof ErrorDeApi && error.codigo === "Postulacion.YaExisteEnElCiclo") {
+        const existente = error.erroresPorCampo.postulacionId?.[0];
+        if (existente) {
+          router.push(`/postulacion/${encodeURIComponent(existente)}`);
+          return;
+        }
+      }
+      setEstado({
+        enviando: false,
+        mensaje: error instanceof ErrorDeApi ? error.mensaje : "No se pudo iniciar la postulación. Intenta nuevamente.",
+        requierePerfil: error instanceof ErrorDeApi && error.codigo === "Postulacion.RequierePerfil",
+      });
     }
   }
 
-  if (ciclo.requierePerfil) {
+  if (ciclo.requierePerfil || estado.requierePerfil) {
     return (
       <Alerta titulo="Registra tu perfil para postular">
         <Link className="font-semibold underline" href={`/mi-perfil?convocatoria=${ciclo.id}`}>Ir a Mi perfil</Link>
@@ -113,8 +126,8 @@ function AccionDePostular({ ciclo }: { ciclo: DetalleConvocatoria }) {
   if (!ciclo.puedePostular) return null;
   return (
     <div className="space-y-3">
-      <Boton onClick={verificar} cargando={estado.enviando}>Postular</Boton>
-      {estado.mensaje && <Alerta tono={estado.error ? "peligro" : "info"}>{estado.mensaje}</Alerta>}
+      <Boton onClick={iniciar} cargando={estado.enviando}>Postular</Boton>
+      {estado.mensaje && <Alerta tono="peligro">{estado.mensaje}</Alerta>}
     </div>
   );
 }

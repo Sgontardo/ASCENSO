@@ -5,7 +5,11 @@ import { ContextoDeSesion } from "@/shared/auth/AuthContext";
 import type { EstadoDeSesion } from "@/shared/auth/tipos";
 import { ListadoDeConvocatorias, VistaDeConvocatoria } from "../Convocatorias";
 import { RegistroDePerfil } from "../RegistroDePerfil";
+import { DetalleDePostulacion } from "../DetalleDePostulacion";
 import type { DetalleConvocatoria } from "../api";
+
+const navegar = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: navegar }) }));
 
 const detalle: DetalleConvocatoria = {
   id: "ciclo",
@@ -43,7 +47,10 @@ const postulante: EstadoDeSesion = {
   },
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  navegar.mockClear();
+});
 
 describe("Convocatorias", () => {
   it("reintenta la consulta pública y muestra próximas aperturas si no hay abiertas", async () => {
@@ -81,7 +88,63 @@ describe("Convocatorias", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Postular" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Ya tienes una beca vigente.");
-    expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/ciclos/ciclo/verificacion-doble-beneficio");
+    expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/ciclos/ciclo/postulaciones");
+    expect(enviar.mock.calls[1][1].method).toBe("POST");
+  });
+
+  it("lleva al postulante a la postulación existente cuando un inicio se repite", async () => {
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ...detalle, puedePostular: true }))
+      .mockResolvedValueOnce(Response.json({
+        codigo: "Postulacion.YaExisteEnElCiclo", errores: { postulacionId: ["existente"] },
+      }, { status: 409 }));
+    vi.stubGlobal("fetch", enviar);
+    render(<ContextoDeSesion.Provider value={postulante}><VistaDeConvocatoria id="ciclo" /></ContextoDeSesion.Provider>);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Postular" }));
+    expect(navegar).toHaveBeenCalledWith("/postulacion/existente");
+  });
+
+  it("conserva el avance e informa los faltantes cuando el envío se rechaza", async () => {
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        id: "existente", estado: "EnPreparacion", estadoVisible: "No enviada",
+        cierre: detalle.cierre, admiteEnvio: true, obligatorios: { cargados: 1, total: 2 },
+        documentos: [
+          { id: "a", tipo: "Identificación", obligatorio: true, cargado: true },
+          { id: "b", tipo: "ConstanciaAcademica", obligatorio: true, cargado: false },
+        ],
+      }))
+      .mockResolvedValueOnce(Response.json({
+        codigo: "Postulacion.FaltanObligatorios", mensaje: "Faltan documentos obligatorios.",
+        errores: { documentosFaltantes: ["ConstanciaAcademica"] },
+      }, { status: 422 }));
+    vi.stubGlobal("fetch", enviar);
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="existente" /></ContextoDeSesion.Provider>);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Enviar postulación" }));
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Faltan documentos obligatorios.");
+    expect(aviso).toHaveTextContent("Constancia de inscripción o admisión");
+    expect(screen.getByText("1 de 2 obligatorios cargados")).toBeInTheDocument();
+    expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/postulaciones/existente/envio");
+  });
+
+  it("muestra el número de recepción y retira la acción de envío al confirmar", async () => {
+    const borrador = {
+      id: "existente", estado: "EnPreparacion", estadoVisible: "No enviada",
+      cierre: detalle.cierre, admiteEnvio: true, obligatorios: { cargados: 1, total: 1 }, documentos: [],
+    };
+    const enviar = vi.fn().mockResolvedValueOnce(Response.json(borrador)).mockResolvedValueOnce(Response.json({
+      ...borrador, estado: "Recibida", estadoVisible: "Recibida",
+      numero: "POS-2026-000001", recibidaEn: detalle.apertura,
+    }));
+    vi.stubGlobal("fetch", enviar);
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="existente" /></ContextoDeSesion.Provider>);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Enviar postulación" }));
+    expect(await screen.findByText("POS-2026-000001")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar postulación" })).not.toBeInTheDocument();
   });
 
   it("registra el perfil con los catálogos de HU-01 y mantiene la ruta de regreso", async () => {
