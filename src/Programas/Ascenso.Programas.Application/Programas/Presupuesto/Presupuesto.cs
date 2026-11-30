@@ -109,7 +109,9 @@ public sealed class ProyectorDelPresupuesto :
     INotificationHandler<DomainEventNotification<ProgramaDeBecaRegistrado>>,
     INotificationHandler<DomainEventNotification<ProgramaDeBecaModificado>>,
     INotificationHandler<DomainEventNotification<CoordinadorDeProgramaAsignado>>,
+    INotificationHandler<DomainEventNotification<ConfiguracionDeProgramaEnviada>>,
     INotificationHandler<DomainEventNotification<ProgramaDeBecaAprobado>>,
+    INotificationHandler<DomainEventNotification<ProgramaDeBecaDevuelto>>,
     INotificationHandler<DomainEventNotification<AporteRegistrado>>,
     INotificationHandler<DomainEventNotification<AporteAjustado>>,
     INotificationHandler<DomainEventNotification<PresupuestoReservado>>,
@@ -127,7 +129,9 @@ public sealed class ProyectorDelPresupuesto :
     public Task Handle(DomainEventNotification<ProgramaDeBecaRegistrado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<ProgramaDeBecaModificado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<CoordinadorDeProgramaAsignado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
+    public Task Handle(DomainEventNotification<ConfiguracionDeProgramaEnviada> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<ProgramaDeBecaAprobado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
+    public Task Handle(DomainEventNotification<ProgramaDeBecaDevuelto> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<AporteRegistrado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<AporteAjustado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<PresupuestoReservado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);

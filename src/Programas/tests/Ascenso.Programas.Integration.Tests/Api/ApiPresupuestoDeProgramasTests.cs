@@ -27,18 +27,80 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
         => await Json(await _api.Cliente(rol).GetAsync($"/api/programas/{programa}/presupuesto"));
 
     [Fact]
-    public async Task ElProgramaRecienRegistrado_YaEstaEnLaVista_ConSuEstado()
+    public async Task ElProgramaRecienRegistrado_ApareceAntesDeLaAprobacion()
     {
-        var p = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 2);
+        var registro = await _api.Cliente("Direccion").PostAsJsonAsync("/api/programas", new
+        {
+            Nombre = "Programa nuevo " + Guid.NewGuid().ToString("N"),
+            PeriodoInicioId = Guid.NewGuid(),
+            Cobertura = new { Tipo = 1 },
+            Cupo = 2,
+            DuracionPeriodos = 4,
+            CoordinadorId = Guid.NewGuid(),
+            Aportes = new[] { new { DonanteId = await _api.RegistrarDonanteAsync(), Monto = 5_000m } }
+        });
+        registro.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await Json(registro)).GetProperty("id").GetGuid();
 
         var lista = await Json(await _api.Cliente("Direccion").GetAsync("/api/programas/presupuesto"));
 
-        var fila = lista.EnumerateArray().Single(f => f.GetProperty("programaId").GetGuid() == p.Id);
+        var fila = lista.EnumerateArray().Single(f => f.GetProperty("programaId").GetGuid() == id);
         fila.GetProperty("presupuestoTotal").GetDecimal().Should().Be(5_000m);
         fila.GetProperty("disponible").GetDecimal().Should().Be(5_000m);
         fila.GetProperty("cupoDisponible").GetInt32().Should().Be(2);
-        fila.GetProperty("estado").GetString().Should().Be("Vigente");
+        fila.GetProperty("estado").GetString().Should().Be("EnConfiguracion");
         fila.GetProperty("sinPresupuestoDisponible").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReasignarCoordinador_ActualizaElAlcanceDeLaVista()
+    {
+        var p = await _api.RegistrarProgramaVigenteAsync();
+        var nuevo = Guid.NewGuid();
+        var direccion = _api.Cliente("Direccion");
+        var ruta = $"/api/programas/{p.Id}/coordinador";
+
+        var respuesta = await direccion.PutAsJsonAsync(ruta, new
+        {
+            NuevoCoordinadorId = nuevo,
+            Justificacion = "Traspaso del programa"
+        });
+        respuesta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var anterior = _api.Cliente("Coordinador", usuarioId: p.CoordinadorId);
+        var actual = _api.Cliente("Coordinador", usuarioId: nuevo);
+        var anteriorVista = await anterior.GetFromJsonAsync<JsonElement>("/api/programas/presupuesto");
+        var actualVista = await actual.GetFromJsonAsync<JsonElement>("/api/programas/presupuesto");
+        anteriorVista.EnumerateArray().Should().NotContain(f => f.GetProperty("programaId").GetGuid() == p.Id);
+        actualVista.EnumerateArray().Should().Contain(f => f.GetProperty("programaId").GetGuid() == p.Id);
+    }
+
+    [Fact]
+    public async Task AumentarCupoVigente_ActualizaLaVistaConElCupoYaOcupado()
+    {
+        var p = await _api.RegistrarProgramaVigenteAsync(cupo: 2);
+        (await ReservarAsync(p.Id, 1_000m)).StatusCode.Should().Be(HttpStatusCode.Created);
+        var cifras = (await DetalleAsync(p.Id)).GetProperty("cifras");
+
+        var respuesta = await _api.Cliente("Direccion").PutAsJsonAsync($"/api/programas/{p.Id}", new
+        {
+            Nombre = cifras.GetProperty("nombre").GetString(),
+            Cobertura = new { Tipo = 1 },
+            Cupo = 3,
+            DuracionPeriodos = 4,
+            Justificacion = "Se aprobó ampliar el programa"
+        });
+        respuesta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var actual = (await DetalleAsync(p.Id)).GetProperty("cifras");
+        actual.GetProperty("cupo").GetInt32().Should().Be(3);
+        actual.GetProperty("cupoDisponible").GetInt32().Should().Be(2);
+
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        var entrada = await db.Bitacora.AsNoTracking().SingleAsync(b => b.AgregadoId == p.Id && b.Evento == "ProgramaDeBecaModificado");
+        using var datos = JsonDocument.Parse(entrada.Datos!);
+        datos.RootElement.GetProperty("CupoAnterior").GetInt32().Should().Be(2);
+        datos.RootElement.GetProperty("Cupo").GetInt32().Should().Be(3);
     }
 
     [Fact]
@@ -131,5 +193,25 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
         var fila = await db.VistaDePresupuesto.AsNoTracking().SingleAsync(v => v.ProgramaId == p.Id);
         (fila.PresupuestoTotal, fila.OfertasEmitidas, fila.Comprometido, fila.Disponible, fila.CupoDisponible, fila.Estado)
             .Should().Be((5_000m, 1_200m, 1_200m, 3_800m, 2, "Vigente"));
+    }
+
+    [Fact]
+    public async Task Reparacion_ActualizaLaFilaQueTieneOtroCoordinadorYCifrasAtrasadas()
+    {
+        var p = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 3);
+        (await ReservarAsync(p.Id, 1_200m)).StatusCode.Should().Be(HttpStatusCode.Created);
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE programas.vista_presupuesto_de_programas
+            SET coordinador_id = {Guid.NewGuid()}, disponible = 0, cupo_disponible = 0
+            WHERE programa_id = {p.Id}
+            """);
+
+        await db.Database.ExecuteSqlRawAsync(CargaInicialDeLaVistaDePresupuesto.ActualizarSql);
+        await db.Database.ExecuteSqlRawAsync(CargaInicialDeLaVistaDePresupuesto.ActualizarSql);
+
+        var fila = await db.VistaDePresupuesto.AsNoTracking().SingleAsync(v => v.ProgramaId == p.Id);
+        (fila.CoordinadorId, fila.Disponible, fila.CupoDisponible).Should().Be((p.CoordinadorId, 3_800m, 2));
     }
 }

@@ -9,9 +9,8 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | Evento | Agregado | Datos | Quién reacciona |
 |---|---|---|---|
 | `ProgramaDeBecaRegistrado` | ProgramaDeBeca | ProgramaId, nombre, periodo, cobertura, cupo, presupuesto total, CoordinadorId | Comunicaciones (aviso al Coordinador: completar configuración), Auditoría |
-| `ProgramaDeBecaModificado` | ProgramaDeBeca | ProgramaId, valores anteriores y nuevos | Auditoría |
+| `ProgramaDeBecaModificado` | ProgramaDeBeca | ProgramaId, nombres y cupos anterior y nuevo | Modelo de lectura (HU-32), auditoría |
 | `CoordinadorDeProgramaAsignado` | ProgramaDeBeca | ProgramaId, anterior, nuevo | Área 7 (alcance del Coordinador), Comunicaciones, Auditoría |
-| `CupoDelProgramaAumentado` | ProgramaDeBeca | ProgramaId, cupo anterior y nuevo | Modelo de lectura (HU-32), Auditoría |
 | `ConfiguracionDeProgramaGuardada` | ProgramaDeBeca | ProgramaId, ActorId, apartados modificados | Auditoría |
 | `ConfiguracionDeProgramaEnviada` | ProgramaDeBeca | ProgramaId, ActorId (Coordinador) | Comunicaciones (aviso a la Dirección), Auditoría |
 | `ProgramaDeBecaAprobado` | ProgramaDeBeca | ProgramaId, DecisorId, CoordinadorId, VersionRevisada, Comentario? | **Área 1** (habilita publicar ciclos), Comunicaciones (aviso al Coordinador), Auditoría |
@@ -90,4 +89,4 @@ Unificación de nombres de eventos acordada por las 7 áreas (25-nov, ver D-A3-0
 | `OfertaDeBecaAceptada` | `OfertaAceptada` | El Área 2 no lo usa, pero es de la misma familia: las cuatro ofertas siguen el mismo patrón. |
 | `CicloCerrado` (consumido) | `CicloDePostulacionCerrado` | Lo publica el Área 1 con ese nombre (regla 2). |
 | `DesembolsoConfirmado` (consumido) | `DesembolsoPagado` | Lo publica el Área 4 con ese nombre (regla 2). |
-| Área 2 como consumidor de `PresupuestoLiberado`, `CupoDelProgramaAumentado` y `PostulacionRechazadaPorDobleBeneficio` | Sin el Área 2 | El Área 2 solo propone al siguiente con `OfertaRechazada`, `OfertaExpirada` y `BecaRevocada`. |
+| Área 2 como consumidor de `PresupuestoLiberado`, `ProgramaDeBecaModificado` y `PostulacionRechazadaPorDobleBeneficio` | Sin el Área 2 | El Área 2 solo propone al siguiente con `OfertaRechazada`, `OfertaExpirada` y `BecaRevocada`. |
