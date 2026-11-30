@@ -971,6 +971,29 @@ La Dirección MUST poder corregir un costo con justificación solo si todavía n
 - **WHEN** la Dirección intenta corregirlo
 - **THEN** el sistema responde que el costo no existe
 
+### Requirement: Inmutabilidad de matrícula frente a la emisión de ofertas
+
+El servicio MUST usar las ofertas persistidas con cobertura total o parcial como evidencia de que se usó el costo de la universidad, carrera y periodo. La corrección MUST conservar la bitácora vigente y respetar el orden de confirmación cuando concurra con la emisión.
+
+#### Scenario: Oferta emitida con costo de matrícula
+
+- **GIVEN** una oferta emitida con cobertura total o parcial
+- **WHEN** la Dirección intenta corregir el costo utilizado
+- **THEN** la API responde 409 con `Costo.YaUsadoEnCalculos`
+
+#### Scenario: Oferta de monto fijo o emisión sin confirmar
+
+- **GIVEN** una oferta de monto fijo o un intento de emisión sin confirmar
+- **WHEN** la Dirección corrige el costo con una justificación y el costo carece de otros usos
+- **THEN** se registra la corrección con su historial y bitácora
+
+#### Scenario: Corrección concurrente con emisión
+
+- **GIVEN** una emisión que calcula con matrícula y una corrección sobre el mismo costo
+- **WHEN** ambas operaciones coinciden
+- **THEN** si la emisión confirma primero, la corrección se rechaza
+- **AND** si la corrección confirma primero, la emisión usa el monto corregido
+
 ### Requirement: Historial y costo de cada periodo
 El sistema MUST mostrar, por carrera, el historial de costos por periodo con sus correcciones, y MUST ofrecer el costo de un periodo para calcular montos. Un costo nuevo MUST NOT cambiar el costo de los periodos anteriores. (HU-31 pasos 2 y 6, CA-31.2)
 
