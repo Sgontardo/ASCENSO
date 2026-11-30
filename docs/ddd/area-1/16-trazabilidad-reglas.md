@@ -29,6 +29,7 @@
 | RD-112 | Cupo dentro del disponible al publicar o editar | `Cupo.Crear` + `IProgramasParaCiclos` |
 | RD-113 | Admisión por ventana con la hora del servidor | `VentanaCiclo.AdmiteEnvio` |
 | RD-114 | Promedio opcional entre 0 y 20 e ingreso opcional mayor que cero | `CriteriosAdicionales.Crear` |
+| RD-115 | Convocatorias de consulta pública. El perfil solo se compara para un postulante autenticado. | `ConsultarConvocatorias`, `IndicadorDeElegibilidad` y respuestas sin caché compartida |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |
@@ -36,7 +37,7 @@
 | CA-01.1–01.6 | `Postulante`, `PostulanteFactory`, `CopiaPerfil`, proyección por permiso |
 | CA-02.1–02.6 | `PoliticaDobleBeneficio` (Suspendida cuenta; Concluida y Revocada no) |
 | CA-03.1–03.9 | `CicloPostulacion`, `GestionDeCiclos`, `AbrirYCerrarCiclosJob` e `IProgramasParaCiclos` |
-| CA-04.1–04.4 | `ConvocatoriaAbiertaView` |
+| CA-04.1–04.4 | `ConsultaDeConvocatorias`, `IndicadorDeElegibilidad` y páginas públicas de Web |
 | CA-05.1–05.7 | `Postulacion.enviar`, `RelojPort`, notificación |
 | CA-06.1–06.6 | `ValidadorArchivo`, versiones, control de acceso |
 | CA-07.1–07.5 | Proceso 1 (idempotente) |

@@ -99,7 +99,9 @@ public sealed record CriteriosAdicionales
 
 public sealed record DocumentoRequerido(string TipoDocumento, bool Obligatorio);
 
-public sealed record UniversidadDelCiclo(Guid UniversidadId, IReadOnlyList<Guid> CarreraIds);
+public sealed record CarreraDelCiclo(Guid Id, string Nombre);
+public sealed record UniversidadDelCiclo(Guid UniversidadId, IReadOnlyList<Guid> CarreraIds,
+    string? Nombre = null, IReadOnlyList<CarreraDelCiclo>? Carreras = null);
 public sealed record CondicionDelCiclo(string Nombre, string TipoDeDato, decimal? Minimo, decimal? Maximo,
     bool Obligatoria, string? Consecuencia);
 
@@ -111,4 +113,5 @@ public sealed record ElegibilidadHeredada(
     IReadOnlyList<UniversidadDelCiclo>? Universidades = null,
     IReadOnlyList<CondicionDelCiclo>? Condiciones = null,
     int? PorcentajeCobertura = null,
-    decimal? MontoCobertura = null);
+    decimal? MontoCobertura = null,
+    string? NombrePrograma = null);
