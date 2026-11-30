@@ -92,6 +92,12 @@ public sealed class ReservaDePresupuesto
         ReservadaEn = ahora
     };
 
+    internal void VincularABeca(Guid becaId)
+    {
+        Origen = OrigenDeReserva.Beca;
+        OrigenId = becaId;
+    }
+
     /// <summary>FA-4: devuelve el monto que deja de estar comprometido.</summary>
     internal decimal Liberar(Guid operacionId, DateTimeOffset ahora)
     {
@@ -122,4 +128,7 @@ public static class ReservaErrors
 
     public static readonly Error NoEncontrada = new("Reserva.NoEncontrada",
         "La oferta, beca o renovación indicada no tiene reserva en el programa.");
+
+    public static readonly Error NoVigenteParaOferta = new("Reserva.NoVigenteParaOferta",
+        "La oferta ya no cuenta con una reserva vigente para aceptar la beca.");
 }

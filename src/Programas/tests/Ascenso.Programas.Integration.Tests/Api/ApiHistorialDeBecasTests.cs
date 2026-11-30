@@ -134,6 +134,17 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
         var propio = await HistorialAsync($"identificacion={identificacion}", _api.Cliente("Coordinador", usuarioId: b.Coordinador));
         propio.GetProperty("elementos").EnumerateArray().Single(e => e.GetProperty("tipo").GetString() == "Beca")
             .GetProperty("montoPorPeriodo").GetDecimal().Should().Be(1_200m);
+
+        var reasignacion = await _api.Cliente("Direccion").PutAsJsonAsync($"/api/programas/{b.ProgramaId}/coordinador",
+            new { NuevoCoordinadorId = otroCoordinador, Justificacion = "Traspaso del programa" });
+        reasignacion.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var anterior = await HistorialAsync($"identificacion={identificacion}", _api.Cliente("Coordinador", usuarioId: b.Coordinador));
+        anterior.GetProperty("elementos").EnumerateArray().Single(e => e.GetProperty("tipo").GetString() == "Beca")
+            .GetProperty("montoPorPeriodo").ValueKind.Should().Be(JsonValueKind.Null);
+        var nuevo = await HistorialAsync($"identificacion={identificacion}", _api.Cliente("Coordinador", usuarioId: otroCoordinador));
+        nuevo.GetProperty("elementos").EnumerateArray().Single(e => e.GetProperty("tipo").GetString() == "Beca")
+            .GetProperty("montoPorPeriodo").GetDecimal().Should().Be(1_200m);
     }
 
     [Fact]
