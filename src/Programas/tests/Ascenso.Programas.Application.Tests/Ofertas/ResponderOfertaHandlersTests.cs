@@ -115,9 +115,9 @@ public class ResponderOfertaHandlersTests
     public async Task CompromisoConProgramaInexistente_NoAcepta()
     {
         Preparar(exigeCompromiso: true);
-        _programas.ObtenerPorIdAsync(_programa.Id, Arg.Any<CancellationToken>()).Returns((ProgramaDeBeca?)null);
+        _programas.ObtenerParaReservarAsync(_programa.Id, Arg.Any<CancellationToken>()).Returns((ProgramaDeBeca?)null);
 
-        (await Aceptar().Handle(new AceptarOfertaCommand(_oferta.Id), CancellationToken.None)).Error.Should().Be(CompromisoErrors.TextoRequerido);
+        (await Aceptar().Handle(new AceptarOfertaCommand(_oferta.Id), CancellationToken.None)).Error.Should().Be(ProgramaErrors.NoEncontrado);
     }
 
     [Fact]

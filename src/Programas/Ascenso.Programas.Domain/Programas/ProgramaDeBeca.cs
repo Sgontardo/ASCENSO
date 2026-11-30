@@ -500,6 +500,23 @@ public sealed class ProgramaDeBeca : AggregateRoot
         return ResultadoDeReserva.DeRechazada(motivo, s.Monto, Disponible.Valor, CupoDisponible);
     }
 
+    /// <summary>HU-35: vincula a la beca la misma reserva vigente de la oferta, con su presupuesto y cupo.</summary>
+    public Result VincularReservaABeca(Guid reservaId, Guid ofertaId, Guid becaId)
+    {
+        var reserva = _reservas.FirstOrDefault(r => r.Id == reservaId && r.Origen == OrigenDeReserva.Oferta
+                                                   && r.OrigenId == ofertaId && r.EstaVigente);
+        if (reserva is null)
+            return Result.Failure(ReservaErrors.NoVigenteParaOferta);
+        if (becaId == Guid.Empty)
+            return Result.Failure(ReservaErrors.OrigenRequerido);
+        if (_reservas.Any(r => r.EstaVigente && r.OrigenId == becaId))
+            return Result.Failure(ReservaErrors.OrigenYaReservado);
+
+        reserva.VincularABeca(becaId);
+        RegistrarCambio();
+        return Result.Success();
+    }
+
     /// <summary>
     /// HU-33 FA-4 (CA-33.5): libera lo no desembolsado de la reserva del origen y su cupo. Si ya estaba liberada,
     /// devuelve 0 sin otro evento (CA-36.4). Devuelve el monto liberado.

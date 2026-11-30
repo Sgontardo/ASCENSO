@@ -43,7 +43,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | INV-PRG-13 liberar una sola vez | CA-33.5, CA-35.3, CA-36.1, CA-36.4 |
 | Reserva atómica bajo concurrencia | CA-33.1, CA-33.4 (`ObtenerParaReservarAsync` con `FOR UPDATE`; pruebas de integración con PostgreSQL: 2 y 10 reservas simultáneas) |
 | Emisión de ofertas (INV-OFE-01, 02, 09) | CA-34.1 a CA-34.7 (`EmitirOfertaCommand`, `OfertaDeBeca.Emitir`, índice único parcial `ix_ofertas_de_beca_postulacion_vigente`, carta PDF, compensación del archivo) |
-| Respuesta a la oferta (INV-OFE-03, 05, 06, 07; INV-BCR-01; INV-COM-05) | CA-35.1 a CA-35.6 (`AceptarOfertaCommand`, `RechazarOfertaCommand`, `Becario.Habilitar`, `CompromisoDelBecario.Requerir`) |
+| Respuesta a la oferta (INV-OFE-03, 05, 06, 07; INV-BCR-01; INV-COM-05) | CA-35.1 a CA-35.6 (`AceptarOfertaCommand`, `RechazarOfertaCommand`, `Becario.Habilitar`, `CompromisoDelBecario.Requerir`). `ApiRespuestaDeOfertaTests` verifica el vínculo de la reserva a la beca, el desglose actualizado y el rechazo cuando la reserva se liberó. |
 | Expiración de ofertas (INV-OFE-04, 08; INV-PRG-13) | CA-36.1 a CA-36.5 (`OfertaDeBeca.Expirar`, `ExpiracionDeOfertas` cada 5 minutos, una transacción por oferta, liberación idempotente) |
 | Entrega del compromiso (INV-COM-01, 04, 05, 07; RD-01; RN-17) | CA-37.1 a CA-37.5 (`CompromisoDelBecario.Cargar`, versiones, `ArchivoFirmado`, `HabilitaDesembolsosQuery`, alerta diaria) |
 | Revisión del compromiso (INV-COM-02, 03, 05, 06; RN-02; RN-17) | CA-38.1 a CA-38.5 (`CompromisoDelBecario.Aprobar` y `Rechazar`, `IConsultaEstadoBeca`, `IConflictosDeInteres`, `CompromisoAprobado` → Área 5) |
