@@ -97,7 +97,7 @@ public static class ResultExtensions
             // HU-34/HU-35: oferta inexistente → 404; ajena → 403; ya respondida u oferta vigente repetida → 409; motivo largo → 400.
             "Oferta.NoEncontrada" => StatusCodes.Status404NotFound,
             // HU-37: compromiso inexistente o ajeno → 404; archivo inválido → 400; en revisión o aprobado → 409; Firebase → 503.
-            "Compromiso.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Compromiso.NoEncontrado" or "Compromiso.BecaNoEncontrada" => StatusCodes.Status404NotFound,
             "Compromiso.ArchivoInvalido" => StatusCodes.Status400BadRequest,
             "Compromiso.EnRevision" or "Compromiso.YaAprobado" => StatusCodes.Status409Conflict,
             "Compromiso.NoEsDelBecario" or "Compromiso.ConflictoDeInteres" => StatusCodes.Status403Forbidden,

@@ -15,7 +15,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | RN-11 | OTP para desembolsar, revocar y modificar datos de pago | Área 4. Aquí: `UniversidadAliada.CambiarDatosBancarios` exige `ComprobanteOtp` (nota de HU-30) |
 | RN-12 | Verificación en dos pasos para roles con acceso financiero o de decisión | `AutorizacionBehavior` (claim `amr` con `otp`) para Dirección, Coordinador y Administrador financiero |
 | RN-13 | Los documentos se guardan en Firebase | `IAlmacenDeDocumentos` (carta, convenio, compromiso) |
-| RN-17 | Si el programa exige compromiso, no hay desembolsos sin compromiso Aprobado | `CompromisoDelBecario.HabilitaDesembolsos` + `IEstadoDelCompromiso` para el Área 4 |
+| RN-17 | Si el programa exige compromiso, no hay desembolsos sin compromiso Aprobado | `CompromisoDelBecario.HabilitaDesembolsos` y `HabilitaDesembolsosQuery`. La consulta verifica la obligación en la oferta aceptada. `ApiCompromisoDelBecarioTests` cubre la beca exenta, la beca desconocida y la ausencia de compromiso obligatorio. |
 | RN-26 | Un solo estado a la vez, sin saltar etapas | Máquinas de estado de `ProgramaDeBeca`, `OfertaDeBeca`, `CompromisoDelBecario`, `Convenio`; la postulación y la beca las gobiernan las Áreas 1 y 5 |
 | RD-01 | Formato y tamaño de archivos | `ValidacionBehavior` del comando `CargarCompromisoFirmado` (PDF, máximo definido por el Área 1) |
 | RD-09 | El presupuesto total es la suma de sus aportes; no se escribe a mano | `ProgramaDeBeca.PresupuestoTotal` sin setter; DTO de entrada sin `presupuestoTotal` |

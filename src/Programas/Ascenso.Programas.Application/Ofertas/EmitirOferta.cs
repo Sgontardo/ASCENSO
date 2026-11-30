@@ -20,6 +20,9 @@ public interface IOfertaRepository
     Task AgregarAsync(OfertaDeBeca oferta, CancellationToken ct = default);
     Task<OfertaDeBeca?> ObtenerPorIdAsync(Guid ofertaId, CancellationToken ct = default);
 
+    /// <summary>Devuelve la obligación de compromiso registrada en la oferta aceptada, o null si no existe.</summary>
+    Task<bool?> ObtenerExigenciaDeCompromisoAsync(Guid becaId, CancellationToken ct = default);
+
     /// <summary>INV-OFE-02: ¿la postulación ya tiene una oferta Emitida o Aceptada?</summary>
     Task<bool> ExisteVigenteParaPostulacionAsync(Guid postulacionId, CancellationToken ct = default);
 

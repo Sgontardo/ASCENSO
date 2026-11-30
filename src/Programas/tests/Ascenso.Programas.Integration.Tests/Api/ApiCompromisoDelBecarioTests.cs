@@ -131,6 +131,28 @@ public class ApiCompromisoDelBecarioTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task CA373_BecaDesconocida_Devuelve404()
+    {
+        using var respuesta = await _api.Cliente("Integracion", con2FA: false)
+            .GetAsync($"/api/programas/becas/{Guid.NewGuid()}/compromiso/habilita-desembolsos");
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Json(respuesta)).GetProperty("title").GetString().Should().Be("Compromiso.BecaNoEncontrada");
+    }
+
+    [Fact]
+    public async Task CA373_BecaConCompromisoObligatorioAusente_NoHabilitaDesembolsos()
+    {
+        var beca = await BecaAsync();
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        var eliminados = await db.Compromisos.Where(c => c.BecaId == beca.BecaId).ExecuteDeleteAsync();
+        eliminados.Should().Be(1);
+
+        (await HabilitaAsync(beca.BecaId)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CA375_ProgramaSinCompromiso_NoHayCarga_YHabilitaDesembolsos()
     {
         var b = await BecaAsync(exigeCompromiso: false);
