@@ -102,25 +102,6 @@ public sealed class ProgramasSimuladoAdapter : IProgramas
             "Vigente"));
 }
 
-public sealed class CiclosLecturaSimuladoAdapter : ICiclosLectura
-{
-    public static readonly Guid CicloDemoId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-
-    public Task<CicloResumenDto?> ObtenerCicloAsync(
-        Guid cicloId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<CicloResumenDto?>(cicloId == CicloDemoId ? new CicloResumenDto(
-            cicloId,
-            Guid.Parse("33333333-3333-3333-3333-333333333333"),
-            "2026-1") : null);
-}
-
-internal sealed class CiclosLecturaNoDisponible : ICiclosLectura
-{
-    public Task<CicloResumenDto?> ObtenerCicloAsync(Guid cicloId, CancellationToken cancellationToken = default) =>
-        Task.FromException<CicloResumenDto?>(new HttpRequestException("El lector de ciclos de HU-03 no está disponible."));
-}
-
 public sealed class RegistroDeBitacoraEf(IServiceScopeFactory scopes) : IRegistroDeBitacora
 {
     public async Task RegistrarBloqueoDobleBeneficioAsync(
