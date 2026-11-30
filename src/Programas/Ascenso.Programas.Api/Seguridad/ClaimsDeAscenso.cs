@@ -39,5 +39,6 @@ public static class ClaimsDeAscenso
     public const string PoliticaPostulante = "RequierePostulante";
     public const string PoliticaBecario = "RequiereBecario";
     public const string PoliticaHistorial = "HistorialDeBecas2FA";
+    public const string PoliticaBeneficiosParaPostular = "BeneficiosParaPostular";
     public const string PoliticaDesembolsos = "HabilitaDesembolsos";
 }

@@ -93,4 +93,37 @@ public sealed class VerificadorDeDobleBeneficioTests
         await _bitacora.DidNotReceiveWithAnyArgs().RegistrarBloqueoDobleBeneficioAsync(
             default, default!, default, default, default, default, default, default);
     }
+
+    [Fact]
+    public async Task PeriodoDelCicloSinIdNoSeComparaConElIdDelHistorial()
+    {
+        var periodo = Guid.NewGuid();
+        _historial.BecasPorIdentificacionAsync(_postulante.Identificacion, Arg.Any<CancellationToken>())
+            .Returns(new[] { new BecaExistente(Guid.NewGuid(), Guid.NewGuid(), "Talento UCAB", periodo.ToString(),
+                TipoCobertura.Parcial, EstadoBeca.Activa, periodo) });
+        var verificador = new VerificadorDeDobleBeneficio(_postulantes, _ciclos, _historial, _programas, _bitacora, _reloj);
+
+        var resultado = await verificador.VerificarAsync(_postulante.Id, CicloId, registrarBloqueo: true);
+
+        resultado.Error.Codigo.Should().Be("DobleBeneficio.VerificacionNoDisponible");
+        await _bitacora.DidNotReceiveWithAnyArgs().RegistrarBloqueoDobleBeneficioAsync(
+            default, default!, default, default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task LaReglaBNoNecesitaElIdDelPeriodoDelCiclo()
+    {
+        var periodo = Guid.NewGuid();
+        _programas.ObtenerProgramaAsync(ProgramaId, Arg.Any<CancellationToken>())
+            .Returns(new ProgramaResumenDto(ProgramaId, "Programa X", TipoCobertura.Completa, true, "Vigente"));
+        _historial.BecasPorIdentificacionAsync(_postulante.Identificacion, Arg.Any<CancellationToken>())
+            .Returns(new[] { new BecaExistente(Guid.NewGuid(), Guid.NewGuid(), "Talento UCAB", periodo.ToString(),
+                TipoCobertura.Completa, EstadoBeca.Renovada, periodo) });
+        var verificador = new VerificadorDeDobleBeneficio(_postulantes, _ciclos, _historial, _programas, _bitacora, _reloj);
+
+        var resultado = await verificador.VerificarAsync(_postulante.Id, CicloId, registrarBloqueo: false);
+
+        resultado.Error.Codigo.Should().Be("DobleBeneficio.Bloqueado");
+        resultado.Error.Detalles!["regla"].Should().Equal("B");
+    }
 }

@@ -13,7 +13,9 @@ public sealed record ProgramaResumenDto(
 public sealed record CicloResumenDto(
     Guid Id,
     Guid ProgramaId,
-    string PeriodoAcademico);
+    string PeriodoAcademico,
+    Guid? PeriodoAcademicoId = null,
+    bool Abierto = true);
 
 public interface IHistorialDeBecas
 {

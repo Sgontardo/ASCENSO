@@ -74,7 +74,7 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
         DateTimeOffset ahora)
     {
         if (Estado != EstadoCiclo.Programado)
-            return Error.ReglaDeNegocio("Ciclo.NoEditable", "Solo se puede editar un ciclo en estado Programado.");
+            return Result.Fallo(Error.ReglaDeNegocio("Ciclo.NoEditable", "Solo se puede editar un ciclo en estado Programado."));
 
         var validacionDocs = ValidarDocumentos(documentos);
         if (validacionDocs.EsFallido)
@@ -112,14 +112,14 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
     private static Result ValidarDocumentos(IReadOnlyList<DocumentoRequerido> documentos)
     {
         if (documentos.Count == 0 || !documentos.Any(d => d.Obligatorio))
-            return Error.Validacion("Ciclo.SinDocumentoObligatorio", "Debe haber al menos un documento obligatorio.");
+            return Result.Fallo(Error.Validacion("Ciclo.SinDocumentoObligatorio", "Debe haber al menos un documento obligatorio."));
 
         var repetidos = documentos
             .GroupBy(d => d.TipoDocumento.Trim(), StringComparer.OrdinalIgnoreCase)
             .Any(g => g.Count() > 1);
 
         if (repetidos)
-            return Error.Validacion("Ciclo.TipoDocumentoRepetido", "No puede haber tipos de documento repetidos.");
+            return Result.Fallo(Error.Validacion("Ciclo.TipoDocumentoRepetido", "No puede haber tipos de documento repetidos."));
 
         return Result.Exito();
     }
@@ -132,7 +132,7 @@ public static class PoliticaVentanaSinSuperposicion
         foreach (var (cicloId, ventana) in existentes)
         {
             if (nueva.SeSuperponeCon(ventana))
-                return Error.ReglaDeNegocio("Ciclo.VentanaSuperpuesta", $"La ventana se superpone con el ciclo existente {cicloId}.");
+                return Result.Fallo(Error.ReglaDeNegocio("Ciclo.VentanaSuperpuesta", $"La ventana se superpone con el ciclo existente {cicloId}."));
         }
 
         return Result.Exito();
