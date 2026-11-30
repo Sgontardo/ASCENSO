@@ -197,6 +197,9 @@ public static class CompromisoErrors
     public static readonly Error BecaNoOtorgada = new("Compromiso.BecaNoOtorgada",
         "La beca ya no está Otorgada: no se puede cargar el compromiso.");
 
+    public static readonly Error BecaNoEncontrada = new("Compromiso.BecaNoEncontrada",
+        "No existe una oferta aceptada para la beca indicada.");
+
     public static readonly Error DatosIncompletos = new("Compromiso.DatosIncompletos",
         "El compromiso necesita la beca, el becario, la oferta y el programa.");
 

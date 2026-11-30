@@ -176,10 +176,13 @@ public class CompromisoHandlersTests
     [Fact]
     public async Task CA373_HabilitaDesembolsos_SoloAprobado_OSinCompromiso()
     {
-        var handler = new HabilitaDesembolsosHandler(_compromisos);
+        var handler = new HabilitaDesembolsosHandler(_ofertas, _compromisos);
+        var becaExenta = Guid.NewGuid();
+        _ofertas.ObtenerExigenciaDeCompromisoAsync(_compromiso.BecaId, Arg.Any<CancellationToken>()).Returns(true);
+        _ofertas.ObtenerExigenciaDeCompromisoAsync(becaExenta, Arg.Any<CancellationToken>()).Returns(false);
 
         (await handler.Handle(new HabilitaDesembolsosQuery(_compromiso.BecaId), CancellationToken.None)).Valor.HabilitaDesembolsos.Should().BeFalse();
-        (await handler.Handle(new HabilitaDesembolsosQuery(Guid.NewGuid()), CancellationToken.None)).Valor.HabilitaDesembolsos.Should().BeTrue();
+        (await handler.Handle(new HabilitaDesembolsosQuery(becaExenta), CancellationToken.None)).Valor.HabilitaDesembolsos.Should().BeTrue();
         typeof(CompromisoDelBecario).GetProperty(nameof(CompromisoDelBecario.Estado))!.SetValue(_compromiso, EstadoCompromiso.Aprobado);
         (await handler.Handle(new HabilitaDesembolsosQuery(_compromiso.BecaId), CancellationToken.None)).Valor.HabilitaDesembolsos.Should().BeTrue();
     }
