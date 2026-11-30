@@ -317,6 +317,7 @@ public class BecasDbContext : DbContext
             builder.HasKey(d => d.DesembolsoId);
             builder.Property(d => d.DesembolsoId).ValueGeneratedNever();
             builder.Property(d => d.Monto).HasPrecision(18, 2);
+            builder.Property(d => d.MontoDevuelto).HasPrecision(18, 2);
             builder.HasIndex(d => d.BecaId);
         });
 
