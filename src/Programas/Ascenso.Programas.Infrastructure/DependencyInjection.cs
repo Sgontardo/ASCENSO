@@ -40,6 +40,8 @@ public static class DependencyInjection
 
         services.AddScoped<IProgramaRepository, ProgramaRepository>();
         services.AddScoped<IProgramaDeBecaRepository, ProgramaDeBecaRepository>();
+        services.AddHttpClient(PostulacionesParaOtorgamientoHttp.NombreCliente);
+        services.AddScoped<IPostulacionesParaOtorgamiento, PostulacionesParaOtorgamientoHttp>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IBitacora, BitacoraWriter>();
         services.AddSingleton<INotificador, NotificadorAdapter>();
