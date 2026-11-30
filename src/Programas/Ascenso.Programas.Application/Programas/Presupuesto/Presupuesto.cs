@@ -1,6 +1,7 @@
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Events;
+using Ascenso.Programas.Domain.Ofertas.Events;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Programas.Events;
 using Ascenso.Programas.Domain.Programas.Reservas;
@@ -112,6 +113,7 @@ public sealed class ProyectorDelPresupuesto :
     INotificationHandler<DomainEventNotification<ProgramaDeBecaAprobado>>,
     INotificationHandler<DomainEventNotification<AporteRegistrado>>,
     INotificationHandler<DomainEventNotification<AporteAjustado>>,
+    INotificationHandler<DomainEventNotification<OfertaAceptada>>,
     INotificationHandler<DomainEventNotification<PresupuestoReservado>>,
     INotificationHandler<DomainEventNotification<PresupuestoLiberado>>
 {
@@ -130,6 +132,7 @@ public sealed class ProyectorDelPresupuesto :
     public Task Handle(DomainEventNotification<ProgramaDeBecaAprobado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<AporteRegistrado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<AporteAjustado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
+    public Task Handle(DomainEventNotification<OfertaAceptada> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<PresupuestoReservado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<PresupuestoLiberado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
 
