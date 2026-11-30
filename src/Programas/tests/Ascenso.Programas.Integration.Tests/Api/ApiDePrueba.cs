@@ -151,10 +151,10 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     }
 
     /// <summary>Registra por la API una universidad con convenio Vigente y dos carreras; devuelve sus ids.</summary>
-    public async Task<UniversidadDePrueba> RegistrarUniversidadAsync()
+    public async Task<UniversidadDePrueba> RegistrarUniversidadAsync(object[]? datosDeCarreras = null)
     {
         var rif = RifNuevo();
-        var respuesta = await Cliente("Direccion").PostAsync("/api/programas/universidades", Multipart(DatosDeUniversidad(rif)));
+        var respuesta = await Cliente("Direccion").PostAsync("/api/programas/universidades", Multipart(DatosDeUniversidad(rif, datosDeCarreras)));
         respuesta.EnsureSuccessStatusCode();
         var u = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         var carreras = u.GetProperty("carreras").EnumerateArray()

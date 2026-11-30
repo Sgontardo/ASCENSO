@@ -78,6 +78,8 @@ public static class ResultExtensions
             "Validacion.Error" or "NombrePrograma.Vacio" or "NombrePrograma.DemasiadoCorto" or "NombrePrograma.DemasiadoLargo"
                 => StatusCodes.Status400BadRequest,
             "Programa.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Otorgamiento.CicloNoEncontrado" => StatusCodes.Status404NotFound,
+            "Otorgamiento.ServicioDePostulacionesNoDisponible" => StatusCodes.Status503ServiceUnavailable,
             "Configuracion.ProgramaNoEditable" or "Configuracion.ProgramaVigente" => StatusCodes.Status409Conflict,
             // HU-28: decisión sobre un programa que ya no está pendiente, versión revisada vieja o decisión simultánea.
             RevisionErrors.CodigoNoEstaPendiente or RevisionErrors.CodigoVersionDesactualizada or "Concurrencia.Conflicto"
