@@ -55,7 +55,7 @@ flowchart LR
 
 ## Contratos que publica este contexto
 
-Firmas acordadas para cerrar las decisiones pendientes de las otras áreas (decisión 10 del Área 4, decisiones 3 y 4 del Área 5, decisión 11 del Área 2). Viven en un paquete de contratos (`Ascenso.Programas.Contracts`) sin dependencias del dominio.
+Firmas propuestas para cerrar las decisiones de las Áreas 2, 4 y 5. El diseño prevé un paquete `Ascenso.Programas.Contracts` sin dependencias del dominio. La tabla de verificación indica qué partes ya están disponibles en la API y qué acuerdos faltan.
 
 ```csharp
 // Área 4 y Área 5 → Área 3
@@ -92,6 +92,17 @@ public interface IBecasVigentesPort
     Task<IReadOnlyList<BecaVigenteResumenDto>> ObtenerPorIdentificacion(string identificacion, CancellationToken ct);
 }
 ```
+
+## Verificación de los contratos con Desembolsos, Seguimiento e Identidad
+
+| Flujo | Comportamiento comprobable en Programas | Pendiente para integrar |
+|---|---|---|
+| Pago y devolución (Áreas 3 y 4) | `POST /internos/eventos` recibe `DesembolsoPagado` con `becaId`, `desembolsoId` y `monto`, y `DesembolsoDevuelto` con `desembolsoId` y `montoDevuelto`. El historial calcula el neto y deduplica por `eventoId`. | HU-43 propone entrega por evento y este mapa propone confirmación por puerto. Acordar el mecanismo que contabiliza una sola vez el movimiento de comprometido a desembolsado y su reversión. Hoy los eventos actualizan el historial. |
+| Renovación y liberación (Áreas 3 y 5) | `POST /api/programas/{id}/reservas` admite `origen: Renovacion` con `origenId`, `periodoAcademicoId`, `monto` y `operacionId`. `POST /api/programas/{id}/reservas/{origenId}/liberacion` libera la reserva identificada con un cuerpo que contiene `operacionId`. | Acordar un identificador propio de la renovación. Usar el `becaId` como `origenId` puede colisionar con la reserva vigente heredada de la oferta. `BecaRevocada` y `BecaConcluida` actualizan el estado del historial. Queda pendiente el vínculo entre esos eventos y la liberación de los saldos pendientes y del cupo. |
+| Oferta aceptada y activación (Áreas 3, 4 y 5) | `OfertaAceptada` y `CompromisoAprobado` comparten `becaId`, `becarioId` y `programaId`. Para una beca con compromiso, aprobarlo habilita la consulta de desembolsos. `BecaActivada` actualiza el historial a Activa. | Acordar el payload con Seguimiento. El Área 5 propone `ofertaId` en `CompromisoAprobado`, mientras el emisor usa `becaId`. Su propuesta de `OfertaAceptada` también pide `universidadId` y usa otros nombres para periodo, monto y exigencia de compromiso. Ensayar la creación y activación cuando exista el consumidor de Seguimiento. |
+| JWT y OTP (Áreas 3 y 7) | La API de Programas valida JWT y roles de servicio. Las pruebas firman tokens con una clave de prueba y usan el OTP de desarrollo para cambios de datos bancarios. | Configurar el realm, las audiencias y los roles de los clientes. Añadir autenticación de servicio al publicador del outbox, cuyo POST actual no adjunta JWT. Conectar `IServicioOtp` al servicio real de Identidad. |
+
+La prueba de aprobación del compromiso verifica los dos mensajes persistidos en el outbox, consulta la habilitación de desembolsos y envía a Programas una respuesta `BecaActivada` simulada por HTTP. El ensayo conjunto requiere consumidores desplegados, JWT de Keycloak y el proveedor real de OTP.
 
 ## Integridad entre contextos
 
