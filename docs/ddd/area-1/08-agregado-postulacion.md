@@ -49,10 +49,10 @@ Retirada es terminal. No se salta etapas (RN-26).
 `Cargado → Aprobado | Rechazado`. Un reemplazo crea una nueva versión (Cargado) y conserva las anteriores, incluidas las rechazadas con su motivo.
 
 ## Invariantes
-1. Una postulación vigente (no Retirada) por postulante y ciclo (RD-02).
-2. Crear solo con ciclo Abierto; enviar solo mientras el ciclo siga Abierto, con la hora del servidor.
-3. Enviar exige todos los obligatorios cargados; los opcionales no bloquean.
-4. Al enviar: asigna número, guarda `CopiaPerfil` y conserva la marca de acumulación.
+1. Una postulación vigente por postulante y ciclo. Retirada y SinEfecto quedan fuera del índice único parcial (RD-02, RD-116).
+2. Crear y enviar dentro de [apertura, cierre) con hora del servidor. Ambas operaciones comparan el perfil actual con la elegibilidad heredada del ciclo (RD-118).
+3. Enviar exige una versión vigente para todos los documentos obligatorios. Los opcionales no bloquean.
+4. El envío conserva la acumulación y guarda la copia cifrada del perfil y el número anual (RD-117). El bloqueo de fila serializa las operaciones sobre una postulación (RD-119).
 5. Formato PDF/JPG/PNG y tamaño máximo; solo tipos requeridos por el ciclo (RD-01).
 6. Con ciclo Cerrado no se carga ni reemplaza por la vía normal; solo se reemplazan Rechazados durante la subsanación.
 7. Aprobar/rechazar: solo En verificación, hasta la fecha límite vigente (ciclo o propia), por coordinador responsable sin conflicto de interés; rechazo con motivo no vacío.
@@ -64,7 +64,7 @@ Retirada es terminal. No se salta etapas (RN-26).
 ## Comportamiento y eventos
 | Método | Evento |
 |---|---|
-| `iniciar(...)` (fábrica) | – (o `PostulacionBloqueadaPorDobleBeneficio` si se impide) |
+| `iniciar(...)` (fábrica) | `PostulacionIniciada` por outbox. Si se impide por doble beneficio, se registra `PostulacionBloqueadaPorDobleBeneficio` en bitácora. |
 | `cargarDocumento(tipo, archivo)` | `DocumentoCargado` |
 | `reemplazarDocumento(tipo, archivo, ahora)` | `DocumentoReemplazado` |
 | `enviar(ahora, perfil)` | `PostulacionRecibida` |

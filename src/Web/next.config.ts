@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const rutas = [
       "/convocatorias", "/convocatorias/:id", "/ciclos/:id/verificacion-doble-beneficio",
+      "/ciclos/:id/postulaciones", "/mis-postulaciones/:id", "/postulaciones/:id/envio",
       "/perfil", "/universidades", "/universidades/:id/carreras",
     ];
     return rutas.map((ruta) => ({

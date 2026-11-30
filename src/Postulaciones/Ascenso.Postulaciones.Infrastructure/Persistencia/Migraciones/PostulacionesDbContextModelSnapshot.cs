@@ -67,6 +67,172 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.ToTable("bitacora", "postulaciones");
                 });
 
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CambioDeEstadoRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("actor");
+
+                    b.Property<string>("Anterior")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("anterior");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("Nuevo")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("nuevo");
+
+                    b.Property<Guid>("PostulacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulacion_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_postulacion_cambios_estado");
+
+                    b.HasIndex("PostulacionId")
+                        .HasDatabaseName("ix_postulacion_cambios_estado_postulacion_id");
+
+                    b.ToTable("postulacion_cambios_estado", "postulaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CicloRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("Apertura")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("apertura");
+
+                    b.Property<DateTimeOffset>("Cierre")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cierre");
+
+                    b.Property<int>("Cupo")
+                        .HasColumnType("integer")
+                        .HasColumnName("cupo");
+
+                    b.Property<string>("Documentos")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("documentos");
+
+                    b.Property<string>("Elegibilidad")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("elegibilidad");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("integer")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset>("LimiteSubsanacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("limite_subsanacion");
+
+                    b.Property<string>("PeriodoAcademico")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("periodo_academico");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<decimal?>("PromedioMinimo")
+                        .HasColumnType("numeric")
+                        .HasColumnName("promedio_minimo");
+
+                    b.Property<decimal?>("UmbralIngreso")
+                        .HasColumnType("numeric")
+                        .HasColumnName("umbral_ingreso");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ciclos");
+
+                    b.HasIndex("Estado", "Apertura")
+                        .HasDatabaseName("ix_ciclos_estado_apertura");
+
+                    b.HasIndex("Estado", "Cierre")
+                        .HasDatabaseName("ix_ciclos_estado_cierre");
+
+                    b.ToTable("ciclos", "postulaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CopiaPerfilRegistro", b =>
+                {
+                    b.Property<Guid>("PostulacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulacion_id");
+
+                    b.Property<string>("CopiaCifrada")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("copia_cifrada");
+
+                    b.HasKey("PostulacionId")
+                        .HasName("pk_postulacion_copias_perfil");
+
+                    b.ToTable("postulacion_copias_perfil", "postulaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.DocumentoDePostulacionRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Obligatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("obligatorio");
+
+                    b.Property<Guid>("PostulacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulacion_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_postulacion_documentos");
+
+                    b.HasIndex("PostulacionId", "Tipo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_postulacion_documentos_postulacion_id_tipo");
+
+                    b.ToTable("postulacion_documentos", "postulaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.EventoProcesadoRegistro", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -135,6 +301,68 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_outbox_procesado_en");
 
                     b.ToTable("outbox", "postulaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulacionRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BecaAcumuladaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_acumulada_id");
+
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Numero")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset?>("RecibidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recibida_en");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_postulaciones");
+
+                    b.HasIndex("CicloId")
+                        .HasDatabaseName("ix_postulaciones_ciclo_id");
+
+                    b.HasIndex("Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ux_postulaciones_numero");
+
+                    b.HasIndex("PostulanteId", "CicloId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_postulaciones_vigente")
+                        .HasFilter("estado NOT IN ('Retirada', 'SinEfecto')");
+
+                    b.ToTable("postulaciones", "postulaciones");
                 });
 
             modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulanteRegistro", b =>
@@ -237,27 +465,115 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
 
                     b.ToTable("postulantes", "postulaciones");
                 });
-            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CicloRegistro", b =>
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.VersionDeDocumentoRegistro", b =>
                 {
-                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
-                    b.Property<Guid>("ProgramaId").HasColumnType("uuid").HasColumnName("programa_id");
-                    b.Property<Guid>("PeriodoAcademicoId").HasColumnType("uuid").HasColumnName("periodo_academico_id");
-                    b.Property<string>("PeriodoAcademico").IsRequired().HasMaxLength(32)
-                        .HasColumnType("character varying(32)").HasColumnName("periodo_academico");
-                    b.Property<DateTimeOffset>("Apertura").HasColumnType("timestamp with time zone").HasColumnName("apertura");
-                    b.Property<DateTimeOffset>("Cierre").HasColumnType("timestamp with time zone").HasColumnName("cierre");
-                    b.Property<DateTimeOffset>("LimiteSubsanacion").HasColumnType("timestamp with time zone").HasColumnName("limite_subsanacion");
-                    b.Property<int>("Cupo").HasColumnType("integer").HasColumnName("cupo");
-                    b.Property<decimal?>("PromedioMinimo").HasColumnType("numeric").HasColumnName("promedio_minimo");
-                    b.Property<decimal?>("UmbralIngreso").HasColumnType("numeric").HasColumnName("umbral_ingreso");
-                    b.Property<int>("Estado").HasColumnType("integer").HasColumnName("estado");
-                    b.Property<string>("Documentos").IsRequired().HasColumnType("jsonb").HasColumnName("documentos");
-                    b.Property<string>("Elegibilidad").IsRequired().HasColumnType("jsonb").HasColumnName("elegibilidad");
-                    b.Property<uint>("Version").IsConcurrencyToken().ValueGeneratedOnAddOrUpdate().HasColumnType("xid").HasColumnName("xmin");
-                    b.HasKey("Id").HasName("pk_ciclos");
-                    b.HasIndex("Estado", "Apertura").HasDatabaseName("ix_ciclos_estado_apertura");
-                    b.HasIndex("Estado", "Cierre").HasDatabaseName("ix_ciclos_estado_cierre");
-                    b.ToTable("ciclos", "postulaciones");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CargadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cargada_en");
+
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("documento_id");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("ReferenciaArchivo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("referencia_archivo");
+
+                    b.Property<bool>("Vigente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("vigente");
+
+                    b.HasKey("Id")
+                        .HasName("pk_postulacion_versiones_documento");
+
+                    b.HasIndex("DocumentoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_postulacion_documento_vigente")
+                        .HasFilter("vigente");
+
+                    b.HasIndex("DocumentoId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_postulacion_versiones_documento_documento_id_numero");
+
+                    b.ToTable("postulacion_versiones_documento", "postulaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CambioDeEstadoRegistro", b =>
+                {
+                    b.HasOne("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulacionRegistro", null)
+                        .WithMany()
+                        .HasForeignKey("PostulacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_postulacion_cambios_estado_postulaciones_postulacion_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CopiaPerfilRegistro", b =>
+                {
+                    b.HasOne("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulacionRegistro", null)
+                        .WithOne()
+                        .HasForeignKey("Ascenso.Postulaciones.Infrastructure.Persistencia.CopiaPerfilRegistro", "PostulacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_postulacion_copias_perfil_postulaciones_postulacion_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.DocumentoDePostulacionRegistro", b =>
+                {
+                    b.HasOne("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulacionRegistro", null)
+                        .WithMany("Documentos")
+                        .HasForeignKey("PostulacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_postulacion_documentos_postulaciones_postulacion_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulacionRegistro", b =>
+                {
+                    b.HasOne("Ascenso.Postulaciones.Infrastructure.Persistencia.CicloRegistro", null)
+                        .WithMany()
+                        .HasForeignKey("CicloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_postulaciones_ciclos_ciclo_id");
+
+                    b.HasOne("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulanteRegistro", null)
+                        .WithMany()
+                        .HasForeignKey("PostulanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_postulaciones_postulantes_postulante_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.VersionDeDocumentoRegistro", b =>
+                {
+                    b.HasOne("Ascenso.Postulaciones.Infrastructure.Persistencia.DocumentoDePostulacionRegistro", null)
+                        .WithMany("Versiones")
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_postulacion_versiones_documento_postulacion_documentos_docu");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.DocumentoDePostulacionRegistro", b =>
+                {
+                    b.Navigation("Versiones");
+                });
+
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.PostulacionRegistro", b =>
+                {
+                    b.Navigation("Documentos");
                 });
 #pragma warning restore 612, 618
         }

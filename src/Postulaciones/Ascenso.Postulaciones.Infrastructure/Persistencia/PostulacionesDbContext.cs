@@ -58,6 +58,10 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
 
     public DbSet<PostulanteRegistro> Postulantes => Set<PostulanteRegistro>();
     public DbSet<CicloRegistro> Ciclos => Set<CicloRegistro>();
+    public DbSet<PostulacionRegistro> Postulaciones => Set<PostulacionRegistro>();
+    public DbSet<VersionDeDocumentoRegistro> VersionesDeDocumento => Set<VersionDeDocumentoRegistro>();
+    public DbSet<CopiaPerfilRegistro> CopiasDePerfil => Set<CopiaPerfilRegistro>();
+    public DbSet<CambioDeEstadoRegistro> CambiosDePostulacion => Set<CambioDeEstadoRegistro>();
     public DbSet<BitacoraRegistro> Bitacora => Set<BitacoraRegistro>();
     public DbSet<OutboxRegistro> Outbox => Set<OutboxRegistro>();
     public DbSet<EventoProcesadoRegistro> EventosProcesados => Set<EventoProcesadoRegistro>();
@@ -65,6 +69,7 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Esquema);
+        ConfiguracionDePostulaciones.Configurar(modelBuilder);
 
         modelBuilder.Entity<CicloRegistro>(e =>
         {

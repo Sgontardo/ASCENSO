@@ -40,6 +40,20 @@ export interface OpcionAcademica {
   nombre: string;
 }
 
+export interface MiPostulacion {
+  id: string;
+  cicloId: string;
+  estado: string;
+  estadoVisible: string;
+  numero: string | null;
+  recibidaEn: string | null;
+  cierre: string;
+  admiteEnvio: boolean;
+  conAcumulacion: boolean;
+  obligatorios: { cargados: number; total: number };
+  documentos: { id: string; tipo: string; obligatorio: boolean; cargado: boolean }[];
+}
+
 export function apiPostulaciones(token?: string) {
   return new ClienteHttp({
     baseUrl: "/api/postulaciones",
