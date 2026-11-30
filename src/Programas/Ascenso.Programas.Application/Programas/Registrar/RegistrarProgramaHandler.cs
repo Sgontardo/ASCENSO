@@ -1,4 +1,5 @@
 using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Application.Events;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Shared;
@@ -20,9 +21,8 @@ public class RegistrarProgramaHandler
     private readonly IUsuarioReader _usuarios;
     private readonly IUsuarioActual _actual;
     private readonly IReloj _reloj;
-    private readonly IBitacora _bitacora;
     private readonly INotificador _notificador;
-    private readonly IBandejaDeSalida _bandeja;
+    private readonly IPublisher _publisher;
 
     public RegistrarProgramaHandler(
         IProgramaRepository programas,
@@ -31,9 +31,8 @@ public class RegistrarProgramaHandler
         IUsuarioReader usuarios,
         IUsuarioActual actual,
         IReloj reloj,
-        IBitacora bitacora,
         INotificador notificador,
-        IBandejaDeSalida bandeja)
+        IPublisher publisher)
     {
         _programas = programas;
         _periodos = periodos;
@@ -41,9 +40,8 @@ public class RegistrarProgramaHandler
         _usuarios = usuarios;
         _actual = actual;
         _reloj = reloj;
-        _bitacora = bitacora;
         _notificador = notificador;
-        _bandeja = bandeja;
+        _publisher = publisher;
     }
 
     public async Task<Result<ProgramaRegistradoDto>> Handle(
@@ -124,27 +122,8 @@ public class RegistrarProgramaHandler
         // 8. Persistir en el repositorio
         await _programas.AgregarAsync(programa, ct);
 
-        // 9. Registrar en la bitácora de auditoría (RN-03, specs/bitacora-auditoria.spec.md)
-        await _bitacora.RegistrarAsync(new BitacoraEntry(
-            Evento: "ProgramaDeBecaRegistrado",
-            ActorId: _actual.UsuarioId,
-            ActorRol: _actual.Rol,
-            FechaHora: ahora,
-            AgregadoId: programa.Id,
-            Justificacion: "Registro inicial de programa de becas por la Dirección de la Fundación.",
-            Datos: new
-            {
-                programa.Id,
-                Nombre = programa.Nombre.Valor,
-                programa.PeriodoInicioId,
-                Cobertura = programa.Cobertura.Tipo.ToString(),
-                Cupo = programa.Cupo.Valor,
-                PresupuestoTotal = programa.PresupuestoTotal.Valor,
-                programa.CoordinadorId
-            }), ct);
-
-        // Cambio técnico (design decisión 6): el evento sale del servicio por el outbox, en esta misma transacción.
-        await _bandeja.EntregarEventosAsync(programa, _actual, ct);
+        await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, programa,
+            "Registro inicial de programa de becas por la Dirección de la Fundación.", ct);
 
         // 10. Notificar al Coordinador responsable (CA-26.5)
         // Regla: si falla la notificación, el registro sigue válido y se encola/reintenta (2.3.9)

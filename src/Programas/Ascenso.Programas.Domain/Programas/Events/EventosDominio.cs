@@ -9,17 +9,28 @@ namespace Ascenso.Programas.Domain.Programas.Events;
 public sealed record ProgramaDeBecaRegistrado(
     Guid ProgramaId,
     Guid CoordinadorId,
-    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn)
+{
+    public string? Nombre { get; init; }
+    public Guid PeriodoInicioId { get; init; }
+    public string? Cobertura { get; init; }
+    public int Cupo { get; init; }
+    public decimal PresupuestoTotal { get; init; }
+}
 
 /// <summary>
-/// Evento de dominio levantado cuando la Dirección modifica un programa en estado EnConfiguracion (FA-5).
+/// Evento de dominio levantado cuando la Dirección modifica los datos o aumenta el cupo (FA-5 y FA-5b).
 /// Incluye el estado anterior y el nuevo para la bitácora (bitacora-auditoria.spec.md §1).
 /// </summary>
 public sealed record ProgramaDeBecaModificado(
     Guid ProgramaId,
     string NombreAnterior,
     string NombreNuevo,
-    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn)
+{
+    public int CupoAnterior { get; init; }
+    public int CupoNuevo { get; init; }
+}
 
 /// <summary>
 /// Evento de dominio levantado cuando la Dirección asigna un nuevo Coordinador responsable (FA-6).

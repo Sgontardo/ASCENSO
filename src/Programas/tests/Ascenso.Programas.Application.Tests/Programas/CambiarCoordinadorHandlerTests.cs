@@ -1,3 +1,6 @@
+using Ascenso.Programas.Domain.Programas.Events;
+using MediatR;
+
 namespace Ascenso.Programas.Application.Tests.Programas;
 
 /// <summary>
@@ -9,8 +12,7 @@ public class CambiarCoordinadorHandlerTests
     private readonly IUsuarioReader _usuarios = Substitute.For<IUsuarioReader>();
     private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
-    private readonly IBitacora _bitacora = Substitute.For<IBitacora>();
-    private readonly IBandejaDeSalida _bandeja = Substitute.For<IBandejaDeSalida>();
+    private readonly IPublisher _publisher = Substitute.For<IPublisher>();
     private readonly INotificador _notificador = Substitute.For<INotificador>();
 
     private readonly CambiarCoordinadorHandler _handler;
@@ -27,7 +29,7 @@ public class CambiarCoordinadorHandlerTests
         _usuarios.EsCoordinadorAsync(_coordinadorNuevoId, Arg.Any<CancellationToken>()).Returns(true);
 
         _handler = new CambiarCoordinadorHandler(
-            _programas, _usuarios, _actual, _reloj, _bitacora, _notificador, _bandeja);
+            _programas, _usuarios, _actual, _reloj, _notificador, _publisher);
     }
 
     private ProgramaDeBeca CrearPrograma() =>
@@ -60,11 +62,11 @@ public class CambiarCoordinadorHandlerTests
         res.EsExito.Should().BeTrue();
         programa.CoordinadorId.Should().Be(_coordinadorNuevoId);
 
-        // Se registra en bitácora con coordinador anterior y nuevo
-        await _bitacora.Received(1).RegistrarAsync(
-            Arg.Is<BitacoraEntry>(b =>
-                b.Evento == "CoordinadorDeProgramaAsignado" &&
-                b.Justificacion == cmd.Justificacion),
+        await _publisher.Received(1).Publish(
+            Arg.Is<object>(e => e is DomainEventNotification<CoordinadorDeProgramaAsignado> &&
+                ((DomainEventNotification<CoordinadorDeProgramaAsignado>)e).Justificacion == cmd.Justificacion &&
+                ((DomainEventNotification<CoordinadorDeProgramaAsignado>)e).DomainEvent.CoordinadorAnteriorId == _coordinadorAnteriorId &&
+                ((DomainEventNotification<CoordinadorDeProgramaAsignado>)e).DomainEvent.CoordinadorNuevoId == _coordinadorNuevoId),
             Arg.Any<CancellationToken>());
 
         // Se notifica al nuevo coordinador
@@ -100,12 +102,12 @@ public class CambiarCoordinadorHandlerTests
         var res = await _handler.Handle(cmd, CancellationToken.None);
 
         res.EsExito.Should().BeTrue();
-        await _bitacora.DidNotReceive().RegistrarAsync(Arg.Any<BitacoraEntry>(), Arg.Any<CancellationToken>());
+        await _publisher.DidNotReceive().Publish(Arg.Any<object>(), Arg.Any<CancellationToken>());
         await _notificador.DidNotReceive().NotificarCoordinadorAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_CambioTecnico_EntregaCoordinadorDeProgramaAsignadoALaBandejaDeSalida()
+    public async Task Handle_Reasignacion_PublicaEventoConActor()
     {
         var programa = CrearPrograma();
         programa.LimpiarEventos();
@@ -115,8 +117,9 @@ public class CambiarCoordinadorHandlerTests
             "Reasignación de responsabilidades."), CancellationToken.None);
 
         r.EsExito.Should().BeTrue();
-        await _bandeja.Received(1).AgregarAsync(
-            Arg.Is<Ascenso.Programas.Domain.Shared.DomainEvent>(e => e is Ascenso.Programas.Domain.Programas.Events.CoordinadorDeProgramaAsignado),
-            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Is<object>(e => e is DomainEventNotification<CoordinadorDeProgramaAsignado> &&
+                ((DomainEventNotification<CoordinadorDeProgramaAsignado>)e).ActorId == _actual.UsuarioId),
+            Arg.Any<CancellationToken>());
     }
 }

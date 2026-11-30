@@ -174,7 +174,14 @@ public sealed class ProgramaDeBeca : AggregateRoot
         if (programa.PresupuestoTotal.Valor <= 0)
             return Result.Failure<ProgramaDeBeca>(ProgramaErrors.SinAportes);
 
-        programa.Raise(new ProgramaDeBecaRegistrado(programa.Id, coordinadorId, ahora));
+        programa.Raise(new ProgramaDeBecaRegistrado(programa.Id, coordinadorId, ahora)
+        {
+            Nombre = programa.Nombre.Valor,
+            PeriodoInicioId = programa.PeriodoInicioId,
+            Cobertura = programa.Cobertura.Tipo.ToString(),
+            Cupo = programa.Cupo.Valor,
+            PresupuestoTotal = programa.PresupuestoTotal.Valor
+        });
         return Result.Success(programa);
     }
 
@@ -259,8 +266,8 @@ public sealed class ProgramaDeBeca : AggregateRoot
     }
 
     /// <summary>
-    /// Modifica los datos del programa. Solo permitido en estado <see cref="EstadoPrograma.EnConfiguracion"/> (FA-5).
-    /// Levanta <see cref="ProgramaDeBecaModificado"/>.
+    /// Modifica los datos en configuración o aumenta el cupo en un programa vigente (FA-5, FA-5b).
+    /// Registra el cambio con <see cref="ProgramaDeBecaModificado"/>.
     /// </summary>
     public Result Modificar(
         NombrePrograma nuevoNombre,
@@ -272,25 +279,43 @@ public sealed class ProgramaDeBeca : AggregateRoot
         bool exigeCompromiso,
         DateTimeOffset ahora)
     {
-        if (Estado != EstadoPrograma.EnConfiguracion)
-            return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
-
-        var validacionCobertura = nuevaCobertura.Validar();
-        if (validacionCobertura.EsFallo)
-            return Result.Failure(validacionCobertura.Error);
-
         var nombreAnterior = Nombre.Valor;
+        var cupoAnterior = Cupo.Valor;
 
-        Nombre = nuevoNombre;
-        Descripcion = nuevaDescripcion;
-        Cobertura = nuevaCobertura;
-        Cupo = nuevoCupo;
-        Duracion = nuevaDuracion;
-        PermiteAcumulacion = permiteAcumulacion;
-        ExigeCompromiso = exigeCompromiso;
+        if (Estado == EstadoPrograma.Vigente)
+        {
+            if (Nombre != nuevoNombre || Descripcion != nuevaDescripcion || Cobertura != nuevaCobertura ||
+                Duracion != nuevaDuracion || PermiteAcumulacion != permiteAcumulacion || ExigeCompromiso != exigeCompromiso)
+                return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
 
-        RegistrarCambio();
-        Raise(new ProgramaDeBecaModificado(Id, nombreAnterior, nuevoNombre.Valor, ahora));
+            var resultado = AumentarCupo(nuevoCupo);
+            if (resultado.EsFallo)
+                return resultado;
+        }
+        else
+        {
+            if (Estado != EstadoPrograma.EnConfiguracion)
+                return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
+
+            var validacionCobertura = nuevaCobertura.Validar();
+            if (validacionCobertura.EsFallo)
+                return Result.Failure(validacionCobertura.Error);
+
+            Nombre = nuevoNombre;
+            Descripcion = nuevaDescripcion;
+            Cobertura = nuevaCobertura;
+            Cupo = nuevoCupo;
+            Duracion = nuevaDuracion;
+            PermiteAcumulacion = permiteAcumulacion;
+            ExigeCompromiso = exigeCompromiso;
+            RegistrarCambio();
+        }
+
+        Raise(new ProgramaDeBecaModificado(Id, nombreAnterior, Nombre.Valor, ahora)
+        {
+            CupoAnterior = cupoAnterior,
+            CupoNuevo = Cupo.Valor
+        });
         return Result.Success();
     }
 

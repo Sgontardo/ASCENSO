@@ -1,4 +1,6 @@
 using System.Reflection;
+using Ascenso.Programas.Domain.Programas.Events;
+using MediatR;
 
 namespace Ascenso.Programas.Application.Tests.Programas;
 
@@ -10,8 +12,7 @@ public class ModificarProgramaHandlerTests
     private readonly IProgramaRepository _programas = Substitute.For<IProgramaRepository>();
     private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
-    private readonly IBitacora _bitacora = Substitute.For<IBitacora>();
-    private readonly IBandejaDeSalida _bandeja = Substitute.For<IBandejaDeSalida>();
+    private readonly IPublisher _publisher = Substitute.For<IPublisher>();
     private readonly ModificarProgramaHandler _handler;
 
     private readonly DateTimeOffset _ahora = DateTimeOffset.UtcNow;
@@ -24,7 +25,7 @@ public class ModificarProgramaHandlerTests
         _actual.UsuarioId.Returns(Guid.NewGuid());
         _actual.Rol.Returns("Direccion");
 
-        _handler = new ModificarProgramaHandler(_programas, _actual, _reloj, _bitacora, _bandeja);
+        _handler = new ModificarProgramaHandler(_programas, _actual, _reloj, _publisher);
     }
 
     private ProgramaDeBeca CrearProgramaEnConfiguracion()
@@ -46,7 +47,7 @@ public class ModificarProgramaHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FA5_EnConfiguracion_ModificaDatosYRegistraBitacora()
+    public async Task Handle_FA5_EnConfiguracion_ModificaDatosYPublicaEvento()
     {
         var programa = CrearProgramaEnConfiguracion();
         _programas.ObtenerPorIdAsync(programa.Id, Arg.Any<CancellationToken>()).Returns(programa);
@@ -70,8 +71,9 @@ public class ModificarProgramaHandlerTests
         programa.Cupo.Valor.Should().Be(15);
         programa.Descripcion.Should().Be("Nueva descripción");
 
-        await _bitacora.Received(1).RegistrarAsync(
-            Arg.Is<BitacoraEntry>(b => b.Evento == "ProgramaDeBecaModificado" && b.Justificacion == cmd.Justificacion),
+        await _publisher.Received(1).Publish(
+            Arg.Is<object>(e => e is DomainEventNotification<ProgramaDeBecaModificado> &&
+                ((DomainEventNotification<ProgramaDeBecaModificado>)e).Justificacion == cmd.Justificacion),
             Arg.Any<CancellationToken>());
     }
 
@@ -101,7 +103,46 @@ public class ModificarProgramaHandlerTests
         res.EsFallo.Should().BeTrue();
         res.Error.Codigo.Should().Be("Programa.ModificacionNoPermitida");
 
-        await _bitacora.DidNotReceive().RegistrarAsync(Arg.Any<BitacoraEntry>(), Arg.Any<CancellationToken>());
+        await _publisher.DidNotReceive().Publish(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_FA5b_EnEstadoVigente_PermiteAumentarSoloElCupo()
+    {
+        var programa = CrearProgramaEnConfiguracion();
+        typeof(ProgramaDeBeca).GetProperty(nameof(ProgramaDeBeca.Estado))!.SetValue(programa, EstadoPrograma.Vigente);
+        _programas.ObtenerPorIdAsync(programa.Id, Arg.Any<CancellationToken>()).Returns(programa);
+
+        var cmd = new ModificarProgramaCommand(programa.Id, programa.Nombre.Valor, programa.Descripcion,
+            new CoberturaDto(TipoCobertura.Total), 20, 4, false, false, "Ampliación del programa");
+
+        var resultado = await _handler.Handle(cmd, CancellationToken.None);
+
+        resultado.EsExito.Should().BeTrue();
+        programa.Cupo.Valor.Should().Be(20);
+        programa.Estado.Should().Be(EstadoPrograma.Vigente);
+        await _publisher.Received(1).Publish(
+            Arg.Is<object>(e => e is DomainEventNotification<ProgramaDeBecaModificado> &&
+                ((DomainEventNotification<ProgramaDeBecaModificado>)e).DomainEvent.CupoAnterior == 10 &&
+                ((DomainEventNotification<ProgramaDeBecaModificado>)e).DomainEvent.CupoNuevo == 20),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_FA5b_EnEstadoVigente_RechazaReducirCupo()
+    {
+        var programa = CrearProgramaEnConfiguracion();
+        typeof(ProgramaDeBeca).GetProperty(nameof(ProgramaDeBeca.Estado))!.SetValue(programa, EstadoPrograma.Vigente);
+        _programas.ObtenerPorIdAsync(programa.Id, Arg.Any<CancellationToken>()).Returns(programa);
+        var cmd = new ModificarProgramaCommand(programa.Id, programa.Nombre.Valor, programa.Descripcion,
+            new CoberturaDto(TipoCobertura.Total), 8, 4, false, false, "Reducción del programa");
+
+        var resultado = await _handler.Handle(cmd, CancellationToken.None);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Should().Be(ProgramaErrors.CupoNoAumenta);
+        programa.Cupo.Valor.Should().Be(10);
+        await _publisher.DidNotReceive().Publish(Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -144,7 +185,7 @@ public class ModificarProgramaHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CambioTecnico_EntregaProgramaDeBecaModificadoALaBandejaDeSalida()
+    public async Task Handle_Modificar_PublicaEventoConActor()
     {
         var programa = CrearProgramaEnConfiguracion();
         programa.LimpiarEventos();
@@ -155,8 +196,9 @@ public class ModificarProgramaHandlerTests
             new CoberturaDto(TipoCobertura.Total), 10, 4, false, false, "Ajuste de nombre"), CancellationToken.None);
 
         r.EsExito.Should().BeTrue();
-        await _bandeja.Received(1).AgregarAsync(
-            Arg.Is<Ascenso.Programas.Domain.Shared.DomainEvent>(e => e is Ascenso.Programas.Domain.Programas.Events.ProgramaDeBecaModificado),
-            _actual.UsuarioId, "Direccion", Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Is<object>(e => e is DomainEventNotification<ProgramaDeBecaModificado> &&
+                ((DomainEventNotification<ProgramaDeBecaModificado>)e).ActorId == _actual.UsuarioId),
+            Arg.Any<CancellationToken>());
     }
 }
