@@ -1,4 +1,5 @@
 using Ascenso.Postulaciones.Application.Abstracciones;
+using Ascenso.Postulaciones.Application.DobleBeneficio;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
 using Ascenso.Postulaciones.Infrastructure.Mensajeria;
@@ -8,6 +9,7 @@ using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Ascenso.Postulaciones.Infrastructure;
@@ -40,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IContextoDeUsuario>(sp => sp.GetRequiredService<ContextoDeUsuario>());
         services.AddScoped<IRepositorioDePostulantes, RepositorioDePostulantes>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        services.AddScoped<VerificadorDeDobleBeneficio>();
+        services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();
 
         AgregarMensajeria(services, configuration, connectionString);
 
@@ -47,6 +51,9 @@ public static class DependencyInjection
         {
             services.AddScoped<IConvenios, ConveniosSimuladoAdapter>();
             services.AddScoped<ICalendarioAcademico, CalendarioAcademicoSimuladoAdapter>();
+            services.AddScoped<IProgramas, ProgramasSimuladoAdapter>();
+            services.AddScoped<IHistorialDeBecas, HistorialDeBecasSimuladoAdapter>();
+            services.TryAddScoped<ICiclosLectura, CiclosLecturaSimuladoAdapter>();
         }
         else
         {
@@ -62,6 +69,17 @@ public static class DependencyInjection
                     sp.GetRequiredService<IHttpClientFactory>(), configuration));
             services.AddHttpClient<ICalendarioAcademico, CalendarioAcademicoHttpAdapter>(c =>
                 c.BaseAddress = new Uri(calendario + "/"));
+            services.TryAddScoped<ICiclosLectura>(_ => new CiclosLecturaNoDisponible());
+            services.AddHttpClient("ProgramasDobleBeneficio", c =>
+                {
+                    c.BaseAddress = BaseDeProgramas(configuration["AREA3_PROGRAMAS_URL"]);
+                    c.Timeout = TimeSpan.FromSeconds(3);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new AutenticacionDeConvenios(
+                    sp.GetRequiredService<IHttpClientFactory>(), configuration))
+                .AddTypedClient<IProgramas, ProgramasHttpAdapter>()
+                .AddTypedClient<IHistorialDeBecas, HistorialDeBecasHttpAdapter>();
         }
 
         return services;

@@ -1,6 +1,6 @@
 # 10 – Consulta de becas vigentes (doble beneficio)
 
-El contexto no posee las becas. Consulta por identificación, en todos los programas, mediante `BecasVigentesPort` (HU-02).
+Postulaciones consulta por identificación en todos los programas mediante `IHistorialDeBecas` (HU-02). El endpoint interno de Programas reúne las ofertas vigentes y las becas de su proyección HU-39, alimentada por eventos.
 
 **Beca vigente** = Otorgada, Activa, Suspendida o Renovada (RD-05). Concluida y Revocada no cuentan.
 
@@ -20,6 +20,6 @@ Se evalúa **primero la Regla B** (en cualquier período, **RD-106**) y luego la
 | A con acumulación | Programa permite acumulación y no se viola B | **Permitir** y marcar `conAcumulacion` indicando la beca. |
 | Sin becas vigentes | – | Permitir. |
 
-Un bloqueo no crea postulación y registra `PostulacionBloqueadaPorDobleBeneficio` (postulante, programa destino, beca causante, regla).
+El intento de iniciar que resulta bloqueado registra `PostulacionBloqueadaPorDobleBeneficio` con postulante, programa destino, ciclo, beca causante y regla. La consulta de elegibilidad previa solo informa el resultado.
 
 La Regla B se vuelve a verificar al emitir y aceptar la oferta (Área 3), porque el postulante puede recibir otra beca entre ambos momentos.

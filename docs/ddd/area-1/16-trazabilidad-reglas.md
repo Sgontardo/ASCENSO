@@ -20,6 +20,9 @@
 | RD-103 | Confidencialidad de datos socioeconómicos | `ObtenerPerfil` + cifrado en reposo + exclusión en logs/eventos |
 | RD-104 | Evento de actualización sin valores sensibles ni evento vacío | `Postulante.Actualizar` |
 | RD-105 | Universidad aliada vigente y carrera elegible | `ValidadorDeElegibilidadAcademica` + `IConvenios` |
+| RD-106 | Dos coberturas completas vigentes bloquean el inicio, incluso en periodos distintos | `PoliticaDobleBeneficio`, regla B |
+| RD-107 | El inicio falla si no hay datos confiables para decidir | `VerificadorDeDobleBeneficio`, 503 sin asiento de bloqueo |
+| RD-108 | La regla B tiene prioridad sobre la regla A | Orden de evaluación en `PoliticaDobleBeneficio` |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |
