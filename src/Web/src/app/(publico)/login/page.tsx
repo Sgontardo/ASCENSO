@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
@@ -86,6 +87,9 @@ export default function PaginaDeLogin() {
           )}
 
           <div className="mt-6">
+            <Link className="mb-4 inline-block text-cuerpo-fuerte text-marca-verde underline" href="/convocatorias">
+              Ver convocatorias abiertas
+            </Link>
             <Alerta tono="info" titulo="Personal interno">
               El personal interno debe completar la verificación en dos pasos (2FA).
             </Alerta>

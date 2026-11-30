@@ -19,6 +19,7 @@ public static class PoliticasDeAutorizacion
     public const string Postulante = "Postulante";
     public const string CoordinadorDelPrograma = "CoordinadorDelPrograma";
     public const string ServicioInterno = "ServicioInterno";
+    public const string LecturaDeCiclos = "LecturaDeCiclos";
 }
 
 public static class ConfiguracionDeSeguridad
@@ -52,6 +53,11 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole("Coordinador de programa")
                 .RequireAssertion(ctx => ctx.User.HasClaim(c => c.Type == ClaimsDeAscenso.Amr && c.Value == "otp")))
+            .AddPolicy(PoliticasDeAutorizacion.LecturaDeCiclos, p => p
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx => ctx.User.IsInRole("ServicioInterno")
+                    || (ctx.User.IsInRole("Coordinador de programa")
+                        && ctx.User.HasClaim(ClaimsDeAscenso.Amr, "otp"))))
             .AddPolicy(PoliticasDeAutorizacion.ServicioInterno, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole("ServicioInterno"));

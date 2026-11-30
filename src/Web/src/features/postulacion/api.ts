@@ -1,0 +1,48 @@
+import { ClienteHttp } from "@/shared/api/clienteHttp";
+
+export interface UniversidadElegible {
+  universidadId: string;
+  nombre: string | null;
+  carreraIds: string[];
+  carreras: { id: string; nombre: string }[] | null;
+}
+
+export interface Convocatoria {
+  id: string;
+  programa: string | null;
+  periodo: string;
+  apertura: string;
+  cierre: string;
+  cupo: number;
+  cobertura: string;
+  porcentajeCobertura: number | null;
+  montoCobertura: number | null;
+  universidades: UniversidadElegible[];
+  puedePostular: boolean | null;
+  requierePerfil: boolean;
+  mensajeElegibilidad: string | null;
+}
+
+export interface Convocatorias {
+  abiertas: Convocatoria[];
+  proximas: Convocatoria[];
+}
+
+export interface DetalleConvocatoria extends Convocatoria {
+  limiteSubsanacion: string;
+  promedioMinimo: number | null;
+  umbralIngreso: number | null;
+  documentos: { tipoDocumento: string; obligatorio: boolean }[];
+}
+
+export interface OpcionAcademica {
+  id: string;
+  nombre: string;
+}
+
+export function apiPostulaciones(token?: string) {
+  return new ClienteHttp({
+    baseUrl: "/api/postulaciones",
+    obtenerToken: () => token ?? null,
+  });
+}

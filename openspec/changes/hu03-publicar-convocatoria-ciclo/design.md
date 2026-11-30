@@ -43,9 +43,9 @@ Modelo de referencia:
 
 ### 2. Datos del programa (ACL hacia el Área 3)
 
-- `IProgramas.Programa(programaId)` → estado, coordinador responsable, configuración aprobada y `CupoDisponible y desglose de cupo total y ocupación calculados por Programas`.
-- `ICalendarioAcademico.Existe(periodo)` (Área 7, HU-78).
-- El comportamiento `AlcanceDelPrograma` comprueba que el `sub` del token es el coordinador responsable que devuelve el Área 3 (CA-03.7).
+- `IProgramasParaCiclos` consulta `GET /api/programas/{id}/condiciones-para-ciclo` con el token de servicio. Programas devuelve el estado, el coordinador responsable, la configuración aprobada y el desglose del cupo.
+- `IPeriodosParaCiclos` consulta `GET /api/calendario/periodos/{id}` para obtener el identificador y el código del periodo (Área 7, HU-78).
+- `GestionDeCiclos` comprueba que el `sub` del token coincide con el coordinador responsable que devuelve Programas (CA-03.7).
 
 ### 3. Sin superposición (RD-110)
 
@@ -55,7 +55,7 @@ Modelo de referencia:
 ### 4. Planificador de apertura y cierre
 
 - Trabajo recurrente de Hangfire `AbrirYCerrarCiclos` cada minuto: busca ciclos Programados con apertura ≤ ahora y Abiertos con cierre ≤ ahora y ejecuta `AbrirCiclo` y `CerrarCiclo` (uno por transacción, actor Sistema).
-- `CicloDePostulacionCerrado` sale por outbox; HU-07 lo consume para procesar las postulaciones.
+- HU-03 registra `CicloDePostulacionCerrado` en bitácora y emite `CierreDeCicloRegistrado` por outbox. HU-07 publica el evento de integración `CicloDePostulacionCerrado` con los totales después de procesar las postulaciones.
 - La ventana es la fuente de verdad para admitir envíos (RD-113); el estado persistido sirve para listados, eventos y bitácora (D-07).
 
 ### 5. Endpoints
@@ -75,7 +75,7 @@ Modelo de referencia:
 
 ## Migration Plan
 
-- Tablas `ciclos`, `ciclo_documentos_requeridos` y `ciclo_elegibilidad` con la restricción de exclusión (extensión `btree_gist`).
+- Tabla `ciclos` con la restricción de exclusión (`btree_gist`). Los documentos requeridos y la elegibilidad se guardan como columnas `jsonb` del ciclo.
 - Registro del trabajo recurrente de Hangfire.
 
 ## Open Questions

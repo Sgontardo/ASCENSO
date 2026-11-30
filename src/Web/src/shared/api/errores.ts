@@ -40,6 +40,9 @@ interface ProblemDetails {
   status?: number;
   detail?: string;
   errors?: ErroresPorCampo;
+  codigo?: string;
+  mensaje?: string;
+  errores?: ErroresPorCampo;
 }
 
 /** Construye un ErrorDeApi a partir del estado HTTP y el cuerpo (ProblemDetails) recibido. */
@@ -47,10 +50,11 @@ export function errorDesdeRespuesta(estado: number, cuerpo: unknown): ErrorDeApi
   const problema =
     cuerpo && typeof cuerpo === "object" ? (cuerpo as ProblemDetails) : ({} as ProblemDetails);
 
-  const codigo = (problema.title ?? problema.type ?? `Http.${estado}`).trim() || `Http.${estado}`;
-  const mensaje = problema.detail ?? MENSAJES_POR_ESTADO[estado] ?? MENSAJE_GENERICO;
+  const codigo = (problema.codigo ?? problema.title ?? problema.type ?? `Http.${estado}`).trim() || `Http.${estado}`;
+  const mensaje = problema.mensaje ?? problema.detail ?? MENSAJES_POR_ESTADO[estado] ?? MENSAJE_GENERICO;
+  const errores = problema.errores ?? problema.errors;
   const erroresPorCampo =
-    problema.errors && typeof problema.errors === "object" ? problema.errors : {};
+    errores && typeof errores === "object" ? errores : {};
 
   return new ErrorDeApi(estado, codigo, mensaje, erroresPorCampo);
 }

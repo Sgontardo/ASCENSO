@@ -20,14 +20,24 @@
 | RD-103 | Confidencialidad de datos socioeconómicos | `ObtenerPerfil` + cifrado en reposo + exclusión en logs/eventos |
 | RD-104 | Evento de actualización sin valores sensibles ni evento vacío | `Postulante.Actualizar` |
 | RD-105 | Universidad aliada vigente y carrera elegible | `ValidadorDeElegibilidadAcademica` + `IConvenios` |
+| RD-106 | Dos coberturas completas vigentes bloquean el inicio, incluso en periodos distintos | `PoliticaDobleBeneficio`, regla B |
+| RD-107 | El inicio falla si no hay datos confiables para decidir | `VerificadorDeDobleBeneficio`, 503 sin asiento de bloqueo |
+| RD-108 | La regla B tiene prioridad sobre la regla A | Orden de evaluación en `PoliticaDobleBeneficio` |
+| RD-109 | Apertura inmediata con hora del servidor | `VentanaCiclo.Crear` + `IReloj` |
+| RD-110 | Ventanas [apertura, cierre) sin superposición por programa | Consulta de ventanas y restricción PostgreSQL `EXCLUDE` |
+| RD-111 | Un documento por tipo y constancia académica obligatoria | `CicloPostulacion` |
+| RD-112 | Cupo dentro del disponible al publicar o editar | `Cupo.Crear` + `IProgramasParaCiclos` |
+| RD-113 | Admisión por ventana con la hora del servidor | `VentanaCiclo.AdmiteEnvio` |
+| RD-114 | Promedio opcional entre 0 y 20 e ingreso opcional mayor que cero | `CriteriosAdicionales.Crear` |
+| RD-115 | Convocatorias de consulta pública. El perfil solo se compara para un postulante autenticado. | `ConsultarConvocatorias`, `IndicadorDeElegibilidad` y respuestas sin caché compartida |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |
 |---|---|
 | CA-01.1–01.6 | `Postulante`, `PostulanteFactory`, `CopiaPerfil`, proyección por permiso |
 | CA-02.1–02.6 | `PoliticaDobleBeneficio` (Suspendida cuenta; Concluida y Revocada no) |
-| CA-03.1–03.9 | `CicloPostulacionFactory`, procesos de apertura/cierre, `ProgramaPort` |
-| CA-04.1–04.4 | `ConvocatoriaAbiertaView` |
+| CA-03.1–03.9 | `CicloPostulacion`, `GestionDeCiclos`, `AbrirYCerrarCiclosJob` e `IProgramasParaCiclos` |
+| CA-04.1–04.4 | `ConsultaDeConvocatorias`, `IndicadorDeElegibilidad` y páginas públicas de Web |
 | CA-05.1–05.7 | `Postulacion.enviar`, `RelojPort`, notificación |
 | CA-06.1–06.6 | `ValidadorArchivo`, versiones, control de acceso |
 | CA-07.1–07.5 | Proceso 1 (idempotente) |

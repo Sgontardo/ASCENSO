@@ -237,6 +237,28 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
 
                     b.ToTable("postulantes", "postulaciones");
                 });
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CicloRegistro", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("ProgramaId").HasColumnType("uuid").HasColumnName("programa_id");
+                    b.Property<Guid>("PeriodoAcademicoId").HasColumnType("uuid").HasColumnName("periodo_academico_id");
+                    b.Property<string>("PeriodoAcademico").IsRequired().HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("periodo_academico");
+                    b.Property<DateTimeOffset>("Apertura").HasColumnType("timestamp with time zone").HasColumnName("apertura");
+                    b.Property<DateTimeOffset>("Cierre").HasColumnType("timestamp with time zone").HasColumnName("cierre");
+                    b.Property<DateTimeOffset>("LimiteSubsanacion").HasColumnType("timestamp with time zone").HasColumnName("limite_subsanacion");
+                    b.Property<int>("Cupo").HasColumnType("integer").HasColumnName("cupo");
+                    b.Property<decimal?>("PromedioMinimo").HasColumnType("numeric").HasColumnName("promedio_minimo");
+                    b.Property<decimal?>("UmbralIngreso").HasColumnType("numeric").HasColumnName("umbral_ingreso");
+                    b.Property<int>("Estado").HasColumnType("integer").HasColumnName("estado");
+                    b.Property<string>("Documentos").IsRequired().HasColumnType("jsonb").HasColumnName("documentos");
+                    b.Property<string>("Elegibilidad").IsRequired().HasColumnType("jsonb").HasColumnName("elegibilidad");
+                    b.Property<uint>("Version").IsConcurrencyToken().ValueGeneratedOnAddOrUpdate().HasColumnType("xid").HasColumnName("xmin");
+                    b.HasKey("Id").HasName("pk_ciclos");
+                    b.HasIndex("Estado", "Apertura").HasDatabaseName("ix_ciclos_estado_apertura");
+                    b.HasIndex("Estado", "Cierre").HasDatabaseName("ix_ciclos_estado_cierre");
+                    b.ToTable("ciclos", "postulaciones");
+                });
 #pragma warning restore 612, 618
         }
     }

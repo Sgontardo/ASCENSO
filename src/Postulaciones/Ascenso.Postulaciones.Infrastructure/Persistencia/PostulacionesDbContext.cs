@@ -57,6 +57,7 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     public const string Esquema = "postulaciones";
 
     public DbSet<PostulanteRegistro> Postulantes => Set<PostulanteRegistro>();
+    public DbSet<CicloRegistro> Ciclos => Set<CicloRegistro>();
     public DbSet<BitacoraRegistro> Bitacora => Set<BitacoraRegistro>();
     public DbSet<OutboxRegistro> Outbox => Set<OutboxRegistro>();
     public DbSet<EventoProcesadoRegistro> EventosProcesados => Set<EventoProcesadoRegistro>();
@@ -64,6 +65,18 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Esquema);
+
+        modelBuilder.Entity<CicloRegistro>(e =>
+        {
+            e.ToTable("ciclos");
+            e.HasKey(c => c.Id);
+            e.Property(c => c.PeriodoAcademico).HasMaxLength(32).IsRequired();
+            e.Property(c => c.Documentos).HasColumnType("jsonb").IsRequired();
+            e.Property(c => c.Elegibilidad).HasColumnType("jsonb").IsRequired();
+            e.Property(c => c.Version).HasColumnName("xmin").IsRowVersion();
+            e.HasIndex(c => new { c.Estado, c.Apertura });
+            e.HasIndex(c => new { c.Estado, c.Cierre });
+        });
 
         modelBuilder.Entity<PostulanteRegistro>(e =>
         {

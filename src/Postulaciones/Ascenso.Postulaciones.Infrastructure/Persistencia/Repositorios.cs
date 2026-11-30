@@ -170,6 +170,18 @@ public sealed class UnidadDeTrabajo(PostulacionesDbContext db) : IUnidadDeTrabaj
         {
             return await db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg
+            && pg.SqlState == PostgresErrorCodes.ExclusionViolation
+            && pg.ConstraintName == RepositorioDeCiclos.RestriccionVentanas)
+        {
+            var ciclo = ex.Entries.Select(e => e.Entity).OfType<CicloRegistro>().FirstOrDefault();
+            var conflicto = ciclo is null ? null : await RepositorioDeCiclos.BuscarSuperpuesto(db,
+                ciclo.ProgramaId, ciclo.Apertura, ciclo.Cierre, ciclo.Id, cancellationToken);
+            var mensaje = conflicto is null ? "La ventana se superpone con otro ciclo del programa."
+                : $"La ventana se superpone con el ciclo existente {conflicto}.";
+            throw new ExcepcionDeReglaDeNegocioEnPersistencia(
+                Error.ReglaDeNegocio("Ciclo.VentanaSuperpuesta", mensaje), ex);
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             if (pg.ConstraintName?.Contains("identificacion", StringComparison.OrdinalIgnoreCase) == true)
@@ -183,7 +195,10 @@ public sealed class UnidadDeTrabajo(PostulacionesDbContext db) : IUnidadDeTrabaj
         catch (DbUpdateConcurrencyException ex)
         {
             // El xmin cambió entre la lectura y el guardado (D-A1-04): la API lo responde como 409.
-            throw new ExcepcionDeReglaDeNegocioEnPersistencia(PostulanteErrors.Concurrencia, ex);
+            var error = ex.Entries.Any(e => e.Entity is CicloRegistro)
+                ? Error.Conflicto("Ciclo.Concurrencia", "El ciclo cambió. Consulte su estado y vuelva a intentarlo.")
+                : PostulanteErrors.Concurrencia;
+            throw new ExcepcionDeReglaDeNegocioEnPersistencia(error, ex);
         }
     }
 }
