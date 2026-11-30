@@ -28,13 +28,15 @@ public sealed record BecaExistente(
     string NombrePrograma,
     string PeriodoAcademico,
     TipoCobertura Cobertura,
-    EstadoBeca Estado);
+    EstadoBeca Estado,
+    Guid? PeriodoAcademicoId = null);
 
 public sealed record DestinoDePostulacion(
     Guid ProgramaId,
     string PeriodoAcademico,
     TipoCobertura Cobertura,
-    bool PermiteAcumulacion);
+    bool PermiteAcumulacion,
+    Guid? PeriodoAcademicoId = null);
 
 public sealed record ResultadoDobleBeneficio(
     bool Permitido,
@@ -95,13 +97,15 @@ public static class PoliticaDobleBeneficio
 
         // Regla A (mismo período)
         var mismoPeriodo = vigentes.FirstOrDefault(b =>
-            string.Equals(b.PeriodoAcademico, destino.PeriodoAcademico, StringComparison.OrdinalIgnoreCase));
+            b.PeriodoAcademicoId is Guid periodoBeca && destino.PeriodoAcademicoId is Guid periodoDestino
+                ? periodoBeca == periodoDestino
+                : string.Equals(b.PeriodoAcademico, destino.PeriodoAcademico, StringComparison.OrdinalIgnoreCase));
 
         if (mismoPeriodo is null)
             return ResultadoDobleBeneficio.Permitir();
 
         if (!destino.PermiteAcumulacion)
-            return ResultadoDobleBeneficio.BloquearPorReglaA(mismoPeriodo);
+            return ResultadoDobleBeneficio.BloquearPorReglaA(mismoPeriodo with { PeriodoAcademico = destino.PeriodoAcademico });
 
         return ResultadoDobleBeneficio.PermitirConAcumulacion(mismoPeriodo.BecaId);
     }

@@ -20,6 +20,19 @@ public sealed class PoliticaDobleBeneficioTests
         new(Guid.NewGuid(), Guid.NewGuid(), nombrePrograma, periodo, cobertura, estado);
 
     [Fact]
+    public void ReglaAComparaElIdDelPeriodoYUsaElCodigoDelCicloEnElMensaje()
+    {
+        var periodoId = Guid.NewGuid();
+        var beca = Beca(periodo: periodoId.ToString()) with { PeriodoAcademicoId = periodoId };
+        var destino = Destino() with { PeriodoAcademicoId = periodoId };
+
+        var resultado = PoliticaDobleBeneficio.Evaluar([beca], destino);
+
+        resultado.ReglaBloqueo.Should().Be(ReglaDobleBeneficio.A);
+        resultado.MensajeBloqueo.Should().Contain("2026-1");
+    }
+
+    [Fact]
     public void Sin_becas_vigentes_permite_postular_CA02_1()
     {
         var resultado = PoliticaDobleBeneficio.Evaluar(Array.Empty<BecaExistente>(), Destino());
