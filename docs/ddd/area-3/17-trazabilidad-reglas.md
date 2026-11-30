@@ -57,7 +57,7 @@ Los identificadores de reglas del Área 3 se toman de la tabla del documento de 
 | `VencerSiCorresponde` | CA-30.4 (`VencimientoDeConvenios`, lector por fecha) |
 | Documento en Firebase | CA-30.5 (`IAlmacenDeDocumentos`, compensación al revertir) |
 | INV-UNI-08 datos bancarios con OTP | Nota de la HU-30, RN-11 (`IServicioOtp`, huella de la operación) |
-| INV-UNI-05 / 06 costos por periodo | CA-31.1, CA-31.4 (`RegistrarCostos`, `CorregirCosto`, `IUsoDeCostosDeMatricula` sobre `usos_de_costos`, índice único `costos_de_matricula (universidad, carrera, periodo)`) |
+| INV-UNI-05 / 06 costos por periodo | CA-31.1 y CA-31.4 (`RegistrarCostos`, `CorregirCosto`, índice único `costos_de_matricula (universidad, carrera, periodo)`). `IUsoDeCostosDeMatricula` comprueba el uso con ofertas y constancias persistidas. `ObtenerParaCostoAsync` serializa la emisión con matrícula y la corrección. `ApiOfertasTests` verifica cobertura total, parcial y fija, emisión rechazada y concurrencia. |
 | RI-31.1 a RI-31.3 | HU-31 (design decisión 1; `Carrera.NoEncontrada`, `Costo.SinCambios`) |
 | Costo copiado en la oferta | CA-31.2, CA-31.3 |
 | `CalculadoraDeMontoDeOferta` sin costo | CA-31.5 |

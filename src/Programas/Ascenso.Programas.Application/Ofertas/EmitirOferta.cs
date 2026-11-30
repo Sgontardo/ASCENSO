@@ -167,7 +167,9 @@ public sealed class EmitirOfertaHandler : IRequestHandler<EmitirOfertaCommand, R
         }
 
         // Paso 3 (FA-3): monto del primer periodo con el costo vigente.
-        var universidad = await _universidades.ObtenerPorIdAsync(s.UniversidadId, ct);
+        var universidad = programa.Cobertura is CoberturaMontoFijo
+            ? await _universidades.ObtenerPorIdAsync(s.UniversidadId, ct)
+            : await _universidades.ObtenerParaCostoAsync(s.UniversidadId, ct);
         if (universidad is null) return Fallo(UniversidadErrors.NoEncontrada);
         var costo = universidad.ObtenerCosto(s.CarreraId, s.PeriodoAcademicoId)?.Monto;
         var monto = CalculadoraDeMontoDeOferta.Calcular(programa.Cobertura, costo);

@@ -13,7 +13,7 @@ namespace Ascenso.Programas.Application.Universidades;
 
 /// <summary>
 /// HU-31 (CA-31.4, RD-10): ¿el costo de esa carrera y periodo ya se usó en una oferta, renovación o desembolso?
-/// Lo responde la tabla <c>usos_de_costos</c>, que llenarán las HU que calculan con el costo.
+/// Lo responden las ofertas emitidas con matrícula y las constancias de otros cálculos.
 /// </summary>
 public interface IUsoDeCostosDeMatricula
 {
@@ -116,7 +116,7 @@ public sealed class CorregirCostoDeMatriculaHandler : IRequestHandler<CorregirCo
         var monto = Dinero.Crear(cmd.Monto);
         if (monto.EsFallo) return Result.Failure(CostoErrors.MontoInvalidoEn(cmd.CarreraId));
 
-        var universidad = await _universidades.ObtenerPorIdAsync(cmd.UniversidadId, ct);
+        var universidad = await _universidades.ObtenerParaCostoAsync(cmd.UniversidadId, ct);
         if (universidad is null) return Result.Failure(UniversidadErrors.NoEncontrada);
 
         var yaSeUso = await _usos.SeUsoAsync(cmd.UniversidadId, cmd.CarreraId, cmd.PeriodoAcademicoId, ct);   // CA-31.4

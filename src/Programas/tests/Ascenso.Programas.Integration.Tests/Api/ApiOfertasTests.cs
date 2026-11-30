@@ -104,6 +104,63 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task CA314_EmisionRechazadaPorPresupuesto_PermiteCorregirMatricula()
+    {
+        var escenario = await EscenarioAsync(presupuesto: 500m);
+        var seleccion = Seleccionada(escenario);
+        await RankingAsync(escenario, seleccion);
+
+        var emision = await EmitirAsync(escenario, IdDe(seleccion));
+        emision.GetProperty("totalEmitidas").GetInt32().Should().Be(0);
+
+        using var correccion = await CorregirMatriculaAsync(escenario);
+        correccion.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Theory]
+    [InlineData(1, HttpStatusCode.Conflict)]
+    [InlineData(2, HttpStatusCode.Conflict)]
+    [InlineData(3, HttpStatusCode.NoContent)]
+    public async Task CA314_SoloLaOfertaCalculadaConMatriculaImpideCorregirSuCosto(int tipo, HttpStatusCode esperado)
+    {
+        var escenario = await EscenarioAsync(cobertura: new { Tipo = tipo, Porcentaje = 50, MontoFijo = 750m });
+        var seleccion = Seleccionada(escenario);
+        await RankingAsync(escenario, seleccion);
+        var emision = await EmitirAsync(escenario, IdDe(seleccion));
+        emision.GetProperty("totalEmitidas").GetInt32().Should().Be(1);
+
+        using var correccion = await CorregirMatriculaAsync(escenario);
+
+        correccion.StatusCode.Should().Be(esperado);
+        if (esperado == HttpStatusCode.Conflict)
+            (await Json(correccion)).GetProperty("title").GetString().Should().Be("Costo.YaUsadoEnCalculos");
+    }
+
+    private Task<HttpResponseMessage> CorregirMatriculaAsync(Escenario escenario) =>
+        _api.Cliente("Direccion").PutAsJsonAsync(
+            $"/api/programas/universidades/{escenario.Universidad.Id}/costos/{escenario.Carrera}/{escenario.Periodo}",
+            new { Monto = 1_400m, Justificacion = "Error de transcripción" });
+
+    [Fact]
+    public async Task CA314_EmisionYCorreccionConcurrentes_ConservanElCálculoConfirmado()
+    {
+        var escenario = await EscenarioAsync();
+        var seleccion = Seleccionada(escenario);
+        await RankingAsync(escenario, seleccion);
+
+        var emisionPendiente = EmitirAsync(escenario, IdDe(seleccion));
+        var correccionPendiente = CorregirMatriculaAsync(escenario);
+        await Task.WhenAll(emisionPendiente, correccionPendiente);
+
+        var emision = await emisionPendiente;
+        using var correccion = await correccionPendiente;
+        emision.GetProperty("totalEmitidas").GetInt32().Should().Be(1);
+        correccion.StatusCode.Should().BeOneOf(HttpStatusCode.Conflict, HttpStatusCode.NoContent);
+        var montoEsperado = correccion.StatusCode == HttpStatusCode.Conflict ? 1_200m : 1_400m;
+        emision.GetProperty("emitidas")[0].GetProperty("montoPorPeriodo").GetDecimal().Should().Be(montoEsperado);
+    }
+
+    [Fact]
     public async Task CA343_CA344_NoSeleccionada_YOfertaRepetida()
     {
         var e = await EscenarioAsync();

@@ -1,6 +1,7 @@
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Application.Universidades;
+using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Universidades;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,15 @@ public sealed class UniversidadAliadaRepository : IUniversidadAliadaRepository
 
     public Task<UniversidadAliada?> ObtenerPorIdAsync(Guid id, CancellationToken ct = default)
         => Completas.FirstOrDefaultAsync(u => u.Id == id, ct);
+
+    public async Task<UniversidadAliada?> ObtenerParaCostoAsync(Guid id, CancellationToken ct = default)
+    {
+        // Adquirir el bloqueo antes de leer los costos, dentro de la transacción del comando.
+        var bloqueadas = await _context.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM programas.universidades_aliadas WHERE id = {id} FOR UPDATE")
+            .ToListAsync(ct);
+        return bloqueadas.Count == 0 ? null : await ObtenerPorIdAsync(id, ct);
+    }
 
     public Task<UniversidadAliada?> ObtenerPorIdentificacionAsync(string identificacionNormalizada, CancellationToken ct = default)
         => _context.Universidades.FirstOrDefaultAsync(u => u.Identificacion.Normalizada == identificacionNormalizada, ct);
@@ -101,14 +111,17 @@ public sealed class ProgramasQueUsanUniversidadReader : IProgramasQueUsanUnivers
     }
 }
 
-/// <summary>HU-31 (CA-31.4): consulta la tabla <c>usos_de_costos</c>.</summary>
+/// <summary>HU-31: la oferta persistida acredita el cálculo y la tabla conserva las demás constancias.</summary>
 public sealed class UsoDeCostosDeMatriculaReader : IUsoDeCostosDeMatricula
 {
     private readonly BecasDbContext _context;
 
     public UsoDeCostosDeMatriculaReader(BecasDbContext context) => _context = context;
 
-    public Task<bool> SeUsoAsync(Guid universidadId, Guid carreraId, Guid periodoAcademicoId, CancellationToken ct = default)
-        => _context.UsosDeCostos.AnyAsync(u => u.UniversidadId == universidadId && u.CarreraId == carreraId
-                                               && u.PeriodoAcademicoId == periodoAcademicoId, ct);
+    public async Task<bool> SeUsoAsync(Guid universidadId, Guid carreraId, Guid periodoAcademicoId, CancellationToken ct = default)
+        => await _context.UsosDeCostos.AnyAsync(u => u.UniversidadId == universidadId && u.CarreraId == carreraId
+                                                    && u.PeriodoAcademicoId == periodoAcademicoId, ct)
+           || await _context.Ofertas.AnyAsync(o => o.UniversidadId == universidadId && o.CarreraId == carreraId
+                                                   && o.PeriodoAcademicoId == periodoAcademicoId
+                                                   && (o.TipoDeCobertura == TipoCobertura.Total || o.TipoDeCobertura == TipoCobertura.Parcial), ct);
 }
