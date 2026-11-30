@@ -1,15 +1,16 @@
 using Ascenso.Postulaciones.Application.Abstracciones;
+using Ascenso.Postulaciones.Application.Ciclos;
 using Ascenso.Postulaciones.Application.DobleBeneficio;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
 using Ascenso.Postulaciones.Infrastructure.Mensajeria;
 using Ascenso.Postulaciones.Infrastructure.Persistencia;
+using Ascenso.Postulaciones.Infrastructure.Trabajos;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Ascenso.Postulaciones.Infrastructure;
@@ -44,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         services.AddScoped<VerificadorDeDobleBeneficio>();
         services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();
+        services.AddScoped<IRepositorioDeCiclos, RepositorioDeCiclos>();
+        services.AddScoped<ICiclosLectura, LectorDeCiclos>();
+        services.AddTransient<AbrirYCerrarCiclosJob>();
 
         AgregarMensajeria(services, configuration, connectionString);
 
@@ -53,7 +57,8 @@ public static class DependencyInjection
             services.AddScoped<ICalendarioAcademico, CalendarioAcademicoSimuladoAdapter>();
             services.AddScoped<IProgramas, ProgramasSimuladoAdapter>();
             services.AddScoped<IHistorialDeBecas, HistorialDeBecasSimuladoAdapter>();
-            services.TryAddScoped<ICiclosLectura, CiclosLecturaSimuladoAdapter>();
+            services.AddScoped<IProgramasParaCiclos, ProgramasParaCiclosSimulado>();
+            services.AddScoped<IPeriodosParaCiclos, PeriodosParaCiclosSimulado>();
         }
         else
         {
@@ -69,7 +74,19 @@ public static class DependencyInjection
                     sp.GetRequiredService<IHttpClientFactory>(), configuration));
             services.AddHttpClient<ICalendarioAcademico, CalendarioAcademicoHttpAdapter>(c =>
                 c.BaseAddress = new Uri(calendario + "/"));
-            services.TryAddScoped<ICiclosLectura>(_ => new CiclosLecturaNoDisponible());
+            services.AddHttpClient<IProgramasParaCiclos, ProgramasParaCiclosHttp>(c =>
+                {
+                    c.BaseAddress = BaseDeProgramas(configuration["AREA3_PROGRAMAS_URL"]);
+                    c.Timeout = TimeSpan.FromSeconds(3);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new AutenticacionDeConvenios(
+                    sp.GetRequiredService<IHttpClientFactory>(), configuration));
+            services.AddHttpClient<IPeriodosParaCiclos, PeriodosParaCiclosHttp>(c =>
+            {
+                c.BaseAddress = new Uri(calendario + "/");
+                c.Timeout = TimeSpan.FromSeconds(3);
+            });
             services.AddHttpClient("ProgramasDobleBeneficio", c =>
                 {
                     c.BaseAddress = BaseDeProgramas(configuration["AREA3_PROGRAMAS_URL"]);
@@ -135,6 +152,8 @@ internal sealed class RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajo
     {
         trabajos.AddOrUpdate<TrabajoDespacharOutbox>(
             TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        trabajos.AddOrUpdate<AbrirYCerrarCiclosJob>(
+            AbrirYCerrarCiclosJob.Id, t => t.EjecutarAsync(CancellationToken.None), Cron.Minutely());
         return Task.CompletedTask;
     }
 

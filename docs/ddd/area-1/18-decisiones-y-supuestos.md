@@ -9,7 +9,7 @@
 | D-04 | No existe agregado de verificación separado; es un proceso con política pura. | HU-10. |
 | D-05 | Los documentos forman parte del agregado `Postulacion`. | Consistencia entre estados y documentos. |
 | D-06 | Las versiones de documento nunca se borran. | HU-06 FA-3, HU-09. |
-| D-07 | Estado del ciclo derivado por el planificador y persistido. | Eventos y bitácora de apertura/cierre. |
+| D-07 | El planificador persiste el estado del ciclo. La admisión de envíos se decide por la ventana y el reloj del servidor. | El planificador registra apertura y cierre en bitácora. Un retraso del trabajo no altera las horas de admisión. |
 | D-08 | Subsanación reabierta con fecha propia por postulación. | HU-11 FA-1. |
 | D-09 | El conflicto de interés es un puerto externo. | RN-02, RF-39 (otra área). |
 | D-10 | El historial de becas se consulta por puerto, sin copia local. | Evita duplicar propiedad. |

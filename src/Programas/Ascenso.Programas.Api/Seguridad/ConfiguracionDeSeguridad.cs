@@ -74,6 +74,10 @@ public static class ConfiguracionDeSeguridad
                     || ((c.User.IsInRole(TiposDeUsuario.Direccion) || c.User.IsInRole(TiposDeUsuario.Coordinador))
                         && TieneSegundoFactor(c.User))));
 
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCondicionesParaCiclos, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion));
+
             // HU-33: reservar y liberar lo piden otros servicios (HU-34, renovaciones del Área 5); nunca una persona.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaReservasDePresupuesto, politica => politica
                 .RequireAuthenticatedUser()

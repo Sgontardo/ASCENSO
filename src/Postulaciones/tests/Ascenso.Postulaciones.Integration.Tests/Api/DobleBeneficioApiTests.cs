@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.DobleBeneficio;
+using Ascenso.Postulaciones.Domain.Ciclos;
 using Ascenso.Postulaciones.Domain.DobleBeneficio;
 using Ascenso.Postulaciones.Domain.Postulantes;
 using Ascenso.Postulaciones.Infrastructure;
@@ -20,25 +21,26 @@ namespace Ascenso.Postulaciones.Integration.Tests.Api;
 [Collection(ColeccionBaseDeDatos.Nombre)]
 public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
 {
-    private static readonly string Ruta = $"/ciclos/{CiclosLecturaSimuladoAdapter.CicloDemoId}/verificacion-doble-beneficio";
     private static readonly Guid BecaId = Guid.NewGuid();
+    private static readonly Guid PeriodoId = Guid.NewGuid();
 
     [Fact]
-    public async Task EnConfiguracionRealSinLectorDeCiclosLaVerificacionFallaCerrada()
+    public async Task EnConfiguracionRealLeeElPeriodoYLaVentanaDelCicloPersistido()
     {
-        var configuracion = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Postulaciones"] = bd.CadenaDeConexion
-        }).Build();
+        var ciclo = await CrearCicloAsync();
+        var cicloFuturo = await CrearCicloAsync(enVentana: false);
         var servicios = new ServiceCollection();
-        servicios.AddInfrastructure(configuracion);
+        servicios.AddInfrastructure(bd.Configuracion(), permitirClaveDeCifradoEfimera: true);
         await using var contenedor = servicios.BuildServiceProvider();
         await using var scope = contenedor.CreateAsyncScope();
         var lector = scope.ServiceProvider.GetRequiredService<ICiclosLectura>();
 
-        Func<Task> consultar = () => lector.ObtenerCicloAsync(Guid.NewGuid());
-
-        await consultar.Should().ThrowAsync<HttpRequestException>();
+        var resumen = await lector.ObtenerCicloAsync(ciclo);
+        resumen.Should().NotBeNull();
+        resumen!.PeriodoAcademicoId.Should().Be(PeriodoId);
+        resumen.Abierto.Should().BeTrue();
+        (await lector.ObtenerCicloAsync(cicloFuturo))!.Abierto.Should().BeFalse();
+        (await lector.ObtenerCicloAsync(Guid.NewGuid())).Should().BeNull();
     }
 
     [Theory]
@@ -119,13 +121,15 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
             services.AddSingleton<IProgramas>(new Programas(escenario == "acumula"));
         }));
         var postulante = await CrearPerfilAsync();
+        var ciclo = await CrearCicloAsync();
+        var ruta = $"/ciclos/{ciclo}/verificacion-doble-beneficio";
         using var cliente = apiConDatos.CreateClient();
-        using var sinToken = await cliente.GetAsync(Ruta);
+        using var sinToken = await cliente.GetAsync(ruta);
         sinToken.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer", ApiDePrueba.Token(postulante.CuentaId.Valor, new[] { "Postulante" }));
 
-        using var respuesta = await cliente.GetAsync(Ruta);
+        using var respuesta = await cliente.GetAsync(ruta);
         respuesta.StatusCode.Should().Be(estadoEsperado);
         var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         if (estadoEsperado == HttpStatusCode.OK)
@@ -161,7 +165,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
         var postulante = await CrearPerfilAsync();
         await using var scope = apiConDatos.Services.CreateAsyncScope();
         var verificador = scope.ServiceProvider.GetRequiredService<VerificadorDeDobleBeneficio>();
-        var ciclo = CiclosLecturaSimuladoAdapter.CicloDemoId;
+        var ciclo = await CrearCicloAsync();
 
         var resultado = await verificador.VerificarAsync(postulante.Id, ciclo, registrarBloqueo: true);
 
@@ -187,6 +191,25 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
         return postulante;
     }
 
+    private async Task<Guid> CrearCicloAsync(bool enVentana = true)
+    {
+        var ahora = DateTimeOffset.UtcNow;
+        var ciclo = new CicloRegistro
+        {
+            Id = Guid.NewGuid(), ProgramaId = Guid.NewGuid(), PeriodoAcademicoId = PeriodoId,
+            PeriodoAcademico = "2026-1", Apertura = ahora.AddHours(enVentana ? -1 : 1),
+            Cierre = ahora.AddHours(2), LimiteSubsanacion = ahora.AddHours(3),
+            Cupo = 1, Estado = EstadoCiclo.Programado, Documentos = "[]",
+            Elegibilidad = """{"universidadesIds":[],"carrerasIds":[],"cobertura":"Parcial","duracion":"1 periodo"}"""
+        };
+        await using var servicios = bd.CrearServicios();
+        await using var scope = servicios.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        db.Ciclos.Add(ciclo);
+        await db.SaveChangesAsync();
+        return ciclo.Id;
+    }
+
     private sealed class Historial(string escenario) : IHistorialDeBecas
     {
         public Task<IReadOnlyList<BecaExistente>> BecasPorIdentificacionAsync(
@@ -196,7 +219,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
                 throw new HttpRequestException("Historial no disponible.");
 
             IReadOnlyList<BecaExistente> becas = escenario == "sin-beca" ? [] :
-                [new(BecaId, Guid.NewGuid(), "Talento UCAB", "2026-1", TipoCobertura.Parcial, EstadoBeca.Activa)];
+                [new(BecaId, Guid.NewGuid(), "Talento UCAB", string.Empty, TipoCobertura.Parcial, EstadoBeca.Activa, PeriodoId)];
             return Task.FromResult(becas);
         }
     }
