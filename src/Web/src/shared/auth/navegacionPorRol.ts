@@ -68,7 +68,14 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     etiqueta: "Programas",
     ruta: "/programas",
     area: "programas",
-    roles: ["Coordinador", "Direccion"],
+    roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
+  },
+  {
+    clave: "aprobacion-de-programas",
+    etiqueta: "Aprobación de programas",
+    ruta: "/programas/aprobaciones",
+    area: "programas",
+    roles: ["Direccion"],
   },
   {
     clave: "desembolsos",

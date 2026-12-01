@@ -49,6 +49,17 @@ describe("navegacionPorRol", () => {
     expect(items[1].distintivo).toBe("Jefatura");
   });
 
+  it("el Administrador financiero ve Programas y solo la Dirección ve la aprobación de programas", () => {
+    const financiero = navegacionPorRol(usuario(["AdministradorFinanciero"])).map((item) => item.ruta);
+    const direccion = navegacionPorRol(usuario(["Direccion"])).map((item) => item.ruta);
+    const coordinador = navegacionPorRol(usuario(["Coordinador"])).map((item) => item.ruta);
+
+    expect(financiero).toContain("/programas");
+    expect(financiero).not.toContain("/programas/aprobaciones");
+    expect(direccion).toEqual(expect.arrayContaining(["/programas", "/programas/aprobaciones"]));
+    expect(coordinador).not.toContain("/programas/aprobaciones");
+  });
+
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });
