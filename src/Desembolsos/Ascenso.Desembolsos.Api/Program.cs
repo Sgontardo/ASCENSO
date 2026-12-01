@@ -49,6 +49,7 @@ var app = builder.Build();
 if (esDesarrollo)
 {
     app.Logger.LogWarning("Modo Development: si SEGUIMIENTO_URL falta o SEGUIMIENTO_SIMULADO=true, el estado de la beca está SIMULADO.");
+    app.Logger.LogWarning("Modo Development: si IDENTIDAD_URL falta o IDENTIDAD_SIMULADO=true, el OTP de operaciones sensibles está SIMULADO.");
     app.UseSwagger();
     app.UseSwaggerUI();
 
