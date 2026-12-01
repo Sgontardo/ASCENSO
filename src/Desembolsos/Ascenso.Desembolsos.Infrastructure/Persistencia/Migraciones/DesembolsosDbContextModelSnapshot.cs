@@ -78,11 +78,20 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("becario_id");
 
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
                     b.Property<string>("Banco")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("banco");
+
+                    b.Property<string>("IdentificacionDelBecario")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("identificacion_del_becario");
 
                     b.Property<string>("NumeroCifrado")
                         .IsRequired()
@@ -131,6 +140,73 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_datos_de_pago");
 
                     b.ToTable("datos_de_pago", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoHistorialFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Banco")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("banco");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<string>("NumeroCifrado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("numero_cifrado");
+
+                    b.Property<string>("TipoDeCuenta")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_de_cuenta");
+
+                    b.Property<string>("TitularIdentificacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("titular_identificacion");
+
+                    b.Property<string>("TitularNombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titular_nombre");
+
+                    b.Property<bool>("TitularTerceroConfirmado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("titular_tercero_confirmado");
+
+                    b.Property<string>("UltimosCuatro")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("ultimos_cuatro");
+
+                    b.Property<DateTimeOffset>("VigenteDesde")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vigente_desde");
+
+                    b.Property<DateTimeOffset>("VigenteHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vigente_hasta");
+
+                    b.HasKey("Id")
+                        .HasName("pk_datos_de_pago_historial");
+
+                    b.HasIndex("BecarioId", "VigenteHasta")
+                        .HasDatabaseName("ix_datos_de_pago_historial_becario_id_vigente_hasta");
+
+                    b.ToTable("datos_de_pago_historial", "desembolsos");
                 });
 
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.EventoProcesadoFila", b =>
@@ -214,6 +290,16 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_reglas_de_cuenta_por_banco");
 
                     b.ToTable("reglas_de_cuenta_por_banco", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoHistorialFila", b =>
+                {
+                    b.HasOne("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoFila", null)
+                        .WithMany()
+                        .HasForeignKey("BecarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_datos_de_pago_historial_datos_de_pago_becario_id");
                 });
 #pragma warning restore 612, 618
         }
