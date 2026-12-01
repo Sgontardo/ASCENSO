@@ -2,6 +2,16 @@ import type {
   AporteConsultado,
   AporteRegistrado,
   CarreraConCosto,
+  CompromisoCargado,
+  CompromisoDelBecario,
+  CompromisoPorRevisar,
+  FiltroDelHistorial,
+  HistorialDeBecas,
+  MiOferta,
+  OfertaAceptada,
+  OfertaRechazada,
+  PostulacionSeleccionada,
+  ResultadoDeEmision,
   ConfiguracionDelPrograma,
   ContactoDelDonante,
   CostosDeCarrera,
@@ -93,4 +103,26 @@ export interface FuenteDeProgramas {
     periodoAcademicoId: string,
     correccion: { monto: number; justificacion: string },
   ): Promise<void>;
+
+  // HU-34 · Emisión de ofertas (Coordinador responsable o Dirección)
+  listarPostulacionesSeleccionadas(programaId: string): Promise<PostulacionSeleccionada[]>;
+  emitirOfertas(programaId: string, postulacionIds: string[]): Promise<ResultadoDeEmision>;
+
+  // HU-35 / HU-36 · Respuesta del postulante dueño de la oferta
+  obtenerMiOferta(ofertaId: string): Promise<MiOferta>;
+  aceptarOferta(ofertaId: string): Promise<OfertaAceptada>;
+  rechazarOferta(ofertaId: string, motivo?: string): Promise<OfertaRechazada>;
+
+  // HU-37 · Compromiso del becario dueño de la beca
+  obtenerCompromiso(becaId: string): Promise<CompromisoDelBecario>;
+  descargarCompromiso(becaId: string): Promise<Blob>;
+  cargarCompromisoFirmado(becaId: string, archivo: File): Promise<CompromisoCargado>;
+
+  // HU-38 · Revisión del Coordinador responsable
+  listarCompromisosPorRevisar(): Promise<CompromisoPorRevisar[]>;
+  aprobarCompromiso(compromisoId: string): Promise<void>;
+  rechazarCompromiso(compromisoId: string, motivo: string): Promise<void>;
+
+  // HU-39 · Historial (Coordinador, Dirección o Finanzas)
+  consultarHistorial(filtro: FiltroDelHistorial): Promise<HistorialDeBecas>;
 }

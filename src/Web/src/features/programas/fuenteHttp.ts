@@ -5,6 +5,15 @@ import type { FuenteDeProgramas } from "./fuenteDeProgramas";
 import type {
   AporteConsultado,
   AporteRegistrado,
+  CompromisoCargado,
+  CompromisoDelBecario,
+  CompromisoPorRevisar,
+  HistorialDeBecas,
+  MiOferta,
+  OfertaAceptada,
+  OfertaRechazada,
+  PostulacionSeleccionada,
+  ResultadoDeEmision,
   ConfiguracionDelPrograma,
   CostosDeCarrera,
   DetalleDelPresupuesto,
@@ -182,6 +191,60 @@ export function fuenteHttpDeProgramas(
       http.enviarPut<void>(
         `/programas/universidades/${id(universidadId)}/costos/${id(carreraId)}/${id(periodoAcademicoId)}`,
         correccion,
+      ),
+
+    // ── HU-34 ──
+    listarPostulacionesSeleccionadas: (programaId) =>
+      http.obtener<PostulacionSeleccionada[]>(`/programas/${id(programaId)}/postulaciones-seleccionadas`, sinCache),
+    emitirOfertas: (programaId, postulacionIds) =>
+      http.enviarPost<ResultadoDeEmision>(`/programas/${id(programaId)}/ofertas`, { postulacionIds }),
+
+    // ── HU-35 / HU-36 ──
+    obtenerMiOferta: (ofertaId) => http.obtener<MiOferta>(`/programas/ofertas/${id(ofertaId)}`, sinCache),
+    aceptarOferta: (ofertaId) => http.enviarPost<OfertaAceptada>(`/programas/ofertas/${id(ofertaId)}/aceptacion`, {}),
+    rechazarOferta: (ofertaId, motivo) =>
+      http.enviarPost<OfertaRechazada>(`/programas/ofertas/${id(ofertaId)}/rechazo`, { motivo: motivo?.trim() || null }),
+
+    // ── HU-37 ──
+    obtenerCompromiso: (becaId) =>
+      http.obtener<CompromisoDelBecario>(`/programas/becas/${id(becaId)}/compromiso`, sinCache),
+    descargarCompromiso: async (becaId) => {
+      const cabeceras = new Headers({ "X-Correlation-Id": correlacion() });
+      if (token) cabeceras.set("Authorization", `Bearer ${token}`);
+      let respuesta: Response;
+      try {
+        respuesta = await enviar(`${BASE}/programas/becas/${id(becaId)}/compromiso/documento`, { headers: cabeceras, cache: "no-store" });
+      } catch {
+        throw new ErrorDeApi(0, "Red.NoDisponible", "No se pudo conectar con el servidor.");
+      }
+      if (!respuesta.ok) {
+        const esJson = (respuesta.headers.get("content-type") ?? "").includes("json");
+        throw errorDesdeRespuesta(respuesta.status, esJson ? await respuesta.json().catch(() => null) : null);
+      }
+      return respuesta.blob();
+    },
+    cargarCompromisoFirmado: (becaId, archivo) => {
+      const formulario = new FormData();
+      formulario.set("archivo", archivo, archivo.name);
+      return enviarFormulario<CompromisoCargado>(`/programas/becas/${id(becaId)}/compromiso/versiones`, formulario);
+    },
+
+    // ── HU-38 ──
+    listarCompromisosPorRevisar: () =>
+      http.obtener<CompromisoPorRevisar[]>("/programas/compromisos/por-revisar", sinCache),
+    aprobarCompromiso: (compromisoId) => http.enviarPost<void>(`/programas/compromisos/${id(compromisoId)}/aprobacion`, {}),
+    rechazarCompromiso: (compromisoId, motivo) =>
+      http.enviarPost<void>(`/programas/compromisos/${id(compromisoId)}/rechazo`, { motivo }),
+
+    // ── HU-39 ──
+    consultarHistorial: (filtro) =>
+      http.obtener<HistorialDeBecas>(
+        `/programas/historial${consulta({
+          identificacion: filtro.identificacion?.trim(),
+          programaId: filtro.programaId,
+          periodoAcademicoId: filtro.periodoAcademicoId,
+        })}`,
+        sinCache,
       ),
   };
 }

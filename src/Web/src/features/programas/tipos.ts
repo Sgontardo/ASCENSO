@@ -417,6 +417,140 @@ export interface CostosDeCarrera {
   costos: { periodoAcademicoId: string; monto: number; registradoEn: string; correcciones: CorreccionDeCosto[] }[];
 }
 
+// ── HU-34 · Emisión de ofertas ────────────────────────────────────────────────
+
+export const OrigenDeOferta = { Ranking: 0, ListaDeEspera: 1 } as const;
+export type OrigenDeOferta = (typeof OrigenDeOferta)[keyof typeof OrigenDeOferta];
+
+export interface PostulacionSeleccionada {
+  postulacionId: string;
+  cicloId: string;
+  programaId: string;
+  postulanteId: string;
+  nombreDelPostulante: string;
+  identificacion: string;
+  universidadId: string;
+  carreraId: string;
+  periodoAcademicoId: string;
+  origen: OrigenDeOferta;
+  tieneDiscrepancia: boolean;
+}
+
+export interface EmisionDeOferta {
+  postulacionId: string;
+  emitida: boolean;
+  ofertaId: string | null;
+  montoPorPeriodo: number | null;
+  fechaLimiteDeRespuesta: string | null;
+  motivo: string | null;
+  disponible: number | null;
+}
+
+export interface ResultadoDeEmision {
+  totalEmitidas: number;
+  emitidas: EmisionDeOferta[];
+  noEmitidas: { postulacionId: string; motivo: string; detalle: string | null; disponible: number | null }[];
+}
+
+// ── HU-35 / HU-36 · Oferta del postulante ─────────────────────────────────────
+
+export type EstadoOferta = "Emitida" | "Aceptada" | "Rechazada" | "Expirada";
+
+export interface MiOferta {
+  ofertaId: string;
+  programaId: string;
+  estado: EstadoOferta;
+  tipoDeCobertura: string;
+  montoPorPeriodo: number;
+  duracionEnPeriodos: number;
+  condiciones: string[];
+  exigeCompromiso: boolean;
+  fechaLimiteDeRespuesta: string;
+  carta: string;
+  respondidaEn: string | null;
+}
+
+export interface OfertaAceptada {
+  ofertaId: string;
+  becaId: string;
+  becarioId: string;
+  compromisoPendiente: boolean;
+  fechaLimiteDeEntrega: string | null;
+}
+
+export interface OfertaRechazada {
+  ofertaId: string;
+  montoLiberado: number;
+}
+
+// ── HU-37 / HU-38 · Compromiso del becario ────────────────────────────────────
+
+export type EstadoCompromiso = "Pendiente" | "EnRevision" | "Aprobado" | "Rechazado";
+
+export interface VersionDelCompromiso {
+  numero: number;
+  cargadaEn: string;
+  resultado: "Aprobada" | "Rechazada" | null;
+  motivoDeRechazo: string | null;
+}
+
+export interface CompromisoDelBecario {
+  compromisoId: string;
+  becaId: string;
+  estado: EstadoCompromiso;
+  fechaLimiteDeEntrega: string;
+  motivoDelUltimoRechazo: string | null;
+  habilitaDesembolsos: boolean;
+  versiones: VersionDelCompromiso[];
+}
+
+export interface CompromisoCargado {
+  compromisoId: string;
+  numeroDeVersion: number;
+  estado: EstadoCompromiso;
+}
+
+export interface CompromisoPorRevisar {
+  compromisoId: string;
+  becaId: string;
+  becarioId: string;
+  identificacion: string;
+  programaId: string;
+  programa: string;
+  numeroDeVersion: number;
+  archivo: string;
+  cargadaEn: string;
+}
+
+// ── HU-39 · Historial de postulaciones y becas ────────────────────────────────
+
+export interface FiltroDelHistorial {
+  identificacion?: string;
+  programaId?: string;
+  periodoAcademicoId?: string;
+}
+
+export interface ElementoDelHistorial {
+  tipo: "Postulacion" | "Beca";
+  id: string;
+  programaId: string;
+  cicloId: string | null;
+  periodoAcademicoId: string | null;
+  estado: string;
+  cobertura: string | null;
+  motivo: string | null;
+  montoPorPeriodo: number | null;
+  totalDesembolsado: number | null;
+  cumplimiento: { periodoAcademicoId: string; resultado: string; registradoEn: string }[] | null;
+  fecha: string;
+  detalleLimitado: boolean;
+}
+
+export interface HistorialDeBecas {
+  elementos: ElementoDelHistorial[];
+  becaVigente: { tieneBecaVigente: boolean; deCoberturaCompleta: boolean; coberturas: string[] } | null;
+}
+
 // ── Catálogos que aún no expone ningún servicio (Área 7) ──────────────────────
 
 export interface OpcionDeCatalogo {

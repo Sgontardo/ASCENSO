@@ -421,11 +421,284 @@ function universidadesIniciales(): UniversidadSimulada[] {
   ];
 }
 
+// ── Fase 3: ofertas, compromisos e historial ─────────────────────────────────
+
+export const ID_PROGRAMA = {
+  excelencia: "a0000000-0000-4000-8000-000000000001",
+  ingenieria: "a0000000-0000-4000-8000-000000000002",
+  comunitaria: "a0000000-0000-4000-8000-000000000003",
+  deportivo: "a0000000-0000-4000-8000-000000000004",
+};
+
+/** Identificadores de demostración que se usan para abrir las pantallas del Postulante y del Becario. */
+export const ID_OFERTA = {
+  emitidaDeAna: "0f000000-0000-4000-8000-000000000001",
+  expiradaDeAna: "0f000000-0000-4000-8000-000000000002",
+  deOtroPostulante: "0f000000-0000-4000-8000-000000000003",
+};
+
+export const ID_BECA = {
+  brunoConCompromisoRechazado: "be000000-0000-4000-8000-000000000001",
+  valeriaEnRevision: "be000000-0000-4000-8000-000000000002",
+  mateoEnRevision: "be000000-0000-4000-8000-000000000003",
+  deportivoEnRevision: "be000000-0000-4000-8000-000000000004",
+  brunoSinCompromiso: "be000000-0000-4000-8000-000000000005",
+};
+
+export interface SeleccionadaSimulada {
+  postulacionId: string;
+  cicloId: string;
+  programaId: string;
+  postulanteId: string;
+  nombreDelPostulante: string;
+  identificacion: string;
+  universidadId: string;
+  carreraId: string;
+  periodoAcademicoId: string;
+  origen: 0 | 1;
+  tieneDiscrepancia: boolean;
+}
+
+export interface OfertaSimulada {
+  ofertaId: string;
+  programaId: string;
+  postulacionId: string;
+  /** Usuario de la sesión simulada dueño de la oferta. */
+  postulanteUsuarioId: string;
+  estado: "Emitida" | "Aceptada" | "Rechazada" | "Expirada";
+  tipoDeCobertura: string;
+  montoPorPeriodo: number;
+  duracionEnPeriodos: number;
+  condiciones: string[];
+  exigeCompromiso: boolean;
+  fechaLimiteDeRespuesta: string;
+  carta: string;
+  respondidaEn: string | null;
+  becaId: string | null;
+}
+
+export interface CompromisoSimulado {
+  compromisoId: string;
+  becaId: string;
+  becarioUsuarioId: string;
+  identificacion: string;
+  programaId: string;
+  estado: "Pendiente" | "EnRevision" | "Aprobado" | "Rechazado";
+  fechaLimiteDeEntrega: string;
+  motivoDelUltimoRechazo: string | null;
+  versiones: { numero: number; cargadaEn: string; resultado: "Aprobada" | "Rechazada" | null; motivoDeRechazo: string | null; archivo: string }[];
+  becaOtorgada: boolean;
+}
+
+export interface EntradaDeHistorialSimulada {
+  identificacion: string;
+  tipo: "Postulacion" | "Beca";
+  id: string;
+  programaId: string;
+  cicloId: string | null;
+  periodoAcademicoId: string | null;
+  estado: string;
+  cobertura: string | null;
+  motivo: string | null;
+  montoPorPeriodo: number | null;
+  totalDesembolsado: number | null;
+  cumplimiento: { periodoAcademicoId: string; resultado: string; registradoEn: string }[] | null;
+  fecha: string;
+}
+
+/** Fin del día (23:59:59 de Caracas, UTC-4) dentro de `dias` días a partir de hoy. */
+export function finDelDiaEnCaracas(dias: number, desde = new Date()): string {
+  const fecha = new Date(desde.getTime() + dias * 86_400_000);
+  const dia = fecha.toISOString().slice(0, 10);
+  return new Date(`${dia}T23:59:59-04:00`).toISOString();
+}
+
+const CICLO_2026_2 = "c1c1c1c1-0000-4000-8000-000000000002";
+const CICLO_2026_1 = "c1c1c1c1-0000-4000-8000-000000000001";
+
+function seleccionadasIniciales(): SeleccionadaSimulada[] {
+  const fila = (
+    n: number,
+    nombre: string,
+    identificacion: string,
+    carreraId: string,
+    extra: Partial<SeleccionadaSimulada> = {},
+  ): SeleccionadaSimulada => ({
+    postulacionId: `5e000000-0000-4000-8000-00000000000${n}`,
+    cicloId: CICLO_2026_2,
+    programaId: ID_PROGRAMA.excelencia,
+    postulanteId: `9a000000-0000-4000-8000-00000000000${n}`,
+    nombreDelPostulante: nombre,
+    identificacion,
+    universidadId: ID_UNIVERSIDAD.ucabCaracas,
+    carreraId,
+    periodoAcademicoId: P_2026_2,
+    origen: 0,
+    tieneDiscrepancia: false,
+    ...extra,
+  });
+  const informatica = "c1000000-0000-4000-8000-000000000001";
+  const industrial = "c1000000-0000-4000-8000-000000000002";
+  const comunicacion = "c1000000-0000-4000-8000-000000000003";
+  return [
+    fila(1, "Valentina Rojas", "V-27111222", informatica),
+    fila(2, "Andrés Gil", "V-26333444", industrial),
+    fila(3, "Sofía Méndez", "V-28555666", comunicacion),
+    fila(4, "Luis Bravo", "V-27888999", informatica),
+    fila(5, "Diego Paredes", "V-29000111", industrial, { origen: 1, tieneDiscrepancia: true }),
+    fila(6, "Camila Ortiz", "V-28999000", comunicacion, {
+      programaId: ID_PROGRAMA.deportivo,
+      cicloId: CICLO_2026_1,
+      periodoAcademicoId: P_2026_1,
+    }),
+  ];
+}
+
+const CONDICIONES_EXCELENCIA = [
+  "Promedio mínimo de 14 puntos en cada periodo; su incumplimiento suspende la beca.",
+  "Entregar el reporte académico dentro de los 30 días posteriores al cierre del periodo.",
+  "Firmar y cargar el compromiso del becario dentro de los 15 días siguientes a la aceptación.",
+];
+
+function ofertasIniciales(): OfertaSimulada[] {
+  return [
+    {
+      ofertaId: ID_OFERTA.emitidaDeAna,
+      programaId: ID_PROGRAMA.excelencia,
+      postulacionId: "5e000000-0000-4000-8000-000000000010",
+      postulanteUsuarioId: "prueba-postulante",
+      estado: "Emitida",
+      tipoDeCobertura: "Total",
+      montoPorPeriodo: 1350,
+      duracionEnPeriodos: 8,
+      condiciones: CONDICIONES_EXCELENCIA,
+      exigeCompromiso: true,
+      fechaLimiteDeRespuesta: finDelDiaEnCaracas(7),
+      carta: "cartas/0f000000-0000-4000-8000-000000000001.pdf",
+      respondidaEn: null,
+      becaId: null,
+    },
+    {
+      ofertaId: ID_OFERTA.expiradaDeAna,
+      programaId: ID_PROGRAMA.deportivo,
+      postulacionId: "5e000000-0000-4000-8000-000000000011",
+      postulanteUsuarioId: "prueba-postulante",
+      estado: "Expirada",
+      tipoDeCobertura: "Parcial",
+      montoPorPeriodo: 525,
+      duracionEnPeriodos: 8,
+      condiciones: ["Promedio mínimo de 13 puntos en cada periodo."],
+      exigeCompromiso: false,
+      fechaLimiteDeRespuesta: "2026-11-20T03:59:59.000Z",
+      carta: "cartas/0f000000-0000-4000-8000-000000000002.pdf",
+      respondidaEn: null,
+      becaId: null,
+    },
+    {
+      ofertaId: ID_OFERTA.deOtroPostulante,
+      programaId: ID_PROGRAMA.excelencia,
+      postulacionId: "5e000000-0000-4000-8000-000000000012",
+      postulanteUsuarioId: "otro-postulante",
+      estado: "Emitida",
+      tipoDeCobertura: "Total",
+      montoPorPeriodo: 1200,
+      duracionEnPeriodos: 8,
+      condiciones: CONDICIONES_EXCELENCIA,
+      exigeCompromiso: true,
+      fechaLimiteDeRespuesta: finDelDiaEnCaracas(5),
+      carta: "cartas/0f000000-0000-4000-8000-000000000003.pdf",
+      respondidaEn: null,
+      becaId: null,
+    },
+  ];
+}
+
+function compromisosIniciales(): CompromisoSimulado[] {
+  const version = (numero: number, cargadaEn: string, resultado: "Aprobada" | "Rechazada" | null = null, motivoDeRechazo: string | null = null) => ({
+    numero,
+    cargadaEn,
+    resultado,
+    motivoDeRechazo,
+    archivo: `compromisos/v${numero}.pdf`,
+  });
+  return [
+    {
+      compromisoId: "c0000000-0000-4000-8000-0000000000c1",
+      becaId: ID_BECA.brunoConCompromisoRechazado,
+      becarioUsuarioId: "prueba-becario",
+      identificacion: "V-25123456",
+      programaId: ID_PROGRAMA.excelencia,
+      estado: "Rechazado",
+      fechaLimiteDeEntrega: finDelDiaEnCaracas(5),
+      motivoDelUltimoRechazo: "Falta la firma en la página 2.",
+      versiones: [version(1, "2026-11-20T14:00:00Z", "Rechazada", "Falta la firma en la página 2.")],
+      becaOtorgada: true,
+    },
+    {
+      compromisoId: "c0000000-0000-4000-8000-0000000000c2",
+      becaId: ID_BECA.valeriaEnRevision,
+      becarioUsuarioId: "becario-valeria",
+      identificacion: "V-25444555",
+      programaId: ID_PROGRAMA.excelencia,
+      estado: "EnRevision",
+      fechaLimiteDeEntrega: finDelDiaEnCaracas(3),
+      motivoDelUltimoRechazo: null,
+      versiones: [version(1, "2026-11-28T15:30:00Z")],
+      becaOtorgada: true,
+    },
+    {
+      compromisoId: "c0000000-0000-4000-8000-0000000000c3",
+      becaId: ID_BECA.mateoEnRevision,
+      becarioUsuarioId: "becario-mateo",
+      identificacion: "V-26777888",
+      programaId: ID_PROGRAMA.excelencia,
+      estado: "EnRevision",
+      fechaLimiteDeEntrega: finDelDiaEnCaracas(8),
+      motivoDelUltimoRechazo: "El documento estaba ilegible.",
+      versiones: [
+        version(1, "2026-11-18T12:00:00Z", "Rechazada", "El documento estaba ilegible."),
+        version(2, "2026-11-29T18:10:00Z"),
+      ],
+      becaOtorgada: true,
+    },
+    {
+      compromisoId: "c0000000-0000-4000-8000-0000000000c4",
+      becaId: ID_BECA.deportivoEnRevision,
+      becarioUsuarioId: "becario-camilo",
+      identificacion: "V-28999111",
+      programaId: ID_PROGRAMA.deportivo,
+      estado: "EnRevision",
+      fechaLimiteDeEntrega: finDelDiaEnCaracas(4),
+      motivoDelUltimoRechazo: null,
+      versiones: [version(1, "2026-11-27T10:00:00Z")],
+      becaOtorgada: true,
+    },
+  ];
+}
+
+function historialInicial(): EntradaDeHistorialSimulada[] {
+  const base = { cicloId: null, cobertura: null, motivo: null, montoPorPeriodo: null, totalDesembolsado: null, cumplimiento: null };
+  const id = (n: number) => `4e000000-0000-4000-8000-00000000000${n}`;
+  return [
+    { ...base, identificacion: "V-24555666", tipo: "Postulacion", id: id(1), programaId: ID_PROGRAMA.deportivo, cicloId: CICLO_2026_1, periodoAcademicoId: P_2026_1, estado: "Retirada", motivo: "Retiro voluntario del postulante.", fecha: "2026-03-10T13:00:00Z" },
+    { ...base, identificacion: "V-24555666", tipo: "Beca", id: id(2), programaId: ID_PROGRAMA.excelencia, periodoAcademicoId: P_2026_2, estado: "Activa", cobertura: "Total", montoPorPeriodo: 1350, totalDesembolsado: 2025, cumplimiento: [], fecha: "2026-08-25T13:00:00Z" },
+    { ...base, identificacion: "V-27888999", tipo: "Beca", id: id(3), programaId: ID_PROGRAMA.excelencia, periodoAcademicoId: P_2026_1, estado: "Suspendida", cobertura: "Total", motivo: "Promedio por debajo del mínimo.", montoPorPeriodo: 1200, totalDesembolsado: 1200, cumplimiento: [{ periodoAcademicoId: P_2026_1, resultado: "No cumple", registradoEn: "2026-08-05T13:00:00Z" }], fecha: "2026-02-20T13:00:00Z" },
+    { ...base, identificacion: "V-26777888", tipo: "Beca", id: id(4), programaId: ID_PROGRAMA.excelencia, periodoAcademicoId: P_2026_1, estado: "Activa", cobertura: "Total", montoPorPeriodo: 1200, totalDesembolsado: 2400, cumplimiento: [{ periodoAcademicoId: P_2026_1, resultado: "Cumple", registradoEn: "2026-08-05T13:00:00Z" }], fecha: "2026-02-21T13:00:00Z" },
+    { ...base, identificacion: "V-25444555", tipo: "Beca", id: id(5), programaId: ID_PROGRAMA.excelencia, periodoAcademicoId: P_2026_1, estado: "Otorgada", cobertura: "Total", montoPorPeriodo: 1200, totalDesembolsado: 0, cumplimiento: [], fecha: "2026-11-10T13:00:00Z" },
+    { ...base, identificacion: "V-28123123", tipo: "Postulacion", id: id(6), programaId: ID_PROGRAMA.ingenieria, cicloId: CICLO_2026_2, periodoAcademicoId: P_2026_2, estado: "NoElegible", motivo: "Promedio inferior al mínimo exigido.", fecha: "2026-10-02T13:00:00Z" },
+    { ...base, identificacion: "V-28999111", tipo: "Beca", id: id(7), programaId: ID_PROGRAMA.deportivo, periodoAcademicoId: P_2026_1, estado: "Activa", cobertura: "Parcial", montoPorPeriodo: 525, totalDesembolsado: 1050, cumplimiento: [{ periodoAcademicoId: P_2026_1, resultado: "Cumple", registradoEn: "2026-08-05T13:00:00Z" }], fecha: "2026-02-25T13:00:00Z" },
+  ];
+}
+
 export interface AlmacenSimulado {
   programas: ProgramaSimulado[];
   donantes: DonanteSimulado[];
   universidades: UniversidadSimulada[];
   codigosBancarios: Map<string, { datos: string; venceEn: string; usado: boolean }>;
+  seleccionadas: SeleccionadaSimulada[];
+  ofertas: OfertaSimulada[];
+  compromisos: CompromisoSimulado[];
+  historial: EntradaDeHistorialSimulada[];
 }
 
 export function almacenInicial(): AlmacenSimulado {
@@ -434,6 +707,10 @@ export function almacenInicial(): AlmacenSimulado {
     donantes: donantesIniciales(),
     universidades: universidadesIniciales(),
     codigosBancarios: new Map(),
+    seleccionadas: seleccionadasIniciales(),
+    ofertas: ofertasIniciales(),
+    compromisos: compromisosIniciales(),
+    historial: historialInicial(),
   };
 }
 
