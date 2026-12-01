@@ -11,7 +11,8 @@ public class Evaluacion : RaizDeAgregado
     public PostulanteId PostulanteId { get; }        // para excluir al evaluador de otras postulaciones del mismo postulante (CA-17.5)
     public UsuarioId EvaluadorId { get; }
     public bool EsAdicional { get; }
-    public FechaLimite? FechaLimiteAdicional { get; } // solo evaluaciones adicionales (HU-22)
+    public FechaLimite? FechaLimiteAdicional { get; } // obligatoria y futura en adicionales (HU-22, RD-91)
+    public DateTimeOffset? VencimientoNotificadoEn { get; } // marca técnica idempotente de aviso (sin estado Vencida, RD-94)
     public EstadoEvaluacion Estado { get; private set; }   // Asignada | EnBorrador | Enviada | Anulada
     public DeclaracionDeConflicto? Declaracion { get; private set; }
     public IReadOnlyList<NotaDeCriterio> Notas => _notas;
@@ -32,6 +33,9 @@ public class Evaluacion : RaizDeAgregado
     public Result Enviar(IReadOnlyCollection<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDeRevision periodo, DateTimeOffset ahora);
     //   notas completas → Puntaje, Enviada, EnviadaEn = ahora + EvaluacionEnviada (sin notas); si falla no cambia nada (RD-66)
     public void AnularPorDesactivacionDelMiembro(IReloj reloj);            // solo si Asignada o EnBorrador → EvaluacionAnulada
+    // HU-22 (RD-91, RD-94): si es adicional, declara/guarda/envía con revisión Cerrada mientras FechaLimiteAdicional > ahora;
+    //   Enviada no declara conflicto; vencida sin enviar registra una sola vez EvaluacionAdicionalVencida
+    public Result RegistrarVencimientoAdicional(DateTimeOffset ahora);
 }
 ```
 
@@ -53,7 +57,8 @@ public void Enviar(IEnumerable<NotaDeCriterio> notas, Rubrica rubrica, PeriodoDe
     Registrar(new EvaluacionEnviada(Id, PostulacionId, EvaluadorId, Puntaje, reloj.Ahora));
 }
 
-// Una evaluación adicional (HU-22) se acepta con el periodo cerrado, hasta su propia fecha límite.
+// Una evaluación adicional (HU-22, RD-91) admite declarar, guardar y enviar con periodo Cerrado hasta su propia fecha límite;
+// tras Enviada no admite nuevas declaraciones. Vigencia comparada por reloj (FechaLimiteAdicional.Valor > ahora).
 private bool PuedeRecibirEnvio(PeriodoDeRevision periodo, IReloj reloj) =>
     EsAdicional ? FechaLimiteAdicional!.NoVencida(reloj) : periodo.EstaAbierto;
 ```
@@ -66,6 +71,6 @@ Asignada ──GuardarBorrador──► EnBorrador ──Enviar──► Enviada
    └──── DeclararConflicto / AnularPorDesactivacion ────┴─► Anulada   (Enviada→Anulada solo por conflicto y con periodo abierto)
 ```
 
-- **Fábrica:** `Evaluacion.Asignar(cicloId, programaId, postulacionId, postulanteId, evaluadorId, fechaLimite, ahora)` (HU-16: nace Asignada → `EvaluadorAsignado` con la fecha límite) y `Evaluacion.AsignarAdicional(..., fechaLimite)` (HU-22).
+- **Fábrica:** `Evaluacion.Asignar(cicloId, programaId, postulacionId, postulanteId, evaluadorId, fechaLimite, ahora)` (HU-16: nace Asignada → `EvaluadorAsignado` con la fecha límite) y `Evaluacion.AsignarAdicional(cicloId, programaId, postulacionId, postulanteId, evaluadorId, fechaLimite, ahora)` (HU-22 → `EvaluacionAdicionalSolicitada` con `ProgramaId` y `CicloId`, sin abrir ni alterar el periodo de revisión).
 - La regla de qué evaluadores pueden asignarse (activos, sin conflicto en el ciclo, sin una evaluación previa de la postulación, mínimo o excepción) vive en `ServicioDeAsignacion` (12), no en este agregado.
 - Por D-A2-02, los `…Exception` de este archivo se implementan como `Error` dentro de un `Result`, y los métodos reciben `ahora`, no `IReloj` (17).

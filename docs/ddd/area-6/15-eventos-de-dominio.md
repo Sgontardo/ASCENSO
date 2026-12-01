@@ -76,8 +76,12 @@ Columnas: **Notif.** = genera notificación (catálogo de HU-62) · **Plazo** = 
 | `EvaluacionEnviada` | 2 | — | −1 RevisionDelComite | — |
 | `EvaluacionAnulada` | 2 | — | −1 RevisionDelComite | — |
 | `EvaluacionAdicionalSolicitada` | 2 | Miembro · evaluar antes de su fecha | A RevisionDelComite (fecha propia) | — |
+| `EvaluacionAdicionalVencida` | 2 | Coordinador responsable · pedir otra evaluación adicional o confirmar el puntaje con justificación (HU-22 FA-4, RD-94) | — | — |
 | `RankingConsolidado` | 2 | Coordinador responsable · resolver las discrepancias antes de emitir el ranking (solo si `Discrepancias` no está vacía; una alerta única con la lista, HU-21 CA-21.4, RD-88) | — | — |
-| `ListaDeEsperaConformada` | 2 | Postulante · ninguna, puede ser llamado | — | — |
+| `ListaDeEsperaConformada` | 2 | Postulante · ninguna, puede ser llamado (posición y vigencia, HU-24 CA-24.6) | — | — |
+| `PostulanteDeListaDeEsperaPropuesto` | 2 | Coordinador responsable · emitir carta de otorgamiento en Área 3 para esa postulación (HU-24 CA-24.3/CA-24.4, D-06) | — | — |
+| `CupoReintegradoPorListaVacia` | 2 | Coordinador responsable · cupo y presupuesto reintegrados al programa por lista de espera vacía (HU-24 FA-1) | — | — |
+| `PresupuestoLiberadoInsuficienteParaListaDeEspera` | 2 | Coordinador responsable · evaluar caso límite por monto liberado menor que primera en espera (HU-24 FA-2) | — | — |
 | `PostulacionRechazada` | 2, 3 | Postulante · ninguna | — | ✓ |
 | `OfertaDeBecaEmitida` | 3 | Postulante · aceptar o rechazar antes de la fecha | A RespuestaAOferta | ✓ (comprometido) |
 | `OfertaDeBecaAceptada` / `OfertaDeBecaRechazada` | 3 | Postulante (confirmación), Coordinador | C RespuestaAOferta | — |

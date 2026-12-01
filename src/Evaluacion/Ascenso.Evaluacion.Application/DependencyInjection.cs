@@ -1,6 +1,8 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.Comportamientos;
 using Ascenso.Evaluacion.Application.Evaluaciones.AnularPorDesactivacion;
+using Ascenso.Evaluacion.Application.Rankings.CasosLimite;
+using Ascenso.Evaluacion.Application.Rankings.Consolidar;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
 using Ascenso.Evaluacion.Domain.Rankings;
@@ -39,6 +41,13 @@ public static class DependencyInjection
         services.AddSingleton<PoliticaDeVisibilidad>();
         services.AddSingleton<ServicioDeConsolidacion>();
         services.AddSingleton<PoliticaDeLineaDeCorte>();
+
+        // Servicio de aplicación reutilizable por la consolidación manual y el envío adicional (HU-20 RD-86, HU-22).
+        services.AddScoped<PreparacionDeLaConsolidacion>();
+
+        // HU-23: decisor (Coordinador responsable o Jefatura activa) y conflictos por rol (RD-99, RD-100).
+        services.AddScoped<ResolutorDeDecisor>();
+        services.AddScoped<ResolutorDeConflictosDelDecisor>();
 
         return services;
     }

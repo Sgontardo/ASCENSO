@@ -1,0 +1,263 @@
+using Ascenso.Programas.Application.Historial;
+using Ascenso.Programas.Application.Compromisos;
+using Ascenso.Programas.Application.Ofertas;
+using Ascenso.Programas.Application.Programas.Presupuesto;
+using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Application.Donantes;
+using Ascenso.Programas.Application.Programas.Aportes;
+using Ascenso.Programas.Application.Universidades;
+using Ascenso.Programas.Application.Programas.Abstractions;
+using Ascenso.Programas.Application.Events;
+using Ascenso.Programas.Domain.Shared;
+using Ascenso.Programas.Infrastructure.Adapters;
+using Ascenso.Programas.Infrastructure.Mensajeria;
+using Hangfire;
+using Hangfire.PostgreSql;
+using MediatR;
+using Microsoft.Extensions.Hosting;
+using Ascenso.Programas.Infrastructure.Auditing;
+using Ascenso.Programas.Infrastructure.Notifications;
+using Ascenso.Programas.Infrastructure.Persistence;
+using Ascenso.Programas.Infrastructure.Persistence.Conversiones;
+using Ascenso.Programas.Infrastructure.Persistence.Repositories;
+using Ascenso.Programas.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ascenso.Programas.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // PostgreSQL de la base común (ascenso_programas); sin valores por defecto con credenciales (design decisión 2).
+        var cadena = CadenaDeConexion.Desde(configuration);
+
+        services.AddDbContext<BecasDbContext>(options => BecasDbContext.Opciones(options, cadena));
+
+        services.AddScoped<IProgramaRepository, ProgramaRepository>();
+        services.AddScoped<IProgramaDeBecaRepository, ProgramaDeBecaRepository>();
+        services.AddHttpClient(PostulacionesParaOtorgamientoHttp.NombreCliente);
+        services.AddScoped<IPostulacionesParaOtorgamiento, PostulacionesParaOtorgamientoHttp>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IBitacora, BitacoraWriter>();
+        services.AddSingleton<INotificador, NotificadorAdapter>();
+        services.AddSingleton<IReloj, SystemReloj>();
+        services.AddScoped<IUsuarioActual, UsuarioActualContext>();
+
+        services.AddSingleton<IPeriodoAcademicoReader, PeriodoAcademicoReader>();
+        services.AddSingleton<IUsuarioReader, UsuarioReader>();
+
+        // HU-29: el agregado Donante real reemplaza al lector simulado de la HU-26.
+        services.AddScoped<DonanteRepository>();
+        services.AddScoped<IDonanteRepository>(sp => sp.GetRequiredService<DonanteRepository>());
+        services.AddScoped<IDonanteReader>(sp => sp.GetRequiredService<DonanteRepository>());
+        services.AddScoped<IAportesReader, AportesReader>();
+
+        // HU-30: universidades aliadas. Los datos bancarios se cifran con PROGRAMAS_CLAVE_CIFRADO (sin valor por defecto).
+        CifradoDeDatosSensibles.ConfigurarDesde(configuration[CifradoDeDatosSensibles.ClaveDeConfiguracion]);
+        services.AddScoped<ICompensaciones, Compensaciones>();
+        services.AddScoped<IUniversidadAliadaRepository, UniversidadAliadaRepository>();
+        services.AddScoped<IUniversidadesElegiblesReader, UniversidadesAliadasReader>();
+        services.AddScoped<IProgramasQueUsanUniversidad, ProgramasQueUsanUniversidadReader>();
+        services.AddScoped<IUsoDeCostosDeMatricula, UsoDeCostosDeMatriculaReader>();
+        services.AddScoped<IVistaDePresupuesto, VistaDePresupuesto>();
+        services.AddScoped<IOfertaRepository, OfertaRepository>();
+        services.AddScoped<IBecarioRepository, BecarioRepository>();
+        services.AddScoped<ICompromisoRepository, CompromisoRepository>();
+        services.AddScoped<IConsultaEstadoBeca, ConsultaEstadoBeca>();
+        services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
+        services.AddScoped<IHistorialDeBecas, HistorialDeBecasRepository>();
+        services.AddScoped<IBeneficiosParaPostular, BeneficiosParaPostularReader>();
+        foreach (var tipo in ManejadorDelHistorial.Tipos)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeConflictoDeInteresDeclarado>();
+        services.AddSingleton<IGeneradorDeDocumentoDelCompromiso, GeneradorDeDocumentoDelCompromisoPdf>();
+        foreach (var tipo in ManejadorDeEstadoDeBeca.Estados.Keys)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                ManejadorDeEstadoDeBeca.Todos(sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()).Single(m => m.Tipo == tipo));
+        services.AddScoped<AlertaDeCompromisosVencidos>();
+        services.AddTransient<TrabajoAlertarCompromisosVencidos>();
+        services.AddScoped<IBecasVigentesReader, BecasVigentesReader>();
+        services.AddScoped<IPostulacionesSeleccionadasReader, PostulacionesSeleccionadasReader>();
+        services.AddSingleton<IGeneradorDeCartaDeOtorgamiento, GeneradorDeCartaPdf>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeRankingEmitido>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDePostulanteDeListaDeEsperaPropuesto>();
+        services.AddScoped<VencimientoDeConvenios>();
+        services.AddTransient<TrabajoVencerConvenios>();
+        services.AddScoped<ExpiracionDeOfertas>();
+        services.AddTransient<TrabajoExpirarOfertas>();
+
+        // Documentos del convenio en Firebase (CA-30.5) si está configurado; en desarrollo, el almacén local
+        // (AgregarAdaptadoresSimuladosDeDesarrollo). Fuera de desarrollo, sin Firebase el servicio no arranca.
+        var bucket = configuration[AlmacenFirebase.ClaveBucket];
+        if (!string.IsNullOrWhiteSpace(bucket))
+        {
+            var credenciales = configuration[AlmacenFirebase.ClaveCredenciales]
+                ?? throw new InvalidOperationException($"Falta {AlmacenFirebase.ClaveCredenciales} para usar Firebase Storage. Ver .env.example.");
+            services.AddSingleton<IAlmacenDeDocumentos>(_ => new AlmacenFirebase(bucket, credenciales));
+        }
+
+        AgregarOutbox(services);
+        AgregarDespachoDeEventos(services, configuration, cadena);
+
+        return services;
+    }
+
+    public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
+
+    /// <summary>
+    /// Cambio técnico (design decisión 6): publicador según EVENTOS_DESTINOS y despacho del outbox cada minuto con
+    /// Hangfire sobre PostgreSQL (esquema hangfire_programas). Hangfire se desactiva con Hangfire:Habilitado=false.
+    /// </summary>
+    private static void AgregarDespachoDeEventos(IServiceCollection services, IConfiguration configuracion, string cadena)
+    {
+        services.AddScoped<DespachadorDeOutbox>();
+        services.AddTransient<TrabajoDespacharOutbox>();
+
+        // Receptor de eventos de otros servicios (design decisión 8). Los manejadores por tipo llegan con la HU-33.
+        services.AddScoped<ReceptorDeEventos>();
+
+        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos]);
+        if (destinos.Count == 0)
+            services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
+        else
+        {
+            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+            services.AddScoped<IPublicadorDeIntegracion>(sp => new PublicadorDeIntegracionHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos));
+        }
+
+        if (!configuracion.GetValue(ClaveHangfireHabilitado, defaultValue: true))
+            return;
+
+        services.AddHangfire(hangfire => hangfire
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(
+                opciones => opciones.UseNpgsqlConnection(cadena),
+                new PostgreSqlStorageOptions { SchemaName = "hangfire_programas" }));
+        services.AddHangfireServer();
+        services.AddHostedService<RegistroDeTrabajosRecurrentes>();
+    }
+
+    /// <summary>
+    /// Cambio técnico (design decisión 6): un <see cref="EscritorDeOutbox{TEvento}"/> cerrado por cada evento del
+    /// dominio, para que MediatR lo invoque junto con los manejadores de bitácora, dentro de la transacción.
+    /// </summary>
+    private static void AgregarOutbox(IServiceCollection services)
+    {
+        services.AddSingleton<TraductorDeEventosDeIntegracion>();
+        services.AddScoped<IBandejaDeSalida, BandejaDeSalidaEnOutbox>();
+
+        var eventos = typeof(DomainEvent).Assembly.GetTypes()
+            .Where(t => t is { IsAbstract: false, IsClass: true } && typeof(DomainEvent).IsAssignableFrom(t));
+        foreach (var evento in eventos)
+        {
+            var notificacion = typeof(DomainEventNotification<>).MakeGenericType(evento);
+            services.AddTransient(
+                typeof(INotificationHandler<>).MakeGenericType(notificacion),
+                typeof(EscritorDeOutbox<>).MakeGenericType(evento));
+        }
+    }
+
+    public const string ClaveCarpetaDelAlmacenLocal = "Almacen:CarpetaLocal";
+
+    /// <summary>
+    /// HU-30 (D-A2-08): adaptadores simulados solo para Development y pruebas. Almacén de documentos en una carpeta
+    /// local (si Firebase no está configurado) y OTP simulado (hasta que el Área 7 publique su API).
+    /// </summary>
+    public static IServiceCollection AgregarAdaptadoresSimuladosDeDesarrollo(this IServiceCollection services, IConfiguration configuration)
+    {
+        if (services.All(d => d.ServiceType != typeof(IAlmacenDeDocumentos)))
+        {
+            var carpeta = configuration[ClaveCarpetaDelAlmacenLocal]
+                          ?? Path.Combine(Path.GetTempPath(), "ascenso-programas-documentos");
+            services.AddSingleton<IAlmacenDeDocumentos>(_ => new AlmacenLocalSimulado(carpeta));
+        }
+
+        services.AddSingleton<ServicioOtpSimulado>();
+        services.AddSingleton<IServicioOtp>(sp => sp.GetRequiredService<ServicioOtpSimulado>());
+        return services;
+    }
+
+    /// <summary>Fuera de desarrollo, el servicio no arranca sin los adaptadores reales (D-A2-08).</summary>
+    public static void VerificarAdaptadoresRequeridos(IServiceCollection services)
+    {
+        if (services.All(d => d.ServiceType != typeof(IAlmacenDeDocumentos)))
+            throw new InvalidOperationException(
+                $"Falta el almacén de documentos: configure {AlmacenFirebase.ClaveBucket} y {AlmacenFirebase.ClaveCredenciales} (ver .env.example).");
+        if (services.All(d => d.ServiceType != typeof(IServicioOtp)))
+            throw new InvalidOperationException(
+                "Falta el servicio de códigos de un solo uso del Área 7 (Identidad). El OTP simulado solo existe en desarrollo.");
+    }
+}
+
+/// <summary>Al arrancar, programa el despacho del outbox cada minuto (mínimo de Hangfire con cron estándar).</summary>
+internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
+{
+    private readonly IRecurringJobManager _trabajos;
+
+    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos) => _trabajos = trabajos;
+
+    public Task StartAsync(CancellationToken ct)
+    {
+        _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        // HU-30 (paso 8): vencimiento diario de convenios a las 00:05 hora de Caracas.
+        _trabajos.AddOrUpdate<TrabajoVencerConvenios>(TrabajoVencerConvenios.Id, t => t.Ejecutar(), Cron.Daily(0, 5),
+            new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
+        // HU-37 (FA-3): alerta diaria de compromisos no entregados a las 00:10 hora de Caracas.
+        _trabajos.AddOrUpdate<TrabajoAlertarCompromisosVencidos>(TrabajoAlertarCompromisosVencidos.Id, t => t.Ejecutar(), Cron.Daily(0, 10),
+            new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
+        // HU-36: expiración de ofertas no respondidas cada 5 minutos (doc 15).
+        _trabajos.AddOrUpdate<TrabajoExpirarOfertas>(TrabajoExpirarOfertas.Id, t => t.Ejecutar(), "*/5 * * * *");
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+
+    private static TimeZoneInfo ZonaHorariaDeCaracas()
+    {
+        foreach (var id in new[] { "America/Caracas", "Venezuela Standard Time" })
+            if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zona)) return zona;
+        return TimeZoneInfo.CreateCustomTimeZone("Caracas", TimeSpan.FromHours(-4), "Caracas", "Caracas");
+    }
+}
+
+/// <summary>HU-30 (paso 8, CA-30.4): trabajo diario de Hangfire que vence los convenios cuya fecha de fin pasó.</summary>
+/// <summary>HU-37: trabajo de Hangfire que alerta los compromisos vencidos sin entregar.</summary>
+public sealed class TrabajoAlertarCompromisosVencidos
+{
+    public const string Id = "programas-alertar-compromisos-vencidos";
+    private readonly AlertaDeCompromisosVencidos _alerta;
+
+    public TrabajoAlertarCompromisosVencidos(AlertaDeCompromisosVencidos alerta) => _alerta = alerta;
+
+    public Task Ejecutar() => _alerta.AlertarAsync(CancellationToken.None);
+}
+
+/// <summary>HU-36: trabajo de Hangfire que expira las ofertas Emitidas con la fecha límite vencida.</summary>
+public sealed class TrabajoExpirarOfertas
+{
+    public const string Id = "programas-expirar-ofertas";
+    private readonly ExpiracionDeOfertas _expiracion;
+
+    public TrabajoExpirarOfertas(ExpiracionDeOfertas expiracion) => _expiracion = expiracion;
+
+    public Task Ejecutar() => _expiracion.ExpirarVencidasAsync(CancellationToken.None);
+}
+
+public sealed class TrabajoVencerConvenios
+{
+    public const string Id = "programas-vencer-convenios";
+    private readonly VencimientoDeConvenios _vencimiento;
+
+    public TrabajoVencerConvenios(VencimientoDeConvenios vencimiento) => _vencimiento = vencimiento;
+
+    public Task Ejecutar() => _vencimiento.VencerCumplidosAsync(CancellationToken.None);
+}

@@ -27,6 +27,9 @@ public sealed record Discrepancia
     /// <summary>Forma de resolución que conserva la marca al recalcular (HU-21 FA-3, RD-87).</summary>
     public const string FormaDecisionJustificada = "DecisionJustificada";
 
+    /// <summary>Forma de resolución del envío de la evaluación adicional (HU-22 CA-22.1, RD-92).</summary>
+    public const string FormaEvaluacionAdicional = "EvaluacionAdicional";
+
     private Discrepancia() { } // EF Core
 
     public Discrepancia(decimal diferencia, bool resuelta = false, string? formaDeResolucion = null, string? justificacion = null)
@@ -46,6 +49,13 @@ public sealed record Discrepancia
     public bool EsDecisionJustificada =>
         Resuelta && string.Equals(FormaDeResolucion, FormaDecisionJustificada, StringComparison.Ordinal);
 
+    /// <summary>
+    /// La misma discrepancia, ya resuelta con la forma y justificación indicadas, conservando la diferencia
+    /// detectada (HU-22 CA-22.2, CA-22.3, RD-92).
+    /// </summary>
+    public Discrepancia Resolver(string forma, string? justificacion = null) =>
+        new(Diferencia, resuelta: true, formaDeResolucion: forma, justificacion: justificacion);
+
     /// <summary>Diferencia máx − mín entre puntajes Enviados; null si solo hay una evaluación (HU-21 FA-2).</summary>
     public static decimal? Entre(IReadOnlyCollection<Puntaje> puntajes)
     {
@@ -56,6 +66,102 @@ public sealed record Discrepancia
         var min = puntajes.Min(p => p.Valor);
         return decimal.Round(max - min, 2, MidpointRounding.AwayFromZero);
     }
+}
+
+/// <summary>Rol de quien resuelve una discrepancia (HU-22). Esta HU autoriza solo al Coordinador.</summary>
+public enum RolDecisor
+{
+    Coordinador = 1,
+    JefaturaDelComite = 2
+}
+
+/// <summary>Quien decide sobre la discrepancia, tomado del JWT (HU-22).</summary>
+public sealed record Decisor(UsuarioId UsuarioId, RolDecisor Rol)
+{
+    /// <summary>RD-93: solo el Coordinador responsable queda autorizado para resolver en HU-22.</summary>
+    public bool EsCoordinador => Rol == RolDecisor.Coordinador;
+}
+
+/// <summary>
+/// Conflictos del decisor con los postulantes, permanentes entre ciclos (Área 7, HU-22).
+/// </summary>
+public sealed record ConflictosDelDecisor
+{
+    private readonly IReadOnlySet<PostulanteId> _postulantes;
+
+    public ConflictosDelDecisor() : this(new HashSet<PostulanteId>()) { }
+
+    public ConflictosDelDecisor(params PostulanteId[] postulantes)
+        : this((IReadOnlySet<PostulanteId>)postulantes.ToHashSet()) { }
+
+    public ConflictosDelDecisor(IReadOnlySet<PostulanteId> postulantes) => _postulantes = postulantes;
+
+    public IReadOnlySet<PostulanteId> Postulantes => _postulantes;
+
+    public bool TieneConflictoCon(PostulanteId postulanteId) => _postulantes.Contains(postulanteId);
+}
+
+/// <summary>
+/// Selección de una postulación involucrada en un caso límite con la justificación de la decisión final
+/// (HU-23 RD-96 a RD-98). Solo se construye con una justificación válida.
+/// </summary>
+public sealed record SeleccionJustificada
+{
+    private SeleccionJustificada(PostulacionId postulacionId, Justificacion justificacion)
+    {
+        PostulacionId = postulacionId;
+        Justificacion = justificacion;
+    }
+
+    public PostulacionId PostulacionId { get; }
+    public Justificacion Justificacion { get; }
+
+    /// <summary>
+    /// Crea la selección validando el texto; vacío o solo espacios devuelve el mensaje exacto de FA-3
+    /// («Es obligatorio justificar la decisión final»).
+    /// </summary>
+    public static Result<SeleccionJustificada> Crear(PostulacionId postulacionId, string? justificacion)
+    {
+        var texto = Justificacion.Crear(justificacion);
+        return texto.EsFallo
+            ? RankingErrors.JustificacionDeDecisionFinalRequerida
+            : new SeleccionJustificada(postulacionId, texto.Valor);
+    }
+}
+
+/// <summary>
+/// Decisión final registrada sobre un caso límite: quién decidió, su rol, las seleccionadas y la justificación
+/// de cada una, con la justificación general opcional (HU-23 CA-23.6, RD-96 a RD-98).
+/// </summary>
+public sealed record ResolucionDeCasoLimite
+{
+    private ResolucionDeCasoLimite() { } // EF Core
+
+    public ResolucionDeCasoLimite(
+        UsuarioId decisorId,
+        RolDecisor rol,
+        IReadOnlyList<PostulacionId> seleccionadas,
+        IReadOnlyDictionary<PostulacionId, string> justificacionesPorPostulacion,
+        string? justificacionGeneral,
+        DateTimeOffset resueltoEn)
+    {
+        DecisorId = decisorId;
+        Rol = rol;
+        Seleccionadas = seleccionadas;
+        JustificacionesPorPostulacion = justificacionesPorPostulacion;
+        JustificacionGeneral = justificacionGeneral;
+        ResueltoEn = resueltoEn;
+    }
+
+    public UsuarioId DecisorId { get; private set; }
+    public RolDecisor Rol { get; private set; }
+    public IReadOnlyList<PostulacionId> Seleccionadas { get; private set; } = Array.Empty<PostulacionId>();
+
+    public IReadOnlyDictionary<PostulacionId, string> JustificacionesPorPostulacion { get; private set; } =
+        new Dictionary<PostulacionId, string>();
+
+    public string? JustificacionGeneral { get; private set; }
+    public DateTimeOffset ResueltoEn { get; private set; }
 }
 
 /// <summary>Snapshot del cupo del ciclo y presupuesto disponible consultados al Área 3 al consolidar.</summary>
@@ -106,6 +212,12 @@ public sealed record VigenciaDeListaDeEspera
 
     public static Result<VigenciaDeListaDeEspera> Crear(DateOnly hasta, DateOnly hoy) =>
         hasta > hoy ? new VigenciaDeListaDeEspera(hasta) : RankingErrors.VigenciaNoFutura;
+
+    /// <summary>
+    /// La lista sigue vigente inclusive durante el día <see cref="Hasta"/> y pasa a vencida cuando hoy es posterior
+    /// (HU-24 FA-3, RD-105).
+    /// </summary>
+    public bool Vencio(DateOnly hoy) => hoy > Hasta;
 }
 
 /// <summary>Entrada de una postulación En evaluación para el servicio de consolidación (solo puntajes Enviados).</summary>

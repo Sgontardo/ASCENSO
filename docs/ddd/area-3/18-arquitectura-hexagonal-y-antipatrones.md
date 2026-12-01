@@ -4,7 +4,7 @@
 
 *DDD dice qué poner en el centro; la arquitectura dice cómo protegerlo (Clase 09, slide 33). Las dependencias apuntan hacia el dominio.*
 
-Estructura objetivo del microservicio, igual que el Área 2 (D-A2-04). La HU-26 vive hoy en `src/Becas.*` y `tests/Becas.*`; se mueve a esta estructura dentro de la primera HU nueva que se implemente (D-A3-10).
+Estructura del microservicio, igual que el Área 2 (D-A2-04). Desde el cambio técnico `chore/programas-microservicio` el código vive aquí, con PostgreSQL y migraciones; `Ascenso.Programas.Contracts` se agrega cuando otra área consuma sus contratos (D-A3-10).
 
 ```
 src/Programas/
@@ -84,7 +84,7 @@ public void Todo_Comando_Declara_Su_Autorizacion()
 | `oferta.Estado = EstadoOferta.Aceptada` (**modelo anémico**) | `oferta.Aceptar(...)`; setters `private` |
 | `DateTime.Now` para comparar con la fecha límite | `IReloj` (hora del servidor, UTC) → `ahora` al dominio |
 | `OfertaDeBeca` con `public Postulacion Postulacion` (navegación a otro contexto) | `PostulacionId` y los datos copiados que necesita |
-| Cambiar la postulación a Otorgada o crear la beca con un `UPDATE`/`INSERT` en tablas de otras áreas | Publicar `OfertaDeBecaEmitida` / `OfertaDeBecaAceptada`; el dueño decide |
+| Cambiar la postulación a Otorgada o crear la beca con un `UPDATE`/`INSERT` en tablas de otras áreas | Publicar `OfertaEmitida` / `OfertaAceptada`; el dueño decide |
 | `Becario : Usuario` o `Becario : Postulante` | `Becario` con `UsuarioId` y `PostulanteId` (directriz 22-oct) |
 | "Firma electrónica", OCR o lectura del PDF del compromiso | Referencia al archivo + aprobación explícita del Coordinador |
 | Un `AutorizacionBehavior` que solo admite Dirección | Atributo por comando + `AlcanceDelProgramaBehavior` |

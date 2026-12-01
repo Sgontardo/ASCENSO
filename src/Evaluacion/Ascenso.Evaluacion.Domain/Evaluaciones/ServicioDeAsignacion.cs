@@ -11,6 +11,13 @@ public sealed record SolicitudDeAsignacion(
     IReadOnlyList<UsuarioId> Elegidos,
     string? Justificacion);
 
+/// <summary>Lo que el Coordinador pide como evaluación adicional de una postulación En discrepancia (HU-22 paso 2).</summary>
+public sealed record SolicitudDeEvaluacionAdicional(
+    PostulacionId PostulacionId,
+    PostulanteId PostulanteId,
+    UsuarioId EvaluadorId,
+    DateTimeOffset FechaLimite);
+
 /// <summary>
 /// Servicio de dominio de la HU-16: la regla de asignación toca el comité, el ciclo y las evaluaciones de la
 /// postulación, que son agregados distintos (12-servicios-fabricas-y-repositorios). Recibe todo ya cargado y
@@ -92,6 +99,32 @@ public sealed class ServicioDeAsignacion
             .Select(evaluador => Evaluacion.Asignar(ciclo.Id, ciclo.ProgramaId, solicitud.PostulacionId,
                 solicitud.PostulanteId, evaluador, fechaLimite, ahora))
             .ToList();
+    }
+
+    /// <summary>
+    /// Crea la evaluación adicional solicitada por el Coordinador (HU-22 pasos 2 y 3, RD-91): exige una fecha límite
+    /// futura y que el elegido esté entre los <see cref="EvaluadoresDisponibles"/> —activo, sin conflicto y sin
+    /// ninguna evaluación previa de la postulación—. No exige el mínimo de HU-16, no abre ni altera el periodo de
+    /// revisión y no registra la asignación en el ciclo. Si falla, no crea la evaluación.
+    /// </summary>
+    public Result<Evaluacion> AsignarAdicional(
+        SolicitudDeEvaluacionAdicional solicitud,
+        ComiteEvaluador comite,
+        CicloDeEvaluacion ciclo,
+        IReadOnlyCollection<Evaluacion> evaluacionesDeLaPostulacion,
+        IReadOnlySet<UsuarioId> conflictos,
+        DateTimeOffset ahora)
+    {
+        var fechaLimite = FechaLimite.Crear(solicitud.FechaLimite, ahora);
+        if (fechaLimite.EsFallo)
+            return fechaLimite.Error;
+
+        var disponibles = EvaluadoresDisponibles(comite, evaluacionesDeLaPostulacion, conflictos);
+        if (disponibles.All(m => m.UsuarioId != solicitud.EvaluadorId))
+            return AsignacionErrors.EvaluadorNoDisponible(solicitud.EvaluadorId);
+
+        return Evaluacion.AsignarAdicional(ciclo.Id, ciclo.ProgramaId, solicitud.PostulacionId,
+            solicitud.PostulanteId, solicitud.EvaluadorId, fechaLimite.Valor, ahora);
     }
 
     private static HashSet<UsuarioId> YaEvaluaron(IEnumerable<Evaluacion> evaluacionesDeLaPostulacion) =>

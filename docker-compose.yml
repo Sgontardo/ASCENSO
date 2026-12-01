@@ -1,0 +1,148 @@
+# ASCENSO · Base común (plan de implementación de microservicios, fase 1).
+#
+#   cp .env.example .env        # completar los valores locales; .env nunca se sube a git
+#   docker compose up -d        # levanta PostgreSQL y Keycloak
+#   docker compose ps           # estado de cada contenedor
+#   docker compose down         # apaga todo (los datos quedan en los volúmenes)
+#
+# Guía: docs/acuerdos/base-comun-docker-compose.md
+# Ningún secreto va en este archivo: todo se lee de .env.
+
+name: ascenso
+
+services:
+
+  # ── Infraestructura común ────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ascenso-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: postgres            # base administrativa; las 7 bases las crea init.sql
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-datos:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ascenso-keycloak
+    # start-dev: modo desarrollo (HTTP, sin certificados). --import-realm carga los .json de deploy/keycloak/
+    # (el realm "ascenso" que exporta el Área 7). Si la carpeta no tiene realm, arranca solo con el realm master.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Defina KEYCLOAK_ADMIN_USER en .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Defina KEYCLOAK_ADMIN_PASSWORD en .env}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - ./deploy/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Microservicios ────────────────────────────────────────────────────────
+  # Cada área descomenta su bloque cuando su servicio tenga Dockerfile (receta del plan, sección 4).
+  # Dentro del compose los servicios se ven por su nombre (postgres, keycloak, evaluacion…), no por localhost.
+  # Cada servicio recibe las variables comunes de .env y sobreescribe su base de datos (POSTGRES_DB).
+  # Mientras un servicio no tenga Dockerfile, se corre con `dotnet run` contra este PostgreSQL y este Keycloak.
+
+  # postulacion:          # Área 1 · :5001 · /api/postulacion
+  #   build: ./src/Postulaciones
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_postulacion
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5001:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+
+  # evaluacion:           # Área 2 · :5002 · /api/evaluacion
+  #   build: ./src/Evaluacion
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_evaluacion
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5002:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+
+  programas:              # Área 3 · :5003 · /api/programas
+    build: ./src/Programas
+    container_name: ascenso-programas
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development   # aplica las migraciones al arrancar (solo desarrollo local)
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"                 # puerto dentro de la red del compose, aunque .env use otro para el host
+      POSTGRES_DB: ascenso_programas
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCIA: programas-api     # cliente del servicio en el realm (Área 7)
+    ports: ["${PROGRAMAS_PORT:-5003}:8080"]   # PROGRAMAS_PORT en .env si el 5003 está ocupado en tu máquina
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
+
+  # desembolsos:          # Área 4 · :5004 · /api/desembolsos
+  #   build: ./src/Desembolsos
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_desembolsos
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5004:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+
+  # seguimiento:          # Área 5 · :5005 · /api/seguimiento
+  #   build: ./src/Seguimiento
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_seguimiento
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5005:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+
+  # comunicaciones:       # Área 6 · :5006 · /api/comunicaciones
+  #   build: ./src/Comunicaciones
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_comunicaciones
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5006:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+
+  # identidad:            # Área 7 · :5007 · /api/identidad
+  #   build: ./src/Identidad
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_HOST: postgres
+  #     POSTGRES_DB: ascenso_identidad
+  #     KEYCLOAK_URL: http://keycloak:8080
+  #   ports: ["5007:8080"]
+  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+
+  # gateway:              # API Gateway (YARP) · :5000 · fase 5
+  #   build: ./src/Gateway
+  #   env_file: .env
+  #   ports: ["5000:8080"]
+  #   depends_on: [postulacion, evaluacion, programas, desembolsos, seguimiento, comunicaciones, identidad]
+
+volumes:
+  postgres-datos:

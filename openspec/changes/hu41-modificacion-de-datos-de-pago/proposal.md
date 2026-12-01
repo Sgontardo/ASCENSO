@@ -28,6 +28,6 @@ Cambiar la cuenta donde se reciben los desembolsos es la operación más fácil 
 - **Trazabilidad:** restricción técnica del cliente (RN-11) · HU-41 (CA-41.1 a CA-41.5, FA-1 a FA-5) · reglas RN-11, RN-03 · invariantes INV-PAG-02, 04 y 05. El criterio CA-41.6 (pagos posteriores) se verifica en la HU-43.
 - **Microservicios:**
   - `Ascenso.Desembolsos`: método `Modificar` del agregado `DatosDePagoDelBecario`, historial, API y puerto `IServicioOtp`.
-  - Identidad y Acceso (Área 7): **emisión y validación del OTP**. Contrato por acordar (ver Open Questions); mientras tanto, adaptador simulado.
+  - Identidad y Acceso (Área 7) o implementación propia por definir: **emisión y validación del OTP** (Área 7 lo dejó como propuesta abierta en `docs/ddd/area-7/19-decisiones-y-supuestos.md`, §3). Contrato y dueño por acordar (ver Open Questions); mientras tanto, adaptador simulado.
   - Comunicaciones y Auditoría (Área 6): consumen `DatosDePagoModificados` por outbox para el aviso al correo del becario y la consolidación.
 - **Documentación de referencia:** `docs/ddd/area-4/07-agregado-datos-de-pago.md`, `08-value-objects.md`, `09-servicios-fabricas-y-repositorios.md`, `10-eventos-de-dominio.md`, `12-consistencia-y-concurrencia.md`, `13-trazabilidad-reglas.md`.
