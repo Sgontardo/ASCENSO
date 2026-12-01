@@ -249,6 +249,174 @@ export interface DonanteResumido {
   estado: EstadoDonante;
 }
 
+export interface ContactoDelDonante {
+  persona: string;
+  correo: string;
+  telefono: string;
+}
+
+export interface DonanteDetalle {
+  id: string;
+  nombre: string;
+  tipo: TipoDeDonante;
+  identificacion: string;
+  contacto: ContactoDelDonante;
+  estado: EstadoDonante;
+  registradoEn: string;
+}
+
+export interface SolicitudDeRegistroDeDonante {
+  nombre: string;
+  tipo: TipoDeDonante;
+  identificacion: string;
+  contacto: ContactoDelDonante;
+}
+
+export interface AjusteDeAporte {
+  ajusteId: string;
+  monto: number;
+  justificacion: string;
+  registradoEn: string;
+}
+
+export interface AporteConsultado {
+  aporteId: string;
+  programaId: string;
+  nombrePrograma: string;
+  donanteId: string;
+  nombreDonante: string | null;
+  periodoAcademicoId: string;
+  monto: number;
+  fechaDelAporte: string;
+  referenciaDelAcuerdo: string;
+  ajustes: AjusteDeAporte[];
+  neto: number;
+}
+
+export interface FiltroDeAportes {
+  donanteId?: string;
+  programaId?: string;
+  periodoId?: string;
+}
+
+export interface SolicitudDeAporte {
+  donanteId: string;
+  periodoAcademicoId: string;
+  monto: number;
+  fechaDelAporte: string;
+  referenciaDelAcuerdo: string;
+}
+
+export interface SolicitudDeAjuste {
+  monto: number;
+  justificacion: string;
+}
+
+export interface AporteRegistrado {
+  aporteId?: string;
+  ajusteId?: string;
+  programaId: string;
+  presupuestoTotal: number;
+}
+
+// ── HU-30 · Universidades aliadas ─────────────────────────────────────────────
+
+export const TipoDeCuenta = { Corriente: 1, Ahorro: 2 } as const;
+export type TipoDeCuenta = (typeof TipoDeCuenta)[keyof typeof TipoDeCuenta];
+
+export const FormatoDeNotas = { Numerica: 1, Alfabetica: 2 } as const;
+export type FormatoDeNotas = (typeof FormatoDeNotas)[keyof typeof FormatoDeNotas];
+
+export interface UniversidadResumida {
+  id: string;
+  nombre: string;
+  identificacion: string;
+  estadoConvenio: "Vigente" | "Vencido" | null;
+  disponible: boolean;
+}
+
+export interface ContactoDesignado {
+  nombre: string;
+  cargo: string;
+  correo: string;
+  telefono: string;
+}
+
+export interface DatosBancarios {
+  banco: string;
+  tipoDeCuenta: TipoDeCuenta;
+  numeroDeCuenta: string;
+  titular: string;
+}
+
+export interface IntegracionAcademica {
+  urlDeLaApi: string;
+  formato: FormatoDeNotas;
+  escalaMinima?: number | null;
+  escalaMaxima?: number | null;
+}
+
+export interface Convenio {
+  id: string;
+  resumen: string;
+  inicio: string;
+  fin: string;
+  estado: "Vigente" | "Vencido";
+  documento: string;
+}
+
+export interface UniversidadDetalle {
+  id: string;
+  nombre: string;
+  identificacion: string;
+  disponible: boolean;
+  contacto: ContactoDesignado;
+  datosBancarios: { banco: string; tipoDeCuenta: TipoDeCuenta; cuentaEnmascarada: string; titular: string };
+  integracion: IntegracionAcademica | null;
+  convenios: Convenio[];
+  carreras: { id: string; nombre: string; activa: boolean; retiradaEn: string | null }[];
+  costos: { carreraId: string; periodoAcademicoId: string; monto: number }[];
+}
+
+export interface DatosDelConvenio {
+  resumen: string;
+  inicio: string;
+  fin: string;
+}
+
+export interface CarreraConCosto {
+  nombre: string;
+  periodoAcademicoId: string;
+  costo: number;
+}
+
+export interface SolicitudDeRegistroDeUniversidad {
+  nombre: string;
+  identificacion: string;
+  convenio: DatosDelConvenio;
+  carreras: CarreraConCosto[];
+  contacto: ContactoDesignado;
+  datosBancarios: DatosBancarios;
+  integracion: IntegracionAcademica | null;
+}
+
+// ── HU-31 · Costos de matrícula ───────────────────────────────────────────────
+
+export interface CorreccionDeCosto {
+  montoAnterior: number;
+  montoNuevo: number;
+  justificacion: string;
+  registradoPor: string;
+  registradoEn: string;
+}
+
+export interface CostosDeCarrera {
+  carreraId: string;
+  nombre: string;
+  activa: boolean;
+  costos: { periodoAcademicoId: string; monto: number; registradoEn: string; correcciones: CorreccionDeCosto[] }[];
+}
+
 // ── Catálogos que aún no expone ningún servicio (Área 7) ──────────────────────
 
 export interface OpcionDeCatalogo {

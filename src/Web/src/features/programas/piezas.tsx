@@ -16,6 +16,13 @@ export function fechaYHora(valor: string): string {
   return formatearFecha(valor, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Caracas" });
 }
 
+/** Fechas sin hora del servicio (`yyyy-MM-dd`): se muestran tal cual, sin desfase de zona horaria. */
+export function fechaCorta(valor: string): string {
+  return new Intl.DateTimeFormat("es-VE", { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${valor.slice(0, 10)}T00:00:00Z`),
+  );
+}
+
 export function monto(valor: number): string {
   return formatearMoneda(valor);
 }

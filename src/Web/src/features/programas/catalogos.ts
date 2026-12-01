@@ -1,7 +1,10 @@
 import {
   Consecuencia,
+  FormatoDeNotas,
   TipoCobertura,
+  TipoDeCuenta,
   TipoDeDato,
+  TipoDeDonante,
   type EstadoPrograma,
   type OpcionDeCatalogo,
 } from "./tipos";
@@ -62,6 +65,22 @@ export const ETIQUETA_CONSECUENCIA: Record<Consecuencia, string> = {
   [Consecuencia.LlamadoDeAtencion]: "Llamado de atención",
   [Consecuencia.Suspension]: "Suspensión",
   [Consecuencia.Revocacion]: "Revocación",
+};
+
+export const ETIQUETA_TIPO_DE_DONANTE: Record<TipoDeDonante, string> = {
+  [TipoDeDonante.Empresa]: "Empresa",
+  [TipoDeDonante.Egresado]: "Egresado",
+  [TipoDeDonante.Persona]: "Persona",
+};
+
+export const ETIQUETA_TIPO_DE_CUENTA: Record<TipoDeCuenta, string> = {
+  [TipoDeCuenta.Corriente]: "Corriente",
+  [TipoDeCuenta.Ahorro]: "Ahorro",
+};
+
+export const ETIQUETA_FORMATO_DE_NOTAS: Record<FormatoDeNotas, string> = {
+  [FormatoDeNotas.Numerica]: "Numérica",
+  [FormatoDeNotas.Alfabetica]: "Alfabética",
 };
 
 export const ETIQUETA_PLAZO: Record<string, string> = {

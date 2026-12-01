@@ -101,6 +101,39 @@ describe("Fuente HTTP de Programas", () => {
     expect(error).toMatchObject({ estado: 409, codigo: "Revision.VersionDesactualizada", mensaje: "El programa cambió." });
   });
 
+  it("envía el convenio como multipart con el JWT y conserva el id de la universidad existente (CA-30.2)", async () => {
+    const enviar = vi.fn().mockResolvedValue(
+      Response.json(
+        { title: "Universidad.IdentificacionDuplicada", detail: "RIF repetido.", status: 409, universidadExistenteId: "u-1" },
+        { status: 409, headers: { "content-type": "application/problem+json" } },
+      ),
+    );
+    const documento = new File(["%PDF"], "convenio.pdf", { type: "application/pdf" });
+
+    const error = await fuenteHttpDeProgramas("jwt", undefined, enviar)
+      .registrarUniversidad(
+        {
+          nombre: "UME",
+          identificacion: "J-41234567-0",
+          convenio: { resumen: "Convenio de prueba", inicio: "2026-01-01", fin: "2028-12-31" },
+          carreras: [{ nombre: "Arquitectura", periodoAcademicoId: "p", costo: 1200 }],
+          contacto: { nombre: "Luisa", cargo: "Directora", correo: "l@u.example", telefono: "02125552222" },
+          datosBancarios: { banco: "Banco", tipoDeCuenta: 1, numeroDeCuenta: "01020123450000001234", titular: "UME" },
+          integracion: null,
+        },
+        documento,
+      )
+      .catch((fallo: unknown) => fallo);
+
+    const [url, opciones] = enviar.mock.calls[0];
+    const cuerpo = opciones.body as FormData;
+    expect(url).toBe("/api/programas/universidades");
+    expect(new Headers(opciones.headers).get("Authorization")).toBe("Bearer jwt");
+    expect(JSON.parse(cuerpo.get("datos") as string)).toMatchObject({ nombre: "UME", carreras: [{ costo: 1200 }] });
+    expect((cuerpo.get("documento") as File).name).toBe("convenio.pdf");
+    expect(error).toMatchObject({ estado: 409, extensiones: { universidadExistenteId: "u-1" } });
+  });
+
   it("el listado de programas sale de la vista de presupuesto", async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json([]));
     const cliente = new ClienteHttp({ baseUrl: "/api", fetch });

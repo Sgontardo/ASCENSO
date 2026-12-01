@@ -78,6 +78,20 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Direccion"],
   },
   {
+    clave: "donantes-y-aportes",
+    etiqueta: "Donantes y aportes",
+    ruta: "/programas/donantes",
+    area: "programas",
+    roles: ["Direccion", "AdministradorFinanciero"],
+  },
+  {
+    clave: "universidades-aliadas",
+    etiqueta: "Universidades aliadas",
+    ruta: "/programas/universidades",
+    area: "programas",
+    roles: ["Direccion", "Coordinador"],
+  },
+  {
     clave: "desembolsos",
     etiqueta: "Desembolsos",
     ruta: "/desembolsos",

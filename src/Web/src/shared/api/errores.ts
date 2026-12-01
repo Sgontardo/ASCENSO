@@ -18,12 +18,15 @@ export class ErrorDeApi extends Error {
   readonly codigo: string;
   readonly mensaje: string;
   readonly erroresPorCampo: ErroresPorCampo;
+  /** Miembros adicionales del ProblemDetails (p. ej. `donanteExistenteId` ante un duplicado). */
+  readonly extensiones: Record<string, unknown>;
 
   constructor(
     estado: number,
     codigo: string,
     mensaje: string,
     erroresPorCampo: ErroresPorCampo = {},
+    extensiones: Record<string, unknown> = {},
   ) {
     super(mensaje);
     this.name = "ErrorDeApi";
@@ -31,8 +34,22 @@ export class ErrorDeApi extends Error {
     this.codigo = codigo;
     this.mensaje = mensaje;
     this.erroresPorCampo = erroresPorCampo;
+    this.extensiones = extensiones;
   }
 }
+
+const MIEMBROS_ESTANDAR = new Set([
+  "type",
+  "title",
+  "status",
+  "detail",
+  "instance",
+  "errors",
+  "codigo",
+  "mensaje",
+  "errores",
+  "traceId",
+]);
 
 interface ProblemDetails {
   type?: string;
@@ -56,5 +73,9 @@ export function errorDesdeRespuesta(estado: number, cuerpo: unknown): ErrorDeApi
   const erroresPorCampo =
     errores && typeof errores === "object" ? errores : {};
 
-  return new ErrorDeApi(estado, codigo, mensaje, erroresPorCampo);
+  const extensiones = Object.fromEntries(
+    Object.entries(problema).filter(([clave]) => !MIEMBROS_ESTANDAR.has(clave)),
+  );
+
+  return new ErrorDeApi(estado, codigo, mensaje, erroresPorCampo, extensiones);
 }
