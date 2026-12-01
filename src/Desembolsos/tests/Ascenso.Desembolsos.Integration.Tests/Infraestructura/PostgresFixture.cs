@@ -20,12 +20,14 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
 
-    public DesembolsosDbContext CrearContexto()
+    public DbContextOptions<DesembolsosDbContext> Opciones()
     {
         var opciones = new DbContextOptionsBuilder<DesembolsosDbContext>();
         opciones.ConfigurarDesembolsos(CadenaDeConexion);
-        return new DesembolsosDbContext(opciones.Options);
+        return opciones.Options;
     }
+
+    public DesembolsosDbContext CrearContexto() => new(Opciones());
 }
 
 [CollectionDefinition(Nombre)]

@@ -36,8 +36,10 @@ public static class DependencyInjection
             throw new InvalidOperationException(
                 $"Falta {ClaveRutaDeClaves}: sin claves persistentes los datos de pago cifrados se perderían al reiniciar.");
         services.AddSingleton<IProtectorDeDatos, ProtectorDeDatos>();
+        services.AddScoped<IRegistroDeSeguridad, RegistroDeSeguridad>();
 
         services.AgregarConsultaEstadoBeca(configuracion, esDesarrollo);
+        services.AgregarServicioOtp(configuracion, esDesarrollo);
         services.AgregarMensajeria(configuracion, cadena);
         return services;
     }

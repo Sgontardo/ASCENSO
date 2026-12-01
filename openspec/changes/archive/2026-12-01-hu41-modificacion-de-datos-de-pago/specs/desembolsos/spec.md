@@ -78,8 +78,8 @@ El Administrador financiero, con sesión con verificación en dos pasos, MUST po
 - **WHEN** intenta modificar los datos de pago de un becario
 - **THEN** se le niega el acceso
 
-### Requirement: Bitácora y aviso de la modificación
-La bitácora MUST contener CodigoDeVerificacionEnviado por cada código enviado, VerificacionFallida por cada código que no se valida y DatosDePagoModificados por cada cambio, con el actor, el becario, la fecha y la hora, y solo los últimos 4 dígitos de las cuentas. DatosDePagoModificados MUST guardarse junto con el cambio; VerificacionFallida MUST registrarse aunque la operación se rechace. El aviso al becario MUST enviarse solo si el cambio quedó guardado, y una falla al enviarlo MUST NOT revertirlo. (RN-03, HU-41 Bitácora)
+### Requirement: Bitácora de la modificación
+La bitácora MUST contener CodigoDeVerificacionEnviado por cada código enviado, VerificacionFallida por cada código que no se valida y DatosDePagoModificados por cada cambio, con el actor, el becario, la fecha y la hora, y solo los últimos 4 dígitos de las cuentas. DatosDePagoModificados MUST guardarse junto con el cambio; VerificacionFallida MUST registrarse aunque la operación se rechace. (RN-03, HU-41 Bitácora)
 
 #### Scenario: Registro del cambio
 - **GIVEN** un Becario que modifica sus datos con un código válido
@@ -95,6 +95,9 @@ La bitácora MUST contener CodigoDeVerificacionEnviado por cada código enviado,
 - **GIVEN** un Becario con un código válido
 - **WHEN** el registro de DatosDePagoModificados en la bitácora no puede guardarse
 - **THEN** los datos vigentes no cambian y la operación informa el error
+
+### Requirement: Aviso al becario tras la modificación
+El aviso al becario MUST enviarse solo si el cambio quedó guardado, y una falla al enviarlo MUST NOT revertir el cambio. (HU-41 Bitácora)
 
 #### Scenario: Falla del aviso
 - **GIVEN** un cambio de datos de pago guardado
