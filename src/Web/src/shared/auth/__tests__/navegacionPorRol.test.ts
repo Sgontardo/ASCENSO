@@ -60,6 +60,16 @@ describe("navegacionPorRol", () => {
     expect(coordinador).not.toContain("/programas/aprobaciones");
   });
 
+  it("donantes para Finanzas y Dirección; universidades aliadas para Dirección y Coordinador", () => {
+    const financiero = navegacionPorRol(usuario(["AdministradorFinanciero"])).map((item) => item.ruta);
+    const coordinador = navegacionPorRol(usuario(["Coordinador"])).map((item) => item.ruta);
+
+    expect(financiero).toContain("/programas/donantes");
+    expect(financiero).not.toContain("/programas/universidades");
+    expect(coordinador).toContain("/programas/universidades");
+    expect(coordinador).not.toContain("/programas/donantes");
+  });
+
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });

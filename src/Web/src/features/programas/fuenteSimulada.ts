@@ -2,282 +2,54 @@ import { ErrorDeApi } from "@/shared/api/errores";
 import type { UsuarioSesion } from "@/shared/auth/tipos";
 
 import { COORDINADORES, COORDINADOR_DE_LA_SESION_SIMULADA, PERIODOS_ACADEMICOS } from "./catalogos";
+import {
+  almacenInicial,
+  CODIGO_DE_DEMOSTRACION,
+  DIRECCION_SIMULADA,
+  type AlmacenSimulado,
+  type AporteSimulado,
+  type ProgramaSimulado,
+  type UniversidadSimulada,
+} from "./datosSimulados";
 import type { FuenteDeProgramas } from "./fuenteDeProgramas";
 import {
-  Consecuencia,
+  enmascararIdentificacion,
+  formatearIdentificacion,
+  normalizarIdentificacion,
+  validarAjuste,
+  validarContacto,
+  validarDonante,
+} from "./modeloDeDonantes";
+import { errorDelDocumento, normalizarRif, numeroDeCuentaLimpio, validarDatosBancarios } from "./modeloDeUniversidades";
+import {
   EstadoDonante,
   EstadoProgramaNumerico,
   TipoCobertura,
   TipoDeDato,
   TipoDeDecision,
-  TipoDeDonante,
-  type Cobertura,
+  type AporteConsultado,
   type ConfiguracionDelPrograma,
-  type DecisionDeRevision,
-  type DonanteResumido,
-  type EstadoPrograma,
+  type DatosBancarios,
   type Faltante,
   type PresupuestoDePrograma,
   type ReservaDePresupuesto,
-  type SolicitudDeConfiguracion,
+  type UniversidadDetalle,
   type UniversidadElegible,
 } from "./tipos";
 
 /**
  * Adaptador de datos de demostración para el modo de sesión simulada. Reproduce las reglas
- * visibles del servicio (alcance del Coordinador, estados del programa, completitud de la
- * configuración, versión revisada, nombre único por periodo) para recorrer las pantallas sin
- * backend. Los cambios viven en memoria durante la sesión del navegador.
+ * visibles del servicio (alcance por rol, estados del programa, completitud, versión revisada,
+ * duplicados, disponible y neto de aportes, convenio Vigente, código de un solo uso, costos
+ * usados) para recorrer las pantallas sin backend. Los cambios viven en memoria.
  */
 
-interface ProgramaSimulado {
-  id: string;
-  nombre: string;
-  descripcion: string | null;
-  periodoInicioId: string;
-  cobertura: Cobertura;
-  cupo: number;
-  duracionPeriodos: number;
-  permiteAcumulacion: boolean;
-  exigeCompromiso: boolean;
-  coordinadorId: string;
-  estado: EstadoPrograma;
-  aportes: { donanteId: string; monto: number; fechaRegistro: string }[];
-  configuracion: SolicitudDeConfiguracion;
-  versionDeRevision: number;
-  enviadoAAprobacionEn: string | null;
-  ultimasObservaciones: string | null;
-  historial: DecisionDeRevision[];
-  reservas: ReservaDePresupuesto[];
-  calculadoEn: string;
-}
-
-const DIRECCION_SIMULADA = "d1d1d1d1-0000-4000-8000-0000000000d1";
-const [P_2026_1, P_2026_2] = PERIODOS_ACADEMICOS.map((periodo) => periodo.id);
-const [CARLA, LUIS, ANDREA] = COORDINADORES.map((coordinador) => coordinador.id);
-
-const DONANTES: DonanteResumido[] = [
-  { id: "d0000000-0000-4000-8000-000000000001", nombre: "Fundación Horizonte", tipo: TipoDeDonante.Empresa, identificacionEnmascarada: "J-****5678-9", estado: EstadoDonante.Activo },
-  { id: "d0000000-0000-4000-8000-000000000002", nombre: "Asociación de Egresados UCAB", tipo: TipoDeDonante.Egresado, identificacionEnmascarada: "J-****1122-0", estado: EstadoDonante.Activo },
-  { id: "d0000000-0000-4000-8000-000000000003", nombre: "Inversiones Ávila, C.A.", tipo: TipoDeDonante.Empresa, identificacionEnmascarada: "J-****9087-1", estado: EstadoDonante.Activo },
-  { id: "d0000000-0000-4000-8000-000000000004", nombre: "María Elena Pérez", tipo: TipoDeDonante.Persona, identificacionEnmascarada: "V-****4321", estado: EstadoDonante.Activo },
-  { id: "d0000000-0000-4000-8000-000000000005", nombre: "Corporación Delta", tipo: TipoDeDonante.Empresa, identificacionEnmascarada: "J-****0001-2", estado: EstadoDonante.Inactivo },
-];
-
-const UNIVERSIDADES: UniversidadElegible[] = [
-  {
-    universidadId: "u0000000-0000-4000-8000-000000000001",
-    nombre: "Universidad Católica Andrés Bello · Caracas",
-    carreras: [
-      { carreraId: "c1000000-0000-4000-8000-000000000001", nombre: "Ingeniería Informática" },
-      { carreraId: "c1000000-0000-4000-8000-000000000002", nombre: "Ingeniería Industrial" },
-      { carreraId: "c1000000-0000-4000-8000-000000000003", nombre: "Comunicación Social" },
-      { carreraId: "c1000000-0000-4000-8000-000000000004", nombre: "Derecho" },
-    ],
-  },
-  {
-    universidadId: "u0000000-0000-4000-8000-000000000002",
-    nombre: "Universidad Católica Andrés Bello · Guayana",
-    carreras: [
-      { carreraId: "c2000000-0000-4000-8000-000000000001", nombre: "Ingeniería Civil" },
-      { carreraId: "c2000000-0000-4000-8000-000000000002", nombre: "Administración y Contaduría" },
-    ],
-  },
-  {
-    universidadId: "u0000000-0000-4000-8000-000000000003",
-    nombre: "Universidad Monteávila",
-    carreras: [
-      { carreraId: "c3000000-0000-4000-8000-000000000001", nombre: "Educación" },
-      { carreraId: "c3000000-0000-4000-8000-000000000002", nombre: "Ciencias de la Información" },
-    ],
-  },
-];
-
-const PROMEDIO_MINIMO = {
-  nombre: "Promedio mínimo",
-  tipoDeDato: TipoDeDato.Numero,
-  minimo: 14,
-  maximo: 20,
-  obligatoria: true,
-  consecuencia: Consecuencia.Suspension,
-  esPromedioMinimo: true,
-};
-
-const PLAZOS_COMPLETOS = {
-  diasParaResponderOferta: 10,
-  diasParaEntregarCompromiso: 15,
-  duracionMaximaDePausaEnDias: 180,
-  diasParaReporteAcademico: 30,
-  diasDeAntelacionDeRecordatorios: 5,
-};
-
-function reserva(
-  id: string,
-  origen: ReservaDePresupuesto["origen"],
-  montoReservado: number,
-  montoDesembolsado = 0,
-  estado: ReservaDePresupuesto["estado"] = "Vigente",
-): ReservaDePresupuesto {
-  return {
-    id: `r0000000-0000-4000-8000-${id.padStart(12, "0")}`,
-    origen,
-    origenId: `o0000000-0000-4000-8000-${id.padStart(12, "0")}`,
-    periodoAcademicoId: P_2026_1,
-    montoReservado,
-    montoDesembolsado,
-    ocupaCupo: origen !== "Renovacion",
-    estado,
-    reservadaEn: "2026-09-15T14:30:00Z",
-    liberadaEn: estado === "Liberada" ? "2026-10-02T10:00:00Z" : null,
-  };
-}
-
-function datosIniciales(): ProgramaSimulado[] {
-  return [
-    {
-      id: "a0000000-0000-4000-8000-000000000001",
-      nombre: "Beca Excelencia Académica",
-      descripcion: "Cobertura total de matrícula para estudiantes con alto rendimiento académico.",
-      periodoInicioId: P_2026_1,
-      cobertura: { tipo: TipoCobertura.Total },
-      cupo: 10,
-      duracionPeriodos: 8,
-      permiteAcumulacion: false,
-      exigeCompromiso: true,
-      coordinadorId: CARLA,
-      estado: "Vigente",
-      aportes: [
-        { donanteId: DONANTES[0].id, monto: 30000, fechaRegistro: "2026-08-01T13:00:00Z" },
-        { donanteId: DONANTES[1].id, monto: 20000, fechaRegistro: "2026-08-05T13:00:00Z" },
-      ],
-      configuracion: {
-        universidades: [
-          { universidadId: UNIVERSIDADES[0].universidadId, carreraIds: UNIVERSIDADES[0].carreras.slice(0, 2).map((c) => c.carreraId) },
-        ],
-        condiciones: [PROMEDIO_MINIMO],
-        renovacion: { promedioMinimo: 15, ventanaDeSolicitudEnDias: 20, excepcionAConclusionAutomatica: false },
-        plazos: PLAZOS_COMPLETOS,
-        textoDelCompromiso: "Me comprometo a mantener el promedio mínimo y a entregar mis reportes académicos a tiempo.",
-      },
-      versionDeRevision: 1,
-      enviadoAAprobacionEn: "2026-08-20T15:00:00Z",
-      ultimasObservaciones: null,
-      historial: [
-        { tipo: TipoDeDecision.Aprobado, decisorId: DIRECCION_SIMULADA, fecha: "2026-08-22T16:00:00Z", versionRevisada: 1, texto: "Aprobado para el periodo 2026-1." },
-      ],
-      reservas: [
-        reserva("1", "Oferta", 4000),
-        reserva("2", "Beca", 6000),
-        reserva("3", "Beca", 8000, 4000),
-        reserva("4", "Renovacion", 6000),
-        reserva("5", "Beca", 12000, 12000),
-        reserva("6", "Oferta", 3000, 0, "Liberada"),
-      ],
-      calculadoEn: "2026-11-30T21:15:00Z",
-    },
-    {
-      id: "a0000000-0000-4000-8000-000000000002",
-      nombre: "Beca Ingeniería para el Futuro",
-      descripcion: "Cobertura parcial para carreras de ingeniería en las sedes de Caracas y Guayana.",
-      periodoInicioId: P_2026_2,
-      cobertura: { tipo: TipoCobertura.Parcial, porcentaje: 60 },
-      cupo: 15,
-      duracionPeriodos: 10,
-      permiteAcumulacion: true,
-      exigeCompromiso: false,
-      coordinadorId: LUIS,
-      estado: "PendienteDeAprobacion",
-      aportes: [{ donanteId: DONANTES[2].id, monto: 45000, fechaRegistro: "2026-10-10T13:00:00Z" }],
-      configuracion: {
-        universidades: [
-          { universidadId: UNIVERSIDADES[0].universidadId, carreraIds: [UNIVERSIDADES[0].carreras[0].carreraId, UNIVERSIDADES[0].carreras[1].carreraId] },
-          { universidadId: UNIVERSIDADES[1].universidadId, carreraIds: [UNIVERSIDADES[1].carreras[0].carreraId] },
-        ],
-        condiciones: [
-          PROMEDIO_MINIMO,
-          { nombre: "Horas de servicio comunitario", tipoDeDato: TipoDeDato.Numero, minimo: 40, maximo: null, obligatoria: true, consecuencia: Consecuencia.LlamadoDeAtencion, esPromedioMinimo: false },
-        ],
-        renovacion: { promedioMinimo: 14, ventanaDeSolicitudEnDias: 15, excepcionAConclusionAutomatica: true },
-        plazos: { ...PLAZOS_COMPLETOS, diasParaEntregarCompromiso: null },
-        textoDelCompromiso: null,
-      },
-      versionDeRevision: 2,
-      enviadoAAprobacionEn: "2026-11-27T14:20:00Z",
-      ultimasObservaciones: "Agregar la sede Guayana a las universidades elegibles.",
-      historial: [
-        { tipo: TipoDeDecision.Devuelto, decisorId: DIRECCION_SIMULADA, fecha: "2026-11-20T10:00:00Z", versionRevisada: 1, texto: "Agregar la sede Guayana a las universidades elegibles." },
-      ],
-      reservas: [],
-      calculadoEn: "2026-11-27T14:20:00Z",
-    },
-    {
-      id: "a0000000-0000-4000-8000-000000000003",
-      nombre: "Ayuda Socioeconómica Comunitaria",
-      descripcion: "Monto fijo por periodo para estudiantes de comunidades vulnerables.",
-      periodoInicioId: P_2026_2,
-      cobertura: { tipo: TipoCobertura.MontoFijo, montoFijo: 350 },
-      cupo: 25,
-      duracionPeriodos: 4,
-      permiteAcumulacion: true,
-      exigeCompromiso: true,
-      coordinadorId: CARLA,
-      estado: "EnConfiguracion",
-      aportes: [
-        { donanteId: DONANTES[3].id, monto: 8000, fechaRegistro: "2026-11-02T13:00:00Z" },
-        { donanteId: DONANTES[0].id, monto: 12000, fechaRegistro: "2026-11-03T13:00:00Z" },
-      ],
-      configuracion: {
-        universidades: [{ universidadId: UNIVERSIDADES[2].universidadId, carreraIds: [] }],
-        condiciones: [],
-        renovacion: null,
-        plazos: null,
-        textoDelCompromiso: null,
-      },
-      versionDeRevision: 0,
-      enviadoAAprobacionEn: null,
-      ultimasObservaciones: null,
-      historial: [],
-      reservas: [],
-      calculadoEn: "2026-11-03T13:00:00Z",
-    },
-    {
-      id: "a0000000-0000-4000-8000-000000000004",
-      nombre: "Beca Talento Deportivo",
-      descripcion: "Cobertura parcial para atletas que representan a la universidad.",
-      periodoInicioId: P_2026_1,
-      cobertura: { tipo: TipoCobertura.Parcial, porcentaje: 50 },
-      cupo: 6,
-      duracionPeriodos: 8,
-      permiteAcumulacion: false,
-      exigeCompromiso: false,
-      coordinadorId: ANDREA,
-      estado: "Vigente",
-      aportes: [{ donanteId: DONANTES[2].id, monto: 18000, fechaRegistro: "2026-07-15T13:00:00Z" }],
-      configuracion: {
-        universidades: [{ universidadId: UNIVERSIDADES[0].universidadId, carreraIds: [UNIVERSIDADES[0].carreras[2].carreraId] }],
-        condiciones: [PROMEDIO_MINIMO],
-        renovacion: { promedioMinimo: 13, ventanaDeSolicitudEnDias: 15, excepcionAConclusionAutomatica: false },
-        plazos: { ...PLAZOS_COMPLETOS, diasParaEntregarCompromiso: null },
-        textoDelCompromiso: null,
-      },
-      versionDeRevision: 1,
-      enviadoAAprobacionEn: "2026-07-20T15:00:00Z",
-      ultimasObservaciones: null,
-      historial: [
-        { tipo: TipoDeDecision.Aprobado, decisorId: DIRECCION_SIMULADA, fecha: "2026-07-25T16:00:00Z", versionRevisada: 1, texto: null },
-      ],
-      reservas: [reserva("7", "Beca", 9000, 3000), reserva("8", "Beca", 6000, 6000), reserva("9", "Oferta", 3000)],
-      calculadoEn: "2026-11-30T20:40:00Z",
-    },
-  ];
-}
-
-let programas = datosIniciales();
+let almacen: AlmacenSimulado = almacenInicial();
 let latenciaMs = 300;
 
 /** Restablece los datos de demostración (pruebas) y permite fijar la latencia simulada. */
 export function reiniciarDatosSimulados(opciones: { latenciaMs?: number } = {}): void {
-  programas = datosIniciales();
+  almacen = almacenInicial();
   if (opciones.latenciaMs !== undefined) latenciaMs = opciones.latenciaMs;
 }
 
@@ -293,13 +65,22 @@ function esperar<T>(valor: () => T): Promise<T> {
   });
 }
 
-// ── Reglas (espejo de las del servicio) ───────────────────────────────────────
+const ahora = () => new Date().toISOString();
+const hoy = () => ahora().slice(0, 10);
+const nuevoId = () => globalThis.crypto.randomUUID();
+const fallo = (estado: number, codigo: string, mensaje: string, extensiones: Record<string, unknown> = {}) =>
+  new ErrorDeApi(estado, codigo, mensaje, {}, extensiones);
+const negado = () => fallo(403, "Programa.AccesoDenegado", "No tienes acceso a esta operación.");
+
+// ── Reglas de presupuesto (espejo del agregado ProgramaDeBeca) ────────────────
+
+const netoDelAporte = (aporte: AporteSimulado) => aporte.monto + aporte.ajustes.reduce((suma, ajuste) => suma + ajuste.monto, 0);
 
 function cifras(programa: ProgramaSimulado): PresupuestoDePrograma {
   const vigentes = programa.reservas.filter((r) => r.estado === "Vigente");
   const pendiente = (origen: ReservaDePresupuesto["origen"]) =>
     vigentes.filter((r) => r.origen === origen).reduce((suma, r) => suma + r.montoReservado - r.montoDesembolsado, 0);
-  const presupuestoTotal = programa.aportes.reduce((suma, aporte) => suma + aporte.monto, 0);
+  const presupuestoTotal = programa.aportes.reduce((suma, aporte) => suma + netoDelAporte(aporte), 0);
   const ofertasEmitidas = pendiente("Oferta");
   const becasSinDesembolsar = pendiente("Beca");
   const renovacionesPendientes = pendiente("Renovacion");
@@ -375,7 +156,40 @@ function configuracionDto(programa: ProgramaSimulado): ConfiguracionDelPrograma 
   };
 }
 
-const negado = () => new ErrorDeApi(403, "Programa.AccesoDenegado", "No tienes acceso a este programa.");
+// ── Reglas de universidades (espejo del agregado UniversidadAliada) ───────────
+
+function convenioVigente(universidad: UniversidadSimulada) {
+  const fecha = hoy();
+  return universidad.convenios.find((c) => c.estado === "Vigente" && c.inicio <= fecha && fecha <= c.fin);
+}
+
+function universidadDto(universidad: UniversidadSimulada): UniversidadDetalle {
+  const { numeroDeCuenta, ...bancarios } = universidad.datosBancarios;
+  return {
+    id: universidad.id,
+    nombre: universidad.nombre,
+    identificacion: universidad.identificacion,
+    disponible: !!convenioVigente(universidad),
+    contacto: universidad.contacto,
+    datosBancarios: { ...bancarios, cuentaEnmascarada: `****${numeroDeCuenta.slice(-4)}` },
+    integracion: universidad.integracion,
+    convenios: universidad.convenios,
+    carreras: universidad.carreras,
+    costos: universidad.costos.map(({ carreraId, periodoAcademicoId, monto }) => ({ carreraId, periodoAcademicoId, monto })),
+  };
+}
+
+function elegibles(): UniversidadElegible[] {
+  return almacen.universidades
+    .filter((u) => convenioVigente(u))
+    .map((u) => ({
+      universidadId: u.id,
+      nombre: u.nombre,
+      carreras: u.carreras.filter((c) => c.activa).map((c) => ({ carreraId: c.id, nombre: c.nombre })),
+    }));
+}
+
+const periodoExiste = (periodoId: string) => PERIODOS_ACADEMICOS.some((periodo) => periodo.id === periodoId);
 
 /** Crea la fuente simulada con el alcance de la sesión actual. */
 export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): FuenteDeProgramas {
@@ -386,8 +200,8 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
   const coordinadorId = usuario ? COORDINADOR_DE_LA_SESION_SIMULADA[usuario.id] ?? usuario.id : "";
 
   function buscar(programaId: string): ProgramaSimulado {
-    const programa = programas.find((p) => p.id === programaId);
-    if (!programa) throw new ErrorDeApi(404, "Programa.NoEncontrado", "El programa no existe.");
+    const programa = almacen.programas.find((p) => p.id === programaId);
+    if (!programa) throw fallo(404, "Programa.NoEncontrado", "El programa no existe.");
     return programa;
   }
 
@@ -403,6 +217,14 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
     if (!esDireccion) throw negado();
   }
 
+  function soloFinanzasODireccion() {
+    if (!esDireccion && !esFinanzas) throw negado();
+  }
+
+  function soloPersonalInterno() {
+    if (!esDireccion && !esCoordinador) throw negado();
+  }
+
   function delCoordinadorResponsable(programaId: string): ProgramaSimulado {
     const programa = buscar(programaId);
     if (!esCoordinador || programa.coordinadorId !== coordinadorId) throw negado();
@@ -410,20 +232,20 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
   }
 
   function nombreRepetido(nombre: string, periodoId: string, excepto?: string) {
-    const repetido = programas.some(
+    const repetido = almacen.programas.some(
       (p) => p.id !== excepto && p.periodoInicioId === periodoId && p.nombre.toLowerCase() === nombre.trim().toLowerCase(),
     );
     if (repetido)
-      throw new ErrorDeApi(409, "Programa.NombreRepetido", "Ya existe un programa con ese nombre en el periodo académico.");
+      throw fallo(409, "Programa.NombreRepetido", "Ya existe un programa con ese nombre en el periodo académico.");
   }
 
   function pendienteConVersion(programaId: string, versionRevisada: number): ProgramaSimulado {
     soloDireccion();
     const programa = buscar(programaId);
     if (programa.estado !== "PendienteDeAprobacion")
-      throw new ErrorDeApi(409, "Revision.NoEstaPendiente", "El programa ya no está pendiente de aprobación.");
+      throw fallo(409, "Revision.NoEstaPendiente", "El programa ya no está pendiente de aprobación.");
     if (programa.versionDeRevision !== versionRevisada)
-      throw new ErrorDeApi(
+      throw fallo(
         409,
         "Revision.VersionDesactualizada",
         "El programa cambió mientras lo revisabas. Vuelve a cargar el resumen antes de decidir.",
@@ -431,10 +253,49 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
     return programa;
   }
 
+  function donante(donanteId: string) {
+    const encontrado = almacen.donantes.find((d) => d.id === donanteId);
+    if (!encontrado) throw fallo(404, "Donante.NoEncontrado", "El donante no existe.");
+    return encontrado;
+  }
+
+  function universidad(universidadId: string): UniversidadSimulada {
+    const encontrada = almacen.universidades.find((u) => u.id === universidadId);
+    if (!encontrada) throw fallo(404, "Universidad.NoEncontrada", "La universidad no existe.");
+    return encontrada;
+  }
+
+  function primerError(errores: Partial<Record<string, string>>, codigo: string) {
+    const mensaje = Object.values(errores).find(Boolean);
+    if (mensaje) throw fallo(400, codigo, mensaje);
+  }
+
+  function aporteConsultado(programa: ProgramaSimulado, aporte: AporteSimulado): AporteConsultado {
+    return {
+      aporteId: aporte.aporteId,
+      programaId: programa.id,
+      nombrePrograma: programa.nombre,
+      donanteId: aporte.donanteId,
+      nombreDonante: almacen.donantes.find((d) => d.id === aporte.donanteId)?.nombre ?? null,
+      periodoAcademicoId: aporte.periodoAcademicoId,
+      monto: aporte.monto,
+      fechaDelAporte: aporte.fechaDelAporte,
+      referenciaDelAcuerdo: aporte.referenciaDelAcuerdo,
+      ajustes: aporte.ajustes,
+      neto: netoDelAporte(aporte),
+    };
+  }
+
+  function validarDatosBancariosSimulados(datos: DatosBancarios) {
+    if (Object.values(validarDatosBancarios(datos)).some(Boolean))
+      throw fallo(400, "Universidad.DatosBancariosInvalidos", "Los datos bancarios no son válidos.");
+  }
+
   return {
+    // ── HU-32 / HU-33 ──
     listarProgramas: () =>
       esperar(() =>
-        programas
+        almacen.programas
           .filter((p) => esDireccion || esFinanzas || (esCoordinador && p.coordinadorId === coordinadorId))
           .map(cifras)
           .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
@@ -444,12 +305,12 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
       esperar(() => {
         const programa = conAlcance(programaId);
         const netoPorDonante = new Map<string, number>();
-        programa.aportes.forEach((a) => netoPorDonante.set(a.donanteId, (netoPorDonante.get(a.donanteId) ?? 0) + a.monto));
+        programa.aportes.forEach((a) => netoPorDonante.set(a.donanteId, (netoPorDonante.get(a.donanteId) ?? 0) + netoDelAporte(a)));
         return {
           cifras: cifras(programa),
           aportesPorDonante: [...netoPorDonante].map(([donanteId, neto]) => ({
             donanteId,
-            nombre: DONANTES.find((d) => d.id === donanteId)?.nombre ?? null,
+            nombre: almacen.donantes.find((d) => d.id === donanteId)?.nombre ?? null,
             neto,
           })),
         };
@@ -462,17 +323,18 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         return { programaId, presupuestoTotal, comprometido, desembolsado, disponible, cupo, cupoDisponible, reservas: programa.reservas };
       }),
 
+    // ── HU-26 ──
     registrarPrograma: (solicitud) =>
       esperar(() => {
         soloDireccion();
         nombreRepetido(solicitud.nombre, solicitud.periodoInicioId);
         const inactivo = solicitud.aportes.find(
-          (aporte) => DONANTES.find((d) => d.id === aporte.donanteId)?.estado === EstadoDonante.Inactivo,
+          (a) => almacen.donantes.find((d) => d.id === a.donanteId)?.estado === EstadoDonante.Inactivo,
         );
-        if (inactivo) throw new ErrorDeApi(422, "Programa.DonanteInactivo", "Uno de los donantes está Inactivo y no puede aportar.");
-        const ahora = new Date().toISOString();
+        if (inactivo) throw fallo(422, "Programa.DonanteInactivo", "Uno de los donantes está Inactivo y no puede aportar.");
+        const registradoEn = ahora();
         const programa: ProgramaSimulado = {
-          id: globalThis.crypto.randomUUID(),
+          id: nuevoId(),
           nombre: solicitud.nombre.trim(),
           descripcion: solicitud.descripcion ?? null,
           periodoInicioId: solicitud.periodoInicioId,
@@ -483,16 +345,24 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
           exigeCompromiso: solicitud.exigeCompromiso,
           coordinadorId: solicitud.coordinadorId,
           estado: "EnConfiguracion",
-          aportes: solicitud.aportes.map((aporte) => ({ ...aporte, fechaRegistro: ahora })),
+          aportes: solicitud.aportes.map((a) => ({
+            aporteId: nuevoId(),
+            donanteId: a.donanteId,
+            periodoAcademicoId: solicitud.periodoInicioId,
+            monto: a.monto,
+            fechaDelAporte: registradoEn.slice(0, 10),
+            referenciaDelAcuerdo: "Aporte inicial del programa",
+            ajustes: [],
+          })),
           configuracion: { universidades: [], condiciones: [], renovacion: null, plazos: null, textoDelCompromiso: null },
           versionDeRevision: 0,
           enviadoAAprobacionEn: null,
           ultimasObservaciones: null,
           historial: [],
           reservas: [],
-          calculadoEn: ahora,
+          calculadoEn: registradoEn,
         };
-        programas.push(programa);
+        almacen.programas.push(programa);
         return {
           id: programa.id,
           nombre: programa.nombre,
@@ -506,19 +376,21 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         soloDireccion();
         const programa = buscar(programaId);
         if (programa.estado === "PendienteDeAprobacion")
-          throw new ErrorDeApi(422, "Programa.ModificacionNoPermitida", "Un programa Pendiente de aprobación no se puede modificar.");
+          throw fallo(422, "Programa.ModificacionNoPermitida", "Un programa Pendiente de aprobación no se puede modificar.");
         if (programa.estado === "Vigente") {
           const otrosCambios =
             solicitud.nombre.trim() !== programa.nombre ||
             (solicitud.descripcion ?? null) !== programa.descripcion ||
-            JSON.stringify(solicitud.cobertura) !== JSON.stringify(programa.cobertura) ||
+            solicitud.cobertura.tipo !== programa.cobertura.tipo ||
+            (solicitud.cobertura.porcentaje ?? null) !== (programa.cobertura.porcentaje ?? null) ||
+            (solicitud.cobertura.montoFijo ?? null) !== (programa.cobertura.montoFijo ?? null) ||
             solicitud.duracionPeriodos !== programa.duracionPeriodos ||
             solicitud.permiteAcumulacion !== programa.permiteAcumulacion ||
             solicitud.exigeCompromiso !== programa.exigeCompromiso;
           if (otrosCambios)
-            throw new ErrorDeApi(422, "Programa.ModificacionNoPermitida", "En un programa Vigente solo se puede aumentar el cupo.");
+            throw fallo(422, "Programa.ModificacionNoPermitida", "En un programa Vigente solo se puede aumentar el cupo.");
           if (solicitud.cupo <= programa.cupo)
-            throw new ErrorDeApi(422, "Programa.CupoNoAumenta", "En un programa Vigente el cupo solo puede aumentar.");
+            throw fallo(422, "Programa.CupoNoAumenta", "En un programa Vigente el cupo solo puede aumentar.");
         }
         nombreRepetido(solicitud.nombre, programa.periodoInicioId, programa.id);
         Object.assign(programa, {
@@ -529,7 +401,7 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
           duracionPeriodos: solicitud.duracionPeriodos,
           permiteAcumulacion: solicitud.permiteAcumulacion,
           exigeCompromiso: solicitud.exigeCompromiso,
-          calculadoEn: new Date().toISOString(),
+          calculadoEn: ahora(),
         });
       }),
 
@@ -538,21 +410,15 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         soloDireccion();
         const programa = buscar(programaId);
         if (!COORDINADORES.some((c) => c.id === solicitud.nuevoCoordinadorId))
-          throw new ErrorDeApi(422, "Programa.CoordinadorInvalido", "La persona seleccionada no es Coordinador.");
+          throw fallo(422, "Programa.CoordinadorInvalido", "La persona seleccionada no es Coordinador.");
         programa.coordinadorId = solicitud.nuevoCoordinadorId;
       }),
 
-    listarDonantes: (texto) =>
-      esperar(() => {
-        if (!esDireccion && !esFinanzas) throw negado();
-        const filtro = texto?.trim().toLowerCase();
-        return filtro ? DONANTES.filter((d) => d.nombre.toLowerCase().includes(filtro)) : DONANTES;
-      }),
-
+    // ── HU-27 ──
     obtenerUniversidadesElegibles: (programaId) =>
       esperar(() => {
         delCoordinadorResponsable(programaId);
-        return UNIVERSIDADES;
+        return elegibles();
       }),
 
     obtenerConfiguracion: (programaId) => esperar(() => configuracionDto(delCoordinadorResponsable(programaId))),
@@ -561,9 +427,9 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
       esperar(() => {
         const programa = delCoordinadorResponsable(programaId);
         if (programa.estado === "Vigente")
-          throw new ErrorDeApi(409, "Configuracion.ProgramaVigente", "La configuración de un programa Vigente no se puede cambiar.");
+          throw fallo(409, "Configuracion.ProgramaVigente", "La configuración de un programa Vigente no se puede cambiar.");
         if (programa.estado !== "EnConfiguracion")
-          throw new ErrorDeApi(409, "Configuracion.ProgramaNoEditable", "El programa está Pendiente de aprobación y no se puede editar.");
+          throw fallo(409, "Configuracion.ProgramaNoEditable", "El programa está Pendiente de aprobación y no se puede editar.");
         programa.configuracion = structuredClone(solicitud);
       }),
 
@@ -571,18 +437,18 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
       esperar(() => {
         const programa = delCoordinadorResponsable(programaId);
         if (programa.estado !== "EnConfiguracion")
-          throw new ErrorDeApi(409, "Configuracion.ProgramaNoEditable", "El programa ya no está En configuración.");
-        if (faltantes(programa).length)
-          throw new ErrorDeApi(422, "Configuracion.Incompleta", "La configuración está incompleta.");
+          throw fallo(409, "Configuracion.ProgramaNoEditable", "El programa ya no está En configuración.");
+        if (faltantes(programa).length) throw fallo(422, "Configuracion.Incompleta", "La configuración está incompleta.");
         programa.estado = "PendienteDeAprobacion";
         programa.versionDeRevision += 1;
-        programa.enviadoAAprobacionEn = new Date().toISOString();
+        programa.enviadoAAprobacionEn = ahora();
       }),
 
+    // ── HU-28 ──
     listarPendientesDeAprobacion: () =>
       esperar(() => {
         soloDireccion();
-        return programas
+        return almacen.programas
           .filter((p) => p.estado === "PendienteDeAprobacion")
           .sort((a, b) => (a.enviadoAAprobacionEn ?? "").localeCompare(b.enviadoAAprobacionEn ?? ""))
           .map((p) => ({
@@ -613,7 +479,7 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
           exigeCompromiso: p.exigeCompromiso,
           coordinadorId: p.coordinadorId,
           presupuestoTotal: cifras(p).presupuestoTotal,
-          aportes: p.aportes,
+          aportes: p.aportes.map((a) => ({ donanteId: a.donanteId, monto: netoDelAporte(a), fechaRegistro: `${a.fechaDelAporte}T12:00:00Z` })),
           configuracion: configuracionDto(p),
           versionDeRevision: p.versionDeRevision,
           enviadoAAprobacionEn: p.enviadoAAprobacionEn,
@@ -630,7 +496,7 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         programa.historial.push({
           tipo: TipoDeDecision.Aprobado,
           decisorId: DIRECCION_SIMULADA,
-          fecha: new Date().toISOString(),
+          fecha: ahora(),
           versionRevisada,
           texto: comentario?.trim() || null,
         });
@@ -639,14 +505,14 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
     devolverPrograma: (programaId, versionRevisada, observaciones) =>
       esperar(() => {
         if (!observaciones.trim())
-          throw new ErrorDeApi(400, "Revision.ObservacionesRequeridas", "Las observaciones son obligatorias para devolver el programa.");
+          throw fallo(400, "Revision.ObservacionesRequeridas", "Las observaciones son obligatorias para devolver el programa.");
         const programa = pendienteConVersion(programaId, versionRevisada);
         programa.estado = "EnConfiguracion";
         programa.ultimasObservaciones = observaciones.trim();
         programa.historial.push({
           tipo: TipoDeDecision.Devuelto,
           decisorId: DIRECCION_SIMULADA,
-          fecha: new Date().toISOString(),
+          fecha: ahora(),
           versionRevisada,
           texto: observaciones.trim(),
         });
@@ -665,15 +531,341 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
 
     obtenerCatalogoDeUniversidades: (universidadIds) =>
       esperar(() => {
-        if (!esDireccion && !esCoordinador) throw negado();
+        soloPersonalInterno();
+        const disponibles = elegibles();
         return universidadIds.map(
           (universidadId) =>
-            UNIVERSIDADES.find((u) => u.universidadId === universidadId) ?? {
+            disponibles.find((u) => u.universidadId === universidadId) ?? {
               universidadId,
               nombre: "Universidad sin convenio Vigente",
               carreras: [],
             },
         );
+      }),
+
+    // ── HU-29 · Donantes ──
+    listarDonantes: (texto) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        const filtro = texto?.trim().toLowerCase();
+        const identificacion = texto ? normalizarIdentificacion(texto) : "";
+        return almacen.donantes
+          .filter(
+            (d) =>
+              !filtro ||
+              d.nombre.toLowerCase().includes(filtro) ||
+              (identificacion.length > 3 && normalizarIdentificacion(d.identificacion).includes(identificacion)),
+          )
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+          .map((d) => ({
+            id: d.id,
+            nombre: d.nombre,
+            tipo: d.tipo,
+            identificacionEnmascarada: enmascararIdentificacion(d.identificacion),
+            estado: d.estado,
+          }));
+      }),
+
+    obtenerDonante: (donanteId) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        return donante(donanteId);
+      }),
+
+    registrarDonante: (solicitud) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        primerError(validarDonante(solicitud), "Donante.DatosInvalidos");
+        const normalizada = normalizarIdentificacion(solicitud.identificacion);
+        const existente = almacen.donantes.find((d) => normalizarIdentificacion(d.identificacion) === normalizada);
+        if (existente)
+          throw fallo(409, "Donante.IdentificacionDuplicada", "Ya existe un donante con esa identificación fiscal.", {
+            donanteExistenteId: existente.id,
+          });
+        const nuevo = {
+          id: nuevoId(),
+          nombre: solicitud.nombre.trim(),
+          tipo: solicitud.tipo,
+          identificacion: formatearIdentificacion(solicitud.identificacion),
+          contacto: {
+            persona: solicitud.contacto.persona.trim(),
+            correo: solicitud.contacto.correo.trim().toLowerCase(),
+            telefono: solicitud.contacto.telefono.trim(),
+          },
+          estado: EstadoDonante.Activo,
+          registradoEn: ahora(),
+        };
+        almacen.donantes.push(nuevo);
+        return nuevo;
+      }),
+
+    actualizarContactoDelDonante: (donanteId, contacto) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        const encontrado = donante(donanteId);
+        primerError(validarContacto(contacto), "Donante.ContactoInvalido");
+        encontrado.contacto = {
+          persona: contacto.persona.trim(),
+          correo: contacto.correo.trim().toLowerCase(),
+          telefono: contacto.telefono.trim(),
+        };
+      }),
+
+    desactivarDonante: (donanteId) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        donante(donanteId).estado = EstadoDonante.Inactivo;
+      }),
+
+    consultarAportes: (filtro) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        if (!filtro.donanteId && !filtro.programaId && !filtro.periodoId)
+          throw fallo(400, "Validacion.Error", "Indica un donante, un programa o un periodo académico.");
+        return almacen.programas
+          .filter((p) => !filtro.programaId || p.id === filtro.programaId)
+          .flatMap((p) =>
+            p.aportes
+              .filter((a) => (!filtro.donanteId || a.donanteId === filtro.donanteId) && (!filtro.periodoId || a.periodoAcademicoId === filtro.periodoId))
+              .map((a) => aporteConsultado(p, a)),
+          )
+          .sort((a, b) => b.fechaDelAporte.localeCompare(a.fechaDelAporte));
+      }),
+
+    registrarAporte: (programaId, solicitud) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        const programa = buscar(programaId);
+        const quien = almacen.donantes.find((d) => d.id === solicitud.donanteId);
+        if (!quien) throw fallo(422, "Programa.DonanteNoRegistrado", "El donante no está registrado.");
+        if (quien.estado === EstadoDonante.Inactivo)
+          throw fallo(422, "Donante.Inactivo", "El donante está Inactivo y no puede registrar aportes.");
+        if (!periodoExiste(solicitud.periodoAcademicoId))
+          throw fallo(422, "Programa.PeriodoInexistente", "El periodo académico no existe.");
+        if (!(solicitud.monto > 0)) throw fallo(400, "Aporte.MontoInvalido", "El monto del aporte debe ser mayor que cero.");
+        if (solicitud.fechaDelAporte > hoy()) throw fallo(400, "Aporte.FechaFutura", "La fecha del aporte no puede ser futura.");
+        const aporteId = nuevoId();
+        programa.aportes.push({
+          aporteId,
+          donanteId: solicitud.donanteId,
+          periodoAcademicoId: solicitud.periodoAcademicoId,
+          monto: solicitud.monto,
+          fechaDelAporte: solicitud.fechaDelAporte,
+          referenciaDelAcuerdo: solicitud.referenciaDelAcuerdo.trim(),
+          ajustes: [],
+        });
+        programa.calculadoEn = ahora();
+        return { aporteId, programaId, presupuestoTotal: cifras(programa).presupuestoTotal };
+      }),
+
+    registrarAjuste: (programaId, aporteId, solicitud) =>
+      esperar(() => {
+        soloFinanzasODireccion();
+        const programa = buscar(programaId);
+        const original = programa.aportes.find((a) => a.aporteId === aporteId);
+        if (!original) throw fallo(422, "Aporte.Inexistente", "El aporte a corregir no pertenece al programa.");
+        primerError(
+          validarAjuste({ monto: String(solicitud.monto), justificacion: solicitud.justificacion }),
+          "Ajuste.JustificacionInvalida",
+        );
+        if (netoDelAporte(original) + solicitud.monto < 0)
+          throw fallo(422, "Aporte.NetoNegativo", "El ajuste dejaría negativo el neto del aporte.");
+        if (cifras(programa).disponible + solicitud.monto < 0)
+          throw fallo(422, "Programa.DisponibleInsuficiente", "El ajuste dejaría el disponible del programa por debajo de cero.");
+        const ajusteId = nuevoId();
+        original.ajustes.push({ ajusteId, monto: solicitud.monto, justificacion: solicitud.justificacion.trim(), registradoEn: ahora() });
+        programa.calculadoEn = ahora();
+        return { ajusteId, programaId, presupuestoTotal: cifras(programa).presupuestoTotal };
+      }),
+
+    // ── HU-30 · Universidades aliadas ──
+    listarUniversidades: (texto) =>
+      esperar(() => {
+        soloPersonalInterno();
+        const filtro = texto?.trim().toLowerCase();
+        const rif = texto ? normalizarRif(texto) : "";
+        return almacen.universidades
+          .filter((u) => !filtro || u.nombre.toLowerCase().includes(filtro) || (rif.length > 3 && normalizarRif(u.identificacion).includes(rif)))
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+          .map((u) => ({
+            id: u.id,
+            nombre: u.nombre,
+            identificacion: u.identificacion,
+            estadoConvenio: u.convenios.find((c) => c.estado === "Vigente") ? ("Vigente" as const) : u.convenios.length ? ("Vencido" as const) : null,
+            disponible: !!convenioVigente(u),
+          }));
+      }),
+
+    obtenerUniversidad: (universidadId) =>
+      esperar(() => {
+        soloPersonalInterno();
+        return universidadDto(universidad(universidadId));
+      }),
+
+    registrarUniversidad: (solicitud, documento) =>
+      esperar(() => {
+        soloDireccion();
+        const errorDocumento = errorDelDocumento(documento);
+        if (errorDocumento) throw fallo(400, "Convenio.DocumentoInvalido", errorDocumento);
+        if (!solicitud.carreras.length)
+          throw fallo(400, "Validacion.Error", "Se requiere al menos una carrera con su costo de matrícula.");
+        validarDatosBancariosSimulados(solicitud.datosBancarios);
+        const normalizado = normalizarRif(solicitud.identificacion);
+        const existente = almacen.universidades.find((u) => normalizarRif(u.identificacion) === normalizado);
+        if (existente)
+          throw fallo(409, "Universidad.IdentificacionDuplicada", "Ya existe una universidad con ese RIF.", {
+            universidadExistenteId: existente.id,
+          });
+        const registradoEn = ahora();
+        const carreras = solicitud.carreras.map((c) => ({ id: nuevoId(), nombre: c.nombre.trim(), activa: true, retiradaEn: null }));
+        const nueva: UniversidadSimulada = {
+          id: nuevoId(),
+          nombre: solicitud.nombre.trim(),
+          identificacion: `${normalizado[0]}-${normalizado.slice(1, 9)}-${normalizado[9]}`,
+          contacto: solicitud.contacto,
+          datosBancarios: { ...solicitud.datosBancarios, numeroDeCuenta: numeroDeCuentaLimpio(solicitud.datosBancarios.numeroDeCuenta) },
+          integracion: solicitud.integracion,
+          convenios: [{ id: nuevoId(), ...solicitud.convenio, estado: "Vigente", documento: `convenios/${documento.name}` }],
+          carreras,
+          costos: solicitud.carreras.map((c, indice) => ({
+            carreraId: carreras[indice].id,
+            periodoAcademicoId: c.periodoAcademicoId,
+            monto: c.costo,
+            registradoEn,
+            correcciones: [],
+            usado: false,
+          })),
+        };
+        almacen.universidades.push(nueva);
+        return universidadDto(nueva);
+      }),
+
+    renovarConvenio: (universidadId, convenio, documento) =>
+      esperar(() => {
+        soloDireccion();
+        const encontrada = universidad(universidadId);
+        const errorDocumento = errorDelDocumento(documento);
+        if (errorDocumento) throw fallo(400, "Convenio.DocumentoInvalido", errorDocumento);
+        if (convenio.fin <= convenio.inicio)
+          throw fallo(400, "Convenio.FechasInvalidas", "La fecha de fin debe ser posterior a la de inicio.");
+        encontrada.convenios.forEach((anterior) => {
+          anterior.estado = "Vencido";
+        });
+        encontrada.convenios.push({ id: nuevoId(), ...convenio, estado: "Vigente", documento: `convenios/${documento.name}` });
+        return universidadDto(encontrada);
+      }),
+
+    agregarCarrera: (universidadId, carrera) =>
+      esperar(() => {
+        soloDireccion();
+        const encontrada = universidad(universidadId);
+        if (!convenioVigente(encontrada))
+          throw fallo(422, "Universidad.SinConvenioVigente", "La universidad no tiene un convenio Vigente.");
+        if (!(carrera.costo > 0)) throw fallo(400, "Costo.MontoInvalido", "El costo de matrícula debe ser mayor que cero.");
+        const id = nuevoId();
+        encontrada.carreras.push({ id, nombre: carrera.nombre.trim(), activa: true, retiradaEn: null });
+        encontrada.costos.push({ carreraId: id, periodoAcademicoId: carrera.periodoAcademicoId, monto: carrera.costo, registradoEn: ahora(), correcciones: [], usado: false });
+        return universidadDto(encontrada);
+      }),
+
+    retirarCarrera: (universidadId, carreraId) =>
+      esperar(() => {
+        soloDireccion();
+        const encontrada = universidad(universidadId);
+        const activas = encontrada.carreras.filter((c) => c.activa);
+        const carrera = activas.find((c) => c.id === carreraId);
+        if (!carrera) throw fallo(422, "Carrera.NoActiva", "La carrera no está activa en el convenio.");
+        if (activas.length === 1)
+          throw fallo(422, "Convenio.SinCarreras", "No se puede retirar la última carrera activa: el convenio quedaría sin carreras.");
+        carrera.activa = false;
+        carrera.retiradaEn = ahora();
+      }),
+
+    solicitarCodigoDeDatosBancarios: (universidadId, datos) =>
+      esperar(() => {
+        soloDireccion();
+        universidad(universidadId);
+        validarDatosBancariosSimulados(datos);
+        const venceEn = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+        almacen.codigosBancarios.set(universidadId, { datos: JSON.stringify(datos), venceEn, usado: false });
+        return { venceEn };
+      }),
+
+    cambiarDatosBancarios: (universidadId, datos, codigo) =>
+      esperar(() => {
+        soloDireccion();
+        const encontrada = universidad(universidadId);
+        const pendiente = almacen.codigosBancarios.get(universidadId);
+        if (!pendiente) throw fallo(422, "Otp.NoSolicitado", "Primero solicita el código de confirmación.");
+        if (pendiente.usado) throw fallo(422, "Otp.YaUsado", "El código ya se usó. Solicita uno nuevo.");
+        if (pendiente.venceEn < ahora()) throw fallo(422, "Otp.Vencido", "El código venció. Solicita uno nuevo.");
+        if (pendiente.datos !== JSON.stringify(datos))
+          throw fallo(422, "Otp.Incorrecto", "El código se emitió para otros datos bancarios.");
+        if (codigo.trim() !== CODIGO_DE_DEMOSTRACION) throw fallo(422, "Otp.Incorrecto", "El código no es correcto.");
+        pendiente.usado = true;
+        encontrada.datosBancarios = { ...datos, numeroDeCuenta: numeroDeCuentaLimpio(datos.numeroDeCuenta) };
+      }),
+
+    // ── HU-31 · Costos de matrícula ──
+    obtenerCostos: (universidadId) =>
+      esperar(() => {
+        soloPersonalInterno();
+        const encontrada = universidad(universidadId);
+        return encontrada.carreras.map((carrera) => ({
+          carreraId: carrera.id,
+          nombre: carrera.nombre,
+          activa: carrera.activa,
+          costos: encontrada.costos
+            .filter((c) => c.carreraId === carrera.id)
+            .map(({ periodoAcademicoId, monto, registradoEn, correcciones }) => ({ periodoAcademicoId, monto, registradoEn, correcciones })),
+        }));
+      }),
+
+    registrarCostos: (universidadId, periodoAcademicoId, costos) =>
+      esperar(() => {
+        soloDireccion();
+        const encontrada = universidad(universidadId);
+        if (!convenioVigente(encontrada))
+          throw fallo(422, "Universidad.SinConvenioVigente", "La universidad no tiene un convenio Vigente.");
+        if (!periodoExiste(periodoAcademicoId)) throw fallo(422, "Programa.PeriodoInexistente", "El periodo académico no existe.");
+        if (!costos.length) throw fallo(400, "Costo.SinCostos", "Indica al menos un costo.");
+        const invalidos = costos.filter((c) => !(c.monto > 0)).map((c) => c.carreraId);
+        if (invalidos.length)
+          throw fallo(400, "Costo.MontoInvalido", "Los costos deben ser mayores que cero.", { carreras: invalidos });
+        const ajenas = costos.filter((c) => !encontrada.carreras.some((carrera) => carrera.id === c.carreraId && carrera.activa));
+        if (ajenas.length)
+          throw fallo(422, "Costo.CarreraNoActiva", "Hay carreras retiradas o que no son de la universidad.", {
+            carreras: ajenas.map((c) => c.carreraId),
+          });
+        const repetidos = costos.filter((c) => encontrada.costos.some((e) => e.carreraId === c.carreraId && e.periodoAcademicoId === periodoAcademicoId));
+        if (repetidos.length)
+          throw fallo(422, "Costo.YaRegistrado", "Ya hay un costo registrado para ese periodo.", {
+            carreras: repetidos.map((c) => c.carreraId),
+          });
+        const registradoEn = ahora();
+        costos.forEach((c) =>
+          encontrada.costos.push({ carreraId: c.carreraId, periodoAcademicoId, monto: c.monto, registradoEn, correcciones: [], usado: false }),
+        );
+      }),
+
+    corregirCosto: (universidadId, carreraId, periodoAcademicoId, correccion) =>
+      esperar(() => {
+        soloDireccion();
+        const encontrada = universidad(universidadId);
+        const costo = encontrada.costos.find((c) => c.carreraId === carreraId && c.periodoAcademicoId === periodoAcademicoId);
+        if (!costo) throw fallo(404, "Costo.NoEncontrado", "No hay costo para esa carrera en ese periodo.");
+        if (costo.usado)
+          throw fallo(409, "Costo.YaUsadoEnCalculos", "Ese periodo ya tiene cálculos asociados: el costo no se puede corregir.");
+        if (!correccion.justificacion.trim()) throw fallo(400, "Costo.JustificacionInvalida", "La justificación es obligatoria.");
+        if (correccion.monto === costo.monto) throw fallo(422, "Costo.SinCambios", "El monto nuevo es igual al actual.");
+        costo.correcciones.push({
+          montoAnterior: costo.monto,
+          montoNuevo: correccion.monto,
+          justificacion: correccion.justificacion.trim(),
+          registradoPor: DIRECCION_SIMULADA,
+          registradoEn: ahora(),
+        });
+        costo.monto = correccion.monto;
       }),
   };
 }
