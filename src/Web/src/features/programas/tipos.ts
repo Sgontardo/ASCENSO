@@ -1,0 +1,257 @@
+/**
+ * Contratos del servicio de Programas (Área 3) tal como los serializa la API: propiedades en
+ * camelCase y enums de C# como números (no hay JsonStringEnumConverter en el servicio).
+ */
+
+// ── Enums numéricos del dominio ────────────────────────────────────────────────
+
+export const TipoCobertura = { Total: 1, Parcial: 2, MontoFijo: 3 } as const;
+export type TipoCobertura = (typeof TipoCobertura)[keyof typeof TipoCobertura];
+
+export const EstadoProgramaNumerico = { EnConfiguracion: 1, PendienteDeAprobacion: 2, Vigente: 3 } as const;
+export type EstadoProgramaNumerico = (typeof EstadoProgramaNumerico)[keyof typeof EstadoProgramaNumerico];
+
+export const TipoDeDato = { Numero: 1, SiNo: 2, Archivo: 3, Texto: 4 } as const;
+export type TipoDeDato = (typeof TipoDeDato)[keyof typeof TipoDeDato];
+
+export const Consecuencia = { LlamadoDeAtencion: 1, Suspension: 2, Revocacion: 3 } as const;
+export type Consecuencia = (typeof Consecuencia)[keyof typeof Consecuencia];
+
+export const TipoDeDecision = { Aprobado: 1, Devuelto: 2 } as const;
+export type TipoDeDecision = (typeof TipoDeDecision)[keyof typeof TipoDeDecision];
+
+export const EstadoDonante = { Activo: 1, Inactivo: 2 } as const;
+export type EstadoDonante = (typeof EstadoDonante)[keyof typeof EstadoDonante];
+
+export const TipoDeDonante = { Empresa: 1, Egresado: 2, Persona: 3 } as const;
+export type TipoDeDonante = (typeof TipoDeDonante)[keyof typeof TipoDeDonante];
+
+/** Estado del programa con el nombre del documento oficial (sin espacios ni tildes). */
+export type EstadoPrograma = "EnConfiguracion" | "PendienteDeAprobacion" | "Vigente";
+
+const ESTADO_DESDE_NUMERO: Record<EstadoProgramaNumerico, EstadoPrograma> = {
+  1: "EnConfiguracion",
+  2: "PendienteDeAprobacion",
+  3: "Vigente",
+};
+
+export function estadoDelPrograma(valor: EstadoProgramaNumerico | EstadoPrograma): EstadoPrograma {
+  return typeof valor === "number" ? ESTADO_DESDE_NUMERO[valor] : valor;
+}
+
+// ── HU-32 · Presupuesto (también es el listado de programas) ───────────────────
+
+export interface PresupuestoDePrograma {
+  programaId: string;
+  nombre: string;
+  coordinadorId: string;
+  estado: EstadoPrograma;
+  presupuestoTotal: number;
+  ofertasEmitidas: number;
+  becasSinDesembolsar: number;
+  renovacionesPendientes: number;
+  comprometido: number;
+  desembolsado: number;
+  disponible: number;
+  cupo: number;
+  cupoDisponible: number;
+  calculadoEn: string;
+  sinPresupuestoDisponible: boolean;
+}
+
+export interface DetalleDelPresupuesto {
+  cifras: PresupuestoDePrograma;
+  aportesPorDonante: { donanteId: string; nombre: string | null; neto: number }[];
+}
+
+// ── HU-33 · Reservas (solo lectura desde el portal) ───────────────────────────
+
+export interface ReservaDePresupuesto {
+  id: string;
+  origen: "Oferta" | "Beca" | "Renovacion";
+  origenId: string;
+  periodoAcademicoId: string;
+  montoReservado: number;
+  montoDesembolsado: number;
+  ocupaCupo: boolean;
+  estado: "Vigente" | "Liberada";
+  reservadaEn: string;
+  liberadaEn: string | null;
+}
+
+export interface ReservasDelPrograma {
+  programaId: string;
+  presupuestoTotal: number;
+  comprometido: number;
+  desembolsado: number;
+  disponible: number;
+  cupo: number;
+  cupoDisponible: number;
+  reservas: ReservaDePresupuesto[];
+}
+
+// ── HU-26 · Registro y modificación ───────────────────────────────────────────
+
+export interface Cobertura {
+  tipo: TipoCobertura;
+  porcentaje?: number | null;
+  montoFijo?: number | null;
+}
+
+export interface SolicitudDeRegistroDePrograma {
+  nombre: string;
+  descripcion?: string | null;
+  periodoInicioId: string;
+  cobertura: Cobertura;
+  cupo: number;
+  duracionPeriodos: number;
+  permiteAcumulacion: boolean;
+  exigeCompromiso: boolean;
+  coordinadorId: string;
+  aportes: { donanteId: string; monto: number }[];
+}
+
+export interface SolicitudDeModificacionDePrograma {
+  nombre: string;
+  descripcion?: string | null;
+  cobertura: Cobertura;
+  cupo: number;
+  duracionPeriodos: number;
+  permiteAcumulacion: boolean;
+  exigeCompromiso: boolean;
+  justificacion: string;
+}
+
+export interface SolicitudDeCambioDeCoordinador {
+  nuevoCoordinadorId: string;
+  justificacion: string;
+}
+
+export interface ProgramaRegistrado {
+  id: string;
+  nombre: string;
+  estado: EstadoProgramaNumerico;
+  presupuestoTotal: number;
+}
+
+// ── HU-27 · Configuración ─────────────────────────────────────────────────────
+
+export interface UniversidadElegible {
+  universidadId: string;
+  nombre: string;
+  carreras: { carreraId: string; nombre: string }[];
+}
+
+export interface CondicionDePermanencia {
+  nombre: string;
+  tipoDeDato: TipoDeDato;
+  minimo?: number | null;
+  maximo?: number | null;
+  obligatoria: boolean;
+  consecuencia?: Consecuencia | null;
+  esPromedioMinimo: boolean;
+}
+
+export interface ReglasDeRenovacion {
+  promedioMinimo?: number | null;
+  ventanaDeSolicitudEnDias?: number | null;
+  excepcionAConclusionAutomatica: boolean;
+}
+
+export interface PlazosDelPrograma {
+  diasParaResponderOferta?: number | null;
+  diasParaEntregarCompromiso?: number | null;
+  duracionMaximaDePausaEnDias?: number | null;
+  diasParaReporteAcademico?: number | null;
+  diasDeAntelacionDeRecordatorios?: number | null;
+}
+
+export interface Faltante {
+  codigo: string;
+  elemento: string;
+}
+
+export interface ConfiguracionDelPrograma {
+  programaId: string;
+  estado: EstadoProgramaNumerico;
+  exigeCompromiso: boolean;
+  universidades: { universidadId: string; carreraIds: string[] }[];
+  condiciones: CondicionDePermanencia[];
+  renovacion: ReglasDeRenovacion | null;
+  plazos: PlazosDelPrograma | null;
+  textoDelCompromiso: string | null;
+  faltantes: Faltante[];
+  ultimasObservaciones: string | null;
+}
+
+export interface SolicitudDeConfiguracion {
+  universidades: { universidadId: string; carreraIds: string[] }[];
+  condiciones: CondicionDePermanencia[];
+  renovacion: ReglasDeRenovacion | null;
+  plazos: PlazosDelPrograma | null;
+  textoDelCompromiso: string | null;
+}
+
+// ── HU-28 · Aprobación ────────────────────────────────────────────────────────
+
+export interface ProgramaPendienteDeAprobacion {
+  programaId: string;
+  nombre: string;
+  coordinadorId: string;
+  enviadoAAprobacionEn: string | null;
+  presupuestoTotal: number;
+  versionDeRevision: number;
+}
+
+export interface DecisionDeRevision {
+  tipo: TipoDeDecision;
+  decisorId: string;
+  fecha: string;
+  versionRevisada: number;
+  texto: string | null;
+}
+
+export interface ResumenDeRevision {
+  programaId: string;
+  nombre: string;
+  descripcion: string | null;
+  estado: EstadoProgramaNumerico;
+  tipoCobertura: TipoCobertura;
+  porcentajeCobertura: number | null;
+  montoFijoPorPeriodo: number | null;
+  cupo: number;
+  duracionPeriodos: number;
+  permiteAcumulacion: boolean;
+  exigeCompromiso: boolean;
+  coordinadorId: string;
+  presupuestoTotal: number;
+  aportes: { donanteId: string; monto: number; fechaRegistro: string }[];
+  configuracion: ConfiguracionDelPrograma;
+  versionDeRevision: number;
+  enviadoAAprobacionEn: string | null;
+  ultimasObservaciones: string | null;
+  historial: DecisionDeRevision[];
+}
+
+export interface PuedePublicarCiclos {
+  programaId: string;
+  estado: EstadoProgramaNumerico;
+  puedePublicarCiclos: boolean;
+}
+
+// ── HU-29 · Donantes (lo usa el registro de programas para los aportes) ───────
+
+export interface DonanteResumido {
+  id: string;
+  nombre: string;
+  tipo: TipoDeDonante;
+  identificacionEnmascarada: string;
+  estado: EstadoDonante;
+}
+
+// ── Catálogos que aún no expone ningún servicio (Área 7) ──────────────────────
+
+export interface OpcionDeCatalogo {
+  id: string;
+  nombre: string;
+}
