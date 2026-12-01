@@ -72,6 +72,59 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
     private static Guid IdDe(object seleccionada) => (Guid)seleccionada.GetType().GetProperty("postulacionId")!.GetValue(seleccionada)!;
 
     [Fact]
+    public async Task RankingEmitidoDeEvaluacion_ConIdsEnLaSeleccion_FallaYNoLlenaLaBandeja()
+    {
+        var escenario = await EscenarioAsync();
+        // Cuerpo capturado del publicador HTTP y SerializadorDeEventos de Evaluación (7caba17)
+        // con un evento de prueba. Solo se sustituyen los IDs que corresponden al escenario local.
+        var json = """
+            {
+              "eventoId": "96b227a4-2206-4bce-8fce-d4757ad59014",
+              "tipo": "RankingEmitido",
+              "origen": "Ascenso.Evaluacion",
+              "ocurridoEn": "2026-12-01T15:00:00\u002B00:00",
+              "correlacion": "hu34-ranking",
+              "contenido": {
+                "cicloId": "773f1031-3ab0-4493-9961-043155f36d5b",
+                "programaId": "670491ec-cc8e-4697-8910-9acab62ca84e",
+                "coordinadorId": "22893f69-9146-43ce-9347-86a2360a48fa",
+                "ultimaPosicionDentro": 1,
+                "cupoUsado": 1,
+                "presupuestoUsado": 1200,
+                "seleccionadas": ["6b54736b-7aca-4df4-8976-4fb9af155c60"],
+                "listaDeEspera": [],
+                "rechazadasPorMinimo": [],
+                "vigenciaListaDeEspera": "2026-12-15",
+                "ocurridoEn": "2026-12-01T15:00:00\u002B00:00",
+                "eventoId": "6f8e1f7f-5935-46bd-9864-1b6f2970bdeb"
+              }
+            }
+            """
+            .Replace("670491ec-cc8e-4697-8910-9acab62ca84e", escenario.Programa.Id.ToString())
+            .Replace("22893f69-9146-43ce-9347-86a2360a48fa", escenario.Programa.CoordinadorId.ToString());
+        using var cuerpo = new StringContent(json, Encoding.UTF8, "application/json");
+        using var integracion = _api.Cliente("Integracion", con2FA: false);
+
+        // En desarrollo la API devuelve la excepción del receptor en texto con este encabezado.
+        integracion.DefaultRequestHeaders.Accept.ParseAdd("text/plain");
+        using var respuesta = await integracion.PostAsync("/internos/eventos", cuerpo);
+        var detalle = await respuesta.Content.ReadAsStringAsync();
+        respuesta.StatusCode.Should().Be(HttpStatusCode.InternalServerError, "el receptor devolvió {0}", detalle);
+        detalle.Should().Contain("ManejadorDeSeleccionadas.GuardarAsync");
+        detalle.Should().Contain("Object").And.Contain("String");
+
+        using var coordinador = Coordinador(escenario);
+        var bandeja = await coordinador.GetFromJsonAsync<JsonElement>(
+            $"/api/programas/{escenario.Programa.Id}/postulaciones-seleccionadas");
+        bandeja.GetArrayLength().Should().Be(0);
+
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        (await db.EventosProcesados.AnyAsync(e => e.EventoId == Guid.Parse("96b227a4-2206-4bce-8fce-d4757ad59014")))
+            .Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CA341_CA342_EmisionValida_ConCartaEnFirebase_YReserva()
     {
         var e = await EscenarioAsync(cobertura: new { Tipo = 2, Porcentaje = 50 });
