@@ -24,6 +24,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
     private readonly List<ReservaDePresupuesto> _reservas = new();
     // No readonly: Infraestructura reconstruye la lista al leer (columna JSON). Solo se modifica con Aprobar/Devolver.
     private List<DecisionDeRevision> _historialDeRevisiones = new();
+    private List<MovimientoDeDesembolso> _movimientosDeDesembolso = new();
 
     // ── Propiedades públicas de solo lectura ──────────────────────────────────
     public Guid Id { get; private set; }
@@ -533,6 +534,55 @@ public sealed class ProgramaDeBeca : AggregateRoot
         RegistrarCambio();
         Raise(new PresupuestoLiberado(Id, vigente.Id, vigente.Origen.ToString(), origenId, liberado, Disponible.Valor, ahora));
         return Result.Success(liberado);
+    }
+
+    /// <summary>Traslada a desembolsado un monto comprometido en la reserva vigente de una beca.</summary>
+    public Result ImputarDesembolso(Guid reservaId, decimal monto, Guid operacionId, DateTimeOffset ahora)
+    {
+        if (operacionId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
+        var dinero = Dinero.CrearPositivo(monto);
+        if (dinero.EsFallo) return Result.Failure(dinero.Error);
+
+        var movimiento = new MovimientoDeDesembolso(operacionId, reservaId, monto, null);
+        var previo = _movimientosDeDesembolso.Find(m => m.OperacionId == operacionId);
+        if (previo is not null)
+            return previo == movimiento ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
+
+        var reserva = _reservas.Find(r => r.Id == reservaId && r.EstaVigente && r.Origen == OrigenDeReserva.Beca);
+        if (reserva is null || monto > reserva.Pendiente)
+            return Result.Failure(ReservaErrors.DesembolsoSinReserva);
+
+        reserva.AplicarMovimientoDeDesembolso(monto);
+        _movimientosDeDesembolso.Add(movimiento);
+        RegistrarCambio();
+        Raise(new DesembolsoImputado(Id, reservaId, reserva.OrigenId, operacionId, monto, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>Devuelve todo o parte de un pago. Si su reserva sigue vigente, repone el comprometido.</summary>
+    public Result RevertirDesembolso(Guid pagoOriginalId, decimal monto, Guid operacionId, DateTimeOffset ahora)
+    {
+        if (operacionId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
+        var dinero = Dinero.CrearPositivo(monto);
+        if (dinero.EsFallo) return Result.Failure(dinero.Error);
+
+        var previo = _movimientosDeDesembolso.Find(m => m.OperacionId == operacionId);
+        if (previo is not null)
+            return previo.PagoOriginalId == pagoOriginalId && previo.Monto == monto
+                ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
+
+        var pago = _movimientosDeDesembolso.Find(m => m.OperacionId == pagoOriginalId && m.PagoOriginalId is null);
+        if (pago is null) return Result.Failure(ReservaErrors.DesembolsoNoEncontrado);
+
+        var devuelto = _movimientosDeDesembolso.Where(m => m.PagoOriginalId == pagoOriginalId).Sum(m => m.Monto);
+        if (monto > pago.Monto - devuelto) return Result.Failure(ReservaErrors.DevolucionExcedePago);
+
+        var reserva = _reservas.Single(r => r.Id == pago.ReservaId);
+        reserva.AplicarMovimientoDeDesembolso(-monto);
+        _movimientosDeDesembolso.Add(new MovimientoDeDesembolso(operacionId, reserva.Id, monto, pagoOriginalId));
+        RegistrarCambio();
+        Raise(new DesembolsoRevertido(Id, reserva.Id, reserva.OrigenId, operacionId, pagoOriginalId, monto, ahora));
+        return Result.Success();
     }
 
     private void RegistrarCambio() => VersionDeRevision++;

@@ -503,6 +503,13 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasColumnType("jsonb")
                         .HasColumnName("historial_de_revisiones");
 
+                    b.Property<string>("_movimientosDeDesembolso")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("movimientos_de_desembolso")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.HasKey("Id")
                         .HasName("pk_programas_de_beca");
 

@@ -31,6 +31,9 @@ public sealed record SolicitudDeReserva(
     decimal Monto,
     Guid OperacionId);
 
+/// <summary>Movimiento aplicado. Una devolución identifica el pago cuyo saldo revierte.</summary>
+public sealed record MovimientoDeDesembolso(Guid OperacionId, Guid ReservaId, decimal Monto, Guid? PagoOriginalId);
+
 /// <summary>
 /// HU-33 pasos 5–6 y FA-1/FA-2: resultado del negocio. Un rechazo no es un error: deja su evento en la bitácora
 /// (design decisión 2).
@@ -98,6 +101,9 @@ public sealed class ReservaDePresupuesto
         OrigenId = becaId;
     }
 
+    internal void AplicarMovimientoDeDesembolso(decimal diferencia)
+        => MontoDesembolsado = Dinero.CrearNoNegativo(MontoDesembolsado.Valor + diferencia).Valor;
+
     /// <summary>FA-4: devuelve el monto que deja de estar comprometido.</summary>
     internal decimal Liberar(Guid operacionId, DateTimeOffset ahora)
     {
@@ -131,4 +137,19 @@ public static class ReservaErrors
 
     public static readonly Error NoVigenteParaOferta = new("Reserva.NoVigenteParaOferta",
         "La oferta ya no cuenta con una reserva vigente para aceptar la beca.");
+
+    public static readonly Error OperacionRequerida = new("Reserva.OperacionRequerida",
+        "Indique el identificador de la operación de pago o devolución.");
+
+    public static readonly Error OperacionEnConflicto = new("Reserva.OperacionEnConflicto",
+        "El identificador ya corresponde a un movimiento distinto.");
+
+    public static readonly Error DesembolsoSinReserva = new("Programa.DesembolsoSinReserva",
+        "El pago requiere una reserva vigente de la beca con saldo pendiente suficiente.");
+
+    public static readonly Error DesembolsoNoEncontrado = new("Programa.DesembolsoNoEncontrado",
+        "No se encontró el pago original en el programa.");
+
+    public static readonly Error DevolucionExcedePago = new("Programa.DevolucionExcedePago",
+        "El monto supera lo que queda por devolver del pago original.");
 }
