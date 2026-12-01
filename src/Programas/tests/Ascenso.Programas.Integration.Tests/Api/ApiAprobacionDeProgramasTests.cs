@@ -7,6 +7,9 @@ using Ascenso.Programas.Application.Programas.Registrar;
 using Ascenso.Programas.Application.Programas.Revisar;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Infrastructure.Adapters;
+using Ascenso.Programas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ascenso.Programas.Integration.Tests.Api;
 
@@ -136,6 +139,50 @@ public class ApiAprobacionDeProgramasTests : IClassFixture<ApiDePrueba>
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         (await AprobarAsync(id, (await ResumenAsync(id)).VersionDeRevision)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task AvisosDeRegistroYRevision_QuedanEnElOutboxDelPrograma()
+    {
+        var (programaId, coordinadorAnterior) = await ProgramaPendienteAsync();
+        const string observaciones = "Revisar plazos";
+        using var devolucion = await DevolverAsync(programaId, (await ResumenAsync(programaId)).VersionDeRevision, observaciones);
+        devolucion.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var coordinadorNuevo = Guid.NewGuid();
+        using var direccion = Direccion();
+        using var reasignacion = await direccion.PutAsJsonAsync($"/api/programas/{programaId}/coordinador", new
+        {
+            NuevoCoordinadorId = coordinadorNuevo,
+            Justificacion = "Reasignación de la revisión"
+        });
+        reasignacion.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var nuevo = _api.Cliente("Coordinador", usuarioId: coordinadorNuevo);
+        using var reenvio = await nuevo.PostAsync($"/api/programas/{programaId}/configuracion/enviar", null);
+        reenvio.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var aprobacion = await AprobarAsync(programaId, (await ResumenAsync(programaId)).VersionDeRevision);
+        aprobacion.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await using var scope = _api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        string[] tipos =
+        [
+            "ProgramaDeBecaRegistrado", "CoordinadorDeProgramaAsignado", "ConfiguracionDeProgramaEnviada",
+            "ProgramaDeBecaAprobado", "ProgramaDeBecaDevuelto"
+        ];
+        var filas = await db.Outbox.AsNoTracking().Where(m => tipos.Contains(m.Tipo)).ToListAsync();
+        var mensajes = filas.Select(m => (m.Tipo, Contenido: JsonSerializer.Deserialize<JsonElement>(m.Contenido)))
+            .Where(m => m.Contenido.GetProperty("programaId").GetGuid() == programaId)
+            .ToLookup(m => m.Tipo, m => m.Contenido);
+
+        mensajes["ProgramaDeBecaRegistrado"].Single().GetProperty("coordinadorId").GetGuid().Should().Be(coordinadorAnterior);
+        var cambio = mensajes["CoordinadorDeProgramaAsignado"].Single();
+        cambio.GetProperty("coordinadorAnteriorId").GetGuid().Should().Be(coordinadorAnterior);
+        cambio.GetProperty("coordinadorNuevoId").GetGuid().Should().Be(coordinadorNuevo);
+        mensajes["ConfiguracionDeProgramaEnviada"].Select(m => m.GetProperty("actorId").GetGuid())
+            .Should().BeEquivalentTo(new[] { coordinadorAnterior, coordinadorNuevo });
+        mensajes["ProgramaDeBecaDevuelto"].Single().GetProperty("observaciones").GetString().Should().Be(observaciones);
+        mensajes["ProgramaDeBecaAprobado"].Single().GetProperty("coordinadorId").GetGuid().Should().Be(coordinadorNuevo);
     }
 
     // ── Máquina de estados, versión y concurrencia ────────────────────────────
