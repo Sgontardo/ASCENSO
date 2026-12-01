@@ -92,6 +92,20 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Direccion", "Coordinador"],
   },
   {
+    clave: "compromisos-por-revisar",
+    etiqueta: "Compromisos por revisar",
+    ruta: "/programas/compromisos",
+    area: "programas",
+    roles: ["Coordinador"],
+  },
+  {
+    clave: "historial-de-becas",
+    etiqueta: "Historial de becas",
+    ruta: "/programas/historial",
+    area: "programas",
+    roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
+  },
+  {
     clave: "desembolsos",
     etiqueta: "Desembolsos",
     ruta: "/desembolsos",

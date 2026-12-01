@@ -1,11 +1,13 @@
 import { ErrorDeApi } from "@/shared/api/errores";
 import type { UsuarioSesion } from "@/shared/auth/tipos";
 
-import { COORDINADORES, COORDINADOR_DE_LA_SESION_SIMULADA, PERIODOS_ACADEMICOS } from "./catalogos";
+import { COORDINADORES, COORDINADOR_DE_LA_SESION_SIMULADA, ETIQUETA_COBERTURA, PERIODOS_ACADEMICOS } from "./catalogos";
+import { errorDelArchivoFirmado, ESTADOS_DE_BECA_VIGENTE as ESTADOS_VIGENTES } from "./modeloDeCompromiso";
 import {
   almacenInicial,
   CODIGO_DE_DEMOSTRACION,
   DIRECCION_SIMULADA,
+  finDelDiaEnCaracas,
   type AlmacenSimulado,
   type AporteSimulado,
   type ProgramaSimulado,
@@ -867,5 +869,341 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         });
         costo.monto = correccion.monto;
       }),
+
+    // ── HU-34 · Emisión de ofertas ──
+    listarPostulacionesSeleccionadas: (programaId) =>
+      esperar(() => {
+        delResponsableODireccion(programaId);
+        return almacen.seleccionadas.filter((s) => s.programaId === programaId);
+      }),
+
+    emitirOfertas: (programaId, postulacionIds) =>
+      esperar(() => {
+        const programa = delResponsableODireccion(programaId);
+        if (!postulacionIds.length) throw fallo(400, "Validacion.Error", "Selecciona al menos una postulación.");
+        if (programa.estado !== "Vigente") throw fallo(422, "Programa.NoVigente", "Solo un programa Vigente emite ofertas.");
+        const emitidas: ReturnType<typeof emisionEmitida>[] = [];
+        const noEmitidas: { postulacionId: string; motivo: string; detalle: string | null; disponible: number | null }[] = [];
+        // FA-6: cada postulación se procesa por separado.
+        postulacionIds.forEach((postulacionId) => {
+          const seleccionada = almacen.seleccionadas.find((s) => s.postulacionId === postulacionId && s.programaId === programaId);
+          const noEmitir = (motivo: string, disponible: number | null = null, detalle: string | null = null) =>
+            noEmitidas.push({ postulacionId, motivo, detalle, disponible });
+          if (!seleccionada) return noEmitir("Oferta.PostulacionNoSeleccionada");
+          if (seleccionada.tieneDiscrepancia) return noEmitir("Oferta.PostulacionConDiscrepancia");
+          if (almacen.ofertas.some((o) => o.postulacionId === postulacionId && o.estado === "Emitida"))
+            return noEmitir("Oferta.YaExisteParaLaPostulacion");
+          if (dobleBeneficio(seleccionada.identificacion, programa)) return noEmitir("NoDobleBeneficio");
+          const monto = montoDeLaOferta(programa, seleccionada);
+          if (monto === null) return noEmitir("CostoDeMatriculaFaltante");
+          const { disponible, cupoDisponible } = cifras(programa);
+          if (disponible < monto) return noEmitir("PresupuestoInsuficiente", disponible);
+          if (cupoDisponible <= 0) return noEmitir("SinCupoDisponible", disponible);
+          const ofertaId = nuevoId();
+          const fechaLimiteDeRespuesta = finDelDiaEnCaracas(programa.configuracion.plazos?.diasParaResponderOferta ?? 10);
+          programa.reservas.push({
+            id: nuevoId(),
+            origen: "Oferta",
+            origenId: ofertaId,
+            periodoAcademicoId: seleccionada.periodoAcademicoId,
+            montoReservado: monto,
+            montoDesembolsado: 0,
+            ocupaCupo: true,
+            estado: "Vigente",
+            reservadaEn: ahora(),
+            liberadaEn: null,
+          });
+          programa.calculadoEn = ahora();
+          almacen.ofertas.push({
+            ofertaId,
+            programaId,
+            postulacionId,
+            postulanteUsuarioId: seleccionada.postulanteId,
+            estado: "Emitida",
+            tipoDeCobertura: ETIQUETA_COBERTURA[programa.cobertura.tipo],
+            montoPorPeriodo: monto,
+            duracionEnPeriodos: programa.duracionPeriodos,
+            condiciones: programa.configuracion.condiciones.map((c) => c.nombre),
+            exigeCompromiso: programa.exigeCompromiso,
+            fechaLimiteDeRespuesta,
+            carta: `cartas/${ofertaId}.pdf`,
+            respondidaEn: null,
+            becaId: null,
+          });
+          almacen.seleccionadas = almacen.seleccionadas.filter((s) => s.postulacionId !== postulacionId);
+          emitidas.push(emisionEmitida(postulacionId, ofertaId, monto, fechaLimiteDeRespuesta));
+        });
+        return { totalEmitidas: emitidas.length, emitidas, noEmitidas };
+      }),
+
+    // ── HU-35 / HU-36 · Oferta del postulante ──
+    obtenerMiOferta: (ofertaId) =>
+      esperar(() => {
+        const oferta = ofertaDelPostulante(ofertaId);
+        return {
+          ofertaId: oferta.ofertaId,
+          programaId: oferta.programaId,
+          estado: oferta.estado,
+          tipoDeCobertura: oferta.tipoDeCobertura,
+          montoPorPeriodo: oferta.montoPorPeriodo,
+          duracionEnPeriodos: oferta.duracionEnPeriodos,
+          condiciones: oferta.condiciones,
+          exigeCompromiso: oferta.exigeCompromiso,
+          fechaLimiteDeRespuesta: oferta.fechaLimiteDeRespuesta,
+          carta: oferta.carta,
+          respondidaEn: oferta.respondidaEn,
+        };
+      }),
+
+    aceptarOferta: (ofertaId) =>
+      esperar(() => {
+        const oferta = ofertaRespondible(ofertaId);
+        const programa = buscar(oferta.programaId);
+        oferta.estado = "Aceptada";
+        oferta.respondidaEn = ahora();
+        oferta.becaId = nuevoId();
+        let fechaLimiteDeEntrega: string | null = null;
+        if (oferta.exigeCompromiso) {
+          fechaLimiteDeEntrega = finDelDiaEnCaracas(programa.configuracion.plazos?.diasParaEntregarCompromiso ?? 15);
+          almacen.compromisos.push({
+            compromisoId: nuevoId(),
+            becaId: oferta.becaId,
+            becarioUsuarioId: usuario?.id ?? "",
+            identificacion: "V-20111222",
+            programaId: programa.id,
+            estado: "Pendiente",
+            fechaLimiteDeEntrega,
+            motivoDelUltimoRechazo: null,
+            versiones: [],
+            becaOtorgada: true,
+          });
+        }
+        return {
+          ofertaId,
+          becaId: oferta.becaId,
+          becarioId: usuario?.id ?? "",
+          compromisoPendiente: oferta.exigeCompromiso,
+          fechaLimiteDeEntrega,
+        };
+      }),
+
+    rechazarOferta: (ofertaId, motivo) =>
+      esperar(() => {
+        if ((motivo ?? "").trim().length > 500)
+          throw fallo(400, "Oferta.MotivoDemasiadoLargo", "El motivo no puede superar los 500 caracteres.");
+        const oferta = ofertaRespondible(ofertaId);
+        oferta.estado = "Rechazada";
+        oferta.respondidaEn = ahora();
+        const programa = almacen.programas.find((p) => p.id === oferta.programaId);
+        const reserva = programa?.reservas.find((r) => r.origenId === ofertaId && r.estado === "Vigente");
+        if (reserva) {
+          reserva.estado = "Liberada";
+          reserva.liberadaEn = ahora();
+        }
+        return { ofertaId, montoLiberado: oferta.montoPorPeriodo };
+      }),
+
+    // ── HU-37 · Compromiso del becario ──
+    obtenerCompromiso: (becaId) =>
+      esperar(() => {
+        const compromiso = compromisoDelBecario(becaId);
+        return {
+          compromisoId: compromiso.compromisoId,
+          becaId: compromiso.becaId,
+          estado: compromiso.estado,
+          fechaLimiteDeEntrega: compromiso.fechaLimiteDeEntrega,
+          motivoDelUltimoRechazo: compromiso.motivoDelUltimoRechazo,
+          habilitaDesembolsos: compromiso.estado === "Aprobado",
+          versiones: compromiso.versiones.map((version) => ({
+            numero: version.numero,
+            cargadaEn: version.cargadaEn,
+            resultado: version.resultado,
+            motivoDeRechazo: version.motivoDeRechazo,
+          })),
+        };
+      }),
+
+    descargarCompromiso: (becaId) =>
+      esperar(() => {
+        const compromiso = compromisoDelBecario(becaId);
+        const programa = almacen.programas.find((p) => p.id === compromiso.programaId);
+        return { texto: `%PDF-1.4\n% Compromiso del becario · ${programa?.nombre ?? "Programa"}\n${programa?.configuracion.textoDelCompromiso ?? ""}\n%%EOF` };
+      }).then(({ texto }) => new Blob([texto], { type: "application/pdf" })),
+
+    cargarCompromisoFirmado: (becaId, archivo) =>
+      esperar(() => {
+        const compromiso = compromisoDelBecario(becaId);
+        const error = errorDelArchivoFirmado(archivo);
+        if (error) throw fallo(400, "Compromiso.ArchivoInvalido", error);
+        if (compromiso.estado === "EnRevision")
+          throw fallo(409, "Compromiso.EnRevision", "El compromiso está En revisión; espera la decisión del Coordinador.");
+        if (compromiso.estado === "Aprobado") throw fallo(409, "Compromiso.YaAprobado", "El compromiso ya fue aprobado.");
+        const numero = compromiso.versiones.length + 1;
+        compromiso.versiones.push({ numero, cargadaEn: ahora(), resultado: null, motivoDeRechazo: null, archivo: `compromisos/${archivo.name}` });
+        compromiso.estado = "EnRevision";
+        return { compromisoId: compromiso.compromisoId, numeroDeVersion: numero, estado: compromiso.estado };
+      }),
+
+    // ── HU-38 · Revisión del Coordinador ──
+    listarCompromisosPorRevisar: () =>
+      esperar(() => {
+        if (!esCoordinador) throw negado();
+        return almacen.compromisos
+          .filter((c) => c.estado === "EnRevision")
+          .filter((c) => almacen.programas.find((p) => p.id === c.programaId)?.coordinadorId === coordinadorId)
+          .map((c) => {
+            const ultima = c.versiones[c.versiones.length - 1];
+            return {
+              compromisoId: c.compromisoId,
+              becaId: c.becaId,
+              becarioId: c.becarioUsuarioId,
+              identificacion: c.identificacion,
+              programaId: c.programaId,
+              programa: almacen.programas.find((p) => p.id === c.programaId)?.nombre ?? "Programa",
+              numeroDeVersion: ultima.numero,
+              archivo: ultima.archivo,
+              cargadaEn: ultima.cargadaEn,
+            };
+          })
+          .sort((a, b) => a.cargadaEn.localeCompare(b.cargadaEn));
+      }),
+
+    aprobarCompromiso: (compromisoId) =>
+      esperar(() => {
+        const compromiso = compromisoEnRevision(compromisoId);
+        if (!compromiso.becaOtorgada) throw fallo(422, "Compromiso.BecaNoOtorgada", "La beca ya no está Otorgada.");
+        compromiso.estado = "Aprobado";
+        compromiso.versiones[compromiso.versiones.length - 1].resultado = "Aprobada";
+      }),
+
+    rechazarCompromiso: (compromisoId, motivo) =>
+      esperar(() => {
+        const limpio = motivo.trim();
+        if (!limpio) throw fallo(400, "Compromiso.MotivoObligatorio", "El motivo del rechazo es obligatorio.");
+        if (limpio.length > 1000) throw fallo(400, "Compromiso.MotivoDemasiadoLargo", "El motivo no puede superar los 1.000 caracteres.");
+        const compromiso = compromisoEnRevision(compromisoId);
+        compromiso.estado = "Rechazado";
+        compromiso.motivoDelUltimoRechazo = limpio;
+        const ultima = compromiso.versiones[compromiso.versiones.length - 1];
+        ultima.resultado = "Rechazada";
+        ultima.motivoDeRechazo = limpio;
+      }),
+
+    // ── HU-39 · Historial ──
+    consultarHistorial: (filtro) =>
+      esperar(() => {
+        if (!esDireccion && !esFinanzas && !esCoordinador) throw negado();
+        const identificacion = filtro.identificacion ? normalizarIdentificacion(filtro.identificacion) : "";
+        if (!identificacion && !filtro.programaId && !filtro.periodoAcademicoId)
+          throw fallo(400, "Validacion.Error", "Indica una identificación, un programa o un periodo académico.");
+        const propios = new Set(almacen.programas.filter((p) => p.coordinadorId === coordinadorId).map((p) => p.id));
+        const encontrados = almacen.historial
+          .filter(
+            (e) =>
+              (!identificacion || normalizarIdentificacion(e.identificacion) === identificacion) &&
+              (!filtro.programaId || e.programaId === filtro.programaId) &&
+              (!filtro.periodoAcademicoId || e.periodoAcademicoId === filtro.periodoAcademicoId),
+          )
+          .sort((a, b) => a.fecha.localeCompare(b.fecha));
+        const elementos = encontrados.map((entrada) => {
+          const elemento = {
+            tipo: entrada.tipo,
+            id: entrada.id,
+            programaId: entrada.programaId,
+            cicloId: entrada.cicloId,
+            periodoAcademicoId: entrada.periodoAcademicoId,
+            estado: entrada.estado,
+            cobertura: entrada.cobertura,
+            motivo: entrada.motivo,
+            montoPorPeriodo: entrada.montoPorPeriodo,
+            totalDesembolsado: entrada.totalDesembolsado,
+            cumplimiento: entrada.cumplimiento,
+            fecha: entrada.fecha,
+          };
+          // CA-39.4: el Coordinador ve el detalle completo solo de sus programas.
+          const limitado = !esDireccion && !esFinanzas && !propios.has(entrada.programaId);
+          return limitado
+            ? { ...elemento, motivo: null, montoPorPeriodo: null, totalDesembolsado: null, cumplimiento: null, detalleLimitado: true }
+            : { ...elemento, detalleLimitado: false };
+        });
+        const vigentes = identificacion
+          ? encontrados.filter((e) => e.tipo === "Beca" && ESTADOS_VIGENTES.includes(e.estado))
+          : [];
+        return {
+          elementos,
+          becaVigente: identificacion
+            ? {
+                tieneBecaVigente: vigentes.length > 0,
+                deCoberturaCompleta: vigentes.some((e) => e.cobertura === "Total"),
+                coberturas: [...new Set(vigentes.map((e) => e.cobertura ?? ""))].filter(Boolean),
+              }
+            : null,
+        };
+      }),
   };
+
+  function delResponsableODireccion(programaId: string): ProgramaSimulado {
+    const programa = buscar(programaId);
+    if (esDireccion || (esCoordinador && programa.coordinadorId === coordinadorId)) return programa;
+    throw negado();
+  }
+
+  /** Regla de no doble beneficio (RN-01): beca vigente de cobertura completa o programa sin acumulación. */
+  function dobleBeneficio(identificacion: string, programa: ProgramaSimulado): boolean {
+    const vigentes = almacen.historial.filter(
+      (e) => e.tipo === "Beca" && ESTADOS_VIGENTES.includes(e.estado) && normalizarIdentificacion(e.identificacion) === normalizarIdentificacion(identificacion),
+    );
+    if (!vigentes.length) return false;
+    return !programa.permiteAcumulacion || vigentes.some((e) => e.cobertura === "Total");
+  }
+
+  /** Monto del primer periodo según la cobertura y el costo de matrícula de referencia. */
+  function montoDeLaOferta(programa: ProgramaSimulado, seleccionada: { universidadId: string; carreraId: string; periodoAcademicoId: string }): number | null {
+    if (programa.cobertura.tipo === TipoCobertura.MontoFijo) return programa.cobertura.montoFijo ?? null;
+    const costo = almacen.universidades
+      .find((u) => u.id === seleccionada.universidadId)
+      ?.costos.find((c) => c.carreraId === seleccionada.carreraId && c.periodoAcademicoId === seleccionada.periodoAcademicoId);
+    if (!costo) return null;
+    const porcentaje = programa.cobertura.tipo === TipoCobertura.Total ? 100 : programa.cobertura.porcentaje ?? 0;
+    return Math.round(costo.monto * porcentaje) / 100;
+  }
+
+  function ofertaDelPostulante(ofertaId: string) {
+    if (!roles.includes("Postulante")) throw negado();
+    const oferta = almacen.ofertas.find((o) => o.ofertaId === ofertaId);
+    // El servicio responde 404 tanto si no existe como si es de otro postulante.
+    if (!oferta || oferta.postulanteUsuarioId !== usuario?.id) throw fallo(404, "Oferta.NoEncontrada", "La oferta no existe.");
+    return oferta;
+  }
+
+  function ofertaRespondible(ofertaId: string) {
+    const oferta = ofertaDelPostulante(ofertaId);
+    if (oferta.estado === "Aceptada" || oferta.estado === "Rechazada")
+      throw fallo(409, "Oferta.YaRespondida", `La oferta ya está ${oferta.estado}.`);
+    if (oferta.estado === "Expirada" || oferta.fechaLimiteDeRespuesta < ahora())
+      throw fallo(422, "Oferta.Vencida", "La fecha límite para responder la oferta ya pasó.");
+    return oferta;
+  }
+
+  function compromisoDelBecario(becaId: string) {
+    if (!roles.includes("Becario") && !roles.includes("Postulante")) throw negado();
+    const compromiso = almacen.compromisos.find((c) => c.becaId === becaId);
+    if (!compromiso) throw fallo(404, "Compromiso.NoEncontrado", "La beca no tiene compromiso.");
+    if (compromiso.becarioUsuarioId !== usuario?.id) throw fallo(403, "Compromiso.NoEsDelBecario", "El compromiso no es tuyo.");
+    return compromiso;
+  }
+
+  function compromisoEnRevision(compromisoId: string) {
+    if (!esCoordinador) throw negado();
+    const compromiso = almacen.compromisos.find((c) => c.compromisoId === compromisoId);
+    if (!compromiso) throw fallo(404, "Compromiso.NoEncontrado", "El compromiso no existe.");
+    if (almacen.programas.find((p) => p.id === compromiso.programaId)?.coordinadorId !== coordinadorId) throw negado();
+    if (compromiso.estado !== "EnRevision")
+      throw fallo(409, "Compromiso.NoEstaEnRevision", "El compromiso ya no está En revisión.");
+    return compromiso;
+  }
+}
+
+function emisionEmitida(postulacionId: string, ofertaId: string, montoPorPeriodo: number, fechaLimiteDeRespuesta: string) {
+  return { postulacionId, emitida: true, ofertaId, montoPorPeriodo, fechaLimiteDeRespuesta, motivo: null, disponible: null };
 }

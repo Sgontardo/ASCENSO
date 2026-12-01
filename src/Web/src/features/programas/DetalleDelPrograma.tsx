@@ -233,6 +233,11 @@ export function DetalleDelPrograma({ programaId }: { programaId: string }) {
                 Cambiar Coordinador
               </Boton>
             )}
+            {(esResponsable || esDireccion) && cifras.estado === "Vigente" && (
+              <EnlaceBoton href={`/programas/${programaId}/ofertas`} variante={esResponsable ? "secundario" : "primario"}>
+                Emitir ofertas
+              </EnlaceBoton>
+            )}
             {esResponsable && (
               <EnlaceBoton href={`/programas/${programaId}/configuracion`}>
                 {cifras.estado === "EnConfiguracion" ? "Configurar programa" : "Ver configuración"}

@@ -70,6 +70,15 @@ describe("navegacionPorRol", () => {
     expect(coordinador).not.toContain("/programas/donantes");
   });
 
+  it("compromisos por revisar solo para el Coordinador; el historial también para Dirección y Finanzas, no para el comité", () => {
+    const rutas = (roles: RolAscenso[]) => navegacionPorRol(usuario(roles)).map((item) => item.ruta);
+
+    expect(rutas(["Coordinador"])).toEqual(expect.arrayContaining(["/programas/compromisos", "/programas/historial"]));
+    expect(rutas(["Direccion"])).not.toContain("/programas/compromisos");
+    expect(rutas(["AdministradorFinanciero"])).toContain("/programas/historial");
+    expect(rutas(["MiembroDelComite"])).not.toContain("/programas/historial");
+  });
+
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });
