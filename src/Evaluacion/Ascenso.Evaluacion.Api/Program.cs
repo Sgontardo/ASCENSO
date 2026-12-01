@@ -9,6 +9,33 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// CORS para el frontend del portal (Flujo 1 del Área 2): en desarrollo local, src/Web (:3000) consume
+// directamente este microservicio (:5002) sin API Gateway. Los orígenes se parametrizan por configuración
+// (Cors:OrigenesPermitidos) o por CORS_ORIGENES_PERMITIDOS; en Development el valor por defecto es el portal.
+const string PoliticaCorsDelPortal = "FrontendDelPortal";
+var origenesConfigurados = builder.Configuration.GetSection("Cors:OrigenesPermitidos").Get<string[]>()
+                           ?? Array.Empty<string>();
+var origenesDelEntorno = (builder.Configuration["CORS_ORIGENES_PERMITIDOS"] ?? string.Empty)
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+var origenesPermitidos = origenesConfigurados
+    .Concat(origenesDelEntorno)
+    .Where(origen => !string.IsNullOrWhiteSpace(origen))
+    .Select(origen => origen.Trim())
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+if (origenesPermitidos.Length == 0 && builder.Environment.IsDevelopment())
+    origenesPermitidos = new[] { "http://localhost:3000" };
+
+builder.Services.AddCors(opciones =>
+{
+    if (origenesPermitidos.Length == 0) return;
+    opciones.AddPolicy(PoliticaCorsDelPortal, politica => politica
+        .WithOrigins(origenesPermitidos)
+        .AllowAnyMethod()
+        .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id")
+        .WithExposedHeaders("X-Correlation-Id"));
+});
+
 // El directorio simulado de evaluadores solo se admite en desarrollo (D-A2-08).
 if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Keycloak:UsarDirectorioSimulado"))
     throw new InvalidOperationException("Keycloak:UsarDirectorioSimulado solo puede usarse en el entorno Development.");
@@ -70,6 +97,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+if (origenesPermitidos.Length > 0)
+    app.UseCors(PoliticaCorsDelPortal);
 app.UseAuthentication();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
