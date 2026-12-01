@@ -31,4 +31,6 @@ public sealed class UsuarioActual : IUsuarioActual
     public string Identificacion => Usuario.FindFirstValue(ClaimsDeAscenso.Identificacion) ?? string.Empty;
 
     public bool Tiene2FA => ConfiguracionDeSeguridad.TieneSegundoFactor(Usuario);
+
+    public bool TieneRol(string rol) => Usuario.IsInRole(rol);
 }
