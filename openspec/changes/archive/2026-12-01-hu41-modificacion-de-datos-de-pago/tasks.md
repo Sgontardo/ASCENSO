@@ -29,7 +29,7 @@ Referencias: `design.md` (decisiones 1 a 6), `docs/ddd/area-4/07-agregado-datos-
 ## 5. Verificación de la HU
 
 - [x] 5.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno está cubierto por al menos una prueba; verificar con `dotnet test` en verde
-- [ ] 5.2 Ejecutar `openspec validate hu41-modificacion-de-datos-de-pago --strict` y verificar que pasa
+- [x] 5.2 Ejecutar `openspec validate hu41-modificacion-de-datos-de-pago --strict` y verificar que pasa
 
 ## Workflow follow-up
 
