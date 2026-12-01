@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ascenso.Programas.Application.Programas.Abstractions;
+using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Infrastructure.Persistence;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
 using Ascenso.Programas.Integration.Tests.Apoyo;
@@ -58,6 +60,51 @@ public class ApiReservasDePresupuestoTests : IClassFixture<ApiDePrueba>
         cifras.GetProperty("disponible").GetDecimal().Should().Be(5_000m);
         cifras.GetProperty("cupoDisponible").GetInt32().Should().Be(1);
         cifras.GetProperty("reservas")[0].GetProperty("estado").GetString().Should().Be("Liberada");
+    }
+
+    [Fact]
+    public async Task PagosYDevolucionesConservanSuIdempotenciaAlRecargarElPrograma()
+    {
+        var programa = await _api.RegistrarProgramaVigenteAsync();
+        var ahora = DateTimeOffset.UtcNow;
+        var pago = Guid.NewGuid();
+        var devolucion = Guid.NewGuid();
+        Guid reservaId;
+
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IProgramaDeBecaRepository>();
+            var agregado = (await repo.ObtenerPorIdAsync(programa.Id))!;
+            var oferta = Guid.NewGuid();
+            var solicitud = new SolicitudDeReserva(OrigenDeReserva.Oferta, oferta, Guid.NewGuid(), 1_200m, Guid.NewGuid());
+            reservaId = agregado.Reservar(solicitud, ahora).Valor.ReservaId!.Value;
+            agregado.VincularReservaABeca(reservaId, oferta, Guid.NewGuid()).EsExito.Should().BeTrue();
+            agregado.ImputarDesembolso(reservaId, 600m, pago, ahora).EsExito.Should().BeTrue();
+            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().SaveChangesAsync();
+        }
+
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IProgramaDeBecaRepository>();
+            var agregado = (await repo.ObtenerPorIdAsync(programa.Id))!;
+            agregado.ImputarDesembolso(reservaId, 600m, pago, ahora).EsExito.Should().BeTrue();
+            agregado.RevertirDesembolso(pago, 150m, devolucion, ahora).EsExito.Should().BeTrue();
+            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().SaveChangesAsync();
+        }
+
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IProgramaDeBecaRepository>();
+            var agregado = (await repo.ObtenerPorIdAsync(programa.Id))!;
+            var version = agregado.VersionDeRevision;
+            agregado.ImputarDesembolso(reservaId, 600m, pago, ahora).EsExito.Should().BeTrue();
+            agregado.RevertirDesembolso(pago, 150m, devolucion, ahora).EsExito.Should().BeTrue();
+
+            (agregado.Comprometido.Valor, agregado.Desembolsado.Valor, agregado.Disponible.Valor)
+                .Should().Be((750m, 450m, 3_800m));
+            agregado.VersionDeRevision.Should().Be(version);
+            agregado.EventosDominio.Should().BeEmpty();
+        }
     }
 
     [Fact]
