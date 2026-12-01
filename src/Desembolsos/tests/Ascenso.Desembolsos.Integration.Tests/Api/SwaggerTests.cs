@@ -14,7 +14,7 @@ public sealed class SwaggerTests : IDisposable
     public void Dispose() => _api.Dispose();
 
     [Fact]
-    public async Task Swagger_lista_los_dos_endpoints_con_su_esquema_Bearer()
+    public async Task Swagger_lista_todos_los_endpoints_con_su_esquema_Bearer()
     {
         var respuesta = await _api.CreateClient().GetAsync("/swagger/v1/swagger.json");
 
@@ -23,12 +23,33 @@ public sealed class SwaggerTests : IDisposable
         var raiz = doc.RootElement;
 
         var rutas = raiz.GetProperty("paths");
-        rutas.EnumerateObject().Select(p => p.Name).Should()
-            .BeEquivalentTo(new[] { "/api/desembolsos/mi-beca/datos-de-pago" });
+        rutas.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(new[]
+        {
+            "/api/desembolsos/mi-beca/datos-de-pago",
+            "/api/desembolsos/mi-beca/datos-de-pago/modificacion/solicitud",
+            "/api/desembolsos/mi-beca/datos-de-pago/modificacion/confirmacion",
+            "/api/desembolsos/mi-beca/datos-de-pago/historial",
+            "/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/solicitud",
+            "/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/confirmacion",
+            "/api/desembolsos/becarios/{becarioId}/datos-de-pago/historial"
+        });
 
-        var operaciones = rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago");
-        operaciones.TryGetProperty("post", out _).Should().BeTrue();
-        operaciones.TryGetProperty("get", out _).Should().BeTrue();
+        var baseMiBeca = rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago");
+        baseMiBeca.TryGetProperty("post", out _).Should().BeTrue();
+        baseMiBeca.TryGetProperty("get", out _).Should().BeTrue();
+
+        rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/modificacion/solicitud")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/modificacion/confirmacion")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/historial")
+            .TryGetProperty("get", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/solicitud")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/confirmacion")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/historial")
+            .TryGetProperty("get", out _).Should().BeTrue();
 
         var bearer = raiz.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer");
         bearer.GetProperty("type").GetString().Should().Be("http");
