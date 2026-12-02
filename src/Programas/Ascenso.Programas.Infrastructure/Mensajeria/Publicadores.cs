@@ -1,13 +1,14 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
-using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Programas.Infrastructure.Mensajeria;
 
 /// <summary>Entrega un mensaje de integración a los otros servicios (design decisión 6).</summary>
 public interface IPublicadorDeIntegracion
 {
+    // null indica que todos los tipos tienen destino; una lista vacía indica que ninguno lo tiene.
+    IReadOnlyCollection<string>? TiposConDestino { get; }
     Task Publicar(MensajeDeOutbox mensaje, CancellationToken ct = default);
 }
 
@@ -29,6 +30,8 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
         _http = http;
         _destinos = destinos;
     }
+
+    public IReadOnlyCollection<string>? TiposConDestino => _destinos.Count == 0 ? Array.Empty<string>() : null;
 
     /// <summary>Lee la lista de destinos de <c>EVENTOS_DESTINOS</c> (URLs separadas por coma o punto y coma).</summary>
     public static IReadOnlyList<Uri> DestinosDesde(string? valor)
@@ -52,25 +55,10 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
 
         foreach (var destino in _destinos)
         {
-            var respuesta = await _http.PostAsJsonAsync(destino, sobre, ct);
+            using var respuesta = await _http.PostAsJsonAsync(destino, sobre, ct);
             if (!respuesta.IsSuccessStatusCode)
                 throw new HttpRequestException(
                     $"{destino} respondió HTTP {(int)respuesta.StatusCode} al evento {mensaje.Tipo} ({mensaje.Id}).");
         }
-    }
-}
-
-/// <summary>Publicador de desarrollo: sin destinos configurados, solo deja constancia en el log (como el Área 2).</summary>
-public sealed class PublicadorDeIntegracionEnLog : IPublicadorDeIntegracion
-{
-    private readonly ILogger<PublicadorDeIntegracionEnLog> _logger;
-
-    public PublicadorDeIntegracionEnLog(ILogger<PublicadorDeIntegracionEnLog> logger) => _logger = logger;
-
-    public Task Publicar(MensajeDeOutbox mensaje, CancellationToken ct = default)
-    {
-        _logger.LogInformation("[{Correlacion}] Evento de integración {Tipo} ({EventoId}) sin destinos configurados",
-            mensaje.Correlacion, mensaje.Tipo, mensaje.Id);
-        return Task.CompletedTask;
     }
 }

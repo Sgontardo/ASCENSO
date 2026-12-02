@@ -11,10 +11,15 @@ internal sealed class PublicadorDeResultadosDePostulacion(IPublicadorDeIntegraci
     IHttpClientFactory clientes, IConfiguration configuracion, Uri destino) : IPublicadorDeIntegracion
 {
     internal const string Cliente = "ResultadosDePostulacion";
+    private static readonly string[] TiposDeResultados = [nameof(OfertaEmitida), nameof(PostulacionRechazadaPorDobleBeneficio)];
+
+    public IReadOnlyCollection<string>? TiposConDestino => otrosDestinos.TiposConDestino is { } tipos
+        ? tipos.Union(TiposDeResultados).ToArray()
+        : null;
 
     public async Task Publicar(MensajeDeOutbox mensaje, CancellationToken ct = default)
     {
-        if (mensaje.Tipo is nameof(OfertaEmitida) or nameof(PostulacionRechazadaPorDobleBeneficio))
+        if (TiposDeResultados.Contains(mensaje.Tipo))
         {
             using var http = clientes.CreateClient(Cliente);
             using var json = JsonDocument.Parse(mensaje.Contenido);
@@ -36,6 +41,7 @@ internal sealed class PublicadorDeResultadosDePostulacion(IPublicadorDeIntegraci
             using var respuesta = await http.SendAsync(solicitud, ct);
             respuesta.EnsureSuccessStatusCode();
         }
-        await otrosDestinos.Publicar(mensaje, ct);
+        if (otrosDestinos.TiposConDestino?.Contains(mensaje.Tipo) != false)
+            await otrosDestinos.Publicar(mensaje, ct);
     }
 }
