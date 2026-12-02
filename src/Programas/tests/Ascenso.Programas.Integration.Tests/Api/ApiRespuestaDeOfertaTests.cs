@@ -50,6 +50,7 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         })).EnsureSuccessStatusCode();
         var emision = await Json(await _api.Cliente("Coordinador", usuarioId: programa.CoordinadorId)
             .PostAsJsonAsync($"/api/programas/{programa.Id}/ofertas", new { postulacionIds = new[] { postulacion } }));
+        emision.GetProperty("totalEmitidas").GetInt32().Should().Be(1, "la emisión devolvió {0}", emision.GetRawText());
         return new OfertaDePrueba(emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid(), programa.Id, postulanteId, postulacion);
     }
 
@@ -199,27 +200,38 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         (await _api.Cliente("Coordinador").PostAsync($"/api/programas/ofertas/{o.OfertaId}/aceptacion", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    [Fact]
-    public async Task BecarioUnico_AunqueAcepteDosOfertas()
+    [Theory]
+    [InlineData("BecaRevocada", "Revocada")]
+    [InlineData("BecaConcluida", "Concluida")]
+    public async Task BecaCerrada_NoImpideEmitirNiAceptarOtraOferta(string tipo, string estado)
     {
         var postulante = Guid.NewGuid();
         var primera = await OfertaEmitidaAsync(postulante: postulante);
-        await Postulante(primera).PostAsync($"/api/programas/ofertas/{primera.OfertaId}/aceptacion", null);
+        using var respuesta = await Postulante(primera).PostAsync($"/api/programas/ofertas/{primera.OfertaId}/aceptacion", null);
+        respuesta.EnsureSuccessStatusCode();
+        var aceptada = await Json(respuesta);
+        var becaId = aceptada.GetProperty("becaId").GetGuid();
 
-        using (var scope = _api.Services.CreateScope())
+        using var integracion = _api.Cliente("Integracion", con2FA: false);
+        using var cierre = await integracion.PostAsJsonAsync("/internos/eventos", new
         {
-            // Para emitir otra oferta al mismo postulante sin chocar con el no doble beneficio (cobertura total), se cierran la primera oferta y su beca.
-            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().Database
-                .ExecuteSqlInterpolatedAsync($"UPDATE programas.ofertas_de_beca SET estado = 'Expirada' WHERE id = {primera.OfertaId}");
-            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().Database
-                .ExecuteSqlInterpolatedAsync($"UPDATE programas.historial_becas SET estado = 'Concluida' WHERE postulante_id = {postulante}");
-        }
+            eventoId = Guid.NewGuid(), tipo, origen = "Ascenso.Seguimiento", ocurridoEn = DateTimeOffset.UtcNow,
+            correlacion = "hu34-hu35-cierre", contenido = new { becaId, motivo = "Cierre de la beca" }
+        });
+        cierre.EnsureSuccessStatusCode();
+        (await Json(cierre)).GetProperty("procesado").GetBoolean().Should().BeTrue();
+
         var segunda = await OfertaEmitidaAsync(postulante: postulante);
-        var r = await Json(await Postulante(segunda).PostAsync($"/api/programas/ofertas/{segunda.OfertaId}/aceptacion", null));
+        using var nuevaRespuesta = await Postulante(segunda).PostAsync($"/api/programas/ofertas/{segunda.OfertaId}/aceptacion", null);
+        nuevaRespuesta.EnsureSuccessStatusCode();
+        var nuevaAceptada = await Json(nuevaRespuesta);
 
         using var lectura = _api.Services.CreateScope();
         var db = lectura.ServiceProvider.GetRequiredService<BecasDbContext>();
         var becario = await db.Becarios.AsNoTracking().SingleAsync(b => b.PostulanteId == postulante);
-        r.GetProperty("becarioId").GetGuid().Should().Be(becario.Id);
+        nuevaAceptada.GetProperty("becarioId").GetGuid().Should().Be(becario.Id);
+        aceptada.GetProperty("becarioId").GetGuid().Should().Be(becario.Id);
+        (await db.Ofertas.AsNoTracking().SingleAsync(o => o.Id == primera.OfertaId)).Estado.Should().Be(EstadoOferta.Aceptada);
+        (await db.HistorialBecas.AsNoTracking().SingleAsync(b => b.BecaId == becaId)).Estado.Should().Be(estado);
     }
 }

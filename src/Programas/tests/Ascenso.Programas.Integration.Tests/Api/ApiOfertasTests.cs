@@ -228,14 +228,23 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
             .Should().Equal("Oferta.PostulacionNoSeleccionada", "Oferta.PostulacionNoSeleccionada");
     }
 
-    [Fact]
-    public async Task CA345_DobleBeneficio_NoEmite_YPublicaElRechazo()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CA345_DobleBeneficio_NoEmite_YPublicaElRechazo(bool aceptarPrimera)
     {
         var postulante = Guid.NewGuid();
         var primero = await EscenarioAsync();
         var s1 = Seleccionada(primero, postulante: postulante);
         await RankingAsync(primero, s1);
-        await EmitirAsync(primero, IdDe(s1));                                                       // ya tiene una completa
+        var emision = await EmitirAsync(primero, IdDe(s1));
+        if (aceptarPrimera)
+        {
+            var ofertaId = emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid();
+            using var usuario = _api.Cliente("Postulante", con2FA: false, usuarioId: postulante);
+            using var aceptacion = await usuario.PostAsync($"/api/programas/ofertas/{ofertaId}/aceptacion", null);
+            aceptacion.EnsureSuccessStatusCode();
+        }
 
         var segundo = await EscenarioAsync(acumulacion: true);
         var s2 = Seleccionada(segundo, postulante: postulante);
