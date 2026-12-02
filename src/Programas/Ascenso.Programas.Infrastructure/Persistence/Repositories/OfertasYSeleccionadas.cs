@@ -1,4 +1,5 @@
 using Ascenso.Programas.Domain.Compromisos;
+using Ascenso.Programas.Domain.Historial;
 using Ascenso.Programas.Domain.Becarios;
 using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Domain.Ofertas;
@@ -39,12 +40,11 @@ public sealed class OfertaRepository : IOfertaRepository
 }
 
 /// <summary>
-/// HU-34 (design decisión 6): becas vigentes del postulante. Hoy, sus ofertas Emitidas (postulación Otorgada) y
-/// Aceptadas de cualquier programa; la HU-39 sumará las becas del Área 5 desde el historial.
+/// HU-34 y HU-35: beneficios vigentes para validar la acumulación y el doble beneficio.
+/// Las ofertas aceptadas conservan su estado y la vigencia de la beca se consulta en el historial.
 /// </summary>
 public sealed class BecasVigentesReader : IBecasVigentesReader
 {
-    private static readonly EstadoOferta[] Vigentes = [EstadoOferta.Emitida, EstadoOferta.Aceptada];
     private readonly BecasDbContext _context;
 
     public BecasVigentesReader(BecasDbContext context) => _context = context;
@@ -52,7 +52,10 @@ public sealed class BecasVigentesReader : IBecasVigentesReader
     public async Task<IReadOnlyList<BecaVigente>> DelPostulanteAsync(Guid postulanteId, Guid? excluirOferta = null, CancellationToken ct = default)
     {
         var deOfertas = await _context.Ofertas.AsNoTracking()
-            .Where(o => o.PostulanteId == postulanteId && Vigentes.Contains(o.Estado) && (excluirOferta == null || o.Id != excluirOferta))
+            .Where(o => o.PostulanteId == postulanteId && (excluirOferta == null || o.Id != excluirOferta))
+            .Where(o => o.Estado == EstadoOferta.Emitida ||
+                (o.Estado == EstadoOferta.Aceptada && !_context.HistorialBecas.Any(b =>
+                    b.BecaId == o.BecaId && (b.Estado == EstadosDeBeca.Revocada || b.Estado == EstadosDeBeca.Concluida))))
             .Select(o => new BecaVigente(o.ProgramaId, o.PeriodoAcademicoId, o.TipoDeCobertura == TipoCobertura.Total))
             .ToListAsync(ct);
         // HU-39: también las becas vigentes del historial (estado según el Área 5).
