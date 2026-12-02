@@ -130,9 +130,8 @@ public static class DependencyInjection
         services.AddScoped<IPublicadorDeIntegracion>(sp =>
         {
             var clientes = sp.GetRequiredService<IHttpClientFactory>();
-            IPublicadorDeIntegracion publicador = destinos.Count == 0
-                ? ActivatorUtilities.CreateInstance<PublicadorDeIntegracionEnLog>(sp)
-                : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
+            IPublicadorDeIntegracion publicador = new PublicadorDeIntegracionHttp(
+                clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
             if (string.IsNullOrWhiteSpace(basePostulaciones)) return publicador;
             var destino = new Uri(basePostulaciones.TrimEnd('/') + "/integracion/eventos/resultados-postulacion", UriKind.Absolute);
             return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);

@@ -78,8 +78,10 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
     private static PublicadorDeIntegracionHttp Http(DestinoFalso destino, params string[] urls)
         => new(new HttpClient(destino), urls.Select(u => new Uri(u)).ToList());
 
-    [Fact]
-    public async Task OfertaSeEntregaAPostulacionesConIdentidadDeServicioYConservaLosOtrosDestinos()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OfertaSeEntregaAPostulacionesConIdentidadDeServicioYConservaLosOtrosDestinos(bool otrosConfigurados)
     {
         var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
         var mensaje = new MensajeDeOutbox { Id = Guid.NewGuid(), Tipo = "OfertaEmitida", OcurridoEn = Ahora,
@@ -89,6 +91,7 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         var clientes = Substitute.For<IHttpClientFactory>();
         clientes.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(destino, disposeHandler: false));
         var otros = Substitute.For<IPublicadorDeIntegracion>();
+        otros.TiposConDestino.Returns(otrosConfigurados ? (IReadOnlyCollection<string>?)null : Array.Empty<string>());
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["KEYCLOAK_URL"] = "https://keycloak.test", ["KEYCLOAK_REALM"] = "ascenso",
@@ -96,13 +99,29 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         }).Build();
         var publicador = new PublicadorDeResultadosDePostulacion(otros, clientes, config,
             new Uri("https://postulaciones.test/integracion/eventos/resultados-postulacion"));
-        await publicador.Publicar(mensaje);
+        var sinDestino = new List<MensajeDeOutbox>();
+        if (!otrosConfigurados)
+        {
+            for (var i = 0; i < DespachadorDeOutbox.LoteMaximo; i++)
+                sinDestino.Add(await PendienteAsync());
+        }
+
+        await using (var db = new BecasDbContext(_bd.Opciones))
+        {
+            db.Outbox.Add(mensaje);
+            await db.SaveChangesAsync();
+        }
+        await DespacharAsync(publicador);
+
+        (await LeerAsync(mensaje.Id)).EnviadoEn.Should().Be(Ahora);
+        foreach (var pendiente in sinDestino)
+            (await LeerAsync(pendiente.Id)).EnviadoEn.Should().BeNull();
         destino.Sobre.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
         var contenido = destino.Sobre.GetProperty("contenido");
         contenido.GetProperty("ofertaId").GetGuid().Should().Be(ids[0]);
         contenido.GetProperty("postulanteId").GetGuid().Should().Be(ids[4]);
         contenido.TryGetProperty("montoPorPeriodo", out _).Should().BeFalse();
-        await otros.Received(1).Publicar(mensaje, Arg.Any<CancellationToken>());
+        await otros.Received(otrosConfigurados ? 1 : 0).Publicar(Arg.Is<MensajeDeOutbox>(m => m.Id == mensaje.Id), Arg.Any<CancellationToken>());
     }
 
     private sealed class DestinoDeOferta : HttpMessageHandler
@@ -173,12 +192,25 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SinDestinos_SoloQuedaEnElLog_YSeMarcaEnviado()
+    public async Task SinDestinos_SiguePendiente_YSeEntregaAlConfigurarUnDestino()
     {
         var mensaje = await PendienteAsync();
+        var destino = new DestinoFalso();
 
-        await DespacharAsync(new PublicadorDeIntegracionEnLog(NullLogger<PublicadorDeIntegracionEnLog>.Instance));
+        await DespacharAsync(Http(destino));
+        await DespacharAsync(Http(destino));
 
+        var pendiente = await LeerAsync(mensaje.Id);
+        pendiente.EnviadoEn.Should().BeNull();
+        pendiente.Intentos.Should().Be(0);
+        pendiente.UltimoError.Should().BeNull();
+        destino.Recibidos.Should().BeEmpty();
+
+        var publicador = Http(destino, "http://comunicaciones/internos/eventos");
+        await DespacharAsync(publicador);
+        await DespacharAsync(publicador);
+
+        destino.Recibidos.Should().ContainSingle().Which.Cuerpo.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
         (await LeerAsync(mensaje.Id)).EnviadoEn.Should().Be(Ahora);
     }
 

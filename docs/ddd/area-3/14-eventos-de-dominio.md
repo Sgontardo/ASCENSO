@@ -61,7 +61,7 @@ Los cinco avisos que invocan `INotificador` ya cuentan con un evento en el outbo
 | Entrega, revisión y vencimiento del compromiso | `CompromisoRequerido`, `CompromisoCargado`, `CompromisoAprobado`, `CompromisoRechazado`, `CompromisoNoEntregadoATiempo`. El compromiso requerido incluye la fecha límite. |
 | Actualización de cifras en pantallas abiertas (HU-32) | `PresupuestoDelProgramaActualizado`, destinado al flujo de SignalR. |
 
-La persistencia del mensaje y su entrega se comprueban por separado. Con `EVENTOS_DESTINOS` configurado, Hangfire despacha por HTTP y reintenta los fallos. El publicador actual no adjunta JWT. Con la lista vacía, el publicador escribe en el log y el despachador puede marcar el mensaje como enviado sin entrega HTTP. La recepción y entrega final del aviso quedan fuera de esta verificación de Programas.
+La persistencia del mensaje y su entrega se comprueban por separado. Con `EVENTOS_DESTINOS` configurado, Hangfire despacha por HTTP y reintenta los fallos. El publicador actual no adjunta JWT. Cada evento sin destino queda pendiente, sin consumir intentos. Al configurar destinos y reiniciar el servicio, el próximo despacho puede entregar los mensajes pendientes. El canal específico de Postulaciones puede entregar sus propios eventos aunque la lista general esté vacía. La recepción y entrega final del aviso quedan fuera de esta verificación de Programas.
 
 ## Eventos que consume este contexto
 

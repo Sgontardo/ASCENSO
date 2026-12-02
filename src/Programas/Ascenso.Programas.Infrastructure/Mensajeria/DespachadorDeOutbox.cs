@@ -30,8 +30,14 @@ public sealed class DespachadorDeOutbox
     /// <summary>Devuelve cuántos mensajes se entregaron en esta corrida.</summary>
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
-        var pendientes = await _db.Outbox
-            .Where(m => m.EnviadoEn == null)
+        var tiposConDestino = _publicador.TiposConDestino;
+        if (tiposConDestino is { Count: 0 }) return 0;
+
+        var consulta = _db.Outbox.Where(m => m.EnviadoEn == null);
+        if (tiposConDestino is not null)
+            consulta = consulta.Where(m => tiposConDestino.Contains(m.Tipo));
+
+        var pendientes = await consulta
             .OrderBy(m => m.OcurridoEn)
             .Take(LoteMaximo)
             .ToListAsync(ct);
