@@ -42,6 +42,8 @@
 | RD-125 | Dejar sin efecto los borradores al cierre | `Postulacion.DejarSinEfecto` |
 | RD-129 | Subsanar en plazo la versión vigente rechazada, sea obligatoria u opcional | `PoliticaDeCargaDocumental.ValidarSubsanacion` y confirmación bajo bloqueo de fila |
 | RD-131 | Emitir un resumen único con el total de transiciones y distinguir un ciclo sin envíos | `CierreProcesado`, historial de estados y outbox |
+| RD-136 | Conservar la postulación retirada y permitir otra si el ciclo admite envíos | Historial y filtro del índice único de postulaciones vigentes |
+| RD-137 | El borrador abandonado queda Sin efecto al cierre | El retiro exige Recibida o En verificación |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |
@@ -58,4 +60,4 @@
 | CA-10.1–10.7 | Proceso 2, `PoliticaCompletitudDocumental` |
 | CA-11.1–11.5, RD-132–RD-134 | `AnularNoElegible`, reserva por ciclo, proyección `rankings_emitidos`, reevaluación en la fecha propia y bitácora de solo inserción. |
 | CA-12.1–12.5 | `EstadoPostulacionView` (sin puntuaciones ni evaluadores) |
-| CA-13.1–13.5 | `retirar`, concurrencia, historial |
+| CA-13.1–13.5 | `Postulacion.Retirar`, confirmación bajo bloqueo de fila, bitácora e historial |

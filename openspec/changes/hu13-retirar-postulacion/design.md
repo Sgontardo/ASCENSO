@@ -39,6 +39,10 @@ Modelo de referencia:
 
 La confirmación con advertencia es de la interfaz; el servicio no necesita un segundo paso.
 
+### 4. Publicación e historial
+
+El retiro, el historial de estados, la bitácora y el evento de salida se confirman juntos. El evento `PostulacionRetirada` lleva los identificadores y fechas para actualizar el historial de Programas. En esa proyección, los eventos de recepción o verificación que lleguen tarde no revierten una Retirada. El aviso al coordinador usa `programaId` y `avisarCoordinador` a través del destino de integración habitual.
+
 ## Risks / Trade-offs
 
 - [Retiro por error] → Mitigación: diálogo de confirmación con advertencia de irreversibilidad.

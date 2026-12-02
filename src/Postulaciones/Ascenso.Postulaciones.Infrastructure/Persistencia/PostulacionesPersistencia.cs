@@ -124,8 +124,8 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         return Result.Exito();
     }
 
-    public async Task<Result<PostulacionDto>> ConBloqueoAsync(Guid id, string cuentaId,
-        Func<Postulacion?, Task<Result<PostulacionDto>>> ejecutar, CancellationToken ct)
+    public async Task<Result<T>> ConBloqueoAsync<T>(Guid id, string cuentaId,
+        Func<Postulacion?, Task<Result<T>>> ejecutar, CancellationToken ct)
     {
         await using var transaccion = await db.Database.BeginTransactionAsync(ct);
         var bloqueada = await BloquearFilaAsync(db, id, cuentaId, ct);
@@ -195,6 +195,34 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
             Id = eventoId, Actor = cambio.Actor, Evento = "PostulacionRecibida",
             Entidad = nameof(Postulacion), EntidadId = p.Id, DatosJson = JsonSerializer.Serialize(datos, Json),
             OcurridoEn = cambio.Fecha
+        });
+    }
+
+    public async Task RegistrarRetiroAsync(Postulacion p, PostulacionRetirada evento, CancellationToken ct)
+    {
+        var fila = (await db.Postulaciones.FindAsync([p.Id], ct))!;
+        var cambio = p.UltimoCambio!;
+        fila.Estado = cambio.Nuevo;
+        AgregarCambioDeEstado(db, p.Id, cambio);
+        var referencias = await (from perfil in db.Postulantes
+                                 from ciclo in db.Ciclos
+                                 where perfil.Id == p.PostulanteId && ciclo.Id == p.CicloId
+                                 select new { perfil.TipoIdentificacion, perfil.NumeroIdentificacion, ciclo.PeriodoAcademicoId })
+            .SingleAsync(ct);
+        var datos = new
+        {
+            postulacionId = p.Id, p.PostulanteId, personaId = p.PostulanteId, p.CicloId, p.ProgramaId, p.Numero,
+            referencias.PeriodoAcademicoId, identificacion = $"{referencias.TipoIdentificacion}-{referencias.NumeroIdentificacion}",
+            estadoPrevio = evento.EstadoPrevio.ToString(), estado = p.Estado.ToString(), evento.Motivo, evento.AvisarCoordinador,
+            p.RecibidaEn, fecha = cambio.Fecha
+        };
+        var id = AgregarEvento(p, nameof(PostulacionRetirada), cambio.Actor, cambio.Fecha, datos);
+        db.Bitacora.Add(new()
+        {
+            Id = id, Entidad = nameof(Postulacion), EntidadId = p.Id, Actor = cambio.Actor,
+            Evento = nameof(PostulacionRetirada), OcurridoEn = cambio.Fecha,
+            DatosJson = JsonSerializer.Serialize(new { datos.postulacionId, datos.PostulanteId, datos.CicloId, datos.ProgramaId,
+                datos.estadoPrevio, datos.estado, datos.Motivo, datos.AvisarCoordinador }, Json)
         });
     }
 

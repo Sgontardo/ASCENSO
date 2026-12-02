@@ -63,10 +63,17 @@ public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
     private static async Task Postulacion(BecasDbContext db, JsonElement c, DateTimeOffset ahora, string estado, bool conMotivo, CancellationToken ct)
     {
         var id = c.GetProperty("postulacionId").GetGuid();
+        // Serializa también la primera inserción, cuando todavía no existe una fila que bloquear.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT pg_advisory_xact_lock(hashtextextended({$"historial-postulacion:{id:D}"}, 0))
+            """, ct);
         var fila = await db.HistorialPostulaciones.FirstOrDefaultAsync(p => p.PostulacionId == id, ct);
+        if (fila?.Estado == "Retirada") return;
         if (fila is null)
         {
-            fila = new HistorialPostulacionFila { PostulacionId = id, RecibidaEn = Fecha(c, ahora) };
+            var recibida = c.TryGetProperty("recibidaEn", out var dato) && dato.ValueKind == JsonValueKind.String
+                && dato.TryGetDateTimeOffset(out var instante) ? instante : Fecha(c, ahora);
+            fila = new HistorialPostulacionFila { PostulacionId = id, RecibidaEn = recibida };
             await db.HistorialPostulaciones.AddAsync(fila, ct);
         }
 

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContextoDeSesion } from "@/shared/auth/AuthContext";
@@ -176,6 +176,57 @@ describe("Convocatorias", () => {
     expect(await screen.findByRole("heading", { name: "Historial de estados" })).toBeInTheDocument();
     expect(screen.getByText("En verificación")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Responde la oferta de beca" })).toHaveAttribute("href", "/programas/mi-oferta/oferta");
+  });
+
+  it("permite cancelar el retiro sin solicitar un cambio", async () => {
+    const datos = { id: "post", estado: "Recibida", estadoVisible: "Recibida", cierre: detalle.cierre };
+    const enviar = vi.fn().mockResolvedValueOnce(Response.json(datos));
+    vi.stubGlobal("fetch", enviar);
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="post" /></ContextoDeSesion.Provider>);
+    await userEvent.click(await screen.findByRole("button", { name: "Retirar postulación" }));
+    const dialogo = within(screen.getByRole("dialog"));
+    expect(dialogo.getByText(/el retiro es irreversible/i)).toBeInTheDocument();
+    await userEvent.click(dialogo.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Postulación recibida" })).toBeInTheDocument();
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconsulta ante el cierre y requiere una nueva confirmación desde En verificación", async () => {
+    const recibida = { id: "post", estado: "Recibida", estadoVisible: "Recibida", cierre: detalle.cierre };
+    const verificacion = { ...recibida, estado: "EnVerificacion", estadoVisible: "En verificación" };
+    const retirada = { ...recibida, estado: "Retirada", estadoVisible: "Retirada" };
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json(recibida))
+      .mockResolvedValueOnce(Response.json({ codigo: "Postulacion.EstadoCambioAntesDelRetiro",
+        mensaje: "La postulación ahora está En verificación." }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json(verificacion))
+      .mockResolvedValueOnce(Response.json({ ...retirada, ultimoCambio: detalle.cierre }))
+      .mockResolvedValueOnce(Response.json(retirada));
+    vi.stubGlobal("fetch", enviar);
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="post" /></ContextoDeSesion.Provider>);
+    await userEvent.click(await screen.findByRole("button", { name: "Retirar postulación" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar retiro" }));
+    expect(await screen.findByText("La postulación ahora está En verificación.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retirar postulación" }));
+    await userEvent.type(screen.getByLabelText("Motivo del retiro (opcional)"), "Cambié de universidad");
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar retiro" }));
+    expect((await screen.findAllByText("Retirada"))[0]).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retirar postulación" })).not.toBeInTheDocument();
+    expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/mis-postulaciones/post/retiro");
+    expect(JSON.parse(String(enviar.mock.calls[1][1].body))).toEqual({ estadoEsperado: "Recibida", motivo: null });
+    expect(JSON.parse(String(enviar.mock.calls[3][1].body))).toEqual({
+      estadoEsperado: "EnVerificacion", motivo: "Cambié de universidad",
+    });
+  });
+
+  it("informa que comenzó la evaluación y oculta el retiro", async () => {
+    const datos = { id: "post", estado: "EnEvaluacion", estadoVisible: "En evaluación", cierre: detalle.cierre };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json(datos)));
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="post" /></ContextoDeSesion.Provider>);
+    expect(await screen.findByText(/la evaluación ya comenzó/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retirar postulación" })).not.toBeInTheDocument();
   });
 
   it("muestra el motivo y el documento faltante de una postulación no elegible", async () => {

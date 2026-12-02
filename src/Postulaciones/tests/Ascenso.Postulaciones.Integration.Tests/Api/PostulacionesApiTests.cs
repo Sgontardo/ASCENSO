@@ -619,6 +619,142 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.Equal(destino == "Otorgada" ? $"/programas/mi-oferta/{oferta}" : null, detalle.EnlaceOferta);
     }
 
+    [Fact]
+    public async Task RetiraSoloLaPropiaYPermiteOtraEnElMismoCicloAbierto()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        var cuenta = Guid.NewGuid();
+        using var titular = Cliente(servidor, cuenta, "Postulante");
+        using var ajeno = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        var perfil = await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var ruta = $"/mis-postulaciones/{id}/retiro";
+        var desdeRecibida = new { estadoEsperado = "Recibida", motivo = "Cambié de universidad" };
+        Assert.Equal(HttpStatusCode.NotFound, (await ajeno.PostAsJsonAsync(ruta, desdeRecibida)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await titular.PostAsJsonAsync(ruta,
+            new { estadoEsperado = "EnPreparacion" })).StatusCode);
+        await EnviarParaRetiroAsync(titular, id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await titular.PostAsJsonAsync(ruta, new { estadoEsperado = "1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await titular.PostAsJsonAsync(ruta,
+            desdeRecibida with { motivo = new string('x', 501) })).StatusCode);
+        _reloj.AhoraUtc = _reloj.AhoraUtc.AddMinutes(5);
+        var envios = await Task.WhenAll(titular.PostAsJsonAsync(ruta, desdeRecibida), titular.PostAsJsonAsync(ruta, desdeRecibida));
+        var confirmado = Assert.Single(envios, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Single(envios, r => r.StatusCode == HttpStatusCode.Conflict);
+        var retiro = (await confirmado.Content.ReadFromJsonAsync<RetiroConfirmado>())!;
+        Assert.Equal("Retirada", retiro.Estado);
+        Assert.Equal(_reloj.AhoraUtc, retiro.UltimoCambio);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await titular.PostAsJsonAsync(ruta, new { estadoEsperado = "Retirada" })).StatusCode);
+        var nueva = await IniciarAsync(titular, ciclo.Id);
+        Assert.NotEqual(id, nueva);
+        var historial = (await titular.GetFromJsonAsync<PostulacionResumenDto[]>("/mis-postulaciones"))!;
+        Assert.Equal("Retirada", Assert.Single(historial, p => p.Id == id).EstadoVisible);
+        Assert.True(Assert.Single(historial, p => p.Id == nueva).PuedeContinuar);
+        var detalle = (await titular.GetFromJsonAsync<PostulacionDto>($"/mis-postulaciones/{id}"))!;
+        Assert.Equal(new[] { "Recibida", "Retirada" }, detalle.Etapas!.Select(e => e.EstadoVisible));
+
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        var auditoria = await db.Bitacora.SingleAsync(b => b.EntidadId == id && b.Evento == "PostulacionRetirada");
+        Assert.Equal(cuenta.ToString(), auditoria.Actor);
+        Assert.Equal(_reloj.AhoraUtc, auditoria.OcurridoEn);
+        var evento = await db.Outbox.SingleAsync(o => o.EventoId == auditoria.Id);
+        Assert.Equal(perfil, evento.PersonaId);
+        using var json = JsonDocument.Parse(evento.DatosJson);
+        Assert.Equal("Recibida", json.RootElement.GetProperty("estadoPrevio").GetString());
+        Assert.Equal("Cambié de universidad", json.RootElement.GetProperty("motivo").GetString());
+        Assert.False(json.RootElement.GetProperty("avisarCoordinador").GetBoolean());
+        Assert.Equal(ciclo.Id, json.RootElement.GetProperty("cicloId").GetGuid());
+        _reloj.AhoraUtc = ciclo.Cierre;
+        await db.Ciclos.Where(c => c.Id == ciclo.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCiclo.Cerrado));
+        await scope.ServiceProvider.GetRequiredService<ProcesarCierreDeCicloJob>().EjecutarAsync(ciclo.Id, default);
+        var resumen = await db.Outbox.SingleAsync(o => o.ProgramaId == _programa && o.Nombre == "CicloDePostulacionCerrado");
+        using var reporte = JsonDocument.Parse(resumen.DatosJson);
+        Assert.Equal(1, reporte.RootElement.GetProperty("totalRetiradas").GetInt32());
+    }
+
+    [Fact]
+    public async Task ElCierreInvalidaLaConfirmacionYElNuevoRetiroAvisaAlCoordinador()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        await EnviarParaRetiroAsync(titular, id);
+        var ruta = $"/mis-postulaciones/{id}/retiro";
+        _reloj.AhoraUtc = ciclo.Cierre;
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        await db.Ciclos.Where(c => c.Id == ciclo.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCiclo.Cerrado));
+        await scope.ServiceProvider.GetRequiredService<ProcesarCierreDeCicloJob>().EjecutarAsync(ciclo.Id, default);
+        using var desactualizada = await titular.PostAsJsonAsync(ruta, new { estadoEsperado = "Recibida" });
+        Assert.Equal(HttpStatusCode.Conflict, desactualizada.StatusCode);
+        var problema = await desactualizada.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("EnVerificacion", problema.GetProperty("errores").GetProperty("estadoActual")[0].GetString());
+        Assert.False(await db.Outbox.AnyAsync(o => o.ProgramaId == _programa && o.Nombre == "PostulacionRetirada"));
+        _reloj.AhoraUtc = ciclo.Cierre.AddMinutes(1);
+        Assert.Equal(HttpStatusCode.OK, (await titular.PostAsJsonAsync(ruta, new { estadoEsperado = "EnVerificacion" })).StatusCode);
+        var evento = await db.Outbox.SingleAsync(o => o.ProgramaId == _programa && o.Nombre == "PostulacionRetirada");
+        using var json = JsonDocument.Parse(evento.DatosJson);
+        Assert.Equal("EnVerificacion", json.RootElement.GetProperty("estadoPrevio").GetString());
+        Assert.True(json.RootElement.GetProperty("avisarCoordinador").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("motivo").ValueKind);
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        await using (var proceso = servidor.Services.CreateAsyncScope())
+            await proceso.ServiceProvider.GetRequiredService<ResolverCompletitudVencidaJob>().EjecutarAsync(default);
+        Assert.Equal(EstadoPostulacion.Retirada, await db.Postulaciones.Where(p => p.Id == id).Select(p => p.Estado).SingleAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ElRetiroYLaCompletitudNuncaConfirmanResultadosIncompatibles(bool completitudPrimero)
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        await EnviarParaRetiroAsync(titular, id);
+        _reloj.AhoraUtc = ciclo.Cierre;
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        await db.Ciclos.Where(c => c.Id == ciclo.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCiclo.Cerrado));
+        await scope.ServiceProvider.GetRequiredService<ProcesarCierreDeCicloJob>().EjecutarAsync(ciclo.Id, default);
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        await using var proceso = servidor.Services.CreateAsyncScope();
+        var completitud = proceso.ServiceProvider.GetRequiredService<ResolverCompletitudVencidaJob>().EjecutarAsync(default);
+        if (completitudPrimero) await completitud;
+        var ruta = $"/mis-postulaciones/{id}/retiro";
+        var retiro = titular.PostAsJsonAsync(ruta, new { estadoEsperado = "EnVerificacion" });
+        await Task.WhenAll(completitud, retiro);
+        var final = await db.Postulaciones.Where(p => p.Id == id).Select(p => p.Estado).SingleAsync();
+        if ((await retiro).StatusCode == HttpStatusCode.OK)
+            Assert.Equal(EstadoPostulacion.Retirada, final);
+        else
+        {
+            Assert.Equal(HttpStatusCode.Conflict, (await retiro).StatusCode);
+            Assert.Equal(EstadoPostulacion.EnEvaluacion, final);
+            using var bloqueada = await titular.PostAsJsonAsync(ruta, new { estadoEsperado = "EnEvaluacion" });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, bloqueada.StatusCode);
+            var problema = await bloqueada.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Contains("evaluación ya comenzó", problema.GetProperty("mensaje").GetString());
+        }
+        Assert.Single(await db.Outbox.Where(o => o.ProgramaId == _programa &&
+            (o.Nombre == "PostulacionRetirada" || o.Nombre == "PostulacionEnEvaluacion")).ToListAsync());
+    }
+
+    private static async Task EnviarParaRetiroAsync(HttpClient titular, Guid id)
+    {
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, $"/postulaciones/{id}/documentos/ConstanciaAcademica")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await titular.PostAsync($"/postulaciones/{id}/envio", null)).StatusCode);
+    }
+
     private WebApplicationFactory<Program> Preparar(ApiDePrueba api, bool acumula, IAlmacenDeArchivos? almacen = null) =>
         api.WithWebHostBuilder(builder =>
         {
