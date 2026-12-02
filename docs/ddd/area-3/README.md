@@ -68,6 +68,20 @@ Cada HU del área tiene su propio change (`openspec/changes/huXX-…`) con `prop
 
 El agregado `Beca` **no** es de esta área: su dueño es el Área 5 (`AcademicContext`). El Área 3 decide cuándo nace (al aceptar la oferta) y cuándo pasa de Otorgada a Activa (sin compromiso, o al aprobarse el compromiso), y se lo comunica al Área 5 por evento (ver [03](03-bounded-context-y-context-map.md) y la decisión D-A3-03 de [19](19-decisiones-y-supuestos.md)).
 
+## Prueba de humo del portal con Programas
+
+El 1 de diciembre de 2026 se recorrió el flujo en Edge con Playwright, el portal Next.js, el proxy `/api/programas`, la API de Programas y una base limpia de PostgreSQL 16 con las migraciones del servicio.
+
+| Operación | Resultado |
+|---|---|
+| HU-26 · Registro por Dirección | La API respondió 201 y el portal confirmó el estado En configuración. |
+| HU-27 · Configuración por el Coordinador asignado | El guardado y el envío devolvieron 204. El portal confirmó el envío a aprobación. |
+| HU-28 · Aprobación por Dirección | El programa apareció en la bandeja. La aprobación devolvió 204 y el programa quedó Vigente. |
+| HU-32 · Consulta por Finanzas | La pantalla, la respuesta HTTP y la fila en PostgreSQL coincidieron en 5.000 de presupuesto total y disponible, cero comprometido, cero desembolsado y cinco cupos disponibles. |
+| Controles de acceso de la HU-32 | El proxy devolvió 403 a un Coordinador ajeno al programa y a un usuario de Dirección sin segundo factor. |
+
+Se usó un proveedor OpenID Connect local con PKCE, firmas JWT y roles de prueba. La API validó la firma, la audiencia y los roles configurados. El inicio de sesión compartido no leyó las variables públicas de Keycloak al arrancar el portal con ellas. El navegador de prueba recibió esas variables mediante Playwright para completar el recorrido. El acceso con el realm institucional queda por verificar.
+
 ## Qué revisar antes de entregar
 
 Los supuestos y decisiones de [19-decisiones-y-supuestos.md](19-decisiones-y-supuestos.md), en especial los contratos con otras áreas (D-A3-03 a D-A3-07) y la deuda técnica de la HU-26 (sección "Deuda técnica"), que se corrige dentro de la primera HU que toque cada pieza.
