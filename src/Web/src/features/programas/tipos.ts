@@ -468,6 +468,7 @@ export interface MiOferta {
   fechaLimiteDeRespuesta: string;
   carta: string;
   respondidaEn: string | null;
+  becaId: string | null;
 }
 
 export interface OfertaAceptada {

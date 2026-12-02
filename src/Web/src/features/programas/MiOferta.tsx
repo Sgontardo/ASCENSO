@@ -121,6 +121,7 @@ export function MiOferta({ ofertaId }: { ofertaId: string }) {
   }
 
   const datos = oferta.datos!;
+  const plazoDelCompromiso = aceptada?.becaId === datos.becaId ? aceptada?.fechaLimiteDeEntrega : null;
   const vencida = datos.estado === "Emitida" && datos.plazoVencido;
   const respondible = datos.estado === "Emitida" && !vencida;
 
@@ -161,11 +162,10 @@ export function MiOferta({ ofertaId }: { ofertaId: string }) {
       {datos.estado === "Aceptada" && (
         <Alerta tono="exito" titulo="Aceptaste la oferta">
           {datos.respondidaEn && <p>Respondiste el {fechaYHora(datos.respondidaEn)}.</p>}
-          {aceptada?.compromisoPendiente && (
+          {datos.exigeCompromiso && datos.becaId && (
             <p className="mt-1">
-              Carga el compromiso firmado
-              {aceptada.fechaLimiteDeEntrega ? ` antes del ${fechaYHora(aceptada.fechaLimiteDeEntrega)}` : ""}.{" "}
-              <Link className="font-semibold underline" href={`/programas/mi-compromiso/${aceptada.becaId}`}>
+              {plazoDelCompromiso && <>Carga el compromiso firmado antes del {fechaYHora(plazoDelCompromiso)}.{" "}</>}
+              <Link className="font-semibold underline" href={`/programas/mi-compromiso/${datos.becaId}`}>
                 Ir a mi compromiso
               </Link>
             </p>

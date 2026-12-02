@@ -51,7 +51,8 @@ describe("Emisión de ofertas (HU-34)", () => {
 describe("Mi oferta (HU-35, HU-36)", () => {
   it("acepta la oferta dentro del plazo y enlaza al compromiso pendiente (CA-35.2)", async () => {
     const usuario = userEvent.setup();
-    como("prueba-postulante", ["Postulante"], <MiOferta ofertaId={ID_OFERTA.emitidaDeAna} />);
+    const abrirOferta = () => como("prueba-postulante", ["Postulante"], <MiOferta ofertaId={ID_OFERTA.emitidaDeAna} />);
+    const primeraVista = abrirOferta();
 
     expect(await screen.findByText("Plazo para responder")).toBeInTheDocument();
     expect(screen.getByText(/Promedio mínimo de 14 puntos/)).toBeInTheDocument();
@@ -59,8 +60,13 @@ describe("Mi oferta (HU-35, HU-36)", () => {
     await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aceptar oferta" }));
 
     expect(await screen.findByText("Aceptaste la oferta")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ir a mi compromiso" })).toBeInTheDocument();
+    const destino = screen.getByRole("link", { name: "Ir a mi compromiso" }).getAttribute("href");
+    expect(destino).toMatch(/^\/programas\/mi-compromiso\/.+$/);
     expect(screen.queryByRole("button", { name: "Rechazar" })).not.toBeInTheDocument();
+
+    primeraVista.unmount();
+    abrirOferta();
+    expect(await screen.findByRole("link", { name: "Ir a mi compromiso" })).toHaveAttribute("href", destino);
   });
 
   it("una oferta expirada no admite respuesta (HU-36) y la de otro postulante no aparece", async () => {

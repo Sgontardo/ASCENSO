@@ -191,7 +191,8 @@ public sealed record MiOfertaDto(
     bool ExigeCompromiso,
     DateTimeOffset FechaLimiteDeRespuesta,
     string Carta,
-    DateTimeOffset? RespondidaEn);
+    DateTimeOffset? RespondidaEn,
+    Guid? BecaId);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Postulante, Requiere2FA = false)]
 public sealed record MiOfertaQuery(Guid OfertaId) : IRequest<Result<MiOfertaDto>>;
@@ -214,7 +215,7 @@ public sealed class MiOfertaHandler : IRequestHandler<MiOfertaQuery, Result<MiOf
         if (o is null || o.PostulanteId != _actual.UsuarioId) return Result.Failure<MiOfertaDto>(OfertaErrors.NoEncontrada);
 
         return Result.Success(new MiOfertaDto(o.Id, o.ProgramaId, o.Estado.ToString(), o.TipoDeCobertura.ToString(), o.MontoPorPeriodo.Valor,
-            o.DuracionEnPeriodos, o.Condiciones, o.ExigeCompromiso, o.FechaLimiteDeRespuesta, o.Carta.Ruta, o.RespondidaEn));
+            o.DuracionEnPeriodos, o.Condiciones, o.ExigeCompromiso, o.FechaLimiteDeRespuesta, o.Carta.Ruta, o.RespondidaEn, o.BecaId));
     }
 }
 

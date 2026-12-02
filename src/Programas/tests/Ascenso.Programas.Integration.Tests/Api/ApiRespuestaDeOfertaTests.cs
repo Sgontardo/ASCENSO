@@ -154,6 +154,12 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         var aceptacion = await Json(await Postulante(o).PostAsync($"/api/programas/ofertas/{o.OfertaId}/aceptacion", null));
 
         aceptacion.GetProperty("compromisoPendiente").GetBoolean().Should().BeTrue();
+        using var consulta = await Postulante(o).GetAsync($"/api/programas/ofertas/{o.OfertaId}");
+        consulta.EnsureSuccessStatusCode();
+        var ofertaReabierta = await Json(consulta);
+        ofertaReabierta.GetProperty("estado").GetString().Should().Be("Aceptada");
+        ofertaReabierta.GetProperty("exigeCompromiso").GetBoolean().Should().BeTrue();
+        ofertaReabierta.GetProperty("becaId").GetGuid().Should().Be(aceptacion.GetProperty("becaId").GetGuid());
         using var scope = _api.Services.CreateScope();
         var compromiso = await scope.ServiceProvider.GetRequiredService<BecasDbContext>().Compromisos.AsNoTracking()
             .SingleAsync(c => c.BecaId == aceptacion.GetProperty("becaId").GetGuid());
