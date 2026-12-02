@@ -4,6 +4,11 @@ using Ascenso.Evaluacion.Domain.Rankings;
 
 namespace Ascenso.Evaluacion.Application.Abstracciones;
 
+public interface ICoordinacionDeEmision
+{
+    Task<Result> ReservarAsync(Guid programa, Guid ciclo, IReadOnlyList<Guid> postulaciones, CancellationToken ct);
+}
+
 /// <summary>Repositorio del agregado <see cref="Ranking"/> (1:1 con <see cref="CicloId"/>).</summary>
 public interface IRankingRepository
 {

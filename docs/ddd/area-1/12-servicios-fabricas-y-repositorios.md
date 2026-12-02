@@ -37,6 +37,7 @@ En HU-06, `ValidadorArchivo` comprueba firma, extensión, MIME y tamaño. El lí
 | `BecasVigentesPort` | Becas vigentes por identificación. |
 | `PeriodoAcademicoPort` | Período actual y registrado. |
 | `IConflictosDeInteres` | Proyección local de `ConflictoDeInteresDeclarado`. Se actualiza por eventos idempotentes y se consulta en la bandeja, el expediente, la descarga del coordinador y la transacción de revisión. |
-| `RankingPort` | ¿Ranking del ciclo emitido? |
+| `IRankingEmitido` | Consulta el estado definitivo en Evaluación cuando la proyección `rankings_emitidos` aún carece de confirmación. |
+| `IEmisionDeRanking` | Serializa la reserva de emisión y la anulación en el ciclo, y registra `RankingEmitido` de forma idempotente. |
 | `RelojPort` | Hora del servidor. |
 | `PublicadorEventos` | Outbox hacia notificaciones y bitácora. |

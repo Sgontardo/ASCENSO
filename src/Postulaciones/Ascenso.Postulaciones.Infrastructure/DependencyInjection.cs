@@ -55,6 +55,20 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioDeVerificacion>(sp => sp.GetRequiredService<VerificacionPersistencia>());
         services.AddScoped<IConflictosDeInteres>(sp => sp.GetRequiredService<VerificacionPersistencia>());
         services.AddScoped<VerificarDocumentos>();
+        services.AddScoped<AnulacionPersistencia>();
+        services.AddScoped<IAnulacionNoElegible>(sp => sp.GetRequiredService<AnulacionPersistencia>());
+        services.AddScoped<IEmisionDeRanking>(sp => sp.GetRequiredService<AnulacionPersistencia>());
+        services.AddHttpClient(AutenticacionDeServicio.ClienteKeycloak)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient<IRankingEmitido, EstadoDelRankingHttp>(http =>
+            {
+                if (Uri.TryCreate(configuration["AREA2_RANKING_URL"]?.TrimEnd('/') + "/", UriKind.Absolute, out var url)
+                    && url.Scheme is "http" or "https")
+                    http.BaseAddress = url;
+                http.Timeout = TimeSpan.FromSeconds(5);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new AutenticacionDeServicio(sp.GetRequiredService<IHttpClientFactory>(), configuration, "RANKING"));
         services.AddScoped<LimpiarArchivosHuerfanosJob>();
         var maximoMb = configuration.GetValue<int?>("POSTULACIONES_ARCHIVO_MAX_MB")
             ?? configuration.GetValue<int?>("Postulaciones:Archivos:TamanoMaximoMb") ?? 5;
@@ -95,12 +109,10 @@ public static class DependencyInjection
             var area7Url = configuration["AREA7_CALENDARIO_URL"];
             var calendario = string.IsNullOrWhiteSpace(area7Url) ? "http://localhost:5007" : area7Url.TrimEnd('/');
 
-            services.AddHttpClient(AutenticacionDeConvenios.ClienteKeycloak)
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
             services.AddHttpClient<IConvenios, ConveniosHttpAdapter>(c =>
                     c.BaseAddress = BaseDeProgramas(configuration["AREA3_PROGRAMAS_URL"]))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-                .AddHttpMessageHandler(sp => new AutenticacionDeConvenios(
+                .AddHttpMessageHandler(sp => new AutenticacionDeServicio(
                     sp.GetRequiredService<IHttpClientFactory>(), configuration));
             services.AddHttpClient<ICalendarioAcademico, CalendarioAcademicoHttpAdapter>(c =>
                 c.BaseAddress = new Uri(calendario + "/"));
@@ -110,7 +122,7 @@ public static class DependencyInjection
                     c.Timeout = TimeSpan.FromSeconds(3);
                 })
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-                .AddHttpMessageHandler(sp => new AutenticacionDeConvenios(
+                .AddHttpMessageHandler(sp => new AutenticacionDeServicio(
                     sp.GetRequiredService<IHttpClientFactory>(), configuration));
             services.AddHttpClient<IPeriodosParaCiclos, PeriodosParaCiclosHttp>(c =>
             {
@@ -123,7 +135,7 @@ public static class DependencyInjection
                     c.Timeout = TimeSpan.FromSeconds(3);
                 })
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-                .AddHttpMessageHandler(sp => new AutenticacionDeConvenios(
+                .AddHttpMessageHandler(sp => new AutenticacionDeServicio(
                     sp.GetRequiredService<IHttpClientFactory>(), configuration))
                 .AddTypedClient<IProgramas, ProgramasHttpAdapter>()
                 .AddTypedClient<IHistorialDeBecas, HistorialDeBecasHttpAdapter>();

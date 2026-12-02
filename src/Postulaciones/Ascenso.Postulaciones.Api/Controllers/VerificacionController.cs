@@ -25,6 +25,11 @@ public sealed class VerificacionController(VerificarDocumentos verificar, IConte
     [HttpGet("postulaciones/{id:guid}/verificacion")]
     public Task<IActionResult> Detalle(Guid id, CancellationToken ct) => Resolver(id, null, ct);
 
+    [HttpPost("postulaciones/{id:guid}/anulacion-no-elegible")]
+    public async Task<IActionResult> Anular(Guid id, SolicitudDeAnulacion solicitud, CancellationToken ct) =>
+        Guid.TryParse(usuario.CuentaId, out var coordinador)
+            ? ResultadoHttp.AActionResult(await verificar.AnularAsync(id, coordinador, solicitud, ct)) : Forbid();
+
     [HttpPost("postulaciones/{id:guid}/documentos/{tipo}/versiones/{n:int:min(1)}/aprobacion")]
     public Task<IActionResult> Aprobar(Guid id, string tipo, int n,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] Aprobacion? solicitud, CancellationToken ct) =>

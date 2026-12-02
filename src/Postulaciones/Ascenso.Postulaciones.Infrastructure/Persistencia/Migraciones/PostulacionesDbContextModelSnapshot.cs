@@ -222,6 +222,15 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.ToTable("ciclos", "postulaciones");
                 });
 
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.RankingEmitidoRegistro", b =>
+                {
+                    b.Property<Guid>("CicloId").HasColumnType("uuid").HasColumnName("ciclo_id");
+                    b.Property<DateTimeOffset?>("EmitidoEn").HasColumnType("timestamp with time zone").HasColumnName("emitido_en");
+                    b.Property<DateTimeOffset?>("ReservaDesde").HasColumnType("timestamp with time zone").HasColumnName("reserva_desde");
+                    b.HasKey("CicloId").HasName("pk_rankings_emitidos");
+                    b.ToTable("rankings_emitidos", "postulaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.ConflictoDeInteresRegistro", b =>
                 {
                     b.Property<Guid>("DeclaranteId").HasColumnType("uuid").HasColumnName("declarante_id");

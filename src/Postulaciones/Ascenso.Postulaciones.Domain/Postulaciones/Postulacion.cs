@@ -63,6 +63,7 @@ public sealed class Postulacion
     public CopiaPerfil? Copia { get; private set; }
     public CambioDeEstado? UltimoCambio { get; private set; }
     public MotivoNoElegible? MotivoNoElegible { get; private set; }
+    public DateTimeOffset? FechaLimitePropia { get; private set; }
     public const string ActorDeCierre = "Sistema";
 
     private Postulacion() { }
@@ -153,6 +154,22 @@ public sealed class Postulacion
         return true;
     }
 
+    public Result<string> AnularNoElegible(string? justificacion, DestinoDeAnulacion destino, DateTimeOffset? fechaLimite,
+        Guid coordinador, bool rankingEmitido, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoPostulacion.NoElegible) return PoliticaAnulacionNoElegible.NoEsNoElegible;
+        if (rankingEmitido) return PoliticaAnulacionNoElegible.RankingEmitido;
+        var validacion = PoliticaAnulacionNoElegible.Validar(justificacion, destino, fechaLimite, ahora);
+        if (validacion.EsFallido) return validacion;
+        var reabrir = destino == DestinoDeAnulacion.Reabrir;
+        var nuevo = reabrir ? EstadoPostulacion.EnVerificacion : EstadoPostulacion.EnEvaluacion;
+        UltimoCambio = new(Estado, nuevo, ahora, coordinador.ToString());
+        Estado = nuevo;
+        FechaLimitePropia = reabrir ? fechaLimite!.Value.ToUniversalTime() : null;
+        MotivoNoElegible = null;
+        return validacion;
+    }
+
     private bool AplicarCierre(EstadoCiclo estadoCiclo, EstadoPostulacion origen, EstadoPostulacion destino,
         DateTimeOffset ahora)
     {
@@ -167,10 +184,11 @@ public sealed class Postulacion
 
     internal static Postulacion Restaurar(Guid id, Guid postulanteId, Guid cicloId, Guid programaId,
         Guid? becaAcumuladaId, EstadoPostulacion estado, string? numero, DateTimeOffset? recibidaEn,
-        IReadOnlyList<DocumentoPostulacion> documentos, MotivoNoElegible? motivoNoElegible = null) => new()
+        IReadOnlyList<DocumentoPostulacion> documentos, MotivoNoElegible? motivoNoElegible = null,
+        DateTimeOffset? fechaLimitePropia = null) => new()
         {
             Id = id, PostulanteId = postulanteId, CicloId = cicloId, ProgramaId = programaId,
             BecaAcumuladaId = becaAcumuladaId, Estado = estado, Numero = numero, RecibidaEn = recibidaEn,
-            Documentos = documentos, MotivoNoElegible = motivoNoElegible
+            Documentos = documentos, MotivoNoElegible = motivoNoElegible, FechaLimitePropia = fechaLimitePropia
         };
 }

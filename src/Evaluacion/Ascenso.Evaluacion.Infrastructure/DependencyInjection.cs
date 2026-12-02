@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure.Ciclos;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Infrastructure.Identidad;
@@ -113,6 +114,7 @@ public static class DependencyInjection
         if (configuracion.GetValue<bool>(CatalogoDeCiclosSimulado.ClaveUsar))
         {
             services.AddSingleton<ICatalogoDeCiclos>(CatalogoDeCiclosSimulado.Desde(configuracion));
+            services.AddSingleton<ICoordinacionDeEmision, CoordinacionDeEmisionSimulada>();
             return;
         }
 
@@ -124,6 +126,20 @@ public static class DependencyInjection
 
         services.AddHttpClient<ICatalogoDeCiclos, CatalogoDeCiclosHttp>(http =>
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
+        services.AddHttpClient<ICoordinacionDeEmision, CoordinacionDeEmisionHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(10);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
+        services.AddHttpClient<IManejadorDeEvento<RankingEmitido>, ProyectarRankingEmitidoHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(10);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<AutenticacionDePostulaciones>();
     }
 

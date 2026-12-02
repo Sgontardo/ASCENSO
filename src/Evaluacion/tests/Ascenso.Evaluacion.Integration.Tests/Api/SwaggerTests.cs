@@ -48,6 +48,7 @@ public sealed class SwaggerTests : IDisposable
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/revision/cierre",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking",
+            "GET /api/evaluacion/ciclos/{ciclo}/ranking/emitido",
             "GET /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/casos-limite/{casoLimiteId}",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/casos-limite/{casoLimiteId}/resolucion",
             "POST /api/evaluacion/programas/{programaId}/ciclos/{cicloId}/ranking/consolidacion",

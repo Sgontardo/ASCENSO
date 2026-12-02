@@ -34,16 +34,17 @@ Modelo de referencia:
 
 ### 2. Ranking emitido (RD-132, D-A1-10)
 
-- Proyección `rankings_emitidos (cicloId, emitidoEn)` alimentada por `RankingEmitido` del Área 2, con consumidor idempotente (`eventos_procesados`).
-- La proyección permite ocultar la acción cuando se conoce la emisión. Para confirmar una anulación, las Áreas 1 y 2 deben acordar un contrato que ordene anulación y emisión por ciclo aun cuando el evento llegue tarde. El bloqueo de la postulación solo protege cambios concurrentes al expediente.
-
-Una lectura remota puntual deja una ventana entre leer y guardar. Si falla la coordinación, la postulación conserva su resultado y el Coordinador puede reintentar.
+- Antes de confirmar la emisión, Evaluación solicita `POST /ciclos/{cicloId}/ranking/reserva-de-emision` con los identificadores del programa y de las postulaciones del preliminar.
+- Postulaciones toma el mismo bloqueo de ciclo para reservar o anular. La reserva exige que finalice HU-10, que no haya postulaciones En verificación y que el preliminar contenga los expedientes actualmente En evaluación. Una admisión anterior a la reserva exige actualizar el preliminar.
+- La reserva es persistente. Si se pierde la respuesta o la transacción de Evaluación revierte, se reintenta la emisión en el mismo ciclo. El coordinador ve la emisión en curso mientras la reserva no tenga confirmación.
+- El outbox de Evaluación envía `RankingEmitido` a `POST /integracion/eventos/ranking-emitido`. Postulaciones actualiza `rankings_emitidos` en la misma transacción que registra el evento en `eventos_procesados`.
+- Si todavía no llegó el evento, Postulaciones consulta `GET /api/evaluacion/ciclos/{cicloId}/ranking/emitido` antes de confirmar una anulación, también para ciclos emitidos antes de este cambio. Si falla la consulta, devuelve un error que permite reintentar. Los contratos internos requieren cuentas de servicio autorizadas.
 
 ### 3. Endpoint
 
 | Método y ruta | Política | Respuestas |
 |---|---|---|
-| `POST /postulaciones/{id}/anulacion-no-elegible` `{ justificacion, destino, fechaLimite? }` | `CoordinadorDelPrograma` | 200 nuevo estado; 400 justificación o fecha; 403 alcance o conflicto; 409 concurrencia; 422 `RankingEmitido`, `NoEsNoElegible` |
+| `POST /postulaciones/{id}/anulacion-no-elegible` `{ justificacion, destino, fechaLimite?, version? }` | `CoordinadorDelPrograma` | 200 nuevo estado, 400 entrada inválida, 403 alcance o conflicto, 409 concurrencia o reserva activa, 422 ranking emitido o estado inválido, 503 consulta del ranking no disponible |
 
 ### 4. Inmutabilidad
 
@@ -56,9 +57,10 @@ La bitácora es de solo inserción con trigger (D-A1-05); no existe endpoint de 
 
 ## Migration Plan
 
-Tabla `rankings_emitidos` (proyección).
+- Crear `rankings_emitidos` con `reserva_desde` y `emitido_en`. Se reutiliza `fecha_limite_propia`.
+- Desplegar los dos servicios y configurar sus cuentas de servicio según `.env.example`. Habilitar la anulación cuando todas las instancias de Evaluación que emiten rankings estén en la versión que solicita la reserva.
 
 ## Open Questions
 
 - Si la reapertura tiene un tope (por ejemplo, no más allá del inicio de la evaluación del comité).
-- Acordar con Evaluación cómo incorporar una admisión confirmada antes de la emisión y qué hacer con reaperturas pendientes cuando se solicite emitir.
+- Acordar con Evaluación cómo asignar evaluadores a expedientes admitidos cuando el comité ya cerró su revisión. La reserva impide confirmar rankings con un preliminar desactualizado.

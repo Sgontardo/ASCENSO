@@ -22,7 +22,7 @@ internal sealed class VerificacionPersistencia(PostulacionesDbContext db, IReloj
 
     public async Task<IReadOnlyList<CicloDeVerificacion>> CiclosAsync(CancellationToken ct) =>
         await db.Ciclos.AsNoTracking().Where(c => db.Postulaciones.Any(p =>
-            p.CicloId == c.Id && p.Estado == EstadoPostulacion.EnVerificacion))
+            p.CicloId == c.Id && (p.Estado == EstadoPostulacion.EnVerificacion || p.Estado == EstadoPostulacion.NoElegible)))
             .OrderByDescending(c => c.Cierre)
             .Select(c => new CicloDeVerificacion(c.Id, c.ProgramaId, c.PeriodoAcademico, c.Cierre)).ToListAsync(ct);
 
@@ -35,14 +35,14 @@ internal sealed class VerificacionPersistencia(PostulacionesDbContext db, IReloj
     public async Task<IReadOnlyList<FilaDeVerificacion>> BandejaAsync(Guid ciclo, Guid coordinador, CancellationToken ct) =>
         await (from p in db.Postulaciones.AsNoTracking()
                join perfil in db.Postulantes on p.PostulanteId equals perfil.Id
-               where p.CicloId == ciclo && p.Estado == EstadoPostulacion.EnVerificacion
+               where p.CicloId == ciclo && (p.Estado == EstadoPostulacion.EnVerificacion || p.Estado == EstadoPostulacion.NoElegible)
                    && !db.ConflictosDeInteres.Any(c => c.DeclaranteId == coordinador &&
                        (c.PersonaId == perfil.Id || c.PersonaId.ToString() == perfil.CuentaId.ToLower()))
                orderby p.Numero, p.Id
                select new FilaDeVerificacion(p.Id, p.Numero, perfil.TipoIdentificacion + "-" + perfil.NumeroIdentificacion,
                    p.Documentos.SelectMany(d => d.Versiones).Count(v => v.Vigente && v.Estado == EstadoDocumento.Cargado),
                    p.Documentos.SelectMany(d => d.Versiones).Count(v => v.Vigente && v.Estado == EstadoDocumento.Aprobado),
-                   p.Documentos.SelectMany(d => d.Versiones).Count(v => v.Vigente && v.Estado == EstadoDocumento.Rechazado)))
+                   p.Documentos.SelectMany(d => d.Versiones).Count(v => v.Vigente && v.Estado == EstadoDocumento.Rechazado), p.Estado.ToString()))
             .ToListAsync(ct);
 
     public Task<bool> ExisteAsync(Guid coordinador, Guid postulante, string cuentaPostulante, CancellationToken ct)
@@ -55,7 +55,7 @@ internal sealed class VerificacionPersistencia(PostulacionesDbContext db, IReloj
     public async Task RegistrarAsync(Guid evento, Guid declarante, Guid persona, DateTimeOffset desde, CancellationToken ct)
     {
         await using var transaccion = await db.Database.BeginTransactionAsync(ct);
-        await BloquearConflictosAsync(declarante, ct);
+        await BloquearConflictosAsync(db, declarante, ct);
         var ahora = reloj.AhoraUtc;
         var nuevo = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO postulaciones.eventos_procesados (evento_id, procesado_en)
@@ -76,7 +76,7 @@ internal sealed class VerificacionPersistencia(PostulacionesDbContext db, IReloj
     public async Task<Result<DetalleDeVerificacion>> DecidirAsync(Guid id, Guid coordinador, DecisionDocumental decision, CancellationToken ct)
     {
         await using var transaccion = await db.Database.BeginTransactionAsync(ct);
-        await BloquearConflictosAsync(coordinador, ct);
+        await BloquearConflictosAsync(db, coordinador, ct);
         if (!await PostulacionesPersistencia.BloquearFilaAsync(db, id, null, ct))
             return VerificarDocumentos.NoEncontrado;
         var resultado = await LeerAsync(id, coordinador, decision, ct);
@@ -94,14 +94,14 @@ internal sealed class VerificacionPersistencia(PostulacionesDbContext db, IReloj
                            join perfil in db.Postulantes on p.PostulanteId equals perfil.Id
                            join ciclo in db.Ciclos on p.CicloId equals ciclo.Id
                            where p.Id == id
-                           select new { p.PostulanteId, p.ProgramaId, p.Numero, p.Estado, perfil.CuentaId,
+                           select new { p.PostulanteId, p.ProgramaId, p.CicloId, p.Numero, p.Estado, p.Version, p.MotivoNoElegible, perfil.CuentaId,
                                perfil.TipoIdentificacion, perfil.NumeroIdentificacion,
                                Limite = p.FechaLimitePropia ?? ciclo.LimiteSubsanacion }).SingleOrDefaultAsync(ct);
         if (datos is null) return VerificarDocumentos.NoEncontrado;
         if (await ExisteAsync(coordinador, datos.PostulanteId, datos.CuentaId, ct)) return VerificarDocumentos.Conflicto;
         var ahora = reloj.AhoraUtc;
         var plazo = RevisionDocumental.ValidarPlazo(datos.Estado, datos.Limite, ahora);
-        if (datos.Estado != EstadoPostulacion.EnVerificacion || decision is not null && plazo.EsFallido)
+        if (datos.Estado is not (EstadoPostulacion.EnVerificacion or EstadoPostulacion.NoElegible) || decision is not null && plazo.EsFallido)
             return plazo.Error;
 
         var documentos = await db.DocumentosDePostulacion.Where(d => d.PostulacionId == id)
@@ -133,15 +133,19 @@ internal sealed class VerificacionPersistencia(PostulacionesDbContext db, IReloj
             version.MotivoRechazo = motivo;
             RegistrarDecision(id, datos.ProgramaId, datos.PostulanteId, documento, version, datos.Limite, coordinador, ahora);
         }
+        var noElegible = datos.Estado == EstadoPostulacion.NoElegible;
+        var motivoNoElegible = noElegible && datos.MotivoNoElegible is not null
+            ? JsonSerializer.Deserialize<MotivoNoElegible>(datos.MotivoNoElegible, Json) : null;
         return new DetalleDeVerificacion(id, datos.Numero, $"{datos.TipoIdentificacion}-{datos.NumeroIdentificacion}",
             condicion, datos.Limite, plazo.EsExitoso, documentos.Where(d => d.Obligatorio)
                 .All(d => d.Versiones.Any(v => v.Vigente && v.Estado == EstadoDocumento.Aprobado)),
             documentos.Select(d => new DocumentoDto(d.Id, d.Tipo, d.Obligatorio,
                 (d.Versiones.SingleOrDefault(v => v.Vigente)?.Estado ?? EstadoDocumento.SinCargar).ToString(),
-                false, d.Versiones.OrderByDescending(v => v.Numero).Select(RepositorioDeDocumentos.Dto).ToArray())).ToArray());
+                false, d.Versiones.OrderByDescending(v => v.Numero).Select(RepositorioDeDocumentos.Dto).ToArray())).ToArray(),
+            datos.Estado.ToString(), datos.Version, datos.CicloId, motivoNoElegible);
     }
 
-    private Task BloquearConflictosAsync(Guid coordinador, CancellationToken ct) =>
+    internal static Task BloquearConflictosAsync(PostulacionesDbContext db, Guid coordinador, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""
             SELECT pg_advisory_xact_lock(hashtextextended({$"verificacion:{coordinador:D}"}, 0))
             """, ct);

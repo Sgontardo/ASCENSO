@@ -36,6 +36,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
+        builder.UseSetting("EVALUACION_RANKING_POSTULACIONES_CLIENT_ID", "postulaciones-prueba");
         builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
         builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
         builder.UseSetting("CatalogoDePostulaciones:UsarSimulado", "true");
@@ -68,7 +69,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles, programas y amr.</summary>
     public static string Token(
-        UsuarioId usuario, IEnumerable<string> roles, IEnumerable<ProgramaId> programas, bool conSegundoFactor = true) =>
+        UsuarioId usuario, IEnumerable<string> roles, IEnumerable<ProgramaId> programas, bool conSegundoFactor = true,
+        string? clienteAutorizado = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Emisor,
@@ -78,6 +80,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             Claims = new Dictionary<string, object>
             {
                 ["sub"] = usuario.Valor.ToString(),
+                ["azp"] = clienteAutorizado ?? "web-prueba",
                 ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
                 ["programas"] = programas.Select(p => p.Valor.ToString()).ToArray(),
                 ["amr"] = conSegundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" }

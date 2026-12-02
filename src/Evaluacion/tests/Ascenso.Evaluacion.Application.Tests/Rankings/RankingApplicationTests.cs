@@ -35,12 +35,15 @@ public class RankingApplicationTests
     private readonly ILecturaDeRanking _lecturaRanking = Substitute.For<ILecturaDeRanking>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
     private readonly IComiteEvaluadorRepository _comites = Substitute.For<IComiteEvaluadorRepository>();
+    private readonly ICoordinacionDeEmision _coordinacion = Substitute.For<ICoordinacionDeEmision>();
 
     private CicloDeEvaluacion _ciclo;
     private Ranking? _rankingGuardado;
 
     public RankingApplicationTests()
     {
+        _coordinacion.ReservarAsync(_programa.Valor, _cicloId.Valor, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Exito());
         _usuario.Id.Returns(_coordinador);
         _usuario.Rol.Returns("Coordinador");
         _usuario.ProgramasACargo.Returns(new HashSet<ProgramaId> { _programa });
@@ -90,7 +93,7 @@ public class RankingApplicationTests
         new PreparacionDeLaConsolidacion(_catalogoDeCiclos, _postulaciones, _condiciones), new RelojFijo());
 
     private EmitirRankingHandler EmitirHandler() => new(
-        _catalogoDeCiclos, _ciclos, _rankings, _listas, _usuario, new RelojFijo());
+        _catalogoDeCiclos, _ciclos, _rankings, _listas, _usuario, new RelojFijo(), _coordinacion);
 
     private ObtenerRankingHandler ObtenerHandler() =>
         new(_catalogoDeCiclos, _lecturaRanking,
