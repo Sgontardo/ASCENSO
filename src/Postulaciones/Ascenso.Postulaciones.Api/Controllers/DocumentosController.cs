@@ -24,7 +24,15 @@ public sealed class DocumentosController(ISender sender, LimitesDeArchivos limit
     [Authorize(Policy = PoliticasDeAutorizacion.Postulante)]
     [Consumes("multipart/form-data")]
     [LeerMultipartEnAccion]
-    public async Task<IActionResult> Cargar(Guid id, string tipo, CancellationToken ct)
+    public Task<IActionResult> Cargar(Guid id, string tipo, CancellationToken ct) => CargarAsync(id, tipo, false, ct);
+
+    [HttpPost("postulaciones/{id:guid}/documentos/{tipo}/subsanacion")]
+    [Authorize(Policy = PoliticasDeAutorizacion.Postulante)]
+    [Consumes("multipart/form-data")]
+    [LeerMultipartEnAccion]
+    public Task<IActionResult> Subsanar(Guid id, string tipo, CancellationToken ct) => CargarAsync(id, tipo, true, ct);
+
+    private async Task<IActionResult> CargarAsync(Guid id, string tipo, bool subsanacion, CancellationToken ct)
     {
         if (usuario.CuentaId is not { Length: > 0 } cuenta)
             return ResultadoHttp.MapearError(GestionDeDocumentos.FueraDeAlcance);
@@ -64,7 +72,7 @@ public sealed class DocumentosController(ISender sender, LimitesDeArchivos limit
         if (archivo is null)
             return ResultadoHttp.MapearError(ValidadorArchivo.FormatoInvalido(limites.MaximoMb));
         await using var flujo = archivo.OpenReadStream();
-        var resultado = await sender.Send(new CargarDocumentoCommand(id, tipo, cuenta, flujo, archivo.FileName, archivo.ContentType), ct);
+        var resultado = await sender.Send(new CargarDocumentoCommand(id, tipo, cuenta, flujo, archivo.FileName, archivo.ContentType, subsanacion), ct);
         return ResultadoHttp.AActionResult(resultado, version => CreatedAtAction(nameof(Enlace),
             new { id, tipo, numero = version.Numero }, version));
     }

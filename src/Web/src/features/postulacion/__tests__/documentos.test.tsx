@@ -71,3 +71,25 @@ it("informa los formatos admitidos sin enviar un archivo incompatible", async ()
   expect(await screen.findByRole("alert")).toHaveTextContent("PDF, JPG o PNG de hasta 5 MB");
   expect(enviar).toHaveBeenCalledOnce();
 });
+
+it.each([false, true])("muestra el rechazo y respeta el vencimiento informado por la API (%s)", async (vencida) => {
+  const enviar = vi.fn().mockResolvedValueOnce(Response.json({
+    documentos: [{ ...documento, estado: "Rechazado", puedeCargar: false, puedeSubsanar: !vencida,
+      versiones: [{ numero: 1, nombreOriginal: "anterior.pdf", vigente: true, motivoRechazo: "Ilegible" }] }],
+    obligatoriosCargados: 1, totalObligatorios: 1, maximoMb: 5,
+    fechaLimiteSubsanacion: "2038-04-10T22:00:00Z", subsanacionVencida: vencida,
+  })).mockResolvedValueOnce(Response.json({ numero: 2 }, { status: 201 })).mockResolvedValueOnce(expediente(true));
+  vi.stubGlobal("fetch", enviar);
+  mostrarDocumentos();
+  expect(await screen.findByText(/Ilegible/)).toBeInTheDocument();
+  if (vencida) {
+    expect(screen.getByText(/La fecha límite de subsanación pasó/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Reemplazar documento rechazado/)).not.toBeInTheDocument();
+    return;
+  }
+  fireEvent.change(screen.getByLabelText(/Reemplazar documento rechazado/), {
+    target: { files: [new File(["%PDF-"], "constancia.pdf", { type: "application/pdf" })] },
+  });
+  await screen.findByText(/Descargar versión 1.*constancia.pdf/);
+  expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/postulaciones/post/documentos/doc/subsanacion");
+});

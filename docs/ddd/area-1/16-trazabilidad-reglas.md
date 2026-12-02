@@ -40,6 +40,7 @@
 | RD-123 | Descarga autorizada mediante enlace de cinco minutos | `GestionDeDocumentos` y firma de Storage |
 | RD-124 | Procesar cada postulación del cierre una sola vez y poder reanudar el trabajo | Bloqueo de fila, transición por estado y transacción por postulación |
 | RD-125 | Dejar sin efecto los borradores al cierre | `Postulacion.DejarSinEfecto` |
+| RD-129 | Subsanar en plazo la versión vigente rechazada, sea obligatoria u opcional | `PoliticaDeCargaDocumental.ValidarSubsanacion` y confirmación bajo bloqueo de fila |
 | RD-131 | Emitir un resumen único con el total de transiciones y distinguir un ciclo sin envíos | `CierreProcesado`, historial de estados y outbox |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)

@@ -67,6 +67,7 @@ Retirada es terminal. No se salta etapas (RN-26).
 | `iniciar(...)` (fábrica) | `PostulacionIniciada` por outbox. Si se impide por doble beneficio, se registra `PostulacionBloqueadaPorDobleBeneficio` en bitácora. |
 | `cargarDocumento(tipo, archivo)` | `DocumentoCargado` |
 | `reemplazarDocumento(tipo, archivo, ahora)` | `DocumentoReemplazado` |
+| `SubsanarDocumento` | `DocumentoReemplazado` para la versión rechazada o `DocumentoCargado` para el obligatorio faltante durante una reapertura (RD-129) |
 | `enviar(ahora, perfil)` | `PostulacionRecibida` |
 | `pasarAVerificacion()` | `PostulacionEnVerificacion` |
 | `aprobarDocumento(tipo, coordinador)` | `DocumentoAprobado` |

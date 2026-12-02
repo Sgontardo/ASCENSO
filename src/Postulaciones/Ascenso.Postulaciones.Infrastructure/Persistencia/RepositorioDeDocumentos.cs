@@ -28,7 +28,7 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
                               join ciclo in db.Ciclos.AsNoTracking() on p.CicloId equals ciclo.Id
                               where p.Id == id && (cuenta == null || perfil.CuentaId == cuenta)
                               select new { p.Id, p.ProgramaId, p.PostulanteId, perfil.CuentaId, p.Estado, ciclo.Apertura, ciclo.Cierre,
-                                  EstadoCiclo = ciclo.Estado }).SingleOrDefaultAsync(ct);
+                                  EstadoCiclo = ciclo.Estado, ciclo.LimiteSubsanacion, p.FechaLimitePropia }).SingleOrDefaultAsync(ct);
         if (cabecera is null) return null;
         var lista = await db.DocumentosDePostulacion.AsNoTracking().Where(d => d.PostulacionId == id).Include(d => d.Versiones)
             .OrderBy(d => d.Tipo).ToListAsync(ct);
@@ -37,7 +37,8 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
             cabecera.EstadoCiclo != EstadoCiclo.Cerrado && cabecera.Apertura <= ahora && ahora < cabecera.Cierre,
             lista.Select(d => new DocumentoAlmacenado(d.Id, d.Tipo, d.Obligatorio,
                 d.Versiones.OrderByDescending(v => v.Numero).Select(v =>
-                    new VersionAlmacenada(Dto(v), v.ReferenciaArchivo)).ToArray())).ToArray());
+                    new VersionAlmacenada(Dto(v), v.ReferenciaArchivo)).ToArray())).ToArray(),
+            cabecera.LimiteSubsanacion, cabecera.FechaLimitePropia);
     }
 
     public async Task ReservarCargaAsync(string ruta, DateTimeOffset ahora, CancellationToken ct)
@@ -56,14 +57,13 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
             var expediente = await ConsultarAsync(carga.PostulacionId, carga.CuentaId, ct);
             var documento = expediente?.Documentos.FirstOrDefault(d => d.Id == carga.DocumentoId);
             if (expediente is null || documento is null) return GestionDeDocumentos.FueraDeAlcance;
-            var permiso = PoliticaDeCargaDocumental.Validar(expediente.Estado, expediente.DentroDeVentana, documento.Cargado);
-            if (permiso.EsFallido) return permiso.Error;
-
             var anterior = documento.Versiones.FirstOrDefault(v => v.Version.Vigente)?.Version;
             if (carga.Numero != 1 + (documento.Versiones.Count == 0 ? 0 : documento.Versiones.Max(v => v.Version.Numero)))
                 return Error.Conflicto("Documento.CargaConcurrente", "Otra carga modificó el documento. Actualiza el estado y reintenta.");
 
             var ahora = reloj.AhoraUtc;
+            var permiso = expediente.ValidarCarga(documento, carga.CoordinadorDeSubsanacion.HasValue, ahora);
+            if (permiso.EsFallido) return permiso.Error;
             var limite = ahora.Subtract(GestionDeDocumentos.EsperaDeLimpieza);
             var reservaVigente = await db.ArchivosHuerfanos.Where(a => a.Ruta == carga.Ruta && a.RegistradoEn > limite)
                 .ExecuteDeleteAsync(ct);
@@ -106,12 +106,18 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
     {
         var id = Guid.NewGuid();
         var nombre = anterior is null ? "DocumentoCargado" : "DocumentoReemplazado";
-        var datos = JsonSerializer.Serialize(new { postulacionId = expediente.Id, documentoId = documento.Id,
-            documento.Tipo, versionAnterior = anterior, version = carga.Numero, cargadaEn = ahora }, Json);
+        var datos = JsonSerializer.Serialize(new
+        {
+            postulacionId = expediente.Id, documentoId = documento.Id, documento.Tipo,
+            versionAnterior = anterior, version = carga.Numero, cargadaEn = ahora,
+            eraRechazado = carga.CoordinadorDeSubsanacion.HasValue && anterior.HasValue,
+            coordinadorId = carga.CoordinadorDeSubsanacion, programaId = expediente.ProgramaId,
+            personaId = expediente.PostulanteId, fechaLimiteSubsanacion = expediente.FechaLimiteVigente
+        }, Json);
         db.Bitacora.Add(new BitacoraRegistro { Id = id, Actor = carga.CuentaId, Evento = nombre, Entidad = "Postulacion",
             EntidadId = expediente.Id, DatosJson = datos, OcurridoEn = ahora });
         db.Outbox.Add(new OutboxRegistro { EventoId = id, Actor = carga.CuentaId, Nombre = nombre,
-            ProgramaId = expediente.ProgramaId, DatosJson = datos, OcurridoEn = ahora });
+            ProgramaId = expediente.ProgramaId, PersonaId = expediente.PostulanteId, DatosJson = datos, OcurridoEn = ahora });
     }
 
     internal static VersionDocumento Dto(VersionDeDocumentoRegistro v) =>

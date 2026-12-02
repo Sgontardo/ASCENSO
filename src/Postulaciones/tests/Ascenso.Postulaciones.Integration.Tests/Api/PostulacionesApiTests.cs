@@ -102,6 +102,101 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
+    public async Task SubsanaUnOpcionalDosVecesYConservaLosMotivosDeLasVersiones()
+    {
+        using var api = new ApiDePrueba(bd);
+        var almacen = new AlmacenControlado(_reloj);
+        using var servidor = Preparar(api, acumula: true, almacen);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var ajeno = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var coordinador = Cliente(servidor, _coordinador, "Coordinador de programa");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var lista = $"/postulaciones/{id}/documentos";
+        var constancia = $"{lista}/ConstanciaAcademica";
+        var referencia = $"{lista}/Referencia";
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, constancia)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, referencia)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await titular.PostAsync($"/postulaciones/{id}/envio", null)).StatusCode);
+        _reloj.AhoraUtc = ciclo.Cierre;
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        await db.Postulaciones.Where(p => p.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Estado, EstadoPostulacion.EnVerificacion));
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.PostAsJsonAsync($"{constancia}/versiones/1/aprobacion",
+            new { acreditaCondicion = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await SubirAsync(titular, $"{constancia}/subsanacion")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.PostAsJsonAsync($"{referencia}/versiones/1/rechazo",
+            new { motivo = "Ilegible" })).StatusCode);
+        var documentos = (await titular.GetFromJsonAsync<DocumentosDto>(lista))!;
+        Assert.Equal(ciclo.LimiteSubsanacion, documentos.FechaLimiteSubsanacion);
+        Assert.True(documentos.Documentos.Single(d => d.Tipo == "Referencia").PuedeSubsanar);
+        Assert.Equal("Ilegible", documentos.Documentos.Single(d => d.Tipo == "Referencia").Versiones.Single().MotivoRechazo);
+
+        var subsanacion = $"{referencia}/subsanacion";
+        Assert.Equal(HttpStatusCode.NotFound, (await SubirAsync(ajeno, subsanacion)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SubirAsync(titular, subsanacion, "archivo inválido"u8.ToArray())).StatusCode);
+        almacen.Fallar = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await SubirAsync(titular, subsanacion)).StatusCode);
+        almacen.Fallar = false;
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, subsanacion)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.PostAsJsonAsync($"{referencia}/versiones/2/rechazo",
+            new { motivo = "Sin firma" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, subsanacion)).StatusCode);
+        var versiones = (await coordinador.GetFromJsonAsync<DetalleDeVerificacion>($"/postulaciones/{id}/verificacion"))!
+            .Documentos.Single(d => d.Tipo == "Referencia").Versiones;
+        Assert.Equal(new[] { 3, 2, 1 }, versiones.Select(v => v.Numero));
+        Assert.Equal("Sin firma", versiones[1].MotivoRechazo);
+        Assert.Equal("Ilegible", versiones[2].MotivoRechazo);
+        Assert.All(await db.Outbox.Where(o => o.ProgramaId == _programa && o.Nombre == "DocumentoReemplazado").ToListAsync(), o =>
+        {
+            using var evento = JsonDocument.Parse(o.DatosJson);
+            Assert.True(evento.RootElement.GetProperty("eraRechazado").GetBoolean());
+            Assert.Equal(_coordinador, evento.RootElement.GetProperty("coordinadorId").GetGuid());
+        });
+        Assert.Equal(2, await db.Outbox.CountAsync(o => o.ProgramaId == _programa && o.Nombre == "DocumentoReemplazado"));
+
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.PostAsJsonAsync($"{referencia}/versiones/3/rechazo",
+            new { motivo = "Incompleto" })).StatusCode);
+        almacen.DespuesDeGuardar = () => _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        var vencido = await SubirAsync(titular, subsanacion);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, vencido.StatusCode);
+        Assert.Contains("Subsanacion.PlazoVencido", await vencido.Content.ReadAsStringAsync());
+        documentos = (await titular.GetFromJsonAsync<DocumentosDto>(lista))!;
+        Assert.True(documentos.SubsanacionVencida);
+        Assert.False(documentos.Documentos.Single(d => d.Tipo == "Referencia").PuedeSubsanar);
+        Assert.Equal(3, documentos.Documentos.Single(d => d.Tipo == "Referencia").Versiones.Count);
+    }
+
+    [Fact]
+    public async Task SoloPermiteLaPrimeraCargaDeUnObligatorioConPlazoPropio()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        var post = db.Postulaciones.Where(p => p.Id == id);
+        await post.ExecuteUpdateAsync(s => s.SetProperty(p => p.Estado, EstadoPostulacion.EnVerificacion));
+        _reloj.AhoraUtc = ciclo.Cierre;
+        var ruta = $"/postulaciones/{id}/documentos";
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await SubirAsync(titular, $"{ruta}/ConstanciaAcademica/subsanacion")).StatusCode);
+        var propio = ciclo.LimiteSubsanacion.AddDays(2);
+        await post.ExecuteUpdateAsync(s => s.SetProperty(p => p.FechaLimitePropia, propio));
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await SubirAsync(titular, $"{ruta}/Referencia/subsanacion")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, $"{ruta}/ConstanciaAcademica/subsanacion")).StatusCode);
+        var aviso = await db.Outbox.SingleAsync(o => o.ProgramaId == _programa && o.Nombre == "DocumentoCargado");
+        using var datos = JsonDocument.Parse(aviso.DatosJson);
+        Assert.Equal(propio, datos.RootElement.GetProperty("fechaLimiteSubsanacion").GetDateTimeOffset());
+        Assert.Equal(_coordinador, datos.RootElement.GetProperty("coordinadorId").GetGuid());
+    }
+
+    [Fact]
     public async Task ConservaEstadoAnteFallaYEliminaArchivosSinConfirmacionDespuesDeUnDia()
     {
         using var api = new ApiDePrueba(bd);
