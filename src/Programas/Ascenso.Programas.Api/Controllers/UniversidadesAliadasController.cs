@@ -127,6 +127,16 @@ public class UniversidadesAliadasController : ControllerBase
         return resultado.EsFallo ? resultado.ToProblemDetails() : NoContent();
     }
 
+    /// <summary>HU-30: PDF del convenio vigente o histórico.</summary>
+    [HttpGet("{id:guid}/convenios/{convenioId:guid}/documento")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioInterno)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> DocumentoDelConvenio(Guid id, Guid convenioId, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new DocumentoDeConvenioQuery(id, convenioId), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : File(resultado.Valor, "application/pdf", $"convenio-{convenioId}.pdf");
+    }
+
     /// <summary>HU-31 (CA-31.2): historial de costos por carrera y periodo, con sus correcciones.</summary>
     [HttpGet("{id:guid}/costos")]
     [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioInterno)]

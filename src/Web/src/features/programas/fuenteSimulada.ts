@@ -704,6 +704,14 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         return universidadDto(universidad(universidadId));
       }),
 
+    descargarDocumentoDeConvenio: (universidadId, convenioId) =>
+      esperar(() => {
+        soloPersonalInterno();
+        const convenio = universidad(universidadId).convenios.find((c) => c.id === convenioId);
+        if (!convenio) throw fallo(404, "Convenio.DocumentoNoEncontrado", "No se encontró el documento del convenio.");
+        return convenio.resumen;
+      }).then((resumen) => new Blob([resumen], { type: "text/plain" })),
+
     registrarUniversidad: (solicitud, documento) =>
       esperar(() => {
         soloDireccion();

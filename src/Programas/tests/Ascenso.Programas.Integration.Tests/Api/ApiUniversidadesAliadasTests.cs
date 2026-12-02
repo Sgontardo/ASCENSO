@@ -105,6 +105,44 @@ public class ApiUniversidadesAliadasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task DocumentoDelConvenio_LeeVigenteYVencido_SoloDireccionOCoordinadorConSegundoFactor()
+    {
+        var universidad = await _api.RegistrarUniversidadAsync();
+        var otra = await _api.RegistrarUniversidadAsync();
+        using var direccion = _api.Cliente("Direccion");
+        var pdfNuevo = Encoding.ASCII.GetBytes("%PDF-1.4 convenio renovado");
+        using var renovacion = await direccion.PostAsync($"{Ruta}/{universidad.Id}/convenios", ApiDePrueba.Multipart(
+            new { Resumen = "Convenio renovado", Inicio = "2026-06-01", Fin = "2030-12-31" }, pdfNuevo));
+        renovacion.StatusCode.Should().Be(HttpStatusCode.Created);
+        var convenios = (await Json(renovacion)).GetProperty("convenios").EnumerateArray().ToArray();
+        var vencido = convenios.Single(c => c.GetProperty("estado").GetString() == "Vencido").GetProperty("id").GetGuid();
+        var vigente = convenios.Single(c => c.GetProperty("estado").GetString() == "Vigente").GetProperty("id").GetGuid();
+        var rutaVencido = $"{Ruta}/{universidad.Id}/convenios/{vencido}/documento";
+        var rutaVigente = $"{Ruta}/{universidad.Id}/convenios/{vigente}/documento";
+
+        using var coordinador = _api.Cliente("Coordinador");
+        using var anterior = await coordinador.GetAsync(rutaVencido);
+        anterior.StatusCode.Should().Be(HttpStatusCode.OK);
+        anterior.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        anterior.Headers.CacheControl!.NoStore.Should().BeTrue();
+        (await anterior.Content.ReadAsByteArrayAsync()).Should().Equal(ApiDePrueba.PdfDePrueba);
+
+        using var actual = await direccion.GetAsync(rutaVigente);
+        actual.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await actual.Content.ReadAsByteArrayAsync()).Should().Equal(pdfNuevo);
+
+        (await coordinador.GetAsync($"{Ruta}/{otra.Id}/convenios/{vencido}/documento")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var finanzas = _api.Cliente("AdministradorFinanciero");
+        (await finanzas.GetAsync(rutaVigente)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var postulante = _api.Cliente("Postulante");
+        (await postulante.GetAsync(rutaVencido)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var sinSegundoFactor = _api.Cliente("Coordinador", con2FA: false);
+        (await sinSegundoFactor.GetAsync(rutaVencido)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var sinSesion = _api.CreateClient();
+        (await sinSesion.GetAsync(rutaVigente)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task RN11_DatosBancarios_SolicitudYConfirmacionConElCodigo()
     {
         var universidad = await _api.RegistrarUniversidadAsync();

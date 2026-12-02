@@ -132,6 +132,32 @@ describe("Universidades aliadas (HU-30)", () => {
 });
 
 describe("Detalle de la universidad y costos (HU-30, HU-31)", () => {
+  it("permite abrir el documento de un convenio vigente y de uno anterior", async () => {
+    const usuario = userEvent.setup();
+    const crearUrl = vi.fn().mockReturnValueOnce("blob:convenio-anterior").mockReturnValueOnce("blob:convenio-vigente");
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = crearUrl;
+      static revokeObjectURL = vi.fn();
+    });
+
+    try {
+      const vista = comoCoordinadora(<DetalleDeUniversidad universidadId={UCAB_CARACAS} />);
+      const anterior = await screen.findByRole("row", { name: /2022-2024/ });
+      await usuario.click(within(anterior).getByRole("button", { name: "Abrir PDF" }));
+      expect(await screen.findByRole("link", { name: "Abrir archivo en otra pestaña" }))
+        .toHaveAttribute("href", "blob:convenio-anterior");
+      await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cerrar" }));
+
+      const vigente = screen.getByRole("row", { name: /2025-2028/ });
+      await usuario.click(within(vigente).getByRole("button", { name: "Abrir PDF" }));
+      expect(await screen.findByRole("link", { name: "Abrir archivo en otra pestaña" }))
+        .toHaveAttribute("href", "blob:convenio-vigente");
+      vista.unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("no corrige un costo ya usado en cálculos (CA-31.4)", async () => {
     const usuario = userEvent.setup();
     comoDireccion(<DetalleDeUniversidad universidadId={UCAB_CARACAS} />);
