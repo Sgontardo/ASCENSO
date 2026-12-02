@@ -971,6 +971,29 @@ La Dirección MUST poder corregir un costo con justificación solo si todavía n
 - **WHEN** la Dirección intenta corregirlo
 - **THEN** el sistema responde que el costo no existe
 
+### Requirement: Inmutabilidad de matrícula frente a la emisión de ofertas
+
+El servicio MUST usar las ofertas persistidas con cobertura total o parcial como evidencia de que se usó el costo de la universidad, carrera y periodo. La corrección MUST conservar la bitácora vigente y respetar el orden de confirmación cuando concurra con la emisión.
+
+#### Scenario: Oferta emitida con costo de matrícula
+
+- **GIVEN** una oferta emitida con cobertura total o parcial
+- **WHEN** la Dirección intenta corregir el costo utilizado
+- **THEN** la API responde 409 con `Costo.YaUsadoEnCalculos`
+
+#### Scenario: Oferta de monto fijo o emisión sin confirmar
+
+- **GIVEN** una oferta de monto fijo o un intento de emisión sin confirmar
+- **WHEN** la Dirección corrige el costo con una justificación y el costo carece de otros usos
+- **THEN** se registra la corrección con su historial y bitácora
+
+#### Scenario: Corrección concurrente con emisión
+
+- **GIVEN** una emisión que calcula con matrícula y una corrección sobre el mismo costo
+- **WHEN** ambas operaciones coinciden
+- **THEN** si la emisión confirma primero, la corrección se rechaza
+- **AND** si la corrección confirma primero, la emisión usa el monto corregido
+
 ### Requirement: Historial y costo de cada periodo
 El sistema MUST mostrar, por carrera, el historial de costos por periodo con sus correcciones, y MUST ofrecer el costo de un periodo para calcular montos. Un costo nuevo MUST NOT cambiar el costo de los periodos anteriores. (HU-31 pasos 2 y 6, CA-31.2)
 
@@ -1001,6 +1024,23 @@ Solo la Dirección con verificación en dos pasos MUST poder registrar y corregi
 - **GIVEN** una corrección válida
 - **WHEN** se confirma
 - **THEN** la bitácora registra `CostoDeMatriculaCorregido` con el monto anterior, el nuevo y la justificación
+
+### Requirement: Condiciones de otorgamiento para el ranking
+
+Programas MUST ofrecer una consulta JWT de integración que devuelve el menor cupo entre el ciclo y el disponible del programa, el presupuesto disponible y el monto del primer periodo para cada postulación solicitada (HU-20, HU-33, D-A3-07).
+
+#### Scenario: Estimación con el presupuesto y el cupo vigentes
+
+- **GIVEN** un programa Vigente con reservas y postulaciones en evaluación de su ciclo
+- **WHEN** Evaluación solicita las condiciones de otorgamiento con un JWT de integración
+- **THEN** Programas devuelve `cupoDelCiclo`, `presupuestoDisponible` y `montosEstimados` con `postulacionId` y `montoEstimado`
+- **AND** calcula cada monto con la cobertura y, cuando corresponda, con el costo de matrícula de la carrera en el periodo del ciclo
+- **AND** conserva las reservas y el uso de costos de matrícula
+
+#### Scenario: Datos insuficientes para calcular el ranking
+
+- **WHEN** una postulación solicitada no pertenece al catálogo en evaluación del ciclo o falta un costo necesario
+- **THEN** Programas devuelve un error de negocio con la postulación afectada y sin montos parciales
 
 ### Requirement: Reserva atómica de presupuesto y cupo
 Antes de emitir una oferta o aprobar una renovación, el sistema MUST verificar sobre los datos transaccionales del programa Vigente que el monto no supera el presupuesto disponible y, si es una oferta, que queda cupo, y MUST reservarlos en la misma operación atómica. Una oferta MUST ocupar un cupo; una renovación MUST NOT ocuparlo. (HU-33 pasos 1–6, RN-04, RN-05)
@@ -1103,6 +1143,33 @@ El sistema MUST mostrar por programa el presupuesto total, el comprometido (ofer
 - **GIVEN** un programa sin presupuesto disponible
 - **WHEN** se lista
 - **THEN** se marca como "sin presupuesto disponible"
+
+### Requirement: Consistencia de cupo y alcance en la vista de presupuesto
+
+El servicio MUST actualizar la vista y registrar la bitácora y el outbox en la transacción del programa cuando cambien sus cifras, estado o coordinador. La Dirección con 2FA MAY aumentar el cupo de un programa Vigente por la ruta de modificación.
+
+#### Scenario: Aumento de cupo en un programa Vigente
+
+- **GIVEN** un programa Vigente con cupo ocupado
+- **WHEN** la Dirección con 2FA envía un aumento de cupo y mantiene los demás datos
+- **THEN** aumentan el cupo total y el disponible y la bitácora registra los cupos anterior y nuevo
+
+#### Scenario: Modificación no permitida en un programa Vigente
+
+- **WHEN** la Dirección intenta reducir el cupo o cambiar otro dato del programa Vigente
+- **THEN** la modificación se rechaza y la vista conserva las cifras anteriores
+
+#### Scenario: Alta y reasignación visibles al confirmar
+
+- **WHEN** se registra un programa o se cambia su coordinador
+- **THEN** la vista refleja el alta o el nuevo responsable en la misma transacción
+- **AND** el coordinador anterior pierde acceso al detalle del historial de ese programa
+
+#### Scenario: Instalación sobre datos existentes
+
+- **GIVEN** filas de presupuesto faltantes o desactualizadas
+- **WHEN** se aplica la migración
+- **THEN** la vista refleja las cifras, estado y coordinador actuales de cada programa
 
 ### Requirement: Programas visibles según el rol
 La Dirección y el Administrador financiero MUST ver todos los programas; el Coordinador MUST ver solo los programas de los que es responsable y MUST NOT acceder al detalle de otro programa. Todos MUST haber iniciado sesión con verificación en dos pasos. (HU-32 precondiciones, CA-32.5, FA-1, FA-3, RN-12)
@@ -1345,6 +1412,27 @@ Mientras el compromiso de una beca no esté Aprobado, el sistema MUST informar q
 - **WHEN** se consulta
 - **THEN** la respuesta es que sí
 
+### Requirement: Verificación de beca y obligación de compromiso
+
+El servicio MUST comprobar la oferta aceptada de la beca antes de informar que satisface el requisito de compromiso para desembolsos.
+
+#### Scenario: Beca desconocida
+
+- **WHEN** se consulta un identificador sin oferta aceptada en Programas
+- **THEN** la API responde 404
+
+#### Scenario: Compromiso obligatorio ausente
+
+- **GIVEN** la oferta aceptada exige compromiso y falta su registro
+- **WHEN** se consulta la habilitación
+- **THEN** la respuesta informa que el requisito impide desembolsar
+
+#### Scenario: Beca exenta confirmada
+
+- **GIVEN** la oferta aceptada quedó exenta de compromiso
+- **WHEN** se consulta la habilitación
+- **THEN** la respuesta informa que el requisito de compromiso se satisface
+
 ### Requirement: Alerta de compromiso no entregado a tiempo
 Cuando un compromiso Pendiente o Rechazado supera su fecha límite de entrega, el sistema MUST registrar CompromisoNoEntregadoATiempo una sola vez para alertar al Coordinador; la beca MUST seguir Otorgada y el becario MUST poder cargarlo todavía. (HU-37 FA-3, CA-37.4)
 
@@ -1450,3 +1538,66 @@ El sistema MUST mostrar al Coordinador el detalle completo de sus programas y, d
 - **GIVEN** un miembro del comité evaluador
 - **WHEN** intenta consultar el historial
 - **THEN** se le niega el acceso
+
+### Requirement: Reserva vinculada a la beca al aceptar
+
+Al aceptar una oferta, el servicio MUST asociar su reserva vigente a la beca dentro de la misma transacción. El identificador de la reserva y las cifras totales de presupuesto y cupo se conservan.
+
+#### Scenario: Aceptación con reserva vigente
+
+- **GIVEN** una oferta emitida con su reserva vigente
+- **WHEN** el postulante titular acepta la oferta
+- **THEN** la reserva queda identificada por la beca y la vista mueve su monto de ofertas emitidas a becas sin desembolsar
+- **AND** el monto total comprometido, el disponible y el cupo ocupado conservan sus valores
+
+#### Scenario: Oferta sin reserva vigente
+
+- **WHEN** el postulante intenta aceptar una oferta cuya reserva se liberó o falta
+- **THEN** el sistema responde 409 y no confirma la aceptación ni sus efectos
+
+#### Scenario: Reservas de ofertas aceptadas previamente
+
+- **WHEN** se aplica la migración sobre datos existentes
+- **THEN** las reservas de ofertas aceptadas quedan vinculadas a su beca y la vista refleja el desglose corregido
+
+### Requirement: Desembolsos netos en el historial
+
+El historial MUST descontar el monto efectivamente devuelto de cada desembolso. Las devoluciones MUST aplicarse una sola vez por evento, independientemente del orden de llegada.
+
+#### Scenario: Devolución parcial
+
+- **GIVEN** un desembolso pagado de 600 y una devolución parcial de 150
+- **WHEN** se consulta la beca
+- **THEN** el historial refleja un desembolso neto de 450
+
+#### Scenario: Devolución recibida antes del pago
+
+- **WHEN** la devolución se procesa antes del pago asociado
+- **THEN** queda registrada y se descuenta cuando llega el pago
+
+#### Scenario: Eventos concurrentes y reentregados
+
+- **WHEN** llegan devoluciones distintas para el mismo desembolso y una se reentrega
+- **THEN** cada devolución distinta se aplica una vez y el desembolso neto es como mínimo cero
+
+#### Scenario: Datos anteriores
+
+- **WHEN** se migra un desembolso que ya estaba marcado como devuelto
+- **THEN** conserva su importe neto previo
+
+### Requirement: Pagos y devoluciones en el presupuesto del programa
+
+El agregado de Programa MUST imputar pagos sobre reservas vigentes de beca hasta el saldo pendiente y revertir devoluciones hasta el saldo neto del pago original. MUST conservar los identificadores de operación y rechazar su reutilización con datos diferentes (RN-04, HU-32, HU-33).
+
+#### Scenario: Pago y devolución parcial en una reserva vigente
+
+- **GIVEN** una reserva de beca por 1.200
+- **WHEN** se imputa un pago de 600 y se devuelve 150 de ese pago
+- **THEN** quedan 750 comprometidos y 450 desembolsados
+- **AND** repetir cualquiera de las operaciones conserva los saldos
+
+#### Scenario: Devolución de un pago sobre una reserva liberada
+
+- **WHEN** se registra una devolución válida después de liberar la reserva
+- **THEN** baja el desembolsado y sube el disponible por el mismo monto
+- **AND** no se restablece el comprometido ni se vuelve a ocupar el cupo

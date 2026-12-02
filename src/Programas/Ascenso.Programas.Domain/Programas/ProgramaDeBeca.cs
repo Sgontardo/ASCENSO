@@ -24,6 +24,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
     private readonly List<ReservaDePresupuesto> _reservas = new();
     // No readonly: Infraestructura reconstruye la lista al leer (columna JSON). Solo se modifica con Aprobar/Devolver.
     private List<DecisionDeRevision> _historialDeRevisiones = new();
+    private List<MovimientoDeDesembolso> _movimientosDeDesembolso = new();
 
     // ── Propiedades públicas de solo lectura ──────────────────────────────────
     public Guid Id { get; private set; }
@@ -174,7 +175,14 @@ public sealed class ProgramaDeBeca : AggregateRoot
         if (programa.PresupuestoTotal.Valor <= 0)
             return Result.Failure<ProgramaDeBeca>(ProgramaErrors.SinAportes);
 
-        programa.Raise(new ProgramaDeBecaRegistrado(programa.Id, coordinadorId, ahora));
+        programa.Raise(new ProgramaDeBecaRegistrado(programa.Id, coordinadorId, ahora)
+        {
+            Nombre = programa.Nombre.Valor,
+            PeriodoInicioId = programa.PeriodoInicioId,
+            Cobertura = programa.Cobertura.Tipo.ToString(),
+            Cupo = programa.Cupo.Valor,
+            PresupuestoTotal = programa.PresupuestoTotal.Valor
+        });
         return Result.Success(programa);
     }
 
@@ -259,8 +267,8 @@ public sealed class ProgramaDeBeca : AggregateRoot
     }
 
     /// <summary>
-    /// Modifica los datos del programa. Solo permitido en estado <see cref="EstadoPrograma.EnConfiguracion"/> (FA-5).
-    /// Levanta <see cref="ProgramaDeBecaModificado"/>.
+    /// Modifica los datos en configuración o aumenta el cupo en un programa vigente (FA-5, FA-5b).
+    /// Registra el cambio con <see cref="ProgramaDeBecaModificado"/>.
     /// </summary>
     public Result Modificar(
         NombrePrograma nuevoNombre,
@@ -272,25 +280,43 @@ public sealed class ProgramaDeBeca : AggregateRoot
         bool exigeCompromiso,
         DateTimeOffset ahora)
     {
-        if (Estado != EstadoPrograma.EnConfiguracion)
-            return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
-
-        var validacionCobertura = nuevaCobertura.Validar();
-        if (validacionCobertura.EsFallo)
-            return Result.Failure(validacionCobertura.Error);
-
         var nombreAnterior = Nombre.Valor;
+        var cupoAnterior = Cupo.Valor;
 
-        Nombre = nuevoNombre;
-        Descripcion = nuevaDescripcion;
-        Cobertura = nuevaCobertura;
-        Cupo = nuevoCupo;
-        Duracion = nuevaDuracion;
-        PermiteAcumulacion = permiteAcumulacion;
-        ExigeCompromiso = exigeCompromiso;
+        if (Estado == EstadoPrograma.Vigente)
+        {
+            if (Nombre != nuevoNombre || Descripcion != nuevaDescripcion || Cobertura != nuevaCobertura ||
+                Duracion != nuevaDuracion || PermiteAcumulacion != permiteAcumulacion || ExigeCompromiso != exigeCompromiso)
+                return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
 
-        RegistrarCambio();
-        Raise(new ProgramaDeBecaModificado(Id, nombreAnterior, nuevoNombre.Valor, ahora));
+            var resultado = AumentarCupo(nuevoCupo);
+            if (resultado.EsFallo)
+                return resultado;
+        }
+        else
+        {
+            if (Estado != EstadoPrograma.EnConfiguracion)
+                return Result.Failure(ProgramaErrors.ModificacionNoPermitida);
+
+            var validacionCobertura = nuevaCobertura.Validar();
+            if (validacionCobertura.EsFallo)
+                return Result.Failure(validacionCobertura.Error);
+
+            Nombre = nuevoNombre;
+            Descripcion = nuevaDescripcion;
+            Cobertura = nuevaCobertura;
+            Cupo = nuevoCupo;
+            Duracion = nuevaDuracion;
+            PermiteAcumulacion = permiteAcumulacion;
+            ExigeCompromiso = exigeCompromiso;
+            RegistrarCambio();
+        }
+
+        Raise(new ProgramaDeBecaModificado(Id, nombreAnterior, Nombre.Valor, ahora)
+        {
+            CupoAnterior = cupoAnterior,
+            CupoNuevo = Cupo.Valor
+        });
         return Result.Success();
     }
 
@@ -475,14 +501,32 @@ public sealed class ProgramaDeBeca : AggregateRoot
         return ResultadoDeReserva.DeRechazada(motivo, s.Monto, Disponible.Valor, CupoDisponible);
     }
 
+    /// <summary>HU-35: vincula a la beca la misma reserva vigente de la oferta, con su presupuesto y cupo.</summary>
+    public Result VincularReservaABeca(Guid reservaId, Guid ofertaId, Guid becaId)
+    {
+        var reserva = _reservas.FirstOrDefault(r => r.Id == reservaId && r.Origen == OrigenDeReserva.Oferta
+                                                   && r.OrigenId == ofertaId && r.EstaVigente);
+        if (reserva is null)
+            return Result.Failure(ReservaErrors.NoVigenteParaOferta);
+        if (becaId == Guid.Empty)
+            return Result.Failure(ReservaErrors.OrigenRequerido);
+        if (_reservas.Any(r => r.EstaVigente && r.OrigenId == becaId))
+            return Result.Failure(ReservaErrors.OrigenYaReservado);
+
+        reserva.VincularABeca(becaId);
+        RegistrarCambio();
+        return Result.Success();
+    }
+
     /// <summary>
     /// HU-33 FA-4 (CA-33.5): libera lo no desembolsado de la reserva del origen y su cupo. Si ya estaba liberada,
-    /// devuelve 0 sin otro evento (CA-36.4). Devuelve el monto liberado.
+    /// devuelve 0 sin otro evento (CA-36.4). Un reintento de la misma operación conserva cualquier reserva posterior.
     /// </summary>
     public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora)
     {
         var reservas = _reservas.Where(r => r.OrigenId == origenId).ToList();
         if (reservas.Count == 0) return Result.Failure<decimal>(ReservaErrors.NoEncontrada);
+        if (reservas.Any(r => r.OperacionDeLiberacionId == operacionId)) return Result.Success(0m);
 
         var vigente = reservas.FirstOrDefault(r => r.EstaVigente);
         if (vigente is null) return Result.Success(0m);
@@ -491,6 +535,55 @@ public sealed class ProgramaDeBeca : AggregateRoot
         RegistrarCambio();
         Raise(new PresupuestoLiberado(Id, vigente.Id, vigente.Origen.ToString(), origenId, liberado, Disponible.Valor, ahora));
         return Result.Success(liberado);
+    }
+
+    /// <summary>Traslada a desembolsado un monto comprometido en la reserva vigente de una beca.</summary>
+    public Result ImputarDesembolso(Guid reservaId, decimal monto, Guid operacionId, DateTimeOffset ahora)
+    {
+        if (operacionId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
+        var dinero = Dinero.CrearPositivo(monto);
+        if (dinero.EsFallo) return Result.Failure(dinero.Error);
+
+        var movimiento = new MovimientoDeDesembolso(operacionId, reservaId, monto, null);
+        var previo = _movimientosDeDesembolso.Find(m => m.OperacionId == operacionId);
+        if (previo is not null)
+            return previo == movimiento ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
+
+        var reserva = _reservas.Find(r => r.Id == reservaId && r.EstaVigente && r.Origen == OrigenDeReserva.Beca);
+        if (reserva is null || monto > reserva.Pendiente)
+            return Result.Failure(ReservaErrors.DesembolsoSinReserva);
+
+        reserva.AplicarMovimientoDeDesembolso(monto);
+        _movimientosDeDesembolso.Add(movimiento);
+        RegistrarCambio();
+        Raise(new DesembolsoImputado(Id, reservaId, reserva.OrigenId, operacionId, monto, ahora));
+        return Result.Success();
+    }
+
+    /// <summary>Devuelve todo o parte de un pago. Si su reserva sigue vigente, repone el comprometido.</summary>
+    public Result RevertirDesembolso(Guid pagoOriginalId, decimal monto, Guid operacionId, DateTimeOffset ahora)
+    {
+        if (operacionId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
+        var dinero = Dinero.CrearPositivo(monto);
+        if (dinero.EsFallo) return Result.Failure(dinero.Error);
+
+        var previo = _movimientosDeDesembolso.Find(m => m.OperacionId == operacionId);
+        if (previo is not null)
+            return previo.PagoOriginalId == pagoOriginalId && previo.Monto == monto
+                ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
+
+        var pago = _movimientosDeDesembolso.Find(m => m.OperacionId == pagoOriginalId && m.PagoOriginalId is null);
+        if (pago is null) return Result.Failure(ReservaErrors.DesembolsoNoEncontrado);
+
+        var devuelto = _movimientosDeDesembolso.Where(m => m.PagoOriginalId == pagoOriginalId).Sum(m => m.Monto);
+        if (monto > pago.Monto - devuelto) return Result.Failure(ReservaErrors.DevolucionExcedePago);
+
+        var reserva = _reservas.Single(r => r.Id == pago.ReservaId);
+        reserva.AplicarMovimientoDeDesembolso(-monto);
+        _movimientosDeDesembolso.Add(new MovimientoDeDesembolso(operacionId, reserva.Id, monto, pagoOriginalId));
+        RegistrarCambio();
+        Raise(new DesembolsoRevertido(Id, reserva.Id, reserva.OrigenId, operacionId, pagoOriginalId, monto, ahora));
+        return Result.Success();
     }
 
     private void RegistrarCambio() => VersionDeRevision++;

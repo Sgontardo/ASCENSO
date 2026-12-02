@@ -42,10 +42,11 @@ Evaluar(becasVigentes, destino) -> ResultadoDobleBeneficio
 
 | Puerto | Área | Operación |
 |---|---|---|
-| `IHistorialDeBecas` | 5 (becas) y 3 (ofertas Otorgadas) | `BecasPorIdentificacion(identificacion) -> [{ BecaId, ProgramaId, NombrePrograma, Periodo, Cobertura, Estado }]` |
-| `IProgramas` | 3 | `Programa(programaId) -> { Cobertura, PermiteAcumulacion, Estado, ... }` |
+| `IHistorialDeBecas` | 3 (proyección HU-39 de becas del Área 5 y ofertas emitidas) | `POST /api/programas/beneficios-para-postular` recibe la identificación normalizada en el cuerpo. Devuelve el ID de la beca u oferta, el programa, el ID de periodo, la cobertura y el estado. |
+| `IProgramas` | 3 | `GET /api/programas/{programaId}/configuracion-para-postular` devuelve cobertura, acumulación y estado. |
+| `ICiclosLectura` | 1 (HU-03) | Lee el programa, el ID y código de periodo y la ventana. Antes de integrar el lector de HU-03, producción devuelve 503. |
 
-Adaptadores HTTP con tiempo de espera corto (3 s) y sin reintentos dentro de la solicitud; cualquier falla devuelve `DobleBeneficio.VerificacionNoDisponible` (503, RD-107).
+Los adaptadores HTTP reutilizan el cliente de servicio de Keycloak con rol `Integracion`. Cada llamada tiene un tiempo de espera de tres segundos. Una respuesta ausente o inválida devuelve `DobleBeneficio.VerificacionNoDisponible` (503, RD-107).
 
 ### 3. Servicio `VerificadorDeDobleBeneficio`
 
@@ -63,8 +64,8 @@ La consulta no deja bitácora; el bloqueo se registra cuando se intenta crear la
 
 ## Risks / Trade-offs
 
-- [Becas Otorgadas que todavía son ofertas del Área 3 y no becas del Área 5] → Mitigación: el adaptador consulta ambos orígenes y une los resultados por identificación.
-- [Falla cerrada impide postular si el Área 5 está caída] → Mitigación: mensaje claro con reintento; monitoreo del tiempo de respuesta del puerto.
+- Programas combina las ofertas emitidas que siguen dentro de su plazo con las becas vigentes de la proyección HU-39.
+- La vigencia de las becas en HU-39 depende de los eventos del Área 5. Queda pendiente verificar ese recorrido con los servicios conectados.
 - [Entre la verificación y el otorgamiento se recibe otra beca] → Mitigación: el Área 3 repite la Regla B al emitir y aceptar la oferta.
 
 ## Migration Plan

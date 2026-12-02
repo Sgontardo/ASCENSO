@@ -40,6 +40,8 @@ public static class DependencyInjection
 
         services.AddScoped<IProgramaRepository, ProgramaRepository>();
         services.AddScoped<IProgramaDeBecaRepository, ProgramaDeBecaRepository>();
+        services.AddHttpClient(PostulacionesParaOtorgamientoHttp.NombreCliente);
+        services.AddScoped<IPostulacionesParaOtorgamiento, PostulacionesParaOtorgamientoHttp>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IBitacora, BitacoraWriter>();
         services.AddSingleton<INotificador, NotificadorAdapter>();
@@ -69,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IConsultaEstadoBeca, ConsultaEstadoBeca>();
         services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
         services.AddScoped<IHistorialDeBecas, HistorialDeBecasRepository>();
+        services.AddScoped<IBeneficiosParaPostular, BeneficiosParaPostularReader>();
         foreach (var tipo in ManejadorDelHistorial.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));

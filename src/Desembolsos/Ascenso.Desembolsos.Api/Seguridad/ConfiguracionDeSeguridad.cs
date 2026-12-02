@@ -45,6 +45,11 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolBecario)
                 .RequireAssertion(contexto => TieneBecarioIdValido(contexto.User)));
+
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaAdministradorFinanciero, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolAdministradorFinanciero)
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
         });
 
         return services;

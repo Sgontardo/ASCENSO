@@ -54,7 +54,7 @@ stateDiagram-v2
 | `Registrar` (fábrica) | nombre, periodo, cobertura, cupo, duración, acumulación, compromiso, coordinador, `NuevoAporte[]`, `ahora` | `ProgramaDeBecaRegistrado` | HU-26 *(HU-26)* |
 | `Modificar` | datos del programa, `ahora` | `ProgramaDeBecaModificado` (valores anteriores y nuevos) | HU-26 FA-5 *(HU-26)* |
 | `AsignarCoordinador` | `nuevoCoordinadorId`, `ahora` | `CoordinadorDeProgramaAsignado` (anterior y nuevo) | HU-26 FA-6 *(HU-26)* |
-| `AumentarCupo` | `Cupo` | `CupoDelProgramaAumentado` | HU-26 FA-5b *(HU-26, sin evento todavía)* |
+| Aumento de cupo vía `Modificar` | Datos vigentes, cupo mayor y fecha | `ProgramaDeBecaModificado` con cupo anterior y nuevo | HU-26 FA-5b. El agregado rechaza cambiar los demás datos o reducir el cupo. |
 | `GuardarConfiguracion` | `ConfiguracionDelPrograma` (sin validar completitud), `actorId`, `ahora` | `ConfiguracionDeProgramaGuardada` | HU-27 FA-1 |
 | `EnviarAAprobacion` | `actorId`, `ahora` (si falta algo, `Configuracion.Incompleta` y el estado no cambia) | `ConfiguracionDeProgramaEnviada` | HU-27 |
 | `Aprobar` | `decisorId`, `versionRevisada`, `comentario?`, `ahora` | `ProgramaDeBecaAprobado` | HU-28 (CA-28.1) |

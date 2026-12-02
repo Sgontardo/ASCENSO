@@ -18,6 +18,10 @@ public sealed class VerificadorDeDobleBeneficio(
     IRegistroDeBitacora bitacora,
     IReloj reloj)
 {
+    private static readonly Error NoDisponible = Error.ServicioNoDisponible(
+        "DobleBeneficio.VerificacionNoDisponible",
+        "La verificación de doble beneficio no está disponible en este momento; puede reintentar.");
+
     public async Task<Result<VerificacionDobleBeneficioDto>> VerificarAsync(
         PostulanteId postulanteId,
         Guid cicloId,
@@ -28,34 +32,47 @@ public sealed class VerificadorDeDobleBeneficio(
         if (postulante is null)
             return PostulanteErrors.NoEncontrado;
 
-        var ciclo = await ciclos.ObtenerCicloAsync(cicloId, cancellationToken);
-        if (ciclo is null)
-            return Error.NoEncontrado("Ciclo.NoEncontrado", "No se encontró el ciclo de postulación.");
+        return await VerificarAsync(postulante, cicloId, registrarBloqueo, cancellationToken);
+    }
 
-        IReadOnlyList<BecaExistente> becas;
+    internal async Task<Result<VerificacionDobleBeneficioDto>> VerificarAsync(
+        Postulante postulante, Guid cicloId, bool registrarBloqueo, CancellationToken cancellationToken)
+    {
+        CicloResumenDto? ciclo;
         ProgramaResumenDto? programa;
+        IReadOnlyList<BecaExistente> becas;
         try
         {
-            becas = await historialDeBecas.BecasPorIdentificacionAsync(postulante.Identificacion, cancellationToken);
-            programa = await programas.ObtenerProgramaAsync(ciclo.ProgramaId, cancellationToken);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or TimeoutException)
-        {
-            return Error.ServicioNoDisponible(
-                "DobleBeneficio.VerificacionNoDisponible",
-                "La verificación de doble beneficio no está disponible en este momento; puede reintentar.");
-        }
+            ciclo = await ciclos.ObtenerCicloAsync(cicloId, cancellationToken);
+            if (ciclo is null)
+                return Error.NoEncontrado("Ciclo.NoEncontrado", "No se encontró el ciclo de postulación.");
+            if (!ciclo.Abierto)
+                return Error.ReglaDeNegocio("Ciclo.NoAbierto", "El ciclo no está abierto para postulaciones.");
 
-        if (programa is null)
-            return Error.NoEncontrado("Programa.NoEncontrado", "No se encontró el programa del ciclo.");
+            programa = await programas.ObtenerProgramaAsync(ciclo.ProgramaId, cancellationToken);
+            if (programa is null)
+                return NoDisponible;
+
+            becas = await historialDeBecas.BecasPorIdentificacionAsync(postulante.Identificacion, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+            && (ex is HttpRequestException or TaskCanceledException or TimeoutException))
+        {
+            return NoDisponible;
+        }
 
         var destino = new DestinoDePostulacion(
             programa.Id,
             ciclo.PeriodoAcademico,
             programa.Cobertura,
-            programa.PermiteAcumulacion);
+            programa.PermiteAcumulacion,
+            ciclo.PeriodoAcademicoId);
 
         var evaluacion = PoliticaDobleBeneficio.Evaluar(becas, destino);
+        if (evaluacion.ReglaBloqueo != ReglaDobleBeneficio.B && ciclo.PeriodoAcademicoId is null
+            && becas.Any(b => b.PeriodoAcademicoId is not null && PoliticaDobleBeneficio.EsVigente(b.Estado)))
+            return NoDisponible;
+
         if (!evaluacion.Permitido)
         {
             if (registrarBloqueo)
@@ -71,9 +88,13 @@ public sealed class VerificadorDeDobleBeneficio(
                     cancellationToken);
             }
 
-            return Error.ReglaDeNegocio(
-                "DobleBeneficio.Bloqueado",
-                evaluacion.MensajeBloqueo!);
+            return new Error("DobleBeneficio.Bloqueado", evaluacion.MensajeBloqueo!, Detalles:
+                new Dictionary<string, string[]>
+                {
+                    ["regla"] = [evaluacion.ReglaBloqueo!.Value.ToString()],
+                    ["periodo"] = [evaluacion.PeriodoBecaCausante!],
+                    ["programa"] = [evaluacion.ProgramaBecaCausante!]
+                });
         }
 
         return new VerificacionDobleBeneficioDto(

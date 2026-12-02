@@ -13,7 +13,7 @@ public sealed class CicloPostulacionTests
         new(new[] { Guid.NewGuid() }, new[] { Guid.NewGuid() }, "Completa", "4 semestres");
 
     private static IReadOnlyList<DocumentoRequerido> DocsValidos() =>
-        new[] { new DocumentoRequerido("Constancia de notas", true) };
+        new[] { new DocumentoRequerido("Constancia de inscripción o admisión", true) };
 
     [Fact]
     public void Publicar_en_programa_vigente_crea_ciclo_Programado_CA03_1()

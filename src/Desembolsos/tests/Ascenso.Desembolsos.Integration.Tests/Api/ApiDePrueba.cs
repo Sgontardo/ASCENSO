@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Domain.Comun;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Ascenso.Desembolsos.Integration.Tests.Infraestructura;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -44,10 +46,13 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     public ApiDePrueba(PostgresFixture pg) => _pg = pg;
 
     public SeguimientoFalso Seguimiento { get; } = new();
+    public CapturaDeLogs Logs { get; } = new();
+    public ControlDeOtp Otp { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.ConfigureLogging(l => l.AddProvider(Logs));
 
         var cs = new NpgsqlConnectionStringBuilder(_pg.CadenaDeConexion);
         builder.UseSetting("POSTGRES_HOST", cs.Host);
@@ -65,6 +70,11 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         {
             services.RemoveAll<IConsultaEstadoBeca>();
             services.AddSingleton<IConsultaEstadoBeca>(Seguimiento);
+
+            services.RemoveAll<IServicioOtp>();
+            services.AddScoped<ServicioOtpSimulado>();
+            services.AddScoped<IServicioOtp>(sp =>
+                new OtpControlable(sp.GetRequiredService<ServicioOtpSimulado>(), Otp));
 
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {

@@ -50,6 +50,18 @@ docs/ddd/area-3/
 | Value Objects, eventos, persistencia | [12](12-value-objects.md), [14](14-eventos-de-dominio.md), [16](16-consistencia-y-concurrencia.md) |
 | Pruebas (TDD) | [17](17-trazabilidad-reglas.md) + [18](18-arquitectura-hexagonal-y-antipatrones.md) |
 
+## Prueba de humo del portal · Fase 2
+
+El 1 de diciembre de 2026 se verificó el flujo desde el portal Next.js en Edge con Playwright, la API de Programas y una base PostgreSQL 16 temporal con las migraciones aplicadas.
+
+| Historia | Resultado |
+|---|---|
+| HU-29 y HU-32 · Donantes y presupuesto | Finanzas registró un donante Activo y un aporte de USD 2.000. El portal y la API mostraron el incremento de USD 5.000 a USD 7.000. La API devolvió USD 2.000 netos por donante y PostgreSQL confirmó USD 7.000 tanto en el total como en el disponible. |
+| HU-30 · Convenios | Dirección registró una universidad con un documento PDF de prueba y renovó el convenio con otro documento. La API y PostgreSQL confirmaron un convenio Vigente y el anterior Vencido. |
+| HU-31 · Matrícula | Dirección registró USD 1.450 para Arquitectura en 2027-1. La API y PostgreSQL confirmaron que el valor de 2026-2 seguía en USD 1.200. |
+
+La sesión usó un proveedor OpenID Connect local. La configuración de inicio de sesión se inyectó en el navegador de prueba y el segundo factor se representó mediante un atributo del token, sin ejecutar OTP real. Los documentos se almacenaron localmente. La ejecución no requirió cambios en el código de la aplicación.
+
 ## Cómo usarlo con OpenSpec
 
 Cada HU del área tiene su propio change (`openspec/changes/huXX-…`) con `proposal.md`, `design.md`, `tasks.md` y `specs/programas-y-fondos/spec.md`. Su `design.md` y su `tasks.md` deben citar los archivos de esta carpeta que usan, para que la IA los lea durante `/opsx:apply`. Al terminar la HU, el change se archiva en `openspec/changes/archive/`.
@@ -67,6 +79,20 @@ Cada HU del área tiene su propio change (`openspec/changes/huXX-…`) con `prop
 | Consulta (sin agregado): historial de becas | Core | HU-39 | RF-18 |
 
 El agregado `Beca` **no** es de esta área: su dueño es el Área 5 (`AcademicContext`). El Área 3 decide cuándo nace (al aceptar la oferta) y cuándo pasa de Otorgada a Activa (sin compromiso, o al aprobarse el compromiso), y se lo comunica al Área 5 por evento (ver [03](03-bounded-context-y-context-map.md) y la decisión D-A3-03 de [19](19-decisiones-y-supuestos.md)).
+
+## Prueba de humo del portal con Programas
+
+El 1 de diciembre de 2026 se recorrió el flujo en Edge con Playwright, el portal Next.js, el proxy `/api/programas`, la API de Programas y una base limpia de PostgreSQL 16 con las migraciones del servicio.
+
+| Operación | Resultado |
+|---|---|
+| HU-26 · Registro por Dirección | La API respondió 201 y el portal confirmó el estado En configuración. |
+| HU-27 · Configuración por el Coordinador asignado | El guardado y el envío devolvieron 204. El portal confirmó el envío a aprobación. |
+| HU-28 · Aprobación por Dirección | El programa apareció en la bandeja. La aprobación devolvió 204 y el programa quedó Vigente. |
+| HU-32 · Consulta por Finanzas | La pantalla, la respuesta HTTP y la fila en PostgreSQL coincidieron en 5.000 de presupuesto total y disponible, cero comprometido, cero desembolsado y cinco cupos disponibles. |
+| Controles de acceso de la HU-32 | El proxy devolvió 403 a un Coordinador ajeno al programa y a un usuario de Dirección sin segundo factor. |
+
+Se usó un proveedor OpenID Connect local con PKCE, firmas JWT y roles de prueba. La API validó la firma, la audiencia y los roles configurados. El inicio de sesión compartido no leyó las variables públicas de Keycloak al arrancar el portal con ellas. El navegador de prueba recibió esas variables mediante Playwright para completar el recorrido. El acceso con el realm institucional queda por verificar.
 
 ## Qué revisar antes de entregar
 

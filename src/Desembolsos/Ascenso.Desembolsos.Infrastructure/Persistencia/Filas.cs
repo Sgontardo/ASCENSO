@@ -10,7 +10,24 @@ public sealed class DatosDePagoFila
     public string TitularNombre { get; set; } = "";
     public string TitularIdentificacion { get; set; } = "";
     public bool TitularTerceroConfirmado { get; set; }
+    public string? IdentificacionDelBecario { get; set; }
     public DateTimeOffset RegistradoEn { get; set; }
+    public DateTimeOffset ActualizadoEn { get; set; }
+}
+
+public sealed class DatosDePagoHistorialFila
+{
+    public Guid Id { get; set; }
+    public Guid BecarioId { get; set; }
+    public string Banco { get; set; } = "";
+    public string TipoDeCuenta { get; set; } = "";
+    public string NumeroCifrado { get; set; } = "";
+    public string UltimosCuatro { get; set; } = "";
+    public string TitularNombre { get; set; } = "";
+    public string TitularIdentificacion { get; set; } = "";
+    public bool TitularTerceroConfirmado { get; set; }
+    public DateTimeOffset VigenteDesde { get; set; }
+    public DateTimeOffset VigenteHasta { get; set; }
 }
 
 public sealed class ReglaDeCuentaFila

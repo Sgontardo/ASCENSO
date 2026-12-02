@@ -5,6 +5,7 @@ using Ascenso.Programas.Domain.Compromisos;
 using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Infrastructure.Persistence;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
+using Ascenso.Programas.Infrastructure.Persistence.Migraciones;
 using Ascenso.Programas.Integration.Tests.Apoyo;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +59,8 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
     public async Task CA351_AceptarSinCompromiso_OfertaAceptada_BecarioYEventoParaElArea5()
     {
         var o = await OfertaEmitidaAsync();
+        var direccion = _api.Cliente("Direccion");
+        var reservasAntes = await Json(await direccion.GetAsync($"/api/programas/{o.ProgramaId}/reservas"));
 
         var r = await Postulante(o).PostAsync($"/api/programas/ofertas/{o.OfertaId}/aceptacion", null);
 
@@ -74,8 +77,73 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         mensajes.Should().Contain(c => c.Contains(becaId.ToString()) && c.Contains("\"exigeCompromiso\": false"));
         (await db.Compromisos.AnyAsync(c => c.BecaId == becaId)).Should().BeFalse();
 
+        var reservasDespues = await Json(await direccion.GetAsync($"/api/programas/{o.ProgramaId}/reservas"));
+        var reserva = reservasDespues.GetProperty("reservas").EnumerateArray().Single();
+        reserva.GetProperty("id").GetGuid().Should().Be(reservasAntes.GetProperty("reservas")[0].GetProperty("id").GetGuid());
+        reserva.GetProperty("origen").GetString().Should().Be("Beca");
+        reserva.GetProperty("origenId").GetGuid().Should().Be(becaId);
+        reserva.GetProperty("ocupaCupo").GetBoolean().Should().BeTrue();
+
+        var presupuesto = await Json(await direccion.GetAsync($"/api/programas/{o.ProgramaId}/presupuesto"));
+        var cifras = presupuesto.GetProperty("cifras");
+        cifras.GetProperty("becasSinDesembolsar").GetDecimal().Should().Be(1_200m);
+        cifras.GetProperty("ofertasEmitidas").GetDecimal().Should().Be(0m);
+        cifras.GetProperty("comprometido").GetDecimal().Should().Be(reservasAntes.GetProperty("comprometido").GetDecimal());
+        cifras.GetProperty("disponible").GetDecimal().Should().Be(reservasAntes.GetProperty("disponible").GetDecimal());
+        cifras.GetProperty("cupoDisponible").GetInt32().Should().Be(reservasAntes.GetProperty("cupoDisponible").GetInt32());
+
         var consulta = await Json(await Postulante(o).GetAsync($"/api/programas/ofertas/{o.OfertaId}"));
         consulta.GetProperty("estado").GetString().Should().Be("Aceptada");
+    }
+
+    [Fact]
+    public async Task CA351_ReservaLiberada_NoConfirmaLaAceptacion()
+    {
+        var o = await OfertaEmitidaAsync();
+        using var liberacion = await _api.Cliente("Integracion", con2FA: false).PostAsJsonAsync(
+            $"/api/programas/{o.ProgramaId}/reservas/{o.OfertaId}/liberacion", new { OperacionId = Guid.NewGuid() });
+        liberacion.EnsureSuccessStatusCode();
+
+        using var respuesta = await Postulante(o).PostAsync($"/api/programas/ofertas/{o.OfertaId}/aceptacion", null);
+        respuesta.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(respuesta)).GetProperty("title").GetString().Should().Be("Reserva.NoVigenteParaOferta");
+
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        (await db.Ofertas.AsNoTracking().SingleAsync(x => x.Id == o.OfertaId)).Estado.Should().Be(EstadoOferta.Emitida);
+        (await db.Becarios.AnyAsync(b => b.PostulanteId == o.PostulanteId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Migracion_VinculaLaReservaDeUnaOfertaAceptadaPreviamente()
+    {
+        var o = await OfertaEmitidaAsync();
+        var aceptacion = await Json(await Postulante(o).PostAsync($"/api/programas/ofertas/{o.OfertaId}/aceptacion", null));
+        var becaId = aceptacion.GetProperty("becaId").GetGuid();
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE programas.reservas_de_presupuesto
+            SET origen = 'Oferta', origen_id = {o.OfertaId}
+            WHERE programa_id = {o.ProgramaId} AND origen_id = {becaId};
+            UPDATE programas.vista_presupuesto_de_programas
+            SET ofertas_emitidas = 1200, becas_sin_desembolsar = 0
+            WHERE programa_id = {o.ProgramaId};
+            """);
+
+        await db.Database.ExecuteSqlRawAsync(VincularReservasDeOfertasAceptadas.VincularSql);
+        await db.Database.ExecuteSqlRawAsync(VincularReservasDeOfertasAceptadas.VincularSql);
+
+        var direccion = _api.Cliente("Direccion");
+        var reservas = await Json(await direccion.GetAsync($"/api/programas/{o.ProgramaId}/reservas"));
+        var reserva = reservas.GetProperty("reservas").EnumerateArray().Single();
+        reserva.GetProperty("origen").GetString().Should().Be("Beca");
+        reserva.GetProperty("origenId").GetGuid().Should().Be(becaId);
+        var presupuesto = await Json(await direccion.GetAsync($"/api/programas/{o.ProgramaId}/presupuesto"));
+        var cifras = presupuesto.GetProperty("cifras");
+        (cifras.GetProperty("ofertasEmitidas").GetDecimal(), cifras.GetProperty("becasSinDesembolsar").GetDecimal(),
+            cifras.GetProperty("comprometido").GetDecimal(), cifras.GetProperty("cupoDisponible").GetInt32())
+            .Should().Be((0m, 1_200m, 1_200m, 1));
     }
 
     [Fact]

@@ -1,3 +1,6 @@
+using Ascenso.Programas.Domain.Programas.Events;
+using MediatR;
+
 namespace Ascenso.Programas.Application.Tests.Programas;
 
 /// <summary>
@@ -11,8 +14,7 @@ public class RegistrarProgramaHandlerTests
     private readonly IUsuarioReader _usuarios = Substitute.For<IUsuarioReader>();
     private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
-    private readonly IBitacora _bitacora = Substitute.For<IBitacora>();
-    private readonly IBandejaDeSalida _bandeja = Substitute.For<IBandejaDeSalida>();
+    private readonly IPublisher _publisher = Substitute.For<IPublisher>();
     private readonly INotificador _notificador = Substitute.For<INotificador>();
 
     private readonly RegistrarProgramaHandler _handler;
@@ -40,7 +42,7 @@ public class RegistrarProgramaHandlerTests
             .Returns(ci => ci.Arg<IEnumerable<Guid>>().ToList());
 
         _handler = new RegistrarProgramaHandler(
-            _programas, _periodos, _donantes, _usuarios, _actual, _reloj, _bitacora, _notificador, _bandeja);
+            _programas, _periodos, _donantes, _usuarios, _actual, _reloj, _notificador, _publisher);
     }
 
     private RegistrarProgramaCommand CrearComandoValido() => new(
@@ -79,10 +81,6 @@ public class RegistrarProgramaHandlerTests
             Arg.Is<ProgramaDeBeca>(p => p.PresupuestoTotal.Valor == 50000m && p.CoordinadorId == _coordinadorId),
             Arg.Any<CancellationToken>());
 
-        // Se registra en bitácora
-        await _bitacora.Received(1).RegistrarAsync(
-            Arg.Is<BitacoraEntry>(b => b.Evento == "ProgramaDeBecaRegistrado" && b.ActorId == _actual.UsuarioId),
-            Arg.Any<CancellationToken>());
     }
 
     // ── 2.3.3 Mock-test CA-26.3 / FA-1: Nombre repetido en el periodo ─────────
@@ -100,7 +98,7 @@ public class RegistrarProgramaHandlerTests
         resultado.Error.Codigo.Should().Be("Programa.NombreRepetido");
 
         await _programas.DidNotReceive().AgregarAsync(Arg.Any<ProgramaDeBeca>(), Arg.Any<CancellationToken>());
-        await _bitacora.DidNotReceive().RegistrarAsync(Arg.Any<BitacoraEntry>(), Arg.Any<CancellationToken>());
+        await _publisher.DidNotReceive().Publish(Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
     // ── 2.3.4 Mock-test FA-1b: Mismo nombre en otro periodo ───────────────────
@@ -243,14 +241,14 @@ public class RegistrarProgramaHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CambioTecnico_EntregaProgramaDeBecaRegistradoALaBandejaDeSalida()
+    public async Task Handle_Registro_PublicaEventoConDatosYActor()
     {
         var resultado = await _handler.Handle(CrearComandoValido(), CancellationToken.None);
 
-        await _bandeja.Received(1).AgregarAsync(
-            Arg.Is<Ascenso.Programas.Domain.Shared.DomainEvent>(e =>
-                e is Ascenso.Programas.Domain.Programas.Events.ProgramaDeBecaRegistrado
-                && ((Ascenso.Programas.Domain.Programas.Events.ProgramaDeBecaRegistrado)e).ProgramaId == resultado.Valor.Id),
-            _actual.UsuarioId, "Direccion", Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Is<object>(e => e is DomainEventNotification<ProgramaDeBecaRegistrado> &&
+                ((DomainEventNotification<ProgramaDeBecaRegistrado>)e).DomainEvent.ProgramaId == resultado.Valor.Id &&
+                ((DomainEventNotification<ProgramaDeBecaRegistrado>)e).ActorId == _actual.UsuarioId),
+            Arg.Any<CancellationToken>());
     }
 }

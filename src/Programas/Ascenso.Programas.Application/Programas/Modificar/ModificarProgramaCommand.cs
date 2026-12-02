@@ -1,5 +1,6 @@
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Application.Events;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Application.Programas.Registrar;
 using Ascenso.Programas.Domain.Programas;
@@ -25,21 +26,18 @@ public sealed class ModificarProgramaHandler : IRequestHandler<ModificarPrograma
     private readonly IProgramaRepository _programas;
     private readonly IUsuarioActual _actual;
     private readonly IReloj _reloj;
-    private readonly IBitacora _bitacora;
-    private readonly IBandejaDeSalida _bandeja;
+    private readonly IPublisher _publisher;
 
     public ModificarProgramaHandler(
         IProgramaRepository programas,
         IUsuarioActual actual,
         IReloj reloj,
-        IBitacora bitacora,
-        IBandejaDeSalida bandeja)
+        IPublisher publisher)
     {
         _programas = programas;
         _actual = actual;
         _reloj = reloj;
-        _bitacora = bitacora;
-        _bandeja = bandeja;
+        _publisher = publisher;
     }
 
     public async Task<Result> Handle(ModificarProgramaCommand cmd, CancellationToken ct)
@@ -49,7 +47,8 @@ public sealed class ModificarProgramaHandler : IRequestHandler<ModificarPrograma
             return Result.Failure(new Error("Programa.NoEncontrado", "El programa de becas no existe."));
 
         // Si cambió el nombre, validar unicidad en el periodo
-        if (!string.Equals(programa.Nombre.Valor, cmd.Nombre, StringComparison.OrdinalIgnoreCase))
+        if (programa.Estado == EstadoPrograma.EnConfiguracion &&
+            !string.Equals(programa.Nombre.Valor, cmd.Nombre, StringComparison.OrdinalIgnoreCase))
         {
             if (await _programas.ExisteNombreAsync(programa.PeriodoInicioId, cmd.Nombre, ct))
                 return Result.Failure(ProgramaErrors.NombreRepetido);
@@ -72,7 +71,6 @@ public sealed class ModificarProgramaHandler : IRequestHandler<ModificarPrograma
             return Result.Failure(coberturaResult.Error);
 
         var ahora = _reloj.Ahora;
-        var nombreAnterior = programa.Nombre.Valor;
 
         // Modificar invoca la protección de invariantes del agregado (FA-5, FA-5b)
         var modificadoResult = programa.Modificar(
@@ -88,22 +86,7 @@ public sealed class ModificarProgramaHandler : IRequestHandler<ModificarPrograma
         if (modificadoResult.EsFallo)
             return Result.Failure(modificadoResult.Error);
 
-        await _bitacora.RegistrarAsync(new BitacoraEntry(
-            Evento: "ProgramaDeBecaModificado",
-            ActorId: _actual.UsuarioId,
-            ActorRol: _actual.Rol,
-            FechaHora: ahora,
-            AgregadoId: programa.Id,
-            Justificacion: cmd.Justificacion,
-            Datos: new
-            {
-                NombreAnterior = nombreAnterior,
-                NombreNuevo = programa.Nombre.Valor,
-                Cupo = programa.Cupo.Valor
-            }), ct);
-
-        // Cambio técnico (design decisión 6): el evento sale del servicio por el outbox, en esta misma transacción.
-        await _bandeja.EntregarEventosAsync(programa, _actual, ct);
+        await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, programa, cmd.Justificacion, ct);
 
         return Result.Success();
     }

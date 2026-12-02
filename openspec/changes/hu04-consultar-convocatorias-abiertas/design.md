@@ -22,9 +22,10 @@ Modelo de referencia:
 
 ### 1. Modelo de lectura
 
-- Consulta con Dapper o EF Core `AsNoTracking` sobre `ciclos`, `ciclo_documentos_requeridos` y `ciclo_elegibilidad`, proyectada a `ConvocatoriaResumenDto` y `ConvocatoriaDetalleDto`.
+- Lectura con EF Core `AsNoTracking` sobre `ciclos`, que contiene los documentos y la elegibilidad en columnas JSON. Se proyecta a `ConvocatoriaResumenDto` y `ConvocatoriaDetalleDto`.
 - Filtro `estado IN (Programado, Abierto) AND apertura <= ahora AND ahora < cierre` con `IReloj`, para no mostrar un ciclo vencido mientras el planificador no corrió (RD-113).
 - La cobertura con monto o porcentaje y la elegibilidad vienen de la copia guardada al publicar (HU-03), así la consulta no depende del Área 3.
+- El contrato de publicación guarda también el nombre del programa y los nombres de las universidades y carreras aprobadas. Las copias anteriores conservan los identificadores y se muestran con etiquetas genéricas cuando el nombre no se guardó.
 - Si no hay ciclos dentro de su ventana, `proximas` incluye los Programados con apertura futura, ordenados por apertura (FA-1).
 
 **Patrones:** CQRS (consulta separada del modelo de escritura), DTO / Read Model.
@@ -48,6 +49,7 @@ Respuestas sin datos personales; con token, se agrega `Vary: Authorization` y no
 
 - Página **Convocatorias** con tarjetas ordenadas por cierre, estado vacío con próximas aperturas y botón Reintentar en el estado de error (FA-4).
 - El botón Postular solo aparece si `puedePostular`; sin perfil lleva a **Mi perfil** (HU-01).
+- El frontend de `src/Web` envía estas solicitudes al servicio con rutas del mismo origen. `POSTULACIONES_API_URL` apunta a la base de la API de Postulaciones.
 
 ## Risks / Trade-offs
 

@@ -64,6 +64,9 @@ Para el Área 4, la consulta `IEstadoDelCompromiso.HabilitaDesembolsos(becaId)` 
 
 | Situación | Resultado |
 |---|---|
-| El programa no exige compromiso (no existe `CompromisoDelBecario` para la beca) | `true` |
+| La oferta aceptada de la beca indica que el compromiso es opcional | `true` |
 | Compromiso Aprobado | `true` |
-| Compromiso Pendiente, En revisión o Rechazado | `false` |
+| Compromiso obligatorio ausente, Pendiente, En revisión o Rechazado | `false` |
+| Identificador de beca sin oferta aceptada en Programas | HTTP 404 |
+
+La oferta aceptada conserva la obligación aplicable a la beca. La consulta evalúa ese requisito de desembolso. El Área 4 verifica las demás condiciones de pago.

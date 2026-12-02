@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ascenso.Programas.Application.Programas.Abstractions;
+using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Infrastructure.Persistence;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
 using Ascenso.Programas.Integration.Tests.Apoyo;
@@ -34,8 +36,9 @@ public class ApiReservasDePresupuestoTests : IClassFixture<ApiDePrueba>
             OperacionId = operacion ?? Guid.NewGuid()
         });
 
-    private Task<HttpResponseMessage> LiberarAsync(Guid programa, Guid origen)
-        => Servicio().PostAsJsonAsync($"/api/programas/{programa}/reservas/{origen}/liberacion", new { OperacionId = Guid.NewGuid() });
+    private Task<HttpResponseMessage> LiberarAsync(Guid programa, Guid origen, Guid? operacion = null)
+        => Servicio().PostAsJsonAsync($"/api/programas/{programa}/reservas/{origen}/liberacion",
+            new { OperacionId = operacion ?? Guid.NewGuid() });
 
     [Fact]
     public async Task CA331_CA335_ReservarYLiberar()
@@ -58,6 +61,80 @@ public class ApiReservasDePresupuestoTests : IClassFixture<ApiDePrueba>
         cifras.GetProperty("disponible").GetDecimal().Should().Be(5_000m);
         cifras.GetProperty("cupoDisponible").GetInt32().Should().Be(1);
         cifras.GetProperty("reservas")[0].GetProperty("estado").GetString().Should().Be("Liberada");
+    }
+
+    [Fact]
+    public async Task ReintentoDeLiberacionAnterior_ConservaLaReservaNuevaEnPostgreSql()
+    {
+        var programa = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 1);
+        var oferta = Guid.NewGuid();
+        var operacion = Guid.NewGuid();
+        using var anterior = await ReservarAsync(programa.Id, 1_200m, origenId: oferta);
+        anterior.StatusCode.Should().Be(HttpStatusCode.Created);
+        using var liberacion = await LiberarAsync(programa.Id, oferta, operacion);
+        liberacion.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var nueva = await ReservarAsync(programa.Id, 1_000m, origenId: oferta);
+        nueva.StatusCode.Should().Be(HttpStatusCode.Created);
+        var reservaNuevaId = (await Json(nueva)).GetProperty("reservaId").GetGuid();
+
+        using var reintento = await LiberarAsync(programa.Id, oferta, operacion);
+
+        reintento.StatusCode.Should().Be(HttpStatusCode.OK);
+        var resultado = await Json(reintento);
+        resultado.GetProperty("montoLiberado").GetDecimal().Should().Be(0m);
+        resultado.GetProperty("disponible").GetDecimal().Should().Be(4_000m);
+        resultado.GetProperty("cupoDisponible").GetInt32().Should().Be(0);
+        using var finanzas = _api.Cliente("AdministradorFinanciero");
+        var cifras = await finanzas.GetFromJsonAsync<JsonElement>($"/api/programas/{programa.Id}/reservas");
+        cifras.GetProperty("comprometido").GetDecimal().Should().Be(1_000m);
+        cifras.GetProperty("reservas").EnumerateArray()
+            .Single(r => r.GetProperty("id").GetGuid() == reservaNuevaId)
+            .GetProperty("estado").GetString().Should().Be("Vigente");
+    }
+
+    [Fact]
+    public async Task PagosYDevolucionesConservanSuIdempotenciaAlRecargarElPrograma()
+    {
+        var programa = await _api.RegistrarProgramaVigenteAsync();
+        var ahora = DateTimeOffset.UtcNow;
+        var pago = Guid.NewGuid();
+        var devolucion = Guid.NewGuid();
+        Guid reservaId;
+
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IProgramaDeBecaRepository>();
+            var agregado = (await repo.ObtenerPorIdAsync(programa.Id))!;
+            var oferta = Guid.NewGuid();
+            var solicitud = new SolicitudDeReserva(OrigenDeReserva.Oferta, oferta, Guid.NewGuid(), 1_200m, Guid.NewGuid());
+            reservaId = agregado.Reservar(solicitud, ahora).Valor.ReservaId!.Value;
+            agregado.VincularReservaABeca(reservaId, oferta, Guid.NewGuid()).EsExito.Should().BeTrue();
+            agregado.ImputarDesembolso(reservaId, 600m, pago, ahora).EsExito.Should().BeTrue();
+            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().SaveChangesAsync();
+        }
+
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IProgramaDeBecaRepository>();
+            var agregado = (await repo.ObtenerPorIdAsync(programa.Id))!;
+            agregado.ImputarDesembolso(reservaId, 600m, pago, ahora).EsExito.Should().BeTrue();
+            agregado.RevertirDesembolso(pago, 150m, devolucion, ahora).EsExito.Should().BeTrue();
+            await scope.ServiceProvider.GetRequiredService<BecasDbContext>().SaveChangesAsync();
+        }
+
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IProgramaDeBecaRepository>();
+            var agregado = (await repo.ObtenerPorIdAsync(programa.Id))!;
+            var version = agregado.VersionDeRevision;
+            agregado.ImputarDesembolso(reservaId, 600m, pago, ahora).EsExito.Should().BeTrue();
+            agregado.RevertirDesembolso(pago, 150m, devolucion, ahora).EsExito.Should().BeTrue();
+
+            (agregado.Comprometido.Valor, agregado.Desembolsado.Valor, agregado.Disponible.Valor)
+                .Should().Be((750m, 450m, 3_800m));
+            agregado.VersionDeRevision.Should().Be(version);
+            agregado.EventosDominio.Should().BeEmpty();
+        }
     }
 
     [Fact]

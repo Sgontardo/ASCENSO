@@ -18,4 +18,17 @@ public static class DatosDePagoErrors
     public static Error YaRegistrados() =>
         new("DatosDePago.YaRegistrados",
             "Ya existen datos de pago registrados. Para cambiarlos use la modificación con código de un solo uso.");
+
+    public static Error OtpRequerido() =>
+        new("DatosDePago.OtpRequerido",
+            "Se requiere un código de verificación válido para esta operación.");
+
+    // Singular a propósito: ResultadoHttp mapea a 404 lo que termina en "NoEncontrado".
+    public static Error NoEncontrado() =>
+        new("DatosDePago.NoEncontrado",
+            "El becario no tiene datos de pago registrados.");
+
+    public static Error SinCambios() =>
+        new("DatosDePago.SinCambios",
+            "Los datos nuevos son iguales a los vigentes.");
 }

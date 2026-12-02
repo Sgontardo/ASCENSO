@@ -10,7 +10,7 @@ public sealed record RegistrarDatosDePago(
     string TipoDeCuenta,
     string NumeroDeCuenta,
     TitularDto Titular,
-    bool ConfirmaTitularTercero) : IComando<DatosDePagoDto>
+    bool ConfirmaTitularTercero) : IComando<DatosDePagoDto>, IDatosBancariosEntrada
 {
     // El ToString generado por el record imprimiría NumeroDeCuenta; lo sobrescribimos
     // para que ningún log ni mensaje de excepción pueda filtrarlo.

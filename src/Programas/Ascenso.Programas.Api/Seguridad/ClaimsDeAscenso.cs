@@ -35,9 +35,11 @@ public static class ClaimsDeAscenso
     public const string PoliticaIntegracionDeEventos = "IntegracionDeEventos";
     public const string PoliticaConveniosParaIntegracion = "ConveniosParaIntegracion";
     public const string PoliticaReservasDePresupuesto = "ReservasDePresupuesto";
+    public const string PoliticaCondicionesParaCiclos = "CondicionesParaCiclos";
     public const string PoliticaPresupuestoDelPrograma = "PresupuestoDelPrograma2FA";
     public const string PoliticaPostulante = "RequierePostulante";
     public const string PoliticaBecario = "RequiereBecario";
     public const string PoliticaHistorial = "HistorialDeBecas2FA";
+    public const string PoliticaBeneficiosParaPostular = "BeneficiosParaPostular";
     public const string PoliticaDesembolsos = "HabilitaDesembolsos";
 }

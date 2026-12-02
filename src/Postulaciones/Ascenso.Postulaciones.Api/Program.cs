@@ -1,7 +1,9 @@
 using Ascenso.Postulaciones.Api.Http;
 using Ascenso.Postulaciones.Api.Seguridad;
 using Ascenso.Postulaciones.Application;
+using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Infrastructure;
+using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -53,6 +55,17 @@ app.UseAuthentication();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+{
+    app.MapGet("/descargas-documentales/{token}", (string token, IAlmacenDeArchivos almacen, HttpContext contexto) =>
+    {
+        contexto.Response.Headers.CacheControl = "private, no-store";
+        return almacen is AlmacenEnMemoria local && local.Descargar(token) is { } archivo
+            ? Results.File(archivo.Contenido, archivo.Metadatos.TipoMime, archivo.Metadatos.NombreOriginal)
+            : Results.NotFound();
+    }).AllowAnonymous();
+}
 
 app.Run();
 
