@@ -1,5 +1,7 @@
 # 12 – Servicios, fábricas y repositorios
 
+En HU-06, `ValidadorArchivo` comprueba firma, extensión, MIME y tamaño. El límite inicial es 5 MB. `IAlmacenDeArchivos` abstrae la subida, descarga firmada y limpieza. PostgreSQL registra la ruta antes de subir a Firebase y conserva esa reserva hasta confirmar la versión. Hangfire limpia las rutas que siguen sin referencia pasadas 24 horas.
+
 ## Servicios de dominio
 | Servicio | Responsabilidad |
 |---|---|

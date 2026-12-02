@@ -34,6 +34,10 @@
 | RD-117 | Número único de recepción con secuencia anual | `NumeroPostulacion` y contador transaccional por año |
 | RD-118 | Revalidar la elegibilidad al enviar | `Postulacion.ValidarEnvio` contra la copia aprobada del ciclo |
 | RD-119 | Un solo envío y cambio a Recibida | Bloqueo de fila y registro atómico de número, copia y outbox |
+| RD-120 | Firma, extensión y tipo MIME compatibles. Tamaño configurable | `ValidadorArchivo` |
+| RD-121 | Una versión vigente y conservación de las anteriores | Confirmación transaccional e índice único parcial |
+| RD-122 | La carga sin confirmar queda pendiente de limpieza | Reserva de ruta y limpieza programada después de 24 h |
+| RD-123 | Descarga autorizada mediante enlace de cinco minutos | `GestionDeDocumentos` y firma de Storage |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |

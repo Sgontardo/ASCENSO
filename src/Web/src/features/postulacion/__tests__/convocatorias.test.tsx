@@ -10,6 +10,7 @@ import type { DetalleConvocatoria } from "../api";
 
 const navegar = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: navegar }) }));
+vi.mock("../DocumentosDeSoporte", () => ({ DocumentosDeSoporte: () => null }));
 
 const detalle: DetalleConvocatoria = {
   id: "ciclo",
@@ -126,7 +127,6 @@ describe("Convocatorias", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso).toHaveTextContent("Faltan documentos obligatorios.");
     expect(aviso).toHaveTextContent("Constancia de inscripción o admisión");
-    expect(screen.getByText("1 de 2 obligatorios cargados")).toBeInTheDocument();
     expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/postulaciones/existente/envio");
   });
 

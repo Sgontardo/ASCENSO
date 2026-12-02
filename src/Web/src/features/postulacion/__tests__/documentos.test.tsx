@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ContextoDeSesion } from "@/shared/auth/AuthContext";
+import type { EstadoDeSesion } from "@/shared/auth/tipos";
+import { DocumentosDeSoporte } from "../DocumentosDeSoporte";
+
+const sesion: EstadoDeSesion = {
+  usuario: {
+    id: "postulante", nombre: "Ana", roles: ["Postulante"], programas: [],
+    token: "token-prueba", conSegundoFactor: false, esJefaturaDelComite: false,
+  },
+  cargando: false,
+  modo: "real",
+  iniciarSesion: async () => {},
+  cerrarSesion: () => {},
+  iniciarSesionSimulada: () => {},
+};
+
+const documento = {
+  id: "doc", tipo: "ConstanciaAcademica", obligatorio: true,
+  estado: "SinCargar", puedeCargar: true, versiones: [],
+};
+
+function expediente(cargado: boolean) {
+  return Response.json({
+    documentos: cargado ? [{
+      ...documento, estado: "Cargado",
+      versiones: [{ numero: 1, nombreOriginal: "constancia.pdf", vigente: true }],
+    }] : [documento],
+    obligatoriosCargados: cargado ? 1 : 0, totalObligatorios: 1, maximoMb: 5,
+  });
+}
+
+function mostrarDocumentos() {
+  render(
+    <ContextoDeSesion.Provider value={sesion}>
+      <DocumentosDeSoporte id="post" deshabilitado={false} />
+    </ContextoDeSesion.Provider>,
+  );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("envía un multipart autenticado y refresca el avance y el historial", async () => {
+  const enviar = vi.fn().mockResolvedValueOnce(expediente(false))
+    .mockResolvedValueOnce(Response.json({ numero: 1 }, { status: 201 }))
+    .mockResolvedValueOnce(expediente(true));
+  vi.stubGlobal("fetch", enviar);
+  mostrarDocumentos();
+  const entrada = await screen.findByLabelText(/Cargar archivo de Constancia/);
+  const archivo = new File(["%PDF-"], "constancia.pdf", { type: "application/pdf" });
+  fireEvent.change(entrada, { target: { files: [archivo] } });
+
+  expect(await screen.findByText("1 de 1 obligatorios cargados")).toBeInTheDocument();
+  expect(screen.getByText(/Descargar versión 1/)).toHaveTextContent("constancia.pdf");
+  const [ruta, solicitud] = enviar.mock.calls[1];
+  expect(ruta).toBe("/api/postulaciones/postulaciones/post/documentos/doc");
+  expect(solicitud.headers.get("Authorization")).toBe("Bearer token-prueba");
+  expect(solicitud.headers.has("Content-Type")).toBe(false);
+  expect(solicitud.body.get("archivo")).toBe(archivo);
+});
+
+it("informa los formatos admitidos sin enviar un archivo incompatible", async () => {
+  const enviar = vi.fn().mockResolvedValueOnce(expediente(false));
+  vi.stubGlobal("fetch", enviar);
+  mostrarDocumentos();
+  fireEvent.change(await screen.findByLabelText(/Cargar archivo de Constancia/), {
+    target: { files: [new File(["contenido"], "archivo.docx")] },
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("PDF, JPG o PNG de hasta 5 MB");
+  expect(enviar).toHaveBeenCalledOnce();
+});

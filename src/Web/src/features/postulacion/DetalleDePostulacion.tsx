@@ -8,6 +8,7 @@ import { Alerta, Boton, EstadoVacio } from "@/shared/ui";
 import { formatearFecha } from "@/shared/utils";
 import { apiPostulaciones, type MiPostulacion } from "./api";
 import { useConsulta } from "./useConsulta";
+import { DocumentosDeSoporte } from "./DocumentosDeSoporte";
 
 function fecha(valor: string) {
   return formatearFecha(valor, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Caracas" });
@@ -60,9 +61,7 @@ export function DetalleDePostulacion({ id }: { id: string }) {
       </Alerta>
     );
   }
-  const { cargados, total } = postulacion.obligatorios;
   const enPreparacion = postulacion.estado === "EnPreparacion";
-  const faltantes = postulacion.documentos.filter((documento) => documento.obligatorio && !documento.cargado);
 
   return (
     <section className="max-w-3xl space-y-5">
@@ -79,16 +78,8 @@ export function DetalleDePostulacion({ id }: { id: string }) {
         {postulacion.conAcumulacion && <p className="text-cuerpo">Postulación con acumulación de beca</p>}
       </header>
       <section className="space-y-3 rounded-xl border border-neutro-borde bg-white p-5">
-        <h2 className="text-titulo-2">Documentos</h2>
-        <p>{cargados} de {total} obligatorios cargados</p>
-        <ul className="divide-y divide-neutro-borde">
-          {postulacion.documentos.map((documento) => (
-            <li key={documento.id} className="flex flex-wrap justify-between gap-2 py-2">
-              <span>{tipoDocumento(documento.tipo)} · {documento.obligatorio ? "Obligatorio" : "Opcional"}</span>
-              <span className="text-cuerpo-fuerte">{documento.cargado ? "Cargado" : "Pendiente"}</span>
-            </li>
-          ))}
-        </ul>
+        <DocumentosDeSoporte key={postulacion.estado} id={id} deshabilitado={enviando}
+          alCargar={() => setError(undefined)} />
       </section>
       {enPreparacion && !postulacion.admiteEnvio && !error && (
         <Alerta tono="alerta">El ciclo cerró el {fecha(postulacion.cierre)} (hora de Caracas). Tu avance se conserva.</Alerta>
@@ -103,7 +94,6 @@ export function DetalleDePostulacion({ id }: { id: string }) {
       )}
       {enPreparacion && postulacion.admiteEnvio && !error?.cicloCerrado && (
         <div className="space-y-2">
-          {!!faltantes.length && <p className="text-cuerpo">Completa los documentos obligatorios para poder enviar.</p>}
           <Boton onClick={enviar} cargando={enviando}>Enviar postulación</Boton>
         </div>
       )}

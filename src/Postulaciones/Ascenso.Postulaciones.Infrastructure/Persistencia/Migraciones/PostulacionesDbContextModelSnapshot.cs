@@ -23,6 +23,25 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.ArchivoHuerfanoRegistro", b =>
+                {
+                    b.Property<string>("Ruta")
+                        .HasColumnType("text")
+                        .HasColumnName("ruta");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.HasKey("Ruta")
+                        .HasName("pk_archivos_huerfanos");
+
+                    b.HasIndex("RegistradoEn")
+                        .HasDatabaseName("ix_archivos_huerfanos_registrado_en");
+
+                    b.ToTable("archivos_huerfanos", "postulaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.BitacoraRegistro", b =>
                 {
                     b.Property<Guid>("Id")
@@ -481,6 +500,18 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("documento_id");
 
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("NombreOriginal")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nombre_original");
+
                     b.Property<int>("Numero")
                         .HasColumnType("integer")
                         .HasColumnName("numero");
@@ -489,6 +520,22 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("referencia_archivo");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("Tamano")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamano");
+
+                    b.Property<string>("TipoMime")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("tipo_mime");
 
                     b.Property<bool>("Vigente")
                         .HasColumnType("boolean")
@@ -501,6 +548,9 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ux_postulacion_documento_vigente")
                         .HasFilter("vigente");
+
+                    b.HasIndex("ReferenciaArchivo")
+                        .HasDatabaseName("ix_postulacion_versiones_documento_referencia_archivo");
 
                     b.HasIndex("DocumentoId", "Numero")
                         .IsUnique()

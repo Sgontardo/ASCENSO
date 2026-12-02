@@ -60,6 +60,8 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     public DbSet<CicloRegistro> Ciclos => Set<CicloRegistro>();
     public DbSet<PostulacionRegistro> Postulaciones => Set<PostulacionRegistro>();
     public DbSet<VersionDeDocumentoRegistro> VersionesDeDocumento => Set<VersionDeDocumentoRegistro>();
+    public DbSet<DocumentoDePostulacionRegistro> DocumentosDePostulacion => Set<DocumentoDePostulacionRegistro>();
+    public DbSet<ArchivoHuerfanoRegistro> ArchivosHuerfanos => Set<ArchivoHuerfanoRegistro>();
     public DbSet<CopiaPerfilRegistro> CopiasDePerfil => Set<CopiaPerfilRegistro>();
     public DbSet<CambioDeEstadoRegistro> CambiosDePostulacion => Set<CambioDeEstadoRegistro>();
     public DbSet<BitacoraRegistro> Bitacora => Set<BitacoraRegistro>();
@@ -70,6 +72,12 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     {
         modelBuilder.HasDefaultSchema(Esquema);
         ConfiguracionDePostulaciones.Configurar(modelBuilder);
+        modelBuilder.Entity<ArchivoHuerfanoRegistro>(e =>
+        {
+            e.ToTable("archivos_huerfanos");
+            e.HasKey(a => a.Ruta);
+            e.HasIndex(a => a.RegistradoEn);
+        });
 
         modelBuilder.Entity<CicloRegistro>(e =>
         {

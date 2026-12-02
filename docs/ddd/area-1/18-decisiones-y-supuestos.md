@@ -55,5 +55,5 @@
 1. RF-04 del PRD menciona reglas básicas; las HU lo limitan a documentos. ¿Se confirma con el cliente?
 2. HU-05 FA-7 permite reemplazar documentos estando Recibida con ciclo Abierto; el PRD solo habla de reemplazo tras rechazo. ¿Se mantiene?
 3. ¿Quién sustituye al coordinador cuando tiene conflicto de interés (HU-08 FA-4)?
-4. ¿Cuál es el máximo de tamaño de archivo por defecto?
+4. HU-06 usa 5 MB por defecto, configurable con `POSTULACIONES_ARCHIVO_MAX_MB`. Queda por confirmar el valor operativo con la Fundación.
 5. ¿Se permite editar el cupo de un ciclo Programado si el cupo disponible del programa disminuyó?

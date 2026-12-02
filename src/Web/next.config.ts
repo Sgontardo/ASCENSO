@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
     const rutas = [
       "/convocatorias", "/convocatorias/:id", "/ciclos/:id/verificacion-doble-beneficio",
       "/ciclos/:id/postulaciones", "/mis-postulaciones/:id", "/postulaciones/:id/envio",
+      "/postulaciones/:id/documentos", "/postulaciones/:id/documentos/:tipo",
+      "/postulaciones/:id/documentos/:tipo/versiones/:numero/enlace", "/descargas-documentales/:token",
       "/perfil", "/universidades", "/universidades/:id/carreras",
     ];
     return [

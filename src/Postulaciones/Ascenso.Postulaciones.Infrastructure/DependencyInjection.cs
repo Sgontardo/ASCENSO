@@ -2,6 +2,7 @@ using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.Ciclos;
 using Ascenso.Postulaciones.Application.Convocatorias;
 using Ascenso.Postulaciones.Application.DobleBeneficio;
+using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Application.Postulaciones;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
@@ -49,6 +50,20 @@ public static class DependencyInjection
         services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();
         services.AddScoped<IRepositorioDeCiclos, RepositorioDeCiclos>();
         services.AddScoped<IPostulacionesPersistencia, PostulacionesPersistencia>();
+        services.AddScoped<IRepositorioDeDocumentos, RepositorioDeDocumentos>();
+        services.AddScoped<LimpiarArchivosHuerfanosJob>();
+        var maximoMb = configuration.GetValue<int?>("POSTULACIONES_ARCHIVO_MAX_MB")
+            ?? configuration.GetValue<int?>("Postulaciones:Archivos:TamanoMaximoMb") ?? 5;
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximoMb, 1);
+        services.AddSingleton(new LimitesDeArchivos(maximoMb));
+        var bucket = configuration["FIREBASE_STORAGE_BUCKET"];
+        var credenciales = configuration["FIREBASE_CREDENTIALS_PATH"];
+        if (!string.IsNullOrWhiteSpace(bucket) && !string.IsNullOrWhiteSpace(credenciales))
+            services.AddSingleton<IAlmacenDeArchivos>(_ => new AlmacenFirebase(bucket, credenciales));
+        else if (usarAdaptadoresSimulados)
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenEnMemoria>();
+        else
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenSinConfiguracion>();
         services.AddScoped<IConsultaDeConvocatorias, ConsultaDeConvocatorias>();
         services.AddScoped<ICiclosLectura, LectorDeCiclos>();
         services.AddTransient<AbrirYCerrarCiclosJob>();
@@ -158,6 +173,8 @@ internal sealed class RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajo
             TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
         trabajos.AddOrUpdate<AbrirYCerrarCiclosJob>(
             AbrirYCerrarCiclosJob.Id, t => t.EjecutarAsync(CancellationToken.None), Cron.Minutely());
+        trabajos.AddOrUpdate<LimpiarArchivosHuerfanosJob>(
+            LimpiarArchivosHuerfanosJob.Id, t => t.EjecutarAsync(CancellationToken.None), Cron.Daily());
         return Task.CompletedTask;
     }
 
