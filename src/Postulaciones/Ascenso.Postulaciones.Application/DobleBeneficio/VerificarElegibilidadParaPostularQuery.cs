@@ -27,7 +27,7 @@ public sealed class VerificarElegibilidadParaPostularQueryHandler(
             return PostulanteErrors.NoEncontrado;
 
         return await verificador.VerificarAsync(
-            postulante.Id,
+            postulante,
             request.CicloId,
             registrarBloqueo: false,
             cancellationToken);

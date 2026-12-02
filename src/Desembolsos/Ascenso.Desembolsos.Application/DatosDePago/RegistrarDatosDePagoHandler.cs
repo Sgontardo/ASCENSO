@@ -49,27 +49,9 @@ public sealed class RegistrarDatosDePagoHandler : IRequestHandler<RegistrarDatos
         if (!beca.PermiteRegistrarDatosDePago)
             return Result.Fallo<DatosDePagoDto>(RegistroDeDatosDePagoErrors.BecaNoPermiteRegistro(beca.Estado.ToString()));
 
-        // 6. Regla de cuenta del banco.
-        var banco = cmd.Banco.Trim();
-        var regla = await _reglas.ObtenerAsync(banco, ct);
-        if (regla is null)
-            return Result.Fallo<DatosDePagoDto>(
-                Error.Validacion($"No hay reglas de cuenta configuradas para el banco {banco}."));
-
-        // 7. Tipo de cuenta (solo por nombre; se rechazan valores numéricos como "1").
-        var nombreTipo = Enum.GetNames<TipoDeCuenta>().FirstOrDefault(
-            n => string.Equals(n, cmd.TipoDeCuenta?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (nombreTipo is null)
-            return Result.Fallo<DatosDePagoDto>(
-                Error.Validacion("El tipo de cuenta debe ser Corriente o Ahorro."));
-        var tipo = Enum.Parse<TipoDeCuenta>(nombreTipo);
-
-        // 8. Reglas del dominio.
-        var titular = TitularDeLaCuenta.Crear(cmd.Titular?.Nombre, cmd.Titular?.Identificacion);
-        if (titular.EsFallo)
-            return Result.Fallo<DatosDePagoDto>(titular.Error);
-
-        var datos = DatosBancarios.Crear(banco, tipo, cmd.NumeroDeCuenta, titular.Valor, regla);
+        // 6-8. Regla del banco y reglas de dominio.
+        var datos = await DatosDePagoMapeo.ConstruirDatosBancariosAsync(
+            cmd.Banco, cmd.TipoDeCuenta, cmd.NumeroDeCuenta, cmd.Titular, _reglas, ct);
         if (datos.EsFallo)
             return Result.Fallo<DatosDePagoDto>(datos.Error);
 

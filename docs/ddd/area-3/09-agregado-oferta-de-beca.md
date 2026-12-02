@@ -63,6 +63,7 @@ stateDiagram-v2
 - `Aceptar(postulanteId, verificación, becaId, becarioId, ahora)` y `Rechazar(postulanteId, motivo?, ahora)`; `Version` sube y es token de concurrencia (dos respuestas simultáneas: solo una).
 - `OfertaAceptada` lleva el `BecaId` que genera el Área 3: el Área 5 crea la beca con ese id (D-A3-03). El mismo comando habilita al `Becario` y, si el programa lo exige, requiere el compromiso.
 - Al rechazar, el mismo comando libera la reserva con el programa bloqueado (`OperacionId = OfertaId`).
+- Al aceptar, `ProgramaDeBeca.VincularReservaABeca` conserva la reserva bajo el bloqueo del programa y cambia su origen a la beca. `OfertaAceptada` actualiza el desglose de presupuesto en la misma transacción.
 - Reglas implícitas: RI-35.1 rechazar también exige estar en plazo; RI-35.2 al aceptar solo se revalida la regla B.
 - Supuesto: el `PostulanteId` del Área 1 es el `sub` de Keycloak del postulante (rol `Postulante`, sin 2FA).
 

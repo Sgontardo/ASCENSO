@@ -40,8 +40,8 @@ Modelo de referencia:
 
 ### 3. Número de postulación (RD-117)
 
-- Secuencia PostgreSQL `seq_numero_postulacion_{año}` creada a demanda; se toma dentro de la transacción del envío. Formato `POS-2026-000123`.
-- Un envío que falla después de tomar el número deja un hueco; se acepta porque el número solo identifica y no se usa para contar.
+- Un contador PostgreSQL por año se incrementa dentro de la transacción del envío. El año se toma en la zona horaria de Caracas. Formato `POS-2026-000123`.
+- Si el envío se revierte, también se revierte el incremento. La base de datos garantiza la unicidad del número.
 
 ### 4. Concurrencia (RD-119)
 
@@ -75,6 +75,7 @@ Modelo de referencia:
 
 - Tablas `postulaciones`, `postulacion_cambios_estado`, `postulacion_copias_perfil` y el índice único parcial.
 - Documentos y versiones se crean aquí y se completan en HU-06.
+- La página de postulación muestra el avance guardado y permite enviar. Las operaciones de carga y reemplazo quedan en HU-06.
 
 ## Open Questions
 

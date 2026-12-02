@@ -29,6 +29,7 @@ public class CostosHandlersTests
         _reloj.Ahora.Returns(Ahora);
         _periodos.ExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         _universidades.ObtenerPorIdAsync(_u.Id, Arg.Any<CancellationToken>()).Returns(_u);
+        _universidades.ObtenerParaCostoAsync(_u.Id, Arg.Any<CancellationToken>()).Returns(_u);
     }
 
     private Guid Carrera(string nombre) => _u.CarrerasActivas.Single(c => c.Nombre.Valor == nombre).Id;

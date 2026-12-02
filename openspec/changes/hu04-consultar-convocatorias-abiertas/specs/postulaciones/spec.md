@@ -6,7 +6,7 @@ El sistema MUST listar como convocatorias abiertas solo los ciclos publicados cu
 
 #### Scenario: CA-04.1 Solo abiertas
 
-- **GIVEN** un ciclo Abierto, uno Programado y uno Cerrado
+- **GIVEN** un ciclo Abierto, uno Programado con apertura futura y uno Cerrado
 - **WHEN** el postulante consulta las convocatorias
 - **THEN** solo el Abierto aparece como abierto
 

@@ -7,27 +7,38 @@ import { useSesion } from "./AuthContext";
 import type { RolAscenso } from "./tipos";
 
 /** Vista de acceso denegado (403) sin revelar datos del recurso protegido. */
-export function AccesoDenegado() {
+export function AccesoDenegado({
+  mensaje = "No tienes permisos para ver esta sección con tu rol actual.",
+}: {
+  mensaje?: string;
+}) {
   return (
     <section className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-xl border border-neutro-borde bg-neutro-superficie px-6 py-10 text-center">
       <p className="text-etiqueta uppercase text-estado-peligro">Error 403</p>
       <h1 className="text-titulo-2 text-neutro-tinta">Acceso denegado</h1>
-      <p className="text-cuerpo text-neutro-texto-2">
-        No tienes permisos para ver esta sección con tu rol actual.
-      </p>
+      <p className="text-cuerpo text-neutro-texto-2">{mensaje}</p>
     </section>
   );
 }
 
-/** Protege una ruta: redirige a /login sin sesión y muestra 403 si falta rol o Jefatura. */
+export const MENSAJE_SIN_SEGUNDO_FACTOR =
+  "Esta sección requiere verificación en dos pasos (2FA) para el Coordinador responsable. " +
+  "Vuelve a iniciar sesión e introduce tu segundo factor.";
+
+/**
+ * Protege una ruta: redirige a /login sin sesión y muestra 403 si falta rol, Jefatura o el
+ * segundo factor exigido (`requiereSegundoFactor`, p. ej. rutas del Área 2).
+ */
 export function GuardiaDeRuta({
   children,
   rolesPermitidos,
   requiereJefatura = false,
+  requiereSegundoFactor = false,
 }: {
   children: ReactNode;
   rolesPermitidos?: RolAscenso[];
   requiereJefatura?: boolean;
+  requiereSegundoFactor?: boolean;
 }) {
   const { usuario, cargando } = useSesion();
   const router = useRouter();
@@ -44,6 +55,10 @@ export function GuardiaDeRuta({
   const tieneJefatura = !requiereJefatura || usuario.esJefaturaDelComite;
 
   if (!tieneRol || !tieneJefatura) return <AccesoDenegado />;
+
+  if (requiereSegundoFactor && !usuario.conSegundoFactor) {
+    return <AccesoDenegado mensaje={MENSAJE_SIN_SEGUNDO_FACTOR} />;
+  }
 
   return <>{children}</>;
 }

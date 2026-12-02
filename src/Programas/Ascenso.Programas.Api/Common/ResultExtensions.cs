@@ -78,6 +78,8 @@ public static class ResultExtensions
             "Validacion.Error" or "NombrePrograma.Vacio" or "NombrePrograma.DemasiadoCorto" or "NombrePrograma.DemasiadoLargo"
                 => StatusCodes.Status400BadRequest,
             "Programa.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Otorgamiento.CicloNoEncontrado" => StatusCodes.Status404NotFound,
+            "Otorgamiento.ServicioDePostulacionesNoDisponible" => StatusCodes.Status503ServiceUnavailable,
             "Configuracion.ProgramaNoEditable" or "Configuracion.ProgramaVigente" => StatusCodes.Status409Conflict,
             // HU-28: decisión sobre un programa que ya no está pendiente, versión revisada vieja o decisión simultánea.
             RevisionErrors.CodigoNoEstaPendiente or RevisionErrors.CodigoVersionDesactualizada or "Concurrencia.Conflicto"
@@ -93,11 +95,11 @@ public static class ResultExtensions
             "Reserva.MontoInvalido" or "Reserva.OrigenInvalido" or "Reserva.OrigenRequerido" or "Reserva.PeriodoRequerido"
                 => StatusCodes.Status400BadRequest,
             "Reserva.NoEncontrada" => StatusCodes.Status404NotFound,
-            "Reserva.OrigenYaReservado" => StatusCodes.Status409Conflict,
+            "Reserva.OrigenYaReservado" or "Reserva.NoVigenteParaOferta" => StatusCodes.Status409Conflict,
             // HU-34/HU-35: oferta inexistente → 404; ajena → 403; ya respondida u oferta vigente repetida → 409; motivo largo → 400.
             "Oferta.NoEncontrada" => StatusCodes.Status404NotFound,
             // HU-37: compromiso inexistente o ajeno → 404; archivo inválido → 400; en revisión o aprobado → 409; Firebase → 503.
-            "Compromiso.NoEncontrado" => StatusCodes.Status404NotFound,
+            "Compromiso.NoEncontrado" or "Compromiso.BecaNoEncontrada" => StatusCodes.Status404NotFound,
             "Compromiso.ArchivoInvalido" => StatusCodes.Status400BadRequest,
             "Compromiso.EnRevision" or "Compromiso.YaAprobado" => StatusCodes.Status409Conflict,
             "Compromiso.NoEsDelBecario" or "Compromiso.ConflictoDeInteres" => StatusCodes.Status403Forbidden,

@@ -20,6 +20,7 @@ public sealed class UsuarioActual : IUsuarioActual
 
     public string Rol =>
         Usuario.IsInRole(ClaimsDeAscenso.RolBecario) ? ClaimsDeAscenso.RolBecario
+        : Usuario.IsInRole(ClaimsDeAscenso.RolAdministradorFinanciero) ? ClaimsDeAscenso.RolAdministradorFinanciero
         : Usuario.FindFirstValue(ClaimTypes.Role)
           ?? (Usuario.Identity?.IsAuthenticated == true ? "SinRol" : "Anonimo");
 
@@ -31,4 +32,6 @@ public sealed class UsuarioActual : IUsuarioActual
     public string Identificacion => Usuario.FindFirstValue(ClaimsDeAscenso.Identificacion) ?? string.Empty;
 
     public bool Tiene2FA => ConfiguracionDeSeguridad.TieneSegundoFactor(Usuario);
+
+    public bool TieneRol(string rol) => Usuario.IsInRole(rol);
 }

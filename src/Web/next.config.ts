@@ -3,10 +3,28 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const directorioRaiz = path.dirname(fileURLToPath(import.meta.url));
+const postulaciones = (process.env.POSTULACIONES_API_URL ?? "http://127.0.0.1:5001").replace(/\/+$/, "");
+const programas = (process.env.PROGRAMAS_API_URL ?? "http://127.0.0.1:5003").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    const rutas = [
+      "/convocatorias", "/convocatorias/:id", "/ciclos/:id/verificacion-doble-beneficio",
+      "/ciclos/:id/postulaciones", "/mis-postulaciones/:id", "/postulaciones/:id/envio",
+      "/perfil", "/universidades", "/universidades/:id/carreras",
+    ];
+    return [
+      ...rutas.map((ruta) => ({
+        source: `/api/postulaciones${ruta}`,
+        destination: `${postulaciones}${ruta}`,
+      })),
+      // Programas (Área 3) ya publica sus rutas bajo /api/programas y no habilita CORS.
+      { source: "/api/programas", destination: `${programas}/api/programas` },
+      { source: "/api/programas/:ruta*", destination: `${programas}/api/programas/:ruta*` },
+    ];
+  },
   turbopack: {
     root: directorioRaiz,
   },

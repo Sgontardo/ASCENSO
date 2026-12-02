@@ -10,8 +10,8 @@ using Ascenso.Programas.Infrastructure.Mensajeria;
 namespace Ascenso.Programas.Integration.Tests.Mensajeria;
 
 /// <summary>
-/// Cambio técnico, tarea 7.1 (design decisión 6): cada evento de dominio tiene un contenido de integración explícito,
-/// en camelCase, con enums como texto y sin datos personales del donante (identificación, correo, teléfono).
+/// Cambio técnico, tarea 7.1: cada evento publicado tiene un contenido explícito, en camelCase, con enums
+/// como texto y sin datos personales del donante (identificación, correo, teléfono).
 /// </summary>
 public class TraductorDeEventosDeIntegracionTests
 {
@@ -24,7 +24,7 @@ public class TraductorDeEventosDeIntegracionTests
     private sealed record EventoSinTraduccion(DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
 
     [Fact]
-    public void TodoEventoDelDominio_TieneTraduccion()
+    public void TodoEventoDelDominio_TieneTraduccionOSigueSiendoInterno()
     {
         var sinTraduccion = typeof(ProgramaDeBeca).Assembly.GetTypes()
             .Where(t => t is { IsAbstract: false } && typeof(DomainEvent).IsAssignableFrom(t))
@@ -32,7 +32,9 @@ public class TraductorDeEventosDeIntegracionTests
             .Select(t => t.Name)
             .ToList();
 
-        sinTraduccion.Should().BeEmpty("un evento nuevo debe decidir explícitamente qué datos salen del servicio");
+        sinTraduccion.Should().BeEquivalentTo(
+            new[] { nameof(DesembolsoImputado), nameof(DesembolsoRevertido) },
+            "los movimientos de presupuesto son internos hasta que se defina su integración");
     }
 
     [Fact]

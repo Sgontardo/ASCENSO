@@ -9,3 +9,18 @@ public sealed record DatosDePagoDto(
     string TitularIdentificacion,
     bool TitularTerceroConfirmado,
     DateTimeOffset RegistradoEn);
+
+public sealed record RegistroHistoricoDePagoDto(
+    string Banco,
+    string TipoDeCuenta,
+    string NumeroEnmascarado,
+    string TitularNombre,
+    string TitularIdentificacion,
+    bool TitularTerceroConfirmado,
+    DateTimeOffset VigenteDesde,
+    DateTimeOffset VigenteHasta);
+
+public sealed record HistorialDatosDePagoDto(
+    DatosDePagoDto Vigente,
+    DateTimeOffset ActualizadoEn,
+    IReadOnlyList<RegistroHistoricoDePagoDto> Historial);

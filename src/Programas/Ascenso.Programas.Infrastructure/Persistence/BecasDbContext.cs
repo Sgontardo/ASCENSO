@@ -162,6 +162,14 @@ public class BecasDbContext : DbContext
                 .UsePropertyAccessMode(PropertyAccessMode.Field)
                 .IsRequired();
 
+            builder.Property<List<MovimientoDeDesembolso>>("_movimientosDeDesembolso")
+                .HasColumnName("movimientos_de_desembolso")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb")
+                .HasConversion(MovimientosDeDesembolsoJson.Convertidor, MovimientosDeDesembolsoJson.Comparador)
+                .UsePropertyAccessMode(PropertyAccessMode.Field)
+                .IsRequired();
+
             // HU-27 (tarea 4.2): configuración como documento JSON reconstruido con las fábricas del dominio.
             builder.Property(p => p.Configuracion)
                 .HasColumnName("configuracion")
@@ -317,6 +325,7 @@ public class BecasDbContext : DbContext
             builder.HasKey(d => d.DesembolsoId);
             builder.Property(d => d.DesembolsoId).ValueGeneratedNever();
             builder.Property(d => d.Monto).HasPrecision(18, 2);
+            builder.Property(d => d.MontoDevuelto).HasPrecision(18, 2);
             builder.HasIndex(d => d.BecaId);
         });
 

@@ -4,17 +4,50 @@ using Ascenso.Desembolsos.Domain.DatosDePago;
 
 namespace Ascenso.Desembolsos.Application.Abstracciones;
 
+public static class RolesDeAscenso
+{
+    public const string Becario = "Becario";
+    public const string AdministradorFinanciero = "AdministradorFinanciero";
+}
+
 public interface IDatosDePagoRepository
 {
     Task<DatosDePagoDelBecario?> ObtenerPorBecarioAsync(BecarioId becarioId, CancellationToken ct);
+    Task<DatosDePagoDelBecario?> ObtenerParaActualizarAsync(BecarioId becarioId, CancellationToken ct);
     Task<bool> ExisteParaBecarioAsync(BecarioId becarioId, CancellationToken ct);
     Task AgregarAsync(DatosDePagoDelBecario datos, CancellationToken ct);
+    Task ActualizarAsync(DatosDePagoDelBecario datos, CancellationToken ct);
 }
 
 /// <summary>Lado de lectura (CQRS): proyecta directo al DTO enmascarado, sin cargar el agregado ni descifrar el número.</summary>
 public interface IDatosDePagoQueries
 {
     Task<DatosDePagoDto?> ObtenerMisDatosAsync(BecarioId becarioId, CancellationToken ct);
+    Task<HistorialDatosDePagoDto?> ObtenerHistorialAsync(BecarioId becarioId, CancellationToken ct);
+}
+
+public sealed record EmisionDeOtp(DateTimeOffset VenceEn);
+
+public interface IServicioOtp
+{
+    Task<Result<EmisionDeOtp>> EmitirAsync(
+        Guid actorId, string proposito, string huella, CancellationToken ct);
+
+    Task<Result<ComprobanteOtp>> ValidarAsync(
+        Guid actorId, string proposito, string huella, string codigo, CancellationToken ct);
+}
+
+/// <summary>
+/// Escribe eventos de seguridad (código enviado / verificación fallida) en su propia transacción
+/// para que persistan incluso si el comando de negocio revierte.
+/// </summary>
+public interface IRegistroDeSeguridad
+{
+    Task RegistrarCodigoEnviadoAsync(
+        BecarioId becarioId, UsuarioId actorId, string actorRol, string proposito, CancellationToken ct);
+
+    Task RegistrarVerificacionFallidaAsync(
+        BecarioId becarioId, UsuarioId actorId, string actorRol, string motivo, CancellationToken ct);
 }
 
 /// <summary>Estados de la beca que interesan a Desembolsos (el dueño del estado es Seguimiento, Área 5).</summary>
@@ -67,6 +100,7 @@ public interface IUsuarioActual
     BecarioId? BecarioId { get; }
     string Identificacion { get; }
     bool Tiene2FA { get; }
+    bool TieneRol(string rol);
 }
 
 public interface IReloj

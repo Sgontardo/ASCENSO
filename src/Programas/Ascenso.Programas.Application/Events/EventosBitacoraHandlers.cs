@@ -38,7 +38,7 @@ public sealed class ProgramaDeBecaRegistradoBitacoraHandler
             FechaHora: ev.OcurridoEn,
             AgregadoId: ev.ProgramaId,
             Justificacion: notif.Justificacion,
-            Datos: new { ev.ProgramaId, ev.CoordinadorId }), ct);
+            Datos: new { Id = ev.ProgramaId, ev.Nombre, ev.PeriodoInicioId, ev.Cobertura, ev.Cupo, ev.PresupuestoTotal, ev.CoordinadorId }), ct);
     }
 }
 
@@ -65,7 +65,7 @@ public sealed class ProgramaDeBecaModificadoBitacoraHandler
             FechaHora: ev.OcurridoEn,
             AgregadoId: ev.ProgramaId,
             Justificacion: notif.Justificacion,
-            Datos: new { ev.ProgramaId, ev.NombreAnterior, ev.NombreNuevo }), ct);
+            Datos: new { ev.NombreAnterior, ev.NombreNuevo, ev.CupoAnterior, Cupo = ev.CupoNuevo }), ct);
     }
 }
 
@@ -92,7 +92,7 @@ public sealed class CoordinadorDeProgramaAsignadoBitacoraHandler
             FechaHora: ev.OcurridoEn,
             AgregadoId: ev.ProgramaId,
             Justificacion: notif.Justificacion,
-            Datos: new { ev.ProgramaId, ev.CoordinadorAnteriorId, ev.CoordinadorNuevoId }), ct);
+            Datos: new { CoordinadorAnterior = ev.CoordinadorAnteriorId, CoordinadorNuevo = ev.CoordinadorNuevoId }), ct);
     }
 }
 

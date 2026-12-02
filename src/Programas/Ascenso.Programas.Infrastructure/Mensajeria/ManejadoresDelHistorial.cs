@@ -98,21 +98,32 @@ public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
             Resultado = resultado, RegistradoEn = ahora
         }, ct);
 
-    private static async Task DesembolsoPagado(BecasDbContext db, JsonElement c, DateTimeOffset ahora, CancellationToken ct)
-    {
-        var id = c.GetProperty("desembolsoId").GetGuid();
-        if (await db.HistorialDesembolsos.AnyAsync(d => d.DesembolsoId == id, ct)) return;
-        await db.HistorialDesembolsos.AddAsync(new HistorialDesembolsoFila
-        {
-            DesembolsoId = id, BecaId = c.GetProperty("becaId").GetGuid(), Monto = c.GetProperty("monto").GetDecimal(), RegistradoEn = ahora
-        }, ct);
-    }
+    // Ambos upserts se confirman junto al registro de evento procesado. Si la devolución llega primero,
+    // la fila conserva su monto devuelto y el pago completa los datos que faltan.
+    private static Task DesembolsoPagado(BecasDbContext db, JsonElement c, DateTimeOffset ahora, CancellationToken ct)
+        => db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO programas.historial_desembolsos AS historial
+                (desembolso_id, beca_id, monto, monto_devuelto, registrado_en)
+            VALUES ({c.GetProperty("desembolsoId").GetGuid()}, {c.GetProperty("becaId").GetGuid()}, {c.GetProperty("monto").GetDecimal()}, 0, {ahora.ToUniversalTime()})
+            ON CONFLICT (desembolso_id) DO UPDATE
+            SET beca_id = excluded.beca_id, monto = excluded.monto, registrado_en = excluded.registrado_en
+            WHERE historial.beca_id IS NULL
+            """, ct);
 
-    private static async Task DesembolsoDevuelto(BecasDbContext db, JsonElement c, DateTimeOffset ahora, CancellationToken ct)
+    private static Task DesembolsoDevuelto(BecasDbContext db, JsonElement c, DateTimeOffset ahora, CancellationToken ct)
     {
         var id = c.GetProperty("desembolsoId").GetGuid();
-        var fila = await db.HistorialDesembolsos.FirstOrDefaultAsync(d => d.DesembolsoId == id, ct);
-        if (fila is not null) fila.Devuelto = true;
+        var monto = (c.TryGetProperty("montoDevuelto", out var devuelto) ? devuelto : c.GetProperty("monto")).GetDecimal();
+        if (monto <= 0)
+            throw new JsonException("El monto devuelto debe ser positivo.");
+
+        return db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO programas.historial_desembolsos AS historial
+                (desembolso_id, beca_id, monto, monto_devuelto, registrado_en)
+            VALUES ({id}, NULL, 0, {monto}, {ahora.ToUniversalTime()})
+            ON CONFLICT (desembolso_id) DO UPDATE
+            SET monto_devuelto = historial.monto_devuelto + excluded.monto_devuelto
+            """, ct);
     }
 
     private static Guid? Id(JsonElement c, string propiedad)

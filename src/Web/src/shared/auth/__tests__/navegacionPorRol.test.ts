@@ -49,6 +49,36 @@ describe("navegacionPorRol", () => {
     expect(items[1].distintivo).toBe("Jefatura");
   });
 
+  it("el Administrador financiero ve Programas y solo la Dirección ve la aprobación de programas", () => {
+    const financiero = navegacionPorRol(usuario(["AdministradorFinanciero"])).map((item) => item.ruta);
+    const direccion = navegacionPorRol(usuario(["Direccion"])).map((item) => item.ruta);
+    const coordinador = navegacionPorRol(usuario(["Coordinador"])).map((item) => item.ruta);
+
+    expect(financiero).toContain("/programas");
+    expect(financiero).not.toContain("/programas/aprobaciones");
+    expect(direccion).toEqual(expect.arrayContaining(["/programas", "/programas/aprobaciones"]));
+    expect(coordinador).not.toContain("/programas/aprobaciones");
+  });
+
+  it("donantes para Finanzas y Dirección; universidades aliadas para Dirección y Coordinador", () => {
+    const financiero = navegacionPorRol(usuario(["AdministradorFinanciero"])).map((item) => item.ruta);
+    const coordinador = navegacionPorRol(usuario(["Coordinador"])).map((item) => item.ruta);
+
+    expect(financiero).toContain("/programas/donantes");
+    expect(financiero).not.toContain("/programas/universidades");
+    expect(coordinador).toContain("/programas/universidades");
+    expect(coordinador).not.toContain("/programas/donantes");
+  });
+
+  it("compromisos por revisar solo para el Coordinador; el historial también para Dirección y Finanzas, no para el comité", () => {
+    const rutas = (roles: RolAscenso[]) => navegacionPorRol(usuario(roles)).map((item) => item.ruta);
+
+    expect(rutas(["Coordinador"])).toEqual(expect.arrayContaining(["/programas/compromisos", "/programas/historial"]));
+    expect(rutas(["Direccion"])).not.toContain("/programas/compromisos");
+    expect(rutas(["AdministradorFinanciero"])).toContain("/programas/historial");
+    expect(rutas(["MiembroDelComite"])).not.toContain("/programas/historial");
+  });
+
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });

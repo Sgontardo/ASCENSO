@@ -46,4 +46,13 @@ describe("USUARIOS_DE_PRUEBA", () => {
     const ids = USUARIOS_DE_PRUEBA.map((u) => u.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it("alinea a los usuarios del Área 2 con el programa semilla del backend", () => {
+    const programaSemilla = "8a2c5d10-3b4e-4f61-8c70-00000000c0a1";
+
+    for (const id of ["prueba-coordinador", "prueba-miembro", "prueba-jefatura"]) {
+      const usuario = USUARIOS_DE_PRUEBA.find((u) => u.id === id);
+      expect(usuario?.programas).toEqual([programaSemilla]);
+    }
+  });
 });

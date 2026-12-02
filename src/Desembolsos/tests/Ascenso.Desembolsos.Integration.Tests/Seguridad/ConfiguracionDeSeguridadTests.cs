@@ -31,6 +31,9 @@ public class ConfiguracionDeSeguridadTests
     private static async Task<bool> PermiteBecario(ClaimsPrincipal usuario) =>
         (await Autorizacion().AuthorizeAsync(usuario, ClaimsDeAscenso.PoliticaBecario)).Succeeded;
 
+    private static async Task<bool> PermiteFinanzas(ClaimsPrincipal usuario) =>
+        (await Autorizacion().AuthorizeAsync(usuario, ClaimsDeAscenso.PoliticaAdministradorFinanciero)).Succeeded;
+
     [Fact]
     public void Sin_configuracion_de_Keycloak_no_arranca()
     {
@@ -77,4 +80,25 @@ public class ConfiguracionDeSeguridadTests
 
         new ClaimsPrincipal(identidad).IsInRole("Becario").Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Administrador_financiero_con_2FA_pasa_la_politica() =>
+        (await PermiteFinanzas(Usuario(
+            new Claim(ClaimTypes.Role, ClaimsDeAscenso.RolAdministradorFinanciero),
+            new Claim(ClaimsDeAscenso.MetodosDeAutenticacion, ClaimsDeAscenso.SegundoFactor)))).Should().BeTrue();
+
+    [Fact]
+    public async Task Administrador_financiero_sin_2FA_no_pasa() =>
+        (await PermiteFinanzas(Usuario(
+            new Claim(ClaimTypes.Role, ClaimsDeAscenso.RolAdministradorFinanciero),
+            new Claim(ClaimsDeAscenso.MetodosDeAutenticacion, "pwd")))).Should().BeFalse();
+
+    [Theory]
+    [InlineData("Becario")]
+    [InlineData("Coordinador")]
+    [InlineData("MiembroDelComite")]
+    public async Task Otros_roles_con_2FA_no_pasan_politica_de_finanzas(string rol) =>
+        (await PermiteFinanzas(Usuario(
+            new Claim(ClaimTypes.Role, rol),
+            new Claim(ClaimsDeAscenso.MetodosDeAutenticacion, ClaimsDeAscenso.SegundoFactor)))).Should().BeFalse();
 }

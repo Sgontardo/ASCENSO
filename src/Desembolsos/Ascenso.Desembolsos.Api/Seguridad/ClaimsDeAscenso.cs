@@ -13,7 +13,9 @@ public static class ClaimsDeAscenso
     public const string MetodosDeAutenticacion = "amr";
     public const string SegundoFactor = "otp";
 
-    public const string RolBecario = "Becario";
+    public const string RolBecario = Application.Abstracciones.RolesDeAscenso.Becario;
+    public const string RolAdministradorFinanciero = Application.Abstracciones.RolesDeAscenso.AdministradorFinanciero;
 
     public const string PoliticaBecario = "Becario";
+    public const string PoliticaAdministradorFinanciero = "AdministradorFinanciero";
 }

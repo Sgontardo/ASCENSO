@@ -99,19 +99,24 @@ public sealed class AceptarOfertaHandler : IRequestHandler<AceptarOfertaCommand,
         var aceptada = oferta.Aceptar(_actual.UsuarioId, regla, becaId, becario.Id, _reloj.Ahora);
         if (aceptada.EsFallo) return Fallo(aceptada.Error);
 
+        var programa = await _programas.ObtenerParaReservarAsync(oferta.ProgramaId, ct);
+        if (programa is null) return Fallo(ProgramaErrors.NoEncontrado);
+
         // FA-1: compromiso Pendiente si el programa lo exige (RN-17).
         CompromisoDelBecario? compromiso = null;
         if (oferta.ExigeCompromiso)
         {
-            var programa = await _programas.ObtenerPorIdAsync(oferta.ProgramaId, ct);
-            var requerido = CompromisoDelBecario.Requerir(becaId, becario.Id, oferta.Id, oferta.ProgramaId, programa?.CoordinadorId ?? Guid.Empty,
-                programa?.Configuracion?.TextoDelCompromiso ?? string.Empty, programa?.Configuracion?.Plazos?.DiasParaEntregarCompromiso ?? 0,
+            var requerido = CompromisoDelBecario.Requerir(becaId, becario.Id, oferta.Id, oferta.ProgramaId, programa.CoordinadorId,
+                programa.Configuracion?.TextoDelCompromiso ?? string.Empty, programa.Configuracion?.Plazos?.DiasParaEntregarCompromiso ?? 0,
                 _reloj.Ahora);
             if (requerido.EsFallo) return Fallo(requerido.Error);
             compromiso = requerido.Valor;
-            await _compromisos.AgregarAsync(compromiso, ct);
         }
 
+        var vinculada = programa.VincularReservaABeca(oferta.ReservaId, oferta.Id, becaId);
+        if (vinculada.EsFallo) return Fallo(vinculada.Error);
+
+        if (compromiso is not null) await _compromisos.AgregarAsync(compromiso, ct);
         if (nuevo) await _becarios.AgregarAsync(becario, ct);
         await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, oferta, Justificacion, ct);
         await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, becario, Justificacion, ct);

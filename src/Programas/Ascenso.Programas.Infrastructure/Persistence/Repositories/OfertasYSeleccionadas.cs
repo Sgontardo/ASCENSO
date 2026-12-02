@@ -21,6 +21,12 @@ public sealed class OfertaRepository : IOfertaRepository
     public Task<OfertaDeBeca?> ObtenerPorIdAsync(Guid ofertaId, CancellationToken ct = default)
         => _context.Ofertas.FirstOrDefaultAsync(o => o.Id == ofertaId, ct);
 
+    public Task<bool?> ObtenerExigenciaDeCompromisoAsync(Guid becaId, CancellationToken ct = default)
+        => _context.Ofertas
+            .Where(o => o.BecaId == becaId && o.Estado == EstadoOferta.Aceptada)
+            .Select(o => (bool?)o.ExigeCompromiso)
+            .SingleOrDefaultAsync(ct);
+
     public Task<bool> ExisteVigenteParaPostulacionAsync(Guid postulacionId, CancellationToken ct = default)
         => _context.Ofertas.AnyAsync(o => o.PostulacionId == postulacionId && Vigentes.Contains(o.Estado), ct);
 

@@ -6,7 +6,7 @@ namespace Ascenso.Programas.Infrastructure.Persistence;
 /// </summary>
 public static class CargaInicialDeLaVistaDePresupuesto
 {
-    public const string Sql = """
+    private const string Seleccion = """
                 INSERT INTO programas.vista_presupuesto_de_programas
                     (programa_id, nombre, coordinador_id, estado, presupuesto_total, ofertas_emitidas, becas_sin_desembolsar,
                      renovaciones_pendientes, comprometido, desembolsado, disponible, cupo, cupo_disponible, calculado_en)
@@ -26,6 +26,25 @@ public static class CargaInicialDeLaVistaDePresupuesto
                            COALESCE(SUM(x.monto_desembolsado), 0) AS desembolsado,
                            COUNT(*) FILTER (WHERE x.estado = 'Vigente' AND x.ocupa_cupo) AS ocupado
                     FROM programas.reservas_de_presupuesto x WHERE x.programa_id = p.id) r
-                ON CONFLICT (programa_id) DO NOTHING;
+                """;
+
+    public const string Sql = Seleccion + "\nON CONFLICT (programa_id) DO NOTHING;";
+
+    public const string ActualizarSql = Seleccion + """
+
+                ON CONFLICT (programa_id) DO UPDATE
+                SET nombre = EXCLUDED.nombre,
+                    coordinador_id = EXCLUDED.coordinador_id,
+                    estado = EXCLUDED.estado,
+                    presupuesto_total = EXCLUDED.presupuesto_total,
+                    ofertas_emitidas = EXCLUDED.ofertas_emitidas,
+                    becas_sin_desembolsar = EXCLUDED.becas_sin_desembolsar,
+                    renovaciones_pendientes = EXCLUDED.renovaciones_pendientes,
+                    comprometido = EXCLUDED.comprometido,
+                    desembolsado = EXCLUDED.desembolsado,
+                    disponible = EXCLUDED.disponible,
+                    cupo = EXCLUDED.cupo,
+                    cupo_disponible = EXCLUDED.cupo_disponible,
+                    calculado_en = EXCLUDED.calculado_en;
                 """;
 }
