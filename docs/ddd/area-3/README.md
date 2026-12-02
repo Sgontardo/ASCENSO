@@ -50,6 +50,18 @@ docs/ddd/area-3/
 | Value Objects, eventos, persistencia | [12](12-value-objects.md), [14](14-eventos-de-dominio.md), [16](16-consistencia-y-concurrencia.md) |
 | Pruebas (TDD) | [17](17-trazabilidad-reglas.md) + [18](18-arquitectura-hexagonal-y-antipatrones.md) |
 
+## Prueba de humo del portal · Fase 2
+
+El 1 de diciembre de 2026 se verificó el flujo desde el portal Next.js en Edge con Playwright, la API de Programas y una base PostgreSQL 16 temporal con las migraciones aplicadas.
+
+| Historia | Resultado |
+|---|---|
+| HU-29 y HU-32 · Donantes y presupuesto | Finanzas registró un donante Activo y un aporte de USD 2.000. El portal y la API mostraron el incremento de USD 5.000 a USD 7.000. La API devolvió USD 2.000 netos por donante y PostgreSQL confirmó USD 7.000 tanto en el total como en el disponible. |
+| HU-30 · Convenios | Dirección registró una universidad con un documento PDF de prueba y renovó el convenio con otro documento. La API y PostgreSQL confirmaron un convenio Vigente y el anterior Vencido. |
+| HU-31 · Matrícula | Dirección registró USD 1.450 para Arquitectura en 2027-1. La API y PostgreSQL confirmaron que el valor de 2026-2 seguía en USD 1.200. |
+
+La sesión usó un proveedor OpenID Connect local. La configuración de inicio de sesión se inyectó en el navegador de prueba y el segundo factor se representó mediante un atributo del token, sin ejecutar OTP real. Los documentos se almacenaron localmente. La ejecución no requirió cambios en el código de la aplicación.
+
 ## Cómo usarlo con OpenSpec
 
 Cada HU del área tiene su propio change (`openspec/changes/huXX-…`) con `proposal.md`, `design.md`, `tasks.md` y `specs/programas-y-fondos/spec.md`. Su `design.md` y su `tasks.md` deben citar los archivos de esta carpeta que usan, para que la IA los lea durante `/opsx:apply`. Al terminar la HU, el change se archiva en `openspec/changes/archive/`.
