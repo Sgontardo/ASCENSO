@@ -218,6 +218,138 @@ public class ReservasDePresupuestoTests
         p.Disponible.Valor.Should().Be(4_000m);
     }
 
+    [Fact]
+    public void ReintentoDeLiberacionAnterior_ConservaLaReservaNuevaElSaldoYElCupo()
+    {
+        var p = Vigente(5_000m, cupo: 1);
+        var oferta = Guid.NewGuid();
+        var liberacionAnterior = Guid.NewGuid();
+        p.Reservar(Oferta(1_200m, oferta), Ahora).Valor.Aceptada.Should().BeTrue();
+        p.Liberar(oferta, liberacionAnterior, Ahora).Valor.Should().Be(1_200m);
+        var nueva = p.Reservar(Oferta(1_000m, oferta), Ahora).Valor.ReservaId;
+        p.LimpiarEventos();
+        var version = p.VersionDeRevision;
+
+        var reintento = p.Liberar(oferta, liberacionAnterior, Ahora);
+
+        reintento.Valor.Should().Be(0m);
+        p.Reservas.Single(r => r.EstaVigente).Id.Should().Be(nueva!.Value);
+        (p.Comprometido.Valor, p.Disponible.Valor, p.CupoDisponible).Should().Be((1_000m, 4_000m, 0));
+        p.VersionDeRevision.Should().Be(version);
+        p.EventosDominio.Should().BeEmpty();
+
+        p.Liberar(oferta, Guid.NewGuid(), Ahora).Valor.Should().Be(1_000m);
+        p.EventosDominio.OfType<PresupuestoLiberado>().Should().ContainSingle(e => e.ReservaId == nueva);
+    }
+
+    // ── Pagos y devoluciones ─────────────────────────────────────────────────
+
+    [Fact]
+    public void DesembolsoYDevolucion_TrasladanElSaldoUnaSolaVez()
+    {
+        var p = Vigente();
+        var (_, reserva) = ReservarParaBeca(p, 1_200m);
+        var pago = Guid.NewGuid();
+        var devolucion = Guid.NewGuid();
+        var versionInicial = p.VersionDeRevision;
+
+        p.ImputarDesembolso(reserva, 600m, pago, Ahora).EsExito.Should().BeTrue();
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.Disponible.Valor, p.CupoDisponible)
+            .Should().Be((600m, 600m, 3_800m, 0));
+
+        p.RevertirDesembolso(pago, 150m, devolucion, Ahora).EsExito.Should().BeTrue();
+        p.ImputarDesembolso(reserva, 600m, pago, Ahora).EsExito.Should().BeTrue();
+        p.RevertirDesembolso(pago, 150m, devolucion, Ahora).EsExito.Should().BeTrue();
+
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.Disponible.Valor, p.CupoDisponible)
+            .Should().Be((750m, 450m, 3_800m, 0));
+        p.VersionDeRevision.Should().Be(versionInicial + 2);
+        p.EventosDominio.OfType<DesembolsoImputado>().Should().ContainSingle(e => e.OperacionId == pago);
+        p.EventosDominio.OfType<DesembolsoRevertido>().Should().ContainSingle(e => e.OperacionId == devolucion && e.PagoOriginalId == pago);
+    }
+
+    [Fact]
+    public void RechazaImportesFueraDeSaldo_ReusoDeIdYDevolucionDeOtroPago()
+    {
+        var p = Vigente(cupo: 2);
+        var (_, reserva) = ReservarParaBeca(p, 1_200m);
+        var (_, otraReserva) = ReservarParaBeca(p, 100m);
+        var pago = Guid.NewGuid();
+        var segundoPago = Guid.NewGuid();
+        var devolucion = Guid.NewGuid();
+        p.ImputarDesembolso(reserva, 100m, pago, Ahora).EsExito.Should().BeTrue();
+        p.ImputarDesembolso(reserva, 500m, segundoPago, Ahora).EsExito.Should().BeTrue();
+        p.RevertirDesembolso(pago, 30m, devolucion, Ahora).EsExito.Should().BeTrue();
+        var version = p.VersionDeRevision;
+
+        p.ImputarDesembolso(reserva, 631m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        p.ImputarDesembolso(reserva, 99m, pago, Ahora).EsFallo.Should().BeTrue();
+        p.ImputarDesembolso(otraReserva, 100m, pago, Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(pago, 71m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(segundoPago, 30m, devolucion, Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(pago, 30m, pago, Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(Guid.NewGuid(), 30m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.Disponible.Valor).Should().Be((730m, 570m, 3_700m));
+        p.VersionDeRevision.Should().Be(version);
+    }
+
+    [Fact]
+    public void DevolucionTrasLiberar_RecuperaDisponibleSinRecuperarComprometidoNiOcuparCupo()
+    {
+        var p = Vigente();
+        var (beca, reserva) = ReservarParaBeca(p, 1_200m);
+        var pago = Guid.NewGuid();
+        var devolucion = Guid.NewGuid();
+        p.ImputarDesembolso(reserva, 600m, pago, Ahora).EsExito.Should().BeTrue();
+        p.Liberar(beca, Guid.NewGuid(), Ahora).Valor.Should().Be(600m);
+        p.ImputarDesembolso(reserva, 600m, pago, Ahora).EsExito.Should().BeTrue();
+        p.ImputarDesembolso(reserva, 1m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+
+        p.RevertirDesembolso(pago, 150m, devolucion, Ahora).EsExito.Should().BeTrue();
+        p.RevertirDesembolso(pago, 150m, devolucion, Ahora).EsExito.Should().BeTrue();
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.Disponible.Valor, p.CupoDisponible)
+            .Should().Be((0m, 450m, 4_550m, 1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1.001)]
+    public void MontosInvalidosNoCambianElPresupuesto(decimal monto)
+    {
+        var p = Vigente();
+        var (_, reserva) = ReservarParaBeca(p, 100m);
+        var pago = Guid.NewGuid();
+        p.ImputarDesembolso(reserva, 20m, pago, Ahora).EsExito.Should().BeTrue();
+        var version = p.VersionDeRevision;
+
+        p.ImputarDesembolso(reserva, monto, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(pago, monto, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        p.ImputarDesembolso(reserva, 1m, Guid.Empty, Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(pago, 1m, Guid.Empty, Ahora).EsFallo.Should().BeTrue();
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.VersionDeRevision).Should().Be((80m, 20m, version));
+    }
+
+    [Fact]
+    public void NoImputaDesembolsosAUnaOfertaPendienteOReservaDesconocida()
+    {
+        var p = Vigente();
+        var reserva = p.Reservar(Oferta(100m), Ahora).Valor.ReservaId!.Value;
+
+        p.ImputarDesembolso(reserva, 20m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        p.ImputarDesembolso(Guid.NewGuid(), 20m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        p.Desembolsado.Valor.Should().Be(0m);
+    }
+
+    private static (Guid Beca, Guid Reserva) ReservarParaBeca(ProgramaDeBeca programa, decimal monto)
+    {
+        var oferta = Oferta(monto);
+        var reserva = programa.Reservar(oferta, Ahora).Valor.ReservaId!.Value;
+        var beca = Guid.NewGuid();
+        programa.VincularReservaABeca(reserva, oferta.OrigenId, beca).EsExito.Should().BeTrue();
+        return (beca, reserva);
+    }
+
     // ── CA-33.6 y relación con los ajustes (CA-29.5) ──────────────────────────
 
     [Fact]

@@ -66,6 +66,7 @@ public class EmitirOfertaHandlerTests
         _seleccionadas.ObtenerAsync(_seleccionada.PostulacionId, Arg.Any<CancellationToken>()).Returns(_seleccionada);
         _programas.ObtenerParaReservarAsync(_programa.Id, Arg.Any<CancellationToken>()).Returns(_programa);
         _universidades.ObtenerPorIdAsync(_universidad.Id, Arg.Any<CancellationToken>()).Returns(_universidad);
+        _universidades.ObtenerParaCostoAsync(_universidad.Id, Arg.Any<CancellationToken>()).Returns(_universidad);
         _becas.DelPostulanteAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns([]);
     }
 
@@ -148,6 +149,7 @@ public class EmitirOfertaHandlerTests
 
         Preparar(Cobertura.Total(), 5_000m);
         _universidades.ObtenerPorIdAsync(_universidad.Id, Arg.Any<CancellationToken>()).Returns((UniversidadAliada?)null);
+        _universidades.ObtenerParaCostoAsync(_universidad.Id, Arg.Any<CancellationToken>()).Returns((UniversidadAliada?)null);
         (await Emitir()).Error.Should().Be(UniversidadErrors.NoEncontrada);
     }
 

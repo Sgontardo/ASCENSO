@@ -207,15 +207,26 @@ public sealed record HabilitaDesembolsosQuery(Guid BecaId) : IRequest<Result<Hab
 
 public sealed class HabilitaDesembolsosHandler : IRequestHandler<HabilitaDesembolsosQuery, Result<HabilitaDesembolsosDto>>
 {
+    private readonly IOfertaRepository _ofertas;
     private readonly ICompromisoRepository _compromisos;
 
-    public HabilitaDesembolsosHandler(ICompromisoRepository compromisos) => _compromisos = compromisos;
+    public HabilitaDesembolsosHandler(IOfertaRepository ofertas, ICompromisoRepository compromisos)
+    {
+        _ofertas = ofertas;
+        _compromisos = compromisos;
+    }
 
     public async Task<Result<HabilitaDesembolsosDto>> Handle(HabilitaDesembolsosQuery query, CancellationToken ct)
     {
-        var c = await _compromisos.ObtenerPorBecaAsync(query.BecaId, ct);
-        // Sin compromiso: el programa no lo exige y los desembolsos están habilitados.
-        return Result.Success(new HabilitaDesembolsosDto(query.BecaId, c?.HabilitaDesembolsos ?? true, c?.Estado.ToString()));
+        var exigeCompromiso = await _ofertas.ObtenerExigenciaDeCompromisoAsync(query.BecaId, ct);
+        if (exigeCompromiso is null)
+            return Result.Failure<HabilitaDesembolsosDto>(CompromisoErrors.BecaNoEncontrada);
+        if (exigeCompromiso == false)
+            return Result.Success(new HabilitaDesembolsosDto(query.BecaId, true, null));
+
+        var compromiso = await _compromisos.ObtenerPorBecaAsync(query.BecaId, ct);
+        return Result.Success(new HabilitaDesembolsosDto(query.BecaId,
+            compromiso?.HabilitaDesembolsos == true, compromiso?.Estado.ToString()));
     }
 }
 

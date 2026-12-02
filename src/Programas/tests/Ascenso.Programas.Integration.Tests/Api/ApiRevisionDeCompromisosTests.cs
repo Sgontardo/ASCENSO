@@ -22,7 +22,7 @@ public class ApiRevisionDeCompromisosTests : IClassFixture<ApiDePrueba>
 
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
-    private sealed record Escenario(Guid BecaId, Guid CompromisoId, Guid Usuario, Guid Coordinador);
+    private sealed record Escenario(Guid BecaId, Guid CompromisoId, Guid Usuario, Guid Coordinador, Guid ProgramaId);
 
     /// <summary>Beca con compromiso; si <paramref name="cargar"/>, el becario ya lo cargó (En revisión).</summary>
     private async Task<Escenario> EscenarioAsync(bool cargar = true)
@@ -62,7 +62,7 @@ public class ApiRevisionDeCompromisosTests : IClassFixture<ApiDePrueba>
                 new MultipartFormDataContent { { archivo, "archivo", "compromiso.pdf" } })).EnsureSuccessStatusCode();
         }
         var compromiso = (await Json(await becario.GetAsync($"/api/programas/becas/{beca}/compromiso"))).GetProperty("compromisoId").GetGuid();
-        return new Escenario(beca, compromiso, usuario, programa.CoordinadorId);
+        return new Escenario(beca, compromiso, usuario, programa.CoordinadorId, programa.Id);
     }
 
     private HttpClient Coordinador(Escenario e) => _api.Cliente("Coordinador", usuarioId: e.Coordinador);
@@ -71,10 +71,10 @@ public class ApiRevisionDeCompromisosTests : IClassFixture<ApiDePrueba>
         => (await Json(await _api.Cliente("Integracion", con2FA: false).GetAsync($"/api/programas/becas/{beca}/compromiso/habilita-desembolsos")))
             .GetProperty("habilitaDesembolsos").GetBoolean();
 
-    private Task EnviarEventoAsync(string tipo, object contenido)
+    private Task<HttpResponseMessage> EnviarEventoAsync(string tipo, object contenido, string origen = "Ascenso.Otra")
         => _api.Cliente("Integracion", con2FA: false).PostAsJsonAsync("/internos/eventos", new
         {
-            eventoId = Guid.NewGuid(), tipo, origen = "Ascenso.Otra", ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu38", contenido
+            eventoId = Guid.NewGuid(), tipo, origen, ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu38", contenido
         });
 
     [Fact]
@@ -83,16 +83,43 @@ public class ApiRevisionDeCompromisosTests : IClassFixture<ApiDePrueba>
         var e = await EscenarioAsync();
         var bandeja = await Json(await Coordinador(e).GetAsync("/api/programas/compromisos/por-revisar"));
         bandeja.EnumerateArray().Should().Contain(c => c.GetProperty("compromisoId").GetGuid() == e.CompromisoId);
+        (await HabilitaAsync(e.BecaId)).Should().BeFalse();
+        (await EstadoEnHistorialAsync(e)).Should().Be("Otorgada");
 
         (await Coordinador(e).PostAsync($"/api/programas/compromisos/{e.CompromisoId}/aprobacion", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         (await HabilitaAsync(e.BecaId)).Should().BeTrue();
         using var scope = _api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
-        (await db.Set<MensajeDeOutbox>().AsNoTracking().Where(m => m.Tipo == "CompromisoAprobado").Select(m => m.Contenido).ToListAsync())
-            .Should().Contain(c => c.Contains(e.BecaId.ToString()));
+        var mensajes = await db.Set<MensajeDeOutbox>().AsNoTracking()
+            .Where(m => m.Tipo == "OfertaAceptada" || m.Tipo == "CompromisoAprobado").ToListAsync();
+        var aceptada = ContenidoDe(mensajes, "OfertaAceptada", e.BecaId);
+        var aprobado = ContenidoDe(mensajes, "CompromisoAprobado", e.BecaId);
+        aceptada.GetProperty("exigeCompromiso").GetBoolean().Should().BeTrue();
+        aceptada.GetProperty("programaId").GetGuid().Should().Be(e.ProgramaId);
+        aprobado.GetProperty("compromisoId").GetGuid().Should().Be(e.CompromisoId);
+        aprobado.GetProperty("becarioId").GetGuid().Should().Be(aceptada.GetProperty("becarioId").GetGuid());
         (await Json(await Coordinador(e).GetAsync("/api/programas/compromisos/por-revisar"))).EnumerateArray()
             .Should().NotContain(c => c.GetProperty("compromisoId").GetGuid() == e.CompromisoId);
+
+        (await EstadoEnHistorialAsync(e)).Should().Be("Otorgada");
+        using var activacion = await EnviarEventoAsync("BecaActivada", new { becaId = e.BecaId }, "Ascenso.Seguimiento");
+        activacion.EnsureSuccessStatusCode();
+        (await EstadoEnHistorialAsync(e)).Should().Be("Activa");
+    }
+
+    private static JsonElement ContenidoDe(IEnumerable<MensajeDeOutbox> mensajes, string tipo, Guid becaId) =>
+        mensajes.Where(m => m.Tipo == tipo)
+            .Select(m => JsonSerializer.Deserialize<JsonElement>(m.Contenido))
+            .Single(c => c.GetProperty("becaId").GetGuid() == becaId);
+
+    private async Task<string?> EstadoEnHistorialAsync(Escenario escenario)
+    {
+        using var direccion = _api.Cliente("Direccion");
+        var historial = await direccion.GetFromJsonAsync<JsonElement>($"/api/programas/historial?programaId={escenario.ProgramaId}");
+        return historial.GetProperty("elementos").EnumerateArray()
+            .Single(e => e.GetProperty("tipo").GetString() == "Beca" && e.GetProperty("id").GetGuid() == escenario.BecaId)
+            .GetProperty("estado").GetString();
     }
 
     [Fact]

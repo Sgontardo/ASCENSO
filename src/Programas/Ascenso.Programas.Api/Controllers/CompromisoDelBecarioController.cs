@@ -68,6 +68,7 @@ public class CompromisoDelBecarioController : ControllerBase
     [HttpGet("habilita-desembolsos")]
     [Authorize(Policy = ClaimsDeAscenso.PoliticaDesembolsos)]
     [ProducesResponseType(typeof(HabilitaDesembolsosDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<HabilitaDesembolsosDto>> HabilitaDesembolsos(Guid becaId, CancellationToken ct)
     {
         var resultado = await _sender.Send(new HabilitaDesembolsosQuery(becaId), ct);

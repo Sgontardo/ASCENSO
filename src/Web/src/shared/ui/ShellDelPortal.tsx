@@ -56,6 +56,14 @@ export function ShellDelPortal({
   const [menuAbierto, setMenuAbierto] = useState(false);
   const items = navegacionPorRol(usuario);
   const rolActivo = usuario?.roles[0];
+  // Solo se resalta la entrada más específica (p. ej. /programas/aprobaciones y no /programas).
+  const rutaResaltada = items
+    .map((item) => item.ruta)
+    .filter((ruta) => rutaActual === ruta || rutaActual.startsWith(`${ruta}/`))
+    .reduce<string | undefined>(
+      (masEspecifica, ruta) => (!masEspecifica || ruta.length > masEspecifica.length ? ruta : masEspecifica),
+      undefined,
+    );
 
   return (
     <div className="flex min-h-screen bg-neutro-fondo">
@@ -80,8 +88,7 @@ export function ShellDelPortal({
         <nav aria-label="Navegación principal" className="flex-1 px-3">
           <ul className="flex flex-col gap-1">
             {items.map((item) => {
-              const activo =
-                rutaActual === item.ruta || rutaActual.startsWith(`${item.ruta}/`);
+              const activo = item.ruta === rutaResaltada;
 
               return (
                 <li key={item.clave}>

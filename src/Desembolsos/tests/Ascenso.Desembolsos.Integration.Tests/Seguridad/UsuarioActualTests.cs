@@ -76,4 +76,15 @@ public class UsuarioActualTests
         u.Rol.Should().Be("Coordinador");
         u.BecarioId.Should().BeNull();
     }
+
+    [Fact]
+    public void AdministradorFinanciero_con_roles_auxiliares_previos_conserva_su_rol()
+    {
+        var u = Crear(Autenticado(
+            new Claim(ClaimsDeAscenso.Sujeto, Sujeto.ToString()),
+            new Claim(ClaimTypes.Role, "default-roles-ascenso"),
+            new Claim(ClaimTypes.Role, ClaimsDeAscenso.RolAdministradorFinanciero)));
+
+        u.Rol.Should().Be(ClaimsDeAscenso.RolAdministradorFinanciero);
+    }
 }

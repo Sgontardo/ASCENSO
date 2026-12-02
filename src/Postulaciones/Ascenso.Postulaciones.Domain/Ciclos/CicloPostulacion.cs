@@ -13,10 +13,17 @@ public sealed record CicloDePostulacionPublicado(Guid EventoId, Guid CicloId, Gu
 public sealed record CicloDePostulacionModificado(Guid EventoId, Guid CicloId, DateTimeOffset OcurridoEn) : IEventoDeDominio;
 public sealed record CicloDePostulacionAbierto(Guid EventoId, Guid CicloId, DateTimeOffset OcurridoEn) : IEventoDeDominio;
 public sealed record CicloDePostulacionCerrado(Guid EventoId, Guid CicloId, Guid ProgramaId, DateTimeOffset OcurridoEn) : IEventoDeDominio;
+public sealed record TotalesDeCierre(int TotalEnVerificacion, int TotalSinEfecto, int TotalRetiradas, int TotalRecibidas)
+{
+    public bool SinEnvios => TotalRecibidas == 0;
+}
+public sealed record ResumenDeCicloProcesado(Guid EventoId, Guid CicloId, Guid ProgramaId,
+    Guid CoordinadorId, TotalesDeCierre Totales, DateTimeOffset OcurridoEn) : IEventoDeDominio;
 
 public sealed class CicloPostulacion : RaizDeAgregado<Guid>
 {
     public Guid ProgramaId { get; private set; }
+    public Guid PeriodoAcademicoId { get; private set; }
     public string PeriodoAcademico { get; private set; } = string.Empty;
     public VentanaCiclo Ventana { get; private set; } = default!;
     public Cupo Cupo { get; private set; } = default!;
@@ -24,6 +31,8 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
     public IReadOnlyList<DocumentoRequerido> Documentos { get; private set; } = Array.Empty<DocumentoRequerido>();
     public ElegibilidadHeredada Elegibilidad { get; private set; } = default!;
     public EstadoCiclo Estado { get; private set; }
+    public bool CierreProcesado { get; private set; }
+    public TotalesDeCierre? TotalesCierre { get; private set; }
 
     private CicloPostulacion() { }
 
@@ -37,10 +46,12 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
         IReadOnlyList<DocumentoRequerido> documentos,
         ElegibilidadHeredada elegibilidad,
         DateTimeOffset ahora,
-        bool aperturaInmediata = false)
+        bool aperturaInmediata = false,
+        Guid periodoAcademicoId = default)
     {
         if (!string.Equals(estadoPrograma, "Vigente", StringComparison.OrdinalIgnoreCase))
-            return Error.ReglaDeNegocio("Ciclo.ProgramaNoVigente", $"El programa está en estado {estadoPrograma} y no permite publicar ciclos.");
+            return Error.ReglaDeNegocio("Ciclo.ProgramaNoVigente",
+                $"El programa está en estado {estadoPrograma}. La Dirección debe aprobarlo antes de publicar un ciclo.");
 
         var validacionDocs = ValidarDocumentos(documentos);
         if (validacionDocs.EsFallido)
@@ -50,6 +61,7 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
         {
             Id = Guid.NewGuid(),
             ProgramaId = programaId,
+            PeriodoAcademicoId = periodoAcademicoId,
             PeriodoAcademico = periodoAcademico,
             Ventana = ventana,
             Cupo = cupo,
@@ -71,10 +83,13 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
         Cupo cupo,
         CriteriosAdicionales criterios,
         IReadOnlyList<DocumentoRequerido> documentos,
-        DateTimeOffset ahora)
+        DateTimeOffset ahora,
+        Guid? periodoAcademicoId = null,
+        string? periodoAcademico = null,
+        bool aperturaInmediata = false)
     {
-        if (Estado != EstadoCiclo.Programado)
-            return Error.ReglaDeNegocio("Ciclo.NoEditable", "Solo se puede editar un ciclo en estado Programado.");
+        if (!PuedeEditar(ahora))
+            return Result.Fallo(ErrorReglaNoEditable);
 
         var validacionDocs = ValidarDocumentos(documentos);
         if (validacionDocs.EsFallido)
@@ -84,14 +99,18 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
         Cupo = cupo;
         Criterios = criterios;
         Documentos = documentos.ToArray();
+        PeriodoAcademicoId = periodoAcademicoId ?? PeriodoAcademicoId;
+        PeriodoAcademico = periodoAcademico ?? PeriodoAcademico;
 
         AgregarEvento(new CicloDePostulacionModificado(Guid.NewGuid(), Id, ahora));
+        if (aperturaInmediata)
+            Abrir(ahora);
         return Result.Exito();
     }
 
     public void Abrir(DateTimeOffset ahora)
     {
-        if (Estado != EstadoCiclo.Programado)
+        if (Estado != EstadoCiclo.Programado || ahora < Ventana.Apertura)
             return;
 
         Estado = EstadoCiclo.Abierto;
@@ -100,7 +119,7 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
 
     public void Cerrar(DateTimeOffset ahora)
     {
-        if (Estado != EstadoCiclo.Abierto)
+        if (Estado != EstadoCiclo.Abierto || ahora < Ventana.Cierre)
             return;
 
         Estado = EstadoCiclo.Cerrado;
@@ -109,20 +128,62 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
 
     public bool AdmiteEnvio(DateTimeOffset ahora) => Ventana.AdmiteEnvio(ahora);
 
+    public bool MarcarCierreProcesado(Guid coordinadorId, TotalesDeCierre totales, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoCiclo.Cerrado || CierreProcesado || coordinadorId == Guid.Empty) return false;
+        CierreProcesado = true;
+        TotalesCierre = totales;
+        AgregarEvento(new ResumenDeCicloProcesado(Guid.NewGuid(), Id, ProgramaId, coordinadorId, totales, ahora));
+        return true;
+    }
+
+    public bool PuedeEditar(DateTimeOffset ahora) => Estado == EstadoCiclo.Programado && ahora < Ventana.Apertura;
+
+    public static readonly Error ErrorReglaNoEditable = Error.ReglaDeNegocio(
+        "Ciclo.NoEditable", "Solo se puede editar un ciclo Programado antes de su apertura. Las ventanas abiertas no se extienden.");
+
+    internal static CicloPostulacion Restaurar(Guid id, Guid programaId, Guid periodoId, string codigo,
+        DateTimeOffset apertura, DateTimeOffset cierre, DateTimeOffset limite, int cupo, decimal? promedio,
+        decimal? ingreso, IReadOnlyList<DocumentoRequerido> documentos, ElegibilidadHeredada elegibilidad, EstadoCiclo estado,
+        bool cierreProcesado = false, TotalesDeCierre? totalesCierre = null) =>
+        new()
+        {
+            Id = id, ProgramaId = programaId, PeriodoAcademicoId = periodoId, PeriodoAcademico = codigo,
+            Ventana = VentanaCiclo.Restaurar(apertura, cierre, limite), Cupo = Cupo.Crear(cupo, cupo).Valor,
+            Criterios = CriteriosAdicionales.Crear(promedio, ingreso).Valor, Documentos = documentos,
+            Elegibilidad = elegibilidad, Estado = estado, CierreProcesado = cierreProcesado, TotalesCierre = totalesCierre
+        };
+
     private static Result ValidarDocumentos(IReadOnlyList<DocumentoRequerido> documentos)
     {
-        if (documentos.Count == 0 || !documentos.Any(d => d.Obligatorio))
-            return Error.Validacion("Ciclo.SinDocumentoObligatorio", "Debe haber al menos un documento obligatorio.");
+        if (documentos.Count == 0 || !documentos.Any(d => d?.Obligatorio == true))
+            return Result.Fallo(Error.Validacion("Ciclo.SinDocumentoObligatorio", "Debe haber al menos un documento obligatorio."));
 
-        var repetidos = documentos
-            .GroupBy(d => d.TipoDocumento.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Any(g => g.Count() > 1);
+        if (documentos.Any(d => d is null || string.IsNullOrWhiteSpace(d.TipoDocumento)))
+            return Result.Fallo(Error.Validacion("Ciclo.DocumentoInvalido", "Indique el tipo de cada documento."));
 
-        if (repetidos)
-            return Error.Validacion("Ciclo.TipoDocumentoRepetido", "No puede haber tipos de documento repetidos.");
+        var repetido = documentos
+            .GroupBy(d => EsConstanciaAcademica(d.TipoDocumento)
+                ? "ConstanciaAcademica" : d.TipoDocumento.Trim(), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Count() > 1);
+
+        if (repetido is not null)
+            return Result.Fallo(Error.Validacion("Ciclo.TipoDocumentoRepetido", $"El tipo de documento {repetido.Key} está repetido."));
+
+        if (!documentos.Any(d => d.Obligatorio && EsConstanciaAcademica(d.TipoDocumento)))
+            return Result.Fallo(Error.Validacion("Ciclo.ConstanciaAcademicaRequerida",
+                "La constancia de inscripción o admisión debe ser obligatoria."));
 
         return Result.Exito();
     }
+
+    private static readonly HashSet<string> NombresDeConstancia = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ConstanciaAcademica", "Constancia de inscripción o admisión",
+        "Constancia de inscripción", "Constancia de admisión"
+    };
+
+    private static bool EsConstanciaAcademica(string tipo) => NombresDeConstancia.Contains(tipo.Trim());
 }
 
 public static class PoliticaVentanaSinSuperposicion
@@ -132,7 +193,7 @@ public static class PoliticaVentanaSinSuperposicion
         foreach (var (cicloId, ventana) in existentes)
         {
             if (nueva.SeSuperponeCon(ventana))
-                return Error.ReglaDeNegocio("Ciclo.VentanaSuperpuesta", $"La ventana se superpone con el ciclo existente {cicloId}.");
+                return Result.Fallo(Error.ReglaDeNegocio("Ciclo.VentanaSuperpuesta", $"La ventana se superpone con el ciclo existente {cicloId}."));
         }
 
         return Result.Exito();

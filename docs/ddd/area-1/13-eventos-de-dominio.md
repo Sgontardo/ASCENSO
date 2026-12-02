@@ -9,12 +9,14 @@ La bitácora es inmutable y guarda actor, fecha, hora y justificación (RN-03).
 | `CicloDePostulacionPublicado` | Ciclo | cicloId, programa, ventana, cupo | Bitácora |
 | `CicloDePostulacionModificado` | Ciclo | cambios | Bitácora |
 | `CicloDePostulacionAbierto` | Ciclo | cicloId | Bitácora |
-| `CicloDePostulacionCerrado` | Ciclo | cicloId, totales | Bitácora, coordinador |
+| `CicloDePostulacionCerrado` | Ciclo | cicloId, programaId, coordinadorId, totales y sinEnvios | Bitácora al cerrar y resumen único por outbox al terminar el procesamiento |
 | `PostulacionBloqueadaPorDobleBeneficio` | Servicio | postulante, programa, beca, regla | Bitácora |
 | `DocumentoCargado` | Postulación | tipo, versión, fecha | Bitácora |
 | `DocumentoReemplazado` | Postulación | tipo, versión anterior y nueva | Bitácora, coordinador (si estaba rechazado) |
-| `PostulacionRecibida` | Postulación | número, ciclo, documentos | Bitácora, correo «Postulación recibida» |
-| `PostulacionEnVerificacion` | Proceso | actor Sistema | Bitácora, correo con fecha de subsanación |
+| `PostulacionIniciada` | Postulación | postulación, ciclo, programa, persona y cierre | Outbox, recordatorio de cierre en Comunicaciones |
+| `PostulacionRecibida` | Postulación | número, programa, persona, ciclo, recepción, documentos, próximo paso, universidad y carrera | Bitácora y outbox para Comunicaciones y Reportería |
+| `PostulacionEnVerificacion` | Proceso | postulacionId, número, cicloId, programaId, personaId y fechaLimiteSubsanacion | Bitácora y outbox para Comunicaciones |
+| `PostulacionSinEfecto` | Proceso | postulacionId, cicloId, programaId y personaId | Bitácora y outbox |
 | `DocumentoAprobado` | Postulación | documento, versión, coordinador | Bitácora |
 | `DocumentoRechazado` | Postulación | documento, versión, motivo, coordinador | Bitácora, correo con motivo y fecha límite |
 | `PostulacionEnEvaluacion` | Postulación | postulacionId, cicloId | Bitácora, Área 2, correo |

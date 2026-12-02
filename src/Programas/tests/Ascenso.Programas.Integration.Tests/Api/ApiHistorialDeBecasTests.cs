@@ -21,10 +21,10 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
 
     private static string IdentificacionNueva() => "V-" + Random.Shared.Next(10_000_000, 99_999_999);
 
-    private async Task EventoAsync(string tipo, object contenido)
+    private async Task EventoAsync(string tipo, object contenido, Guid? eventoId = null)
         => (await _api.Cliente("Integracion", con2FA: false).PostAsJsonAsync("/internos/eventos", new
         {
-            eventoId = Guid.NewGuid(), tipo, origen = "Ascenso.Otra", ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu39", contenido
+            eventoId = eventoId ?? Guid.NewGuid(), tipo, origen = "Ascenso.Otra", ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu39", contenido
         })).EnsureSuccessStatusCode();
 
     private sealed record BecaDePrueba(Guid BecaId, Guid ProgramaId, Guid Coordinador, Guid Postulante);
@@ -134,6 +134,17 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
         var propio = await HistorialAsync($"identificacion={identificacion}", _api.Cliente("Coordinador", usuarioId: b.Coordinador));
         propio.GetProperty("elementos").EnumerateArray().Single(e => e.GetProperty("tipo").GetString() == "Beca")
             .GetProperty("montoPorPeriodo").GetDecimal().Should().Be(1_200m);
+
+        var reasignacion = await _api.Cliente("Direccion").PutAsJsonAsync($"/api/programas/{b.ProgramaId}/coordinador",
+            new { NuevoCoordinadorId = otroCoordinador, Justificacion = "Traspaso del programa" });
+        reasignacion.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var anterior = await HistorialAsync($"identificacion={identificacion}", _api.Cliente("Coordinador", usuarioId: b.Coordinador));
+        anterior.GetProperty("elementos").EnumerateArray().Single(e => e.GetProperty("tipo").GetString() == "Beca")
+            .GetProperty("montoPorPeriodo").ValueKind.Should().Be(JsonValueKind.Null);
+        var nuevo = await HistorialAsync($"identificacion={identificacion}", _api.Cliente("Coordinador", usuarioId: otroCoordinador));
+        nuevo.GetProperty("elementos").EnumerateArray().Single(e => e.GetProperty("tipo").GetString() == "Beca")
+            .GetProperty("montoPorPeriodo").GetDecimal().Should().Be(1_200m);
     }
 
     [Fact]
@@ -163,6 +174,44 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
         beca.GetProperty("totalDesembolsado").GetDecimal().Should().Be(600m);
         beca.GetProperty("cumplimiento")[0].GetProperty("resultado").GetString().Should().Be("Recibido");
     }
+
+    [Fact]
+    public async Task HastaRecibirElPago_UnaDevolucionPendienteNoDescuentaOtrosDesembolsos()
+    {
+        var identificacion = IdentificacionNueva();
+        var b = await BecaAsync(identificacion);
+        var desembolso = Guid.NewGuid();
+        await EventoAsync("DesembolsoPagado", new { becaId = b.BecaId, desembolsoId = Guid.NewGuid(), monto = 300m });
+        await EventoAsync("DesembolsoDevuelto", new { desembolsoId = desembolso, montoDevuelto = 150m });
+        (await TotalDesembolsadoAsync(identificacion)).Should().Be(300m);
+
+        await EventoAsync("DesembolsoPagado", new { becaId = b.BecaId, desembolsoId = desembolso, monto = 600m });
+        (await TotalDesembolsadoAsync(identificacion)).Should().Be(750m);
+    }
+
+    [Fact]
+    public async Task DevolucionesParcialesConcurrentesYCopiaDelMismoEvento_DescuentanCadaImporteUnaVez()
+    {
+        var identificacion = IdentificacionNueva();
+        var b = await BecaAsync(identificacion);
+        var desembolso = Guid.NewGuid();
+        var evento = Guid.NewGuid();
+        var primeraDevolucion = new { desembolsoId = desembolso, montoDevuelto = 150m };
+
+        await Task.WhenAll(
+            EventoAsync("DesembolsoPagado", new { becaId = b.BecaId, desembolsoId = desembolso, monto = 600m }),
+            EventoAsync("DesembolsoDevuelto", primeraDevolucion, evento),
+            EventoAsync("DesembolsoDevuelto", primeraDevolucion, evento),
+            EventoAsync("DesembolsoDevuelto", new { desembolsoId = desembolso, montoDevuelto = 50m }));
+
+        (await TotalDesembolsadoAsync(identificacion)).Should().Be(400m);
+        await EventoAsync("DesembolsoDevuelto", new { desembolsoId = desembolso, montoDevuelto = 500m });
+        (await TotalDesembolsadoAsync(identificacion)).Should().Be(0m);
+    }
+
+    private async Task<decimal> TotalDesembolsadoAsync(string identificacion)
+        => (await HistorialAsync($"identificacion={identificacion}")).GetProperty("elementos").EnumerateArray()
+            .Single(e => e.GetProperty("tipo").GetString() == "Beca").GetProperty("totalDesembolsado").GetDecimal();
 
     [Fact]
     public async Task BecaRevocada_ActualizaReplicaEHistorial_YElNoDobleBeneficioUsaElHistorial()

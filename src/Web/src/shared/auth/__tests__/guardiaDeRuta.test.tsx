@@ -86,6 +86,33 @@ describe("GuardiaDeRuta", () => {
     expect(screen.queryByText("Acceso denegado")).toBeNull();
   });
 
+  it("coordinador sin verificación en dos pasos ve 403 con aviso 2FA sin renderizar hijos", () => {
+    render(
+      <ConSesion usuario={{ ...usuario(["Coordinador"]), conSegundoFactor: false }}>
+        <GuardiaDeRuta rolesPermitidos={["Coordinador"]} requiereSegundoFactor>
+          <p>Contenido del comité</p>
+        </GuardiaDeRuta>
+      </ConSesion>,
+    );
+
+    expect(screen.getByText("Acceso denegado")).toBeInTheDocument();
+    expect(screen.getByText(/verificación en dos pasos/i)).toBeInTheDocument();
+    expect(screen.queryByText("Contenido del comité")).toBeNull();
+  });
+
+  it("coordinador con verificación en dos pasos renderiza los hijos de una ruta que la exige", () => {
+    render(
+      <ConSesion usuario={usuario(["Coordinador"])}>
+        <GuardiaDeRuta rolesPermitidos={["Coordinador"]} requiereSegundoFactor>
+          <p>Contenido del comité</p>
+        </GuardiaDeRuta>
+      </ConSesion>,
+    );
+
+    expect(screen.getByText("Contenido del comité")).toBeInTheDocument();
+    expect(screen.queryByText("Acceso denegado")).toBeNull();
+  });
+
   it("con Jefatura requerida, un miembro sin esa capacidad ve acceso denegado", () => {
     render(
       <ConSesion usuario={usuario(["MiembroDelComite"])}>

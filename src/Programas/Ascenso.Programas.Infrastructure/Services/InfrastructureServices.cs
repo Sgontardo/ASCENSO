@@ -9,7 +9,7 @@ public sealed class SystemReloj : IReloj
 
 public sealed class UsuarioActualContext : IUsuarioActual
 {
-    public Guid UsuarioId { get; set; } = Guid.NewGuid();
-    public string Rol { get; set; } = "Direccion";
-    public bool Tiene2FA { get; set; } = true;
+    public Guid UsuarioId { get; set; }
+    public string Rol { get; set; } = string.Empty;
+    public bool Tiene2FA { get; set; }
 }

@@ -79,7 +79,8 @@ export class ClienteHttp {
     const cabeceras = new Headers(opciones?.headers);
     cabeceras.set("X-Correlation-Id", this.generarCorrelacion());
     if (token) cabeceras.set("Authorization", `Bearer ${token}`);
-    if (cuerpo !== undefined) cabeceras.set("Content-Type", "application/json");
+    const multipart = cuerpo instanceof FormData;
+    if (cuerpo !== undefined && !multipart) cabeceras.set("Content-Type", "application/json");
 
     let respuesta: Response;
     try {
@@ -87,7 +88,7 @@ export class ClienteHttp {
         ...opciones,
         method: metodo,
         headers: cabeceras,
-        body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+        body: multipart ? cuerpo : cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
       });
     } catch {
       throw new ErrorDeApi(0, "Red.NoDisponible", "No se pudo conectar con el servidor.");

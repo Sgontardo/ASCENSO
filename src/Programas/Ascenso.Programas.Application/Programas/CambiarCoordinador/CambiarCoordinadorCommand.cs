@@ -1,5 +1,6 @@
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Application.Events;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Shared;
@@ -19,26 +20,23 @@ public sealed class CambiarCoordinadorHandler : IRequestHandler<CambiarCoordinad
     private readonly IUsuarioReader _usuarios;
     private readonly IUsuarioActual _actual;
     private readonly IReloj _reloj;
-    private readonly IBitacora _bitacora;
     private readonly INotificador _notificador;
-    private readonly IBandejaDeSalida _bandeja;
+    private readonly IPublisher _publisher;
 
     public CambiarCoordinadorHandler(
         IProgramaRepository programas,
         IUsuarioReader usuarios,
         IUsuarioActual actual,
         IReloj reloj,
-        IBitacora bitacora,
         INotificador notificador,
-        IBandejaDeSalida bandeja)
+        IPublisher publisher)
     {
         _programas = programas;
         _usuarios = usuarios;
         _actual = actual;
         _reloj = reloj;
-        _bitacora = bitacora;
         _notificador = notificador;
-        _bandeja = bandeja;
+        _publisher = publisher;
     }
 
     public async Task<Result> Handle(CambiarCoordinadorCommand cmd, CancellationToken ct)
@@ -60,21 +58,7 @@ public sealed class CambiarCoordinadorHandler : IRequestHandler<CambiarCoordinad
         // Si cambió efectivamente (FA-6)
         if (coordinadorAnterior != cmd.NuevoCoordinadorId)
         {
-            await _bitacora.RegistrarAsync(new BitacoraEntry(
-                Evento: "CoordinadorDeProgramaAsignado",
-                ActorId: _actual.UsuarioId,
-                ActorRol: _actual.Rol,
-                FechaHora: ahora,
-                AgregadoId: programa.Id,
-                Justificacion: cmd.Justificacion,
-                Datos: new
-                {
-                    CoordinadorAnterior = coordinadorAnterior,
-                    CoordinadorNuevo = cmd.NuevoCoordinadorId
-                }), ct);
-
-            // Cambio técnico (design decisión 6): el evento sale del servicio por el outbox, en esta misma transacción.
-            await _bandeja.EntregarEventosAsync(programa, _actual, ct);
+            await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, programa, cmd.Justificacion, ct);
 
             try
             {

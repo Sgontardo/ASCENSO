@@ -6,12 +6,12 @@ No hay un agregado separado de «verificación de elegibilidad»: en las HU el r
 | Paso | Acción |
 |---|---|
 | Apertura | Programado → Abierto → `CicloDePostulacionAbierto`. |
-| Cierre | Abierto → Cerrado → `CicloDePostulacionCerrado`. |
+| Cierre | Abierto → Cerrado. HU-03 registra el cambio en bitácora y Hangfire encola el procesamiento de las postulaciones. |
 | Paso a verificación | Cada postulación Recibida → En verificación (`PostulacionEnVerificacion`) y notificación con fecha de subsanación. |
-| No enviadas | Las en preparación quedan sin efecto. |
-| Resumen | Se notifica al coordinador el total (o que no hubo postulaciones). |
+| No enviadas | En preparación → Sin efecto. Se registra `PostulacionSinEfecto` con actor Sistema. |
+| Resumen | Una vez procesadas todas, el ciclo guarda los totales y publica `CicloDePostulacionCerrado`. Solo indica que no hubo envíos cuando el total recibido es cero. |
 
-Retiradas no cambian. Es idempotente por `(cicloId, postulacionId)`: reintentar no duplica eventos ni notificaciones.
+Hangfire reencola ciclos Cerrados pendientes cada minuto. Se toman lotes de hasta 200 postulaciones con una transacción y un bloqueo de fila por postulación (RD-124). Retiradas no cambian. Al reanudar, el resumen cuenta las transiciones ya registradas, incluso si una postulación avanzó a otra etapa. El flag `cierreProcesado` y el evento de resumen se confirman juntos (RD-131).
 
 ## Proceso 2: Vencimiento de subsanación (HU-10)
 Se ejecuta cuando vence la fecha límite del ciclo, sobre cada postulación En verificación.
@@ -33,5 +33,5 @@ Al reabrir con fecha propia, se programa la misma verificación de completitud s
 
 ## Garantías
 - Cada ejecución es reanudable y procesa solo lo pendiente.
-- Una por una, con bloqueo optimista, para no pisar retiros ni acciones del coordinador.
+- Una por una, con el mismo bloqueo de fila del envío y del retiro (HU-13). Una confirmación de retiro desde Recibida comprueba el estado de origen bajo ese bloqueo.
 - Nunca cambia una postulación Recibida a En evaluación (RN-26).

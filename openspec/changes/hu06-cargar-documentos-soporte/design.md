@@ -38,9 +38,9 @@ Modelo de referencia:
 ### 3. Orden de subida y transacción (RD-122)
 
 1. Validar el archivo y las reglas del agregado (sin guardar).
-2. Subir a Firebase en `postulaciones/{postulacionId}/{tipo}/{version}-{guid}.{ext}`.
-3. Abrir la transacción, agregar la versión, bitácora y outbox; confirmar.
-4. Si el paso 3 falla, se registra la ruta en `archivos_huerfanos`; un trabajo de Hangfire diario los elimina después de 24 h.
+2. Reservar la ruta en `archivos_huerfanos` y subir a Firebase en `postulaciones/{postulacionId}/{documentoId}/{version}-{guid}.{ext}`.
+3. Bloquear la postulación, revalidar la ventana y el estado, y confirmar la versión, bitácora y outbox. La misma transacción retira la reserva.
+4. Si la carga queda sin confirmar, un trabajo diario de Hangfire elimina el objeto pendiente después de 24 h.
 
 Así nunca hay una versión registrada sin archivo, y un archivo sin versión no es visible. Las versiones anteriores nunca se borran (D-06).
 
@@ -50,6 +50,7 @@ Así nunca hay una versión registrada sin archivo, y un archivo sin versión no
 
 - `ObtenerEnlaceDeDocumento(postulacionId, tipo, version)` verifica dueño, Coordinador responsable o comité (postulación En evaluación) y devuelve una URL firmada de Firebase con vencimiento de 5 minutos.
 - Las reglas de seguridad de Firebase Storage niegan lectura y escritura públicas; solo la cuenta de servicio del backend accede.
+- El servicio de Evaluación se identifica con el rol `ServicioInterno` y el cliente configurado en `POSTULACIONES_EVALUACION_CLIENT_ID`. La postulación debe estar En evaluación.
 - Una postulación ajena responde 404 al postulante para no revelar su existencia.
 
 ### 5. Endpoints
@@ -68,7 +69,7 @@ Así nunca hay una versión registrada sin archivo, y un archivo sin versión no
 
 ## Migration Plan
 
-- Tablas `postulacion_documentos`, `documento_versiones` y `archivos_huerfanos`.
+- Ampliar `postulacion_versiones_documento` y crear `archivos_huerfanos`.
 - Variables `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_CREDENTIALS_PATH` y `POSTULACIONES_ARCHIVO_MAX_MB` en `.env.example`.
 
 ## Open Questions

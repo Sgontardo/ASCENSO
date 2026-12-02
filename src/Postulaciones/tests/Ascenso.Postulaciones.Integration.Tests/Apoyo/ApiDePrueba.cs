@@ -53,7 +53,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         bool correoVerificado = true,
         IEnumerable<Guid>? programas = null,
         bool segundoFactor = false,
-        string? correoVerificadoTexto = null) =>
+        string? correoVerificadoTexto = null,
+        string? clienteAutorizado = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Emisor,
@@ -66,6 +67,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
                 ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
                 ["email_verified"] = (object?)correoVerificadoTexto ?? correoVerificado,
                 ["amr"] = segundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" },
+                ["azp"] = clienteAutorizado ?? "cliente-prueba",
                 ["programas_autorizados"] = (programas ?? Array.Empty<Guid>())
                     .Select(p => p.ToString())
                     .ToArray()

@@ -74,6 +74,10 @@ public static class ConfiguracionDeSeguridad
                     || ((c.User.IsInRole(TiposDeUsuario.Direccion) || c.User.IsInRole(TiposDeUsuario.Coordinador))
                         && TieneSegundoFactor(c.User))));
 
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCondicionesParaCiclos, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion));
+
             // HU-33: reservar y liberar lo piden otros servicios (HU-34, renovaciones del Área 5); nunca una persona.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaReservasDePresupuesto, politica => politica
                 .RequireAuthenticatedUser()
@@ -102,6 +106,10 @@ public static class ConfiguracionDeSeguridad
                     c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
                     || ((c.User.IsInRole(TiposDeUsuario.AdministradorFinanciero) || c.User.IsInRole(TiposDeUsuario.Direccion))
                         && TieneSegundoFactor(c.User))));
+
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaBeneficiosParaPostular, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion));
 
             // HU-39: historial de becas; Coordinador, Dirección o Finanzas con 2FA (el alcance lo aplica la política del dominio).
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaHistorial, politica => politica
