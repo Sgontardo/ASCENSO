@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Alerta, Boton, Campo, Modal, Tabla, type ColumnaTabla } from "@/shared/ui";
 
@@ -45,7 +45,7 @@ function ModalDeDecision({ decision, alCerrar, alDecidir }: { decision: Decision
       else await fuente.rechazarCompromiso(compromiso.compromisoId, limpio);
       alDecidir(
         aprobar
-          ? `Compromiso de ${compromiso.identificacion} aprobado: la beca pasa a Activa y queda habilitada para desembolsos.`
+          ? `Compromiso de ${compromiso.identificacion} aprobado. La activación de la beca está pendiente de confirmación por Seguimiento.`
           : `Compromiso de ${compromiso.identificacion} rechazado. El becario recibió el motivo para volver a cargarlo.`,
       );
     } catch (fallo) {
@@ -66,7 +66,7 @@ function ModalDeDecision({ decision, alCerrar, alDecidir }: { decision: Decision
           {compromiso.programa} · becario {compromiso.identificacion} · versión {compromiso.numeroDeVersion}
         </p>
         {aprobar ? (
-          <p>La beca pasará de Otorgada a Activa y quedará habilitada para desembolsos.</p>
+          <p>Al aprobar el compromiso, se solicitará la activación de la beca a Seguimiento.</p>
         ) : (
           <Campo
             id="motivo-rechazo-compromiso"
@@ -96,10 +96,50 @@ function ModalDeDecision({ decision, alCerrar, alDecidir }: { decision: Decision
   );
 }
 
+function ModalDeArchivo({ compromiso, alCerrar }: { compromiso: CompromisoPorRevisar; alCerrar: () => void }) {
+  const fuente = useFuenteDeProgramas();
+  const { compromisoId, numeroDeVersion } = compromiso;
+  const [url, setUrl] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let vigente = true;
+    let urlTemporal: string | undefined;
+    fuente.descargarCompromisoFirmado(compromisoId, numeroDeVersion)
+      .then((archivo) => {
+        if (!vigente) return;
+        urlTemporal = URL.createObjectURL(archivo);
+        setUrl(urlTemporal);
+      })
+      .catch((fallo) => {
+        if (vigente) setError(mensajeDeError(fallo, "No se pudo abrir el compromiso firmado."));
+      });
+    return () => {
+      vigente = false;
+      if (urlTemporal) URL.revokeObjectURL(urlTemporal);
+    };
+  }, [fuente, compromisoId, numeroDeVersion]);
+
+  return (
+    <Modal abierto titulo={`Compromiso firmado · versión ${numeroDeVersion}`} onCerrar={alCerrar}>
+      {error ? (
+        <Alerta tono="peligro">{error}</Alerta>
+      ) : url ? (
+        <a className="font-semibold text-marca-verde underline" href={url} target="_blank" rel="noopener noreferrer">
+          Abrir archivo en otra pestaña
+        </a>
+      ) : (
+        <Cargando mensaje="Cargando el compromiso firmado…" />
+      )}
+    </Modal>
+  );
+}
+
 /** HU-38: el Coordinador responsable revisa los compromisos firmados de sus programas. */
 export function RevisionDeCompromisos() {
   const pendientes = useConsultaDeProgramas("compromisos-por-revisar", (f) => f.listarCompromisosPorRevisar());
   const [decision, setDecision] = useState<Decision>();
+  const [archivo, setArchivo] = useState<CompromisoPorRevisar>();
   const [aviso, setAviso] = useState<{ tono: "exito" | "alerta"; texto: string }>();
 
   const columnas: ColumnaTabla<CompromisoPorRevisar>[] = [
@@ -118,7 +158,11 @@ export function RevisionDeCompromisos() {
     {
       clave: "archivo",
       encabezado: "Archivo",
-      render: () => <span className="text-pequeno text-neutro-texto-3">Firmado, en el archivo de la Fundación</span>,
+      render: (fila) => (
+        <Boton variante="fantasma" tamano="sm" onClick={() => setArchivo(fila)}>
+          Ver archivo firmado
+        </Boton>
+      ),
     },
     {
       clave: "acciones",
@@ -163,6 +207,7 @@ export function RevisionDeCompromisos() {
           detalleVacio="Cuando un becario cargue su compromiso firmado aparecerá aquí."
         />
       )}
+      {archivo && <ModalDeArchivo compromiso={archivo} alCerrar={() => setArchivo(undefined)} />}
       {decision && (
         <ModalDeDecision
           decision={decision}

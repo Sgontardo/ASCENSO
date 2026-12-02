@@ -332,6 +332,8 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
         public Task<ReferenciaDeArchivo> GuardarAsync(byte[] contenido, string nombre, string tipoMime, CancellationToken ct = default)
             => throw new IOException("Firebase no responde");
 
+        public Task<byte[]?> LeerAsync(string ruta, CancellationToken ct = default) => Task.FromResult<byte[]?>(null);
+
         public Task EliminarAsync(string ruta, CancellationToken ct = default) => Task.CompletedTask;
     }
 }

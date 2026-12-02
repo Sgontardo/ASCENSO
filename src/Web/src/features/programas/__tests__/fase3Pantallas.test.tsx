@@ -101,6 +101,31 @@ describe("Mi compromiso (HU-37)", () => {
 });
 
 describe("Revisión de compromisos (HU-38)", () => {
+  it("permite abrir el archivo de la versión pendiente desde la bandeja", async () => {
+    const usuario = userEvent.setup();
+    const crearUrl = vi.fn(() => "blob:compromiso-firmado");
+    const revocarUrl = vi.fn();
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = crearUrl;
+      static revokeObjectURL = revocarUrl;
+    });
+
+    try {
+      const vista = como("prueba-coordinador", ["Coordinador"], <RevisionDeCompromisos />);
+      const fila = await screen.findByRole("row", { name: /V-25444555/ });
+      await usuario.click(within(fila).getByRole("button", { name: "Ver archivo firmado" }));
+
+      const enlace = await screen.findByRole("link", { name: "Abrir archivo en otra pestaña" });
+      expect(enlace).toHaveAttribute("href", "blob:compromiso-firmado");
+      expect(enlace).toHaveAttribute("target", "_blank");
+      expect(crearUrl).toHaveBeenCalledWith(expect.any(Blob));
+      vista.unmount();
+      expect(revocarUrl).toHaveBeenCalledWith("blob:compromiso-firmado");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("exige motivo para rechazar y aprueba el compromiso", async () => {
     const usuario = userEvent.setup();
     como("prueba-coordinador", ["Coordinador"], <RevisionDeCompromisos />);
@@ -114,7 +139,7 @@ describe("Revisión de compromisos (HU-38)", () => {
 
     await usuario.click(screen.getAllByRole("button", { name: "Aprobar" })[0]);
     await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aprobar compromiso" }));
-    expect(await screen.findByText(/aprobado: la beca pasa a Activa/)).toBeInTheDocument();
+    expect(await screen.findByText(/aprobado\. La activación de la beca está pendiente/)).toBeInTheDocument();
     expect(screen.queryByText("V-25444555")).not.toBeInTheDocument();
   });
 });

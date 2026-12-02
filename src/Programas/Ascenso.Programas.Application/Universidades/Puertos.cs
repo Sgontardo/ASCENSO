@@ -25,6 +25,7 @@ public interface IUniversidadAliadaRepository
 public interface IAlmacenDeDocumentos
 {
     Task<ReferenciaDeArchivo> GuardarAsync(byte[] contenido, string nombre, string tipoMime, CancellationToken ct = default);
+    Task<byte[]?> LeerAsync(string ruta, CancellationToken ct = default);
     Task EliminarAsync(string ruta, CancellationToken ct = default);
 }
 

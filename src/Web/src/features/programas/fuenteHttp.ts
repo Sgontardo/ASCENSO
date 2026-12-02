@@ -82,6 +82,22 @@ export function fuenteHttpDeProgramas(
     return formulario;
   }
 
+  async function descargarDocumento(ruta: string): Promise<Blob> {
+    const cabeceras = new Headers({ "X-Correlation-Id": correlacion() });
+    if (token) cabeceras.set("Authorization", `Bearer ${token}`);
+    let respuesta: Response;
+    try {
+      respuesta = await enviar(`${BASE}${ruta}`, { headers: cabeceras, cache: "no-store" });
+    } catch {
+      throw new ErrorDeApi(0, "Red.NoDisponible", "No se pudo conectar con el servidor.");
+    }
+    if (!respuesta.ok) {
+      const esJson = (respuesta.headers.get("content-type") ?? "").includes("json");
+      throw errorDesdeRespuesta(respuesta.status, esJson ? await respuesta.json().catch(() => null) : null);
+    }
+    return respuesta.blob();
+  }
+
   return {
     listarProgramas: () => http.obtener<PresupuestoDePrograma[]>("/programas/presupuesto", sinCache),
     obtenerPresupuesto: (programaId) =>
@@ -208,21 +224,7 @@ export function fuenteHttpDeProgramas(
     // ── HU-37 ──
     obtenerCompromiso: (becaId) =>
       http.obtener<CompromisoDelBecario>(`/programas/becas/${id(becaId)}/compromiso`, sinCache),
-    descargarCompromiso: async (becaId) => {
-      const cabeceras = new Headers({ "X-Correlation-Id": correlacion() });
-      if (token) cabeceras.set("Authorization", `Bearer ${token}`);
-      let respuesta: Response;
-      try {
-        respuesta = await enviar(`${BASE}/programas/becas/${id(becaId)}/compromiso/documento`, { headers: cabeceras, cache: "no-store" });
-      } catch {
-        throw new ErrorDeApi(0, "Red.NoDisponible", "No se pudo conectar con el servidor.");
-      }
-      if (!respuesta.ok) {
-        const esJson = (respuesta.headers.get("content-type") ?? "").includes("json");
-        throw errorDesdeRespuesta(respuesta.status, esJson ? await respuesta.json().catch(() => null) : null);
-      }
-      return respuesta.blob();
-    },
+    descargarCompromiso: (becaId) => descargarDocumento(`/programas/becas/${id(becaId)}/compromiso/documento`),
     cargarCompromisoFirmado: (becaId, archivo) => {
       const formulario = new FormData();
       formulario.set("archivo", archivo, archivo.name);
@@ -232,6 +234,8 @@ export function fuenteHttpDeProgramas(
     // ── HU-38 ──
     listarCompromisosPorRevisar: () =>
       http.obtener<CompromisoPorRevisar[]>("/programas/compromisos/por-revisar", sinCache),
+    descargarCompromisoFirmado: (compromisoId, numero) =>
+      descargarDocumento(`/programas/compromisos/${id(compromisoId)}/versiones/${numero}/archivo`),
     aprobarCompromiso: (compromisoId) => http.enviarPost<void>(`/programas/compromisos/${id(compromisoId)}/aprobacion`, {}),
     rechazarCompromiso: (compromisoId, motivo) =>
       http.enviarPost<void>(`/programas/compromisos/${id(compromisoId)}/rechazo`, { motivo }),

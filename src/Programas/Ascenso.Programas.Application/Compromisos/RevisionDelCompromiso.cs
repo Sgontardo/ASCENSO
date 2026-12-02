@@ -5,6 +5,7 @@ using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Domain.Compromisos;
+using Ascenso.Programas.Application.Universidades;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Shared;
 using MediatR;
@@ -36,6 +37,37 @@ internal static class RevisionAutorizada
             return Result.Failure<CompromisoDelBecario>(CompromisoErrors.ConflictoDeInteres);
 
         return Result.Success(compromiso);
+    }
+}
+
+public sealed record ArchivoParaRevisionDto(byte[] Contenido, string TipoMime, string Nombre);
+
+[RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+public sealed record ArchivoParaRevisionQuery(Guid CompromisoId, int Numero) : IRequest<Result<ArchivoParaRevisionDto>>;
+
+public sealed class ArchivoParaRevisionHandler(ICompromisoRepository compromisos, IProgramaRepository programas,
+    IBecarioRepository becarios, IConflictosDeInteres conflictos, IUsuarioActual actual, IAlmacenDeDocumentos almacen)
+    : IRequestHandler<ArchivoParaRevisionQuery, Result<ArchivoParaRevisionDto>>
+{
+    public async Task<Result<ArchivoParaRevisionDto>> Handle(ArchivoParaRevisionQuery query, CancellationToken ct)
+    {
+        var autorizado = await RevisionAutorizada.ObtenerAsync(query.CompromisoId, compromisos, programas, becarios, conflictos, actual, ct);
+        if (autorizado.EsFallo) return Result.Failure<ArchivoParaRevisionDto>(autorizado.Error);
+
+        var compromiso = autorizado.Valor;
+        if (compromiso.Estado != EstadoCompromiso.EnRevision)
+            return Result.Failure<ArchivoParaRevisionDto>(CompromisoErrors.NoEstaEnRevision);
+
+        var version = compromiso.Versiones.LastOrDefault();
+        if (version is null || version.Numero != query.Numero)
+            return Result.Failure<ArchivoParaRevisionDto>(CompromisoErrors.NoEncontrado);
+
+        var contenido = await almacen.LeerAsync(version.Archivo.Ruta, ct);
+        if (contenido is null) return Result.Failure<ArchivoParaRevisionDto>(CompromisoErrors.NoEncontrado);
+
+        var tipoMime = version.Archivo.TipoMime;
+        var nombre = $"compromiso-v{version.Numero}.{ArchivoFirmado.ExtensionDe(tipoMime)}";
+        return Result.Success(new ArchivoParaRevisionDto(contenido, tipoMime, nombre));
     }
 }
 

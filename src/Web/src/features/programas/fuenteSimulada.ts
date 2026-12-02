@@ -1068,6 +1068,14 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
           .sort((a, b) => a.cargadaEn.localeCompare(b.cargadaEn));
       }),
 
+    descargarCompromisoFirmado: (compromisoId, numero) =>
+      esperar(() => {
+        const compromiso = compromisoEnRevision(compromisoId);
+        const version = compromiso.versiones.at(-1);
+        if (version?.numero !== numero) throw fallo(404, "Compromiso.NoEncontrado", "No se encontró el archivo.");
+        return version.archivo;
+      }).then((archivo) => new Blob([archivo], { type: "text/plain" })),
+
     aprobarCompromiso: (compromisoId) =>
       esperar(() => {
         const compromiso = compromisoEnRevision(compromisoId);
