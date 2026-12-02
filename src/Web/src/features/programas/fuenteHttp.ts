@@ -217,6 +217,7 @@ export function fuenteHttpDeProgramas(
 
     // ── HU-35 / HU-36 ──
     obtenerMiOferta: (ofertaId) => http.obtener<MiOferta>(`/programas/ofertas/${id(ofertaId)}`, sinCache),
+    descargarCartaDeOferta: (ofertaId) => descargarDocumento(`/programas/ofertas/${id(ofertaId)}/carta`),
     aceptarOferta: (ofertaId) => http.enviarPost<OfertaAceptada>(`/programas/ofertas/${id(ofertaId)}/aceptacion`, {}),
     rechazarOferta: (ofertaId, motivo) =>
       http.enviarPost<OfertaRechazada>(`/programas/ofertas/${id(ofertaId)}/rechazo`, { motivo: motivo?.trim() || null }),

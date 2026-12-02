@@ -57,6 +57,28 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
     private HttpClient Postulante(OfertaDePrueba o) => _api.Cliente("Postulante", con2FA: false, usuarioId: o.PostulanteId);
 
     [Fact]
+    public async Task CartaDeOtorgamiento_SoloPuedeAbrirlaElPostulanteDueño()
+    {
+        var oferta = await OfertaEmitidaAsync();
+        var ruta = $"/api/programas/ofertas/{oferta.OfertaId}/carta";
+        using var dueño = Postulante(oferta);
+        using var carta = await dueño.GetAsync(ruta);
+        carta.StatusCode.Should().Be(HttpStatusCode.OK);
+        carta.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        carta.Headers.CacheControl!.NoStore.Should().BeTrue();
+        var pdf = System.Text.Encoding.Latin1.GetString(await carta.Content.ReadAsByteArrayAsync());
+        pdf.Should().StartWith("%PDF-1.4").And.Contain("V-12345678");
+
+        using var ajeno = _api.Cliente("Postulante", con2FA: false, usuarioId: Guid.NewGuid());
+        (await ajeno.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await dueño.GetAsync($"/api/programas/ofertas/{Guid.NewGuid()}/carta")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var coordinador = _api.Cliente("Coordinador");
+        (await coordinador.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var sinSesion = _api.CreateClient();
+        (await sinSesion.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task CA351_AceptarSinCompromiso_OfertaAceptada_BecarioYEventoParaElArea5()
     {
         var o = await OfertaEmitidaAsync();

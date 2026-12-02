@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 
 import { Alerta, Boton, Campo, Modal, Tabla, type ColumnaTabla } from "@/shared/ui";
 
 import { esError, mensajeDeError } from "./errores";
 import { AvisoDeSegundoFactor, Cargando, EncabezadoDePagina, ErrorDeCarga, fechaYHora } from "./piezas";
+import { ModalDeArchivo } from "./ModalDeArchivo";
 import type { CompromisoPorRevisar } from "./tipos";
 import { useConsultaDeProgramas, useFuenteDeProgramas } from "./useProgramas";
 
@@ -96,43 +97,14 @@ function ModalDeDecision({ decision, alCerrar, alDecidir }: { decision: Decision
   );
 }
 
-function ModalDeArchivo({ compromiso, alCerrar }: { compromiso: CompromisoPorRevisar; alCerrar: () => void }) {
+function ModalDeCompromiso({ compromiso, alCerrar }: { compromiso: CompromisoPorRevisar; alCerrar: () => void }) {
   const fuente = useFuenteDeProgramas();
   const { compromisoId, numeroDeVersion } = compromiso;
-  const [url, setUrl] = useState<string>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let vigente = true;
-    let urlTemporal: string | undefined;
-    fuente.descargarCompromisoFirmado(compromisoId, numeroDeVersion)
-      .then((archivo) => {
-        if (!vigente) return;
-        urlTemporal = URL.createObjectURL(archivo);
-        setUrl(urlTemporal);
-      })
-      .catch((fallo) => {
-        if (vigente) setError(mensajeDeError(fallo, "No se pudo abrir el compromiso firmado."));
-      });
-    return () => {
-      vigente = false;
-      if (urlTemporal) URL.revokeObjectURL(urlTemporal);
-    };
-  }, [fuente, compromisoId, numeroDeVersion]);
-
-  return (
-    <Modal abierto titulo={`Compromiso firmado · versión ${numeroDeVersion}`} onCerrar={alCerrar}>
-      {error ? (
-        <Alerta tono="peligro">{error}</Alerta>
-      ) : url ? (
-        <a className="font-semibold text-marca-verde underline" href={url} target="_blank" rel="noopener noreferrer">
-          Abrir archivo en otra pestaña
-        </a>
-      ) : (
-        <Cargando mensaje="Cargando el compromiso firmado…" />
-      )}
-    </Modal>
+  const cargar = useCallback(
+    () => fuente.descargarCompromisoFirmado(compromisoId, numeroDeVersion),
+    [fuente, compromisoId, numeroDeVersion],
   );
+  return <ModalDeArchivo titulo={`Compromiso firmado · versión ${numeroDeVersion}`} cargar={cargar} alCerrar={alCerrar} />;
 }
 
 /** HU-38: el Coordinador responsable revisa los compromisos firmados de sus programas. */
@@ -207,7 +179,7 @@ export function RevisionDeCompromisos() {
           detalleVacio="Cuando un becario cargue su compromiso firmado aparecerá aquí."
         />
       )}
-      {archivo && <ModalDeArchivo compromiso={archivo} alCerrar={() => setArchivo(undefined)} />}
+      {archivo && <ModalDeCompromiso compromiso={archivo} alCerrar={() => setArchivo(undefined)} />}
       {decision && (
         <ModalDeDecision
           decision={decision}

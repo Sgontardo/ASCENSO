@@ -1,6 +1,7 @@
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Events;
+using Ascenso.Programas.Application.Universidades;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Domain.Becarios;
 using Ascenso.Programas.Domain.Compromisos;
@@ -258,5 +259,22 @@ public sealed class CompromisoRequeridoBitacoraHandler(IBitacora bitacora) : INo
         var e = n.DomainEvent;
         return bitacora.RegistrarAsync(new BitacoraEntry(nameof(CompromisoRequerido), n.ActorId, n.ActorRol, e.OcurridoEn, e.CompromisoId, n.Justificacion,
             new { e.BecaId, e.BecarioId, e.OfertaId, e.ProgramaId, e.FechaLimiteDeEntrega }), ct);
+    }
+}
+
+[RequiereTipoDeUsuario(TiposDeUsuario.Postulante, Requiere2FA = false)]
+public sealed record CartaDeMiOfertaQuery(Guid OfertaId) : IRequest<Result<byte[]>>;
+
+public sealed class CartaDeMiOfertaHandler(IOfertaRepository ofertas, IUsuarioActual actual, IAlmacenDeDocumentos almacen)
+    : IRequestHandler<CartaDeMiOfertaQuery, Result<byte[]>>
+{
+    public async Task<Result<byte[]>> Handle(CartaDeMiOfertaQuery query, CancellationToken ct)
+    {
+        var oferta = await ofertas.ObtenerPorIdAsync(query.OfertaId, ct);
+        if (oferta is null || oferta.PostulanteId != actual.UsuarioId)
+            return Result.Failure<byte[]>(OfertaErrors.NoEncontrada);
+
+        var contenido = await almacen.LeerAsync(oferta.Carta.Ruta, ct);
+        return contenido is null ? Result.Failure<byte[]>(OfertaErrors.NoEncontrada) : Result.Success(contenido);
     }
 }

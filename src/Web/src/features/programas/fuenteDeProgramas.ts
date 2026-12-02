@@ -110,6 +110,7 @@ export interface FuenteDeProgramas {
 
   // HU-35 / HU-36 · Respuesta del postulante dueño de la oferta
   obtenerMiOferta(ofertaId: string): Promise<MiOferta>;
+  descargarCartaDeOferta(ofertaId: string): Promise<Blob>;
   aceptarOferta(ofertaId: string): Promise<OfertaAceptada>;
   rechazarOferta(ofertaId: string, motivo?: string): Promise<OfertaRechazada>;
 

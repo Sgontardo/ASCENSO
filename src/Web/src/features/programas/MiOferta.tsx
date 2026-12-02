@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 
 import { Alerta, Boton, Campo, EstadoVacio, Insignia, Modal } from "@/shared/ui";
 
 import { esError, esNoEncontrado, mensajeDeError } from "./errores";
+import { ModalDeArchivo } from "./ModalDeArchivo";
 import { TONO_ESTADO_OFERTA } from "./modeloDeCompromiso";
 import { Cargando, Dato, EncabezadoDePagina, ErrorDeCarga, fechaYHora, monto, Seccion } from "./piezas";
 import type { OfertaAceptada } from "./tipos";
@@ -107,6 +108,9 @@ export function MiOferta({ ofertaId }: { ofertaId: string }) {
       plazoVencido: new Date(datos.fechaLimiteDeRespuesta).getTime() < Date.now(),
     })),
   );
+  const fuente = useFuenteDeProgramas();
+  const cargarCarta = useCallback(() => fuente.descargarCartaDeOferta(ofertaId), [fuente, ofertaId]);
+  const [idCartaAbierta, setIdCartaAbierta] = useState<string>();
   const [respuesta, setRespuesta] = useState<Respuesta>();
   const [aceptada, setAceptada] = useState<OfertaAceptada>();
   const [aviso, setAviso] = useState<{ tono: "exito" | "alerta"; texto: string }>();
@@ -197,11 +201,14 @@ export function MiOferta({ ofertaId }: { ofertaId: string }) {
             <p className="text-cuerpo text-neutro-texto-2">Sin condiciones adicionales.</p>
           )}
         </div>
-        <p className="text-pequeno text-neutro-texto-3">
-          La carta de oferta con estas condiciones quedó guardada en el archivo de documentos de la Fundación.
-        </p>
+        <Boton variante="secundario" onClick={() => setIdCartaAbierta(ofertaId)}>
+          Abrir carta de otorgamiento
+        </Boton>
       </Seccion>
 
+      {idCartaAbierta === ofertaId && (
+        <ModalDeArchivo titulo="Carta de otorgamiento" cargar={cargarCarta} alCerrar={() => setIdCartaAbierta(undefined)} />
+      )}
       {respuesta && (
         <ModalDeRespuesta
           ofertaId={ofertaId}
