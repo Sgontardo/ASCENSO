@@ -45,6 +45,7 @@ export interface MiPostulacion {
   cicloId: string;
   estado: string;
   estadoVisible: string;
+  motivoNoElegible?: { motivo: string; documentos: string[] };
   numero: string | null;
   recibidaEn: string | null;
   cierre: string;

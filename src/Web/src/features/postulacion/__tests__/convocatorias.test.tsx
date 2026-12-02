@@ -147,6 +147,21 @@ describe("Convocatorias", () => {
     expect(screen.queryByRole("button", { name: "Enviar postulación" })).not.toBeInTheDocument();
   });
 
+  it("muestra el motivo y el documento faltante de una postulación no elegible", async () => {
+    const enviar = vi.fn().mockResolvedValueOnce(Response.json({
+      id: "existente", estado: "NoElegible", estadoVisible: "No elegible",
+      cierre: detalle.cierre, admiteEnvio: false, obligatorios: { cargados: 1, total: 1 }, documentos: [],
+      motivoNoElegible: { motivo: "Documentación incompleta", documentos: ["ConstanciaAcademica"] },
+    }));
+    vi.stubGlobal("fetch", enviar);
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="existente" /></ContextoDeSesion.Provider>);
+
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Documentación incompleta");
+    expect(aviso).toHaveTextContent("Constancia de inscripción o admisión");
+    expect(screen.getByText("No elegible")).toBeInTheDocument();
+  });
+
   it("registra el perfil con los catálogos de HU-01 y mantiene la ruta de regreso", async () => {
     const enviar = vi.fn(async (ruta: string, solicitud: RequestInit) => {
       if (ruta.endsWith("/perfil") && solicitud.method === "GET") return new Response(null, { status: 404 });

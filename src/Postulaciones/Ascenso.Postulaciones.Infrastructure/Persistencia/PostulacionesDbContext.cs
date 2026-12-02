@@ -88,6 +88,9 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
 
         modelBuilder.Entity<CicloRegistro>(e =>
         {
+            e.HasIndex(c => c.LimiteSubsanacion)
+                .HasFilter("estado = 3 AND cierre_procesado AND NOT subsanacion_procesada")
+                .HasDatabaseName("ix_ciclos_subsanacion_pendiente");
             e.ToTable("ciclos");
             e.HasKey(c => c.Id);
             e.Property(c => c.PeriodoAcademico).HasMaxLength(32).IsRequired();

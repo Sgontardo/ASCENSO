@@ -191,6 +191,8 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("jsonb")
                         .HasColumnName("totales_cierre");
 
+                    b.Property<bool>("SubsanacionProcesada").HasColumnType("boolean").HasColumnName("subsanacion_procesada");
+
                     b.Property<decimal?>("UmbralIngreso")
                         .HasColumnType("numeric")
                         .HasColumnName("umbral_ingreso");
@@ -207,6 +209,9 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("Cierre")
                         .HasDatabaseName("ix_ciclos_cierre_pendiente")
                         .HasFilter("estado = 3 AND NOT cierre_procesado");
+
+                    b.HasIndex("LimiteSubsanacion").HasDatabaseName("ix_ciclos_subsanacion_pendiente")
+                        .HasFilter("estado = 3 AND cierre_procesado AND NOT subsanacion_procesada");
 
                     b.HasIndex("Estado", "Apertura")
                         .HasDatabaseName("ix_ciclos_estado_apertura");
@@ -357,6 +362,8 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.Property<DateTimeOffset?>("FechaLimitePropia")
                         .HasColumnType("timestamp with time zone").HasColumnName("fecha_limite_propia");
 
+                    b.Property<string>("MotivoNoElegible").HasColumnType("jsonb").HasColumnName("motivo_no_elegible");
+
                     b.Property<Guid>("CicloId")
                         .HasColumnType("uuid")
                         .HasColumnName("ciclo_id");
@@ -395,6 +402,9 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("CicloId")
                         .HasDatabaseName("ix_postulaciones_ciclo_id");
+
+                    b.HasIndex("FechaLimitePropia").HasDatabaseName("ix_postulaciones_subsanacion_propia")
+                        .HasFilter("estado = 'EnVerificacion' AND fecha_limite_propia IS NOT NULL");
 
                     b.HasIndex("Numero")
                         .IsUnique()

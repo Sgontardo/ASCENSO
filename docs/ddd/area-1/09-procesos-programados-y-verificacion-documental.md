@@ -14,7 +14,7 @@ No hay un agregado separado de «verificación de elegibilidad»: en las HU el r
 Hangfire reencola ciclos Cerrados pendientes cada minuto. Se toman lotes de hasta 200 postulaciones con una transacción y un bloqueo de fila por postulación (RD-124). Retiradas no cambian. Al reanudar, el resumen cuenta las transiciones ya registradas, incluso si una postulación avanzó a otra etapa. El flag `cierreProcesado` y el evento de resumen se confirman juntos (RD-131).
 
 ## Proceso 2: Vencimiento de subsanación (HU-10)
-Se ejecuta cuando vence la fecha límite del ciclo, sobre cada postulación En verificación.
+Hangfire consulta cada minuto los ciclos Cerrados cuyo cierre de HU-07 se completó y cuya fecha límite de subsanación venció. Procesa las postulaciones En verificación sin fecha propia.
 
 | Condición | Resultado |
 |---|---|
@@ -23,10 +23,10 @@ Se ejecuta cuando vence la fecha límite del ciclo, sobre cada postulación En v
 | Obligatorio Cargado sin revisar | Cuenta como presente; se avisa al coordinador cuáles pasaron sin revisión. |
 | Retirada | No se procesa. |
 
-No se verifica promedio, ingreso ni otro criterio; eso lo considera el comité. Al final se notifica al coordinador cuántas pasaron y cuántas quedaron No elegibles.
+El comité evalúa el promedio, el ingreso y los demás criterios. Cada resultado se registra con actor Sistema y se publica para notificar al postulante. Cuando termina el procesamiento del ciclo, se confirma `subsanacionProcesada` junto con un único evento `CompletitudDelCicloResuelta` (RD-131). El evento lleva los conteos de ambos resultados y los obligatorios que pasaron sin revisión.
 
 ## Proceso 3: Subsanación reabierta (HU-11 FA-1)
-Al reabrir con fecha propia, se programa la misma verificación de completitud solo para esa postulación al vencer su fecha.
+Al reabrir con una fecha propia, se usa esa fecha en lugar del plazo del ciclo (RD-130). El resultado se publica para esa postulación sin emitir otro resumen del ciclo.
 
 ## Política de dominio
 `PoliticaCompletitudDocumental.evaluar(Postulacion, DocumentosRequeridos)` es pura y devuelve `Completa` o `Incompleta(lista)`.

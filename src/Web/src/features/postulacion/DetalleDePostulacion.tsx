@@ -69,9 +69,15 @@ export function DetalleDePostulacion({ id }: { id: string }) {
       <header className="space-y-2">
         <h1 className="text-titulo-1">{postulacion.estado === "Recibida" ? "Postulación recibida" : "Mi postulación"}</h1>
         <p className="text-cuerpo-fuerte">{postulacion.estadoVisible}</p>
+        {postulacion.motivoNoElegible && <Alerta tono="peligro" titulo={postulacion.motivoNoElegible.motivo}>
+          <ul className="list-disc pl-5">
+            {postulacion.motivoNoElegible.documentos.map((tipo) => <li key={tipo}>{tipoDocumento(tipo)}</li>)}
+          </ul>
+        </Alerta>}
         {postulacion.numero && postulacion.recibidaEn && (
           <Alerta tono="exito" titulo={postulacion.numero}>
-            Recibida el {fecha(postulacion.recibidaEn)}. La verificación documental se realiza después del cierre.
+            Recibida el {fecha(postulacion.recibidaEn)}.
+            {postulacion.estado === "Recibida" && " La verificación documental se realiza después del cierre."}
           </Alerta>
         )}
         <p className="text-cuerpo">Cierre del ciclo · {fecha(postulacion.cierre)}</p>

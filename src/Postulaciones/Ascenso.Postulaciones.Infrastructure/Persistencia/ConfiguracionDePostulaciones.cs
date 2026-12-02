@@ -8,6 +8,9 @@ internal static class ConfiguracionDePostulaciones
     {
         modelo.Entity<PostulacionRegistro>(e =>
         {
+            e.Property(p => p.MotivoNoElegible).HasColumnType("jsonb");
+            e.HasIndex(p => p.FechaLimitePropia).HasFilter("estado = 'EnVerificacion' AND fecha_limite_propia IS NOT NULL")
+                .HasDatabaseName("ix_postulaciones_subsanacion_propia");
             e.ToTable("postulaciones");
             e.HasKey(p => p.Id);
             e.Property(p => p.Estado).HasConversion<string>().HasMaxLength(24);

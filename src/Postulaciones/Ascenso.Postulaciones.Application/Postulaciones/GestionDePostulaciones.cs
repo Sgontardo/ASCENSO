@@ -22,7 +22,8 @@ public interface IPostulacionesPersistencia
 public sealed record AvanceDocumental(int Cargados, int Total);
 public sealed record PostulacionDto(Guid Id, Guid CicloId, Guid ProgramaId, string Estado, string EstadoVisible,
     string? Numero, DateTimeOffset? RecibidaEn, bool ConAcumulacion, Guid? BecaAcumuladaId,
-    DateTimeOffset Cierre, bool AdmiteEnvio, AvanceDocumental Obligatorios, IReadOnlyList<DocumentoPostulacion> Documentos)
+    DateTimeOffset Cierre, bool AdmiteEnvio, AvanceDocumental Obligatorios, IReadOnlyList<DocumentoPostulacion> Documentos,
+    MotivoNoElegible? MotivoNoElegible = null)
 {
     internal static PostulacionDto Desde(Postulacion p, CicloPostulacion ciclo, DateTimeOffset ahora) =>
         new(p.Id, p.CicloId, p.ProgramaId, p.Estado.ToString(),
@@ -31,11 +32,13 @@ public sealed record PostulacionDto(Guid Id, Guid CicloId, Guid ProgramaId, stri
                 EstadoPostulacion.EnPreparacion => "No enviada",
                 EstadoPostulacion.SinEfecto => "Sin efecto",
                 EstadoPostulacion.EnVerificacion => "En verificación",
+                EstadoPostulacion.EnEvaluacion => "En evaluación",
+                EstadoPostulacion.NoElegible => "No elegible",
                 _ => p.Estado.ToString()
             }, p.Numero, p.RecibidaEn,
             p.BecaAcumuladaId != null, p.BecaAcumuladaId, ciclo.Ventana.Cierre, ciclo.Estado != EstadoCiclo.Cerrado && ciclo.AdmiteEnvio(ahora),
             new AvanceDocumental(p.Documentos.Count(d => d.Obligatorio && d.Cargado), p.Documentos.Count(d => d.Obligatorio)),
-            p.Documentos);
+            p.Documentos, p.Estado == EstadoPostulacion.NoElegible ? p.MotivoNoElegible : null);
 }
 
 // El inicio confirma mientras sostiene el bloqueo compartido del ciclo.

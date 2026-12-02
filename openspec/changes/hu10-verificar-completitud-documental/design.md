@@ -38,7 +38,7 @@ La misma política responde "obligatorios cargados" al enviar (HU-05) con la reg
 
 - Trabajo recurrente `ResolverCompletitudVencida` cada minuto:
   - ciclos Cerrados con `CierreProcesado = true`, `LimiteSubsanacion <= ahora` y `SubsanacionProcesada = false`: resuelve sus postulaciones En verificación sin fecha propia y, al final, marca el flag y publica `CompletitudDelCicloResuelta` (resumen);
-  - postulaciones En verificación con `SubsanacionPropia <= ahora` (RD-130): resuelve cada una sin resumen de ciclo.
+  - postulaciones En verificación con `FechaLimitePropia <= ahora` (RD-130): resuelve cada una sin resumen de ciclo.
 - Una transacción por postulación con `SELECT … FOR UPDATE` (serializa con el retiro de HU-13) e idempotencia por estado, como en HU-07.
 - `Postulacion.ResolverCompletitud(politica, ahora)` exige `EnVerificacion` y fecha límite vigente vencida; emite `PostulacionEnEvaluacion` o `PostulacionNoElegible`.
 
@@ -59,6 +59,8 @@ La misma política responde "obligatorios cargados" al enviar (HU-05) con la reg
 
 - El filtro por estado es obligatorio en el servidor: solo se acepta `EnEvaluacion` para el Área 2 (invariante 11).
 - `Datos` sale de la `CopiaPerfil` (RD-03), incluidos los datos socioeconómicos que el comité necesita (RD-103); `Enlace` es una URL firmada de 5 minutos (RD-123).
+- La política `ExpedientesDeEvaluacion` requiere el rol `ServicioInterno` y el cliente autorizado del token. Evaluación obtiene el token con credenciales de servicio.
+- El perfil actual no contiene un nombre. `NombreDelPostulante` usa el tipo y número de identificación de la copia del perfil.
 
 **Patrones:** Open Host Service / Published Language hacia el Área 2.
 
@@ -69,7 +71,7 @@ La misma política responde "obligatorios cargados" al enviar (HU-05) con la reg
 
 ## Migration Plan
 
-- Columnas `subsanacion_procesada` en `ciclos`, `motivo_no_elegible` (jsonb) y `subsanacion_propia` en `postulaciones`; índice `ix_postulaciones_subsanacion_propia`.
+- Columnas `subsanacion_procesada` en `ciclos` y `motivo_no_elegible` (jsonb) en `postulaciones`. Se reutiliza `fecha_limite_propia` y se agregan índices para ciclos pendientes y postulaciones con plazo propio.
 
 ## Open Questions
 

@@ -20,6 +20,7 @@ public sealed class CicloRegistro
     public decimal? UmbralIngreso { get; set; }
     public EstadoCiclo Estado { get; set; }
     public bool CierreProcesado { get; set; }
+    public bool SubsanacionProcesada { get; set; }
     public string? TotalesCierre { get; set; }
     public string Documentos { get; set; } = string.Empty;
     public string Elegibilidad { get; set; } = string.Empty;
