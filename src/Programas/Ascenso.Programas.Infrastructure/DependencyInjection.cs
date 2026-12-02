@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
         services.AddScoped<IHistorialDeBecas, HistorialDeBecasRepository>();
         services.AddScoped<IBeneficiosParaPostular, BeneficiosParaPostularReader>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, LiberacionDeReservaPorBecaRevocada>();
         foreach (var tipo in ManejadorDelHistorial.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));
