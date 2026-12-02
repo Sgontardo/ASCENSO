@@ -102,6 +102,96 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
+    public async Task CompletitudEsperaElCierreYEntregaSoloExpedientesEnEvaluacion()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var completa = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var incompleta = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var coordinador = Cliente(servidor, _coordinador, "Coordinador de programa");
+        var perfilId = await RegistrarPerfilAsync(completa);
+        await RegistrarPerfilAsync(incompleta);
+        var completaId = await IniciarAsync(completa, ciclo.Id);
+        var incompletaId = await IniciarAsync(incompleta, ciclo.Id);
+        var documentoCompleto = $"/postulaciones/{completaId}/documentos/ConstanciaAcademica";
+        var documentoIncompleto = $"/postulaciones/{incompletaId}/documentos/ConstanciaAcademica";
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(completa, documentoCompleto)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(incompleta, documentoIncompleto)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(completa, $"/postulaciones/{completaId}/documentos/Referencia")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await completa.PostAsync($"/postulaciones/{completaId}/envio", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await incompleta.PostAsync($"/postulaciones/{incompletaId}/envio", null)).StatusCode);
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        await db.Postulantes.Where(p => p.Id == perfilId).ExecuteUpdateAsync(s => s.SetProperty(p => p.Direccion, "Dirección cambiada"));
+        await db.Ciclos.Where(c => c.Id == ciclo.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCiclo.Cerrado));
+
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        await EjecutarCompletitudAsync();
+        Assert.False(await db.Outbox.AnyAsync(o => o.ProgramaId == _programa && o.Nombre == "CompletitudDelCicloResuelta"));
+        Assert.Equal(2, await db.Postulaciones.CountAsync(p => p.CicloId == ciclo.Id && p.Estado == EstadoPostulacion.Recibida));
+
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion.AddSeconds(-1);
+        await using (var trabajo = servidor.Services.CreateAsyncScope())
+            await trabajo.ServiceProvider.GetRequiredService<ProcesarCierreDeCicloJob>().EjecutarAsync(ciclo.Id, default);
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.PostAsJsonAsync($"{documentoIncompleto}/versiones/1/rechazo",
+            new { motivo = "Ilegible" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.PostAsJsonAsync($"/postulaciones/{completaId}/documentos/Referencia/versiones/1/rechazo",
+            new { motivo = "Opcional ilegible" })).StatusCode);
+        await EjecutarCompletitudAsync();
+        Assert.Equal(2, await db.Postulaciones.CountAsync(p => p.CicloId == ciclo.Id && p.Estado == EstadoPostulacion.EnVerificacion));
+
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        await using (var trabajo = servidor.Services.CreateAsyncScope())
+            await trabajo.ServiceProvider.GetRequiredService<IPersistenciaDeCompletitud>().ResolverAsync(completaId, false, default);
+        Assert.False(await db.Outbox.AnyAsync(o => o.ProgramaId == _programa && o.Nombre == "CompletitudDelCicloResuelta"));
+        await EjecutarCompletitudAsync();
+        await EjecutarCompletitudAsync();
+        Assert.Equal(1, await db.Outbox.CountAsync(o => o.ProgramaId == _programa && o.Nombre == "PostulacionEnEvaluacion"));
+        Assert.Equal(1, await db.Outbox.CountAsync(o => o.ProgramaId == _programa && o.Nombre == "PostulacionNoElegible"));
+        var resumen = await db.Outbox.SingleAsync(o => o.ProgramaId == _programa && o.Nombre == "CompletitudDelCicloResuelta");
+        using var datos = JsonDocument.Parse(resumen.DatosJson);
+        Assert.Equal(1, datos.RootElement.GetProperty("totalEnEvaluacion").GetInt32());
+        Assert.Equal(1, datos.RootElement.GetProperty("totalNoElegible").GetInt32());
+        Assert.Equal("ConstanciaAcademica", datos.RootElement.GetProperty("documentosSinRevisar")[0].GetProperty("documentos")[0].GetString());
+        var resultado = await incompleta.GetFromJsonAsync<PostulacionDto>($"/mis-postulaciones/{incompletaId}");
+        Assert.Equal("Documentación incompleta", resultado!.MotivoNoElegible!.Motivo);
+        Assert.Equal("ConstanciaAcademica", Assert.Single(resultado.MotivoNoElegible.Documentos));
+
+        using var evaluacion = servidor.CreateClient();
+        var listado = $"/ciclos/{ciclo.Id}/postulaciones?estado=EnEvaluacion";
+        Assert.Equal(HttpStatusCode.Forbidden, (await coordinador.GetAsync(listado)).StatusCode);
+        evaluacion.DefaultRequestHeaders.Authorization = new("Bearer",
+            ApiDePrueba.Token("otro-servicio", ["ServicioInterno"], clienteAutorizado: "otro-cliente"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await evaluacion.GetAsync(listado)).StatusCode);
+        evaluacion.DefaultRequestHeaders.Authorization = new("Bearer",
+            ApiDePrueba.Token("evaluacion", ["ServicioInterno"], clienteAutorizado: "ascenso-evaluacion-prueba"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await evaluacion.GetAsync($"/ciclos/{ciclo.Id}/postulaciones")).StatusCode);
+        Assert.Equal(completaId, Assert.Single((await evaluacion.GetFromJsonAsync<PostulacionParaEvaluacion[]>(listado))!).Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await evaluacion.GetAsync($"/postulaciones/{incompletaId}/expediente")).StatusCode);
+        var expediente = (await evaluacion.GetFromJsonAsync<ExpedienteParaEvaluacion>($"/postulaciones/{completaId}/expediente"))!;
+        Assert.Contains(expediente.Datos, d => d.Nombre == "Dirección" && d.Valor == "Dirección de prueba");
+        Assert.All(expediente.Documentos, d => Assert.True(Uri.TryCreate(d.Enlace, UriKind.Absolute, out _)));
+        Assert.Equal(HttpStatusCode.OK, (await evaluacion.GetAsync(expediente.Documentos[0].Enlace)).StatusCode);
+
+        var propio = _reloj.AhoraUtc.AddDays(1);
+        await db.Postulaciones.Where(p => p.Id == incompletaId).ExecuteUpdateAsync(s => s
+            .SetProperty(p => p.Estado, EstadoPostulacion.EnVerificacion).SetProperty(p => p.FechaLimitePropia, propio));
+        await EjecutarCompletitudAsync();
+        Assert.Equal(1, await db.Outbox.CountAsync(o => o.ProgramaId == _programa && o.Nombre == "PostulacionNoElegible"));
+        _reloj.AhoraUtc = propio;
+        await EjecutarCompletitudAsync();
+        Assert.Equal(2, await db.Outbox.CountAsync(o => o.ProgramaId == _programa && o.Nombre == "PostulacionNoElegible"));
+        Assert.Equal(1, await db.Outbox.CountAsync(o => o.ProgramaId == _programa && o.Nombre == "CompletitudDelCicloResuelta"));
+
+        async Task EjecutarCompletitudAsync()
+        {
+            await using var trabajo = servidor.Services.CreateAsyncScope();
+            await trabajo.ServiceProvider.GetRequiredService<ResolverCompletitudVencidaJob>().EjecutarAsync(default);
+        }
+    }
+
+    [Fact]
     public async Task SubsanaUnOpcionalDosVecesYConservaLosMotivosDeLasVersiones()
     {
         using var api = new ApiDePrueba(bd);

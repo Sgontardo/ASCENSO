@@ -75,6 +75,9 @@ public static class DependencyInjection
         services.AddScoped<IColaDeCierres, ColaDeCierresHangfire>();
         services.AddScoped<ProcesarCierreDeCiclo>();
         services.AddScoped<ProcesarCierreDeCicloJob>();
+        services.AddScoped<IPersistenciaDeCompletitud, PersistenciaDeCompletitud>();
+        services.AddScoped<IExpedientesDeEvaluacion, ExpedientesDeEvaluacion>();
+        services.AddScoped<ResolverCompletitudVencidaJob>();
 
         AgregarMensajeria(services, configuration, connectionString);
 
@@ -183,6 +186,8 @@ internal sealed class RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajo
             AbrirYCerrarCiclosJob.Id, t => t.EjecutarAsync(CancellationToken.None), Cron.Minutely());
         trabajos.AddOrUpdate<LimpiarArchivosHuerfanosJob>(
             LimpiarArchivosHuerfanosJob.Id, t => t.EjecutarAsync(CancellationToken.None), Cron.Daily());
+        trabajos.AddOrUpdate<ResolverCompletitudVencidaJob>(
+            ResolverCompletitudVencidaJob.Id, t => t.EjecutarAsync(CancellationToken.None), Cron.Minutely());
         return Task.CompletedTask;
     }
 

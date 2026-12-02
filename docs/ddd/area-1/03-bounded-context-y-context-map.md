@@ -29,3 +29,9 @@ flowchart LR
 | Firebase | Externo | Anti-Corruption Layer | Puerto `AlmacenArchivos`. |
 
 Los demás contextos referencian por ID (`PostulacionId`, `PostulanteId`, `CicloId`). Este contexto no modifica programas, becas ni presupuestos.
+
+### Consulta de expedientes desde Evaluación
+
+- `GET /ciclos/{cicloId}/postulaciones?estado=EnEvaluacion` devuelve las postulaciones En evaluación del ciclo.
+- `GET /postulaciones/{id}/expediente` devuelve la copia del perfil tomada al enviar y los enlaces firmados de cinco minutos de los documentos vigentes. Responde 404 si la postulación está en otro estado.
+- Ambas rutas requieren un token interno de la cuenta de servicio de Evaluación. Su identificador de cliente debe coincidir con `POSTULACIONES_EVALUACION_CLIENT_ID`. Evaluación usa `EVALUACION_POSTULACIONES_CLIENT_ID` y `EVALUACION_POSTULACIONES_CLIENT_SECRET` para obtener el token.

@@ -73,6 +73,9 @@ public static class DependencyInjection
 
         AgregarMensajeria(services, configuracion, cadena);
         AgregarDirectorioDeEvaluadores(services, configuracion);
+        services.AddTransient(sp => new AutenticacionDePostulaciones(sp.GetRequiredService<IHttpClientFactory>(), configuracion));
+        services.AddHttpClient(AutenticacionDePostulaciones.ClienteIdentidad)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         AgregarCatalogoDeCiclos(services, configuracion);
         AgregarCatalogoDePostulaciones(services, configuracion);
         AgregarConsultaDeExpediente(services, configuracion);
@@ -120,7 +123,8 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDeCiclosSimulado.ClaveUsar}=true.");
 
         services.AddHttpClient<ICatalogoDeCiclos, CatalogoDeCiclosHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
     }
 
     /// <summary>
@@ -142,7 +146,8 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDePostulacionesSimulado.ClaveUsar}=true.");
 
         services.AddHttpClient<ICatalogoDePostulaciones, CatalogoDePostulacionesHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
     }
 
     /// <summary>
@@ -164,7 +169,8 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {ConsultaDeExpedienteSimulada.ClaveUsar}=true.");
 
         services.AddHttpClient<IConsultaDeExpediente, ConsultaDeExpedienteHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
     }
 
     private static void AgregarCondicionesDelPrograma(IServiceCollection services, IConfiguration configuracion)

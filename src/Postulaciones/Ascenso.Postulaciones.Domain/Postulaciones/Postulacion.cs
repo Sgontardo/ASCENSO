@@ -62,6 +62,7 @@ public sealed class Postulacion
     public DateTimeOffset? RecibidaEn { get; private set; }
     public CopiaPerfil? Copia { get; private set; }
     public CambioDeEstado? UltimoCambio { get; private set; }
+    public MotivoNoElegible? MotivoNoElegible { get; private set; }
     public const string ActorDeCierre = "Sistema";
 
     private Postulacion() { }
@@ -89,10 +90,11 @@ public sealed class Postulacion
         var validacion = ValidarAcceso(perfil, ciclo, ahora);
         if (validacion.EsFallido) return validacion;
 
-        var faltantes = Documentos.Where(d => d.Obligatorio && !d.Cargado).Select(d => d.Tipo).ToArray();
-        return faltantes.Length == 0 ? Result.Exito() : Result.Fallo(new Error("Postulacion.FaltanObligatorios",
+        var completitud = PoliticaCompletitudDocumental.Evaluar(Documentos.Where(d => d.Obligatorio)
+            .Select(d => new EstadoDeObligatorio(d.Tipo, d.Cargado ? EstadoDocumento.Cargado : null)));
+        return completitud.Motivo is null ? Result.Exito() : Result.Fallo(new Error("Postulacion.FaltanObligatorios",
             "Carga los documentos obligatorios antes de enviar la postulación.", Detalles:
-            new Dictionary<string, string[]> { ["documentosFaltantes"] = faltantes }));
+            new Dictionary<string, string[]> { ["documentosFaltantes"] = completitud.Motivo.Documentos.ToArray() }));
     }
 
     public Result Enviar(Postulante perfil, CicloPostulacion ciclo, NumeroPostulacion numero, DateTimeOffset ahora)
@@ -141,6 +143,16 @@ public sealed class Postulacion
     public bool DejarSinEfecto(EstadoCiclo estadoCiclo, DateTimeOffset ahora) =>
         AplicarCierre(estadoCiclo, EstadoPostulacion.EnPreparacion, EstadoPostulacion.SinEfecto, ahora);
 
+    public bool ResolverCompletitud(ResultadoDeCompletitud resultado, DateTimeOffset limite, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoPostulacion.EnVerificacion || ahora < limite) return false;
+        var nuevo = resultado.Motivo is null ? EstadoPostulacion.EnEvaluacion : EstadoPostulacion.NoElegible;
+        UltimoCambio = new CambioDeEstado(Estado, nuevo, ahora, ActorDeCierre);
+        Estado = nuevo;
+        MotivoNoElegible = resultado.Motivo;
+        return true;
+    }
+
     private bool AplicarCierre(EstadoCiclo estadoCiclo, EstadoPostulacion origen, EstadoPostulacion destino,
         DateTimeOffset ahora)
     {
@@ -155,10 +167,10 @@ public sealed class Postulacion
 
     internal static Postulacion Restaurar(Guid id, Guid postulanteId, Guid cicloId, Guid programaId,
         Guid? becaAcumuladaId, EstadoPostulacion estado, string? numero, DateTimeOffset? recibidaEn,
-        IReadOnlyList<DocumentoPostulacion> documentos) => new()
+        IReadOnlyList<DocumentoPostulacion> documentos, MotivoNoElegible? motivoNoElegible = null) => new()
         {
             Id = id, PostulanteId = postulanteId, CicloId = cicloId, ProgramaId = programaId,
             BecaAcumuladaId = becaAcumuladaId, Estado = estado, Numero = numero, RecibidaEn = recibidaEn,
-            Documentos = documentos
+            Documentos = documentos, MotivoNoElegible = motivoNoElegible
         };
 }

@@ -19,6 +19,7 @@ public static class PoliticasDeAutorizacion
     public const string Postulante = "Postulante";
     public const string CoordinadorDelPrograma = "CoordinadorDelPrograma";
     public const string ServicioInterno = "ServicioInterno";
+    public const string ExpedientesDeEvaluacion = "ExpedientesDeEvaluacion";
     public const string LecturaDeCiclos = "LecturaDeCiclos";
     public const string ReprocesarCierre = "ReprocesarCierre";
 }
@@ -63,6 +64,11 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole("ServicioInterno")
                 .RequireAssertion(ctx => configuration["POSTULACIONES_SOPORTE_CLIENT_ID"] is { Length: > 0 } cliente
+                    && ctx.User.HasClaim("azp", cliente)))
+            .AddPolicy(PoliticasDeAutorizacion.ExpedientesDeEvaluacion, p => p
+                .RequireAuthenticatedUser()
+                .RequireRole("ServicioInterno")
+                .RequireAssertion(ctx => configuration["POSTULACIONES_EVALUACION_CLIENT_ID"] is { Length: > 0 } cliente
                     && ctx.User.HasClaim("azp", cliente)))
             .AddPolicy(PoliticasDeAutorizacion.ServicioInterno, p => p
                 .RequireAuthenticatedUser()

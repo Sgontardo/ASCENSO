@@ -17,6 +17,7 @@ public sealed class PostulacionRegistro
     public Guid ProgramaId { get; set; }
     public Guid? BecaAcumuladaId { get; set; }
     public DateTimeOffset? FechaLimitePropia { get; set; }
+    public string? MotivoNoElegible { get; set; }
     public EstadoPostulacion Estado { get; set; }
     public string? Numero { get; set; }
     public DateTimeOffset? RecibidaEn { get; set; }
@@ -216,5 +217,6 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
     internal static Postulacion Restaurar(PostulacionRegistro fila) => Postulacion.Restaurar(
         fila.Id, fila.PostulanteId, fila.CicloId, fila.ProgramaId, fila.BecaAcumuladaId, fila.Estado, fila.Numero, fila.RecibidaEn,
         fila.Documentos.OrderBy(d => d.Tipo, StringComparer.Ordinal).Select(d => new DocumentoPostulacion(
-            d.Id, d.Tipo, d.Obligatorio, d.Versiones.Any(v => v.Vigente))).ToArray());
+            d.Id, d.Tipo, d.Obligatorio, d.Versiones.Any(v => v.Vigente))).ToArray(),
+        fila.MotivoNoElegible is null ? null : JsonSerializer.Deserialize<MotivoNoElegible>(fila.MotivoNoElegible, Json));
 }
