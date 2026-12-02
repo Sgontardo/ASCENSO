@@ -74,4 +74,8 @@ Retirada es terminal. No se salta etapas (RN-26).
 | `rechazarDocumento(tipo, motivo, coordinador)` | `DocumentoRechazado` |
 | `resolverCompletitud(ahora)` | `PostulacionEnEvaluacion` / `PostulacionNoElegible` |
 | `anularNoElegible(justif, destino, fecha?)` | `ResultadoNoElegibleAnulado` |
-| `retirar(motivo?)` | `PostulacionRetirada` |
+| `retirar(motivo?)` | `PostulacionRetirada` con estado previo, actor, fecha y aviso al coordinador si estaba En verificación. |
+
+### Retiro voluntario
+
+Una postulación Retirada conserva su expediente y su historial. El índice de postulaciones vigentes excluye Retirada, así que el titular puede iniciar otra mientras el ciclo admita envíos (RD-136). Un borrador En preparación queda Sin efecto al cierre si el titular lo abandona (RD-137).

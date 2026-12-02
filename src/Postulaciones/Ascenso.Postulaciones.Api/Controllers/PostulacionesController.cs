@@ -25,6 +25,12 @@ public sealed class PostulacionesController(ISender sender) : ControllerBase
     public async Task<IActionResult> Obtener(Guid id, CancellationToken ct) =>
         ResultadoHttp.AActionResult(await sender.Send(new ObtenerMiPostulacionQuery(id), ct));
 
+    [HttpPost("mis-postulaciones/{id:guid}/retiro")]
+    public async Task<IActionResult> Retirar(Guid id, ConfirmacionDeRetiro solicitud, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new RetirarPostulacionCommand(id, solicitud.EstadoEsperado, solicitud.Motivo), ct));
+
+    public sealed record ConfirmacionDeRetiro(string? EstadoEsperado, string? Motivo);
+
     [HttpPost("postulaciones/{id:guid}/envio")]
     public async Task<IActionResult> Enviar(Guid id, CancellationToken ct) =>
         ResultadoHttp.AActionResult(await sender.Send(new EnviarPostulacionCommand(id), ct));

@@ -48,6 +48,8 @@ public sealed record CopiaPerfil(string TipoIdentificacion, string NumeroIdentif
 
 public sealed record DocumentoPostulacion(Guid Id, string Tipo, bool Obligatorio, bool Cargado);
 public sealed record CambioDeEstado(EstadoPostulacion Anterior, EstadoPostulacion Nuevo, DateTimeOffset Fecha, string Actor);
+public sealed record PostulacionRetirada(Guid PostulacionId, Guid PostulanteId, Guid ProgramaId, Guid CicloId,
+    EstadoPostulacion EstadoPrevio, string? Motivo, bool AvisarCoordinador, DateTimeOffset OcurridoEn);
 
 public sealed class Postulacion
 {
@@ -172,6 +174,31 @@ public sealed class Postulacion
     }
 
     public bool Rechazar(DateTimeOffset ocurridoEn) => AplicarResultado(EstadoPostulacion.Rechazada, ocurridoEn);
+
+    public Result<PostulacionRetirada> Retirar(string? motivo, string actor, DateTimeOffset ahora)
+    {
+        if (!TransicionesDePostulacion.Permite(Estado, EstadoPostulacion.Retirada))
+        {
+            var mensaje = Estado switch
+            {
+                EstadoPostulacion.EnEvaluacion or EstadoPostulacion.Otorgada or EstadoPostulacion.Rechazada =>
+                    "La evaluación ya comenzó y la postulación no se puede retirar.",
+                EstadoPostulacion.EnPreparacion => "El borrador quedará sin efecto al cerrar el ciclo si no lo envías.",
+                _ => $"El estado {EstadoVisibleDePostulacion.Nombre(Estado)} no admite retiro."
+            };
+            return Error.ReglaDeNegocio("Postulacion.RetiroNoPermitido", mensaje);
+        }
+
+        var texto = motivo?.Trim();
+        if (texto is { Length: > 500 })
+            return Error.Validacion("Postulacion.MotivoRetiroDemasiadoLargo", "El motivo del retiro admite hasta 500 caracteres.");
+
+        var anterior = Estado;
+        Estado = EstadoPostulacion.Retirada;
+        UltimoCambio = new(anterior, Estado, ahora.ToUniversalTime(), actor);
+        return new PostulacionRetirada(Id, PostulanteId, ProgramaId, CicloId, anterior,
+            string.IsNullOrEmpty(texto) ? null : texto, anterior == EstadoPostulacion.EnVerificacion, UltimoCambio.Fecha);
+    }
 
     public bool Otorgar(Guid ofertaId, DateTimeOffset ocurridoEn)
     {

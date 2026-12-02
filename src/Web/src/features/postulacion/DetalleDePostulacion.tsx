@@ -9,6 +9,7 @@ import { formatearFecha } from "@/shared/utils";
 import { apiPostulaciones, type MiPostulacion } from "./api";
 import { useConsulta, useRefrescarAlVencer } from "./useConsulta";
 import { DocumentosDeSoporte } from "./DocumentosDeSoporte";
+import { RetiroDePostulacion } from "./RetiroDePostulacion";
 
 function fecha(valor: string) {
   return formatearFecha(valor, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Caracas" });
@@ -26,6 +27,7 @@ export function DetalleDePostulacion({ id }: { id: string }) {
   const [enviando, setEnviando] = useState(false);
   const [confirmacion, setConfirmacion] = useState<{ token?: string; datos: MiPostulacion }>();
   const [error, setError] = useState<{ mensaje: string; faltantes?: string[]; cicloCerrado?: boolean }>();
+  const [mensajeRetiro, setMensajeRetiro] = useState<{ token?: string; mensaje: string }>();
   const postulacion = resultado && "datos" in resultado ? resultado.datos
     : confirmacion && confirmacion.token === token && !resultado ? confirmacion.datos : null;
   useRefrescarAlVencer(postulacion?.proximasAcciones?.find((accion) => accion.fechaLimite)?.fechaLimite ?? undefined, reintentar);
@@ -71,6 +73,9 @@ export function DetalleDePostulacion({ id }: { id: string }) {
       <header className="space-y-2">
         <h1 className="text-titulo-1">{postulacion.estado === "Recibida" ? "Postulación recibida" : "Mi postulación"}</h1>
         <p className="text-cuerpo-fuerte">{postulacion.estadoVisible}</p>
+        {mensajeRetiro && mensajeRetiro.token === token && <Alerta tono="alerta">{mensajeRetiro.mensaje}</Alerta>}
+        {(postulacion.estado === "EnEvaluacion" || postulacion.estado === "Otorgada" || postulacion.estado === "Rechazada") &&
+          <p>La evaluación ya comenzó y la postulación no se puede retirar.</p>}
         {postulacion.programa && <p>{postulacion.programa}{postulacion.periodo && ` · Ciclo ${postulacion.periodo}`}</p>}
         {postulacion.motivoNoElegible && <Alerta tono="peligro" titulo={postulacion.motivoNoElegible.motivo}>
           <ul className="list-disc pl-5">
@@ -132,6 +137,20 @@ export function DetalleDePostulacion({ id }: { id: string }) {
           <Boton onClick={enviar} cargando={enviando}>Enviar postulación</Boton>
         </div>
       )}
+      {(postulacion.estado === "Recibida" || postulacion.estado === "EnVerificacion") &&
+        <RetiroDePostulacion id={id} estado={postulacion.estado} alCambiarEstado={(mensaje) => {
+          setMensajeRetiro({ token, mensaje });
+          setConfirmacion(undefined);
+          reintentar();
+        }} alRetirar={(retiro) => {
+          setMensajeRetiro(undefined);
+          setConfirmacion({ token, datos: {
+            ...postulacion, estado: retiro.estado, estadoVisible: retiro.estadoVisible,
+            admiteEnvio: false, proximasAcciones: [],
+            etapas: [...(postulacion.etapas ?? []), { estadoVisible: retiro.estadoVisible, fecha: retiro.ultimoCambio }],
+          } });
+          reintentar();
+        }} />}
     </section>
   );
 }

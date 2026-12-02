@@ -26,7 +26,7 @@ La bitácora es inmutable y guarda actor, fecha, hora y justificación (RN-03).
 | `PostulacionRechazadaPorDobleBeneficio` | Programas | postulación, postulante, programa, ciclo y fecha | Cambia a Rechazada desde En evaluación. |
 | `OfertaEmitida` | Programas | oferta, postulación, postulante, programa, ciclo y fecha | Cambia a Otorgada desde En evaluación. |
 | `PostulacionOtorgada` | Postulación | postulación, postulante, oferta y evento de origen | Bitácora y outbox para Reportería. |
-| `PostulacionRetirada` | Postulación | estado previo, motivo, fecha | Bitácora, reportería, correo (y coordinador si En verificación) |
+| `PostulacionRetirada` | Postulación | postulante, programa, ciclo, estado previo, motivo, fecha y `avisarCoordinador` | Bitácora, historial de Programas y notificación al postulante. Comunicaciones usa el programa para avisar a su coordinador cuando el indicador es verdadero. |
 
 ## Convenciones
 - Eventos en pasado, inmutables, con `eventId`, `occurredOn`, `version`.

@@ -14,10 +14,11 @@ public interface IPostulacionesPersistencia
     Task<Guid?> BuscarVigenteAsync(Guid postulanteId, Guid cicloId, CancellationToken ct);
     Task<Postulacion?> ObtenerAsync(Guid id, Guid postulanteId, CancellationToken ct);
     Task<Result> AgregarAsync(Postulacion postulacion, CicloPostulacion ciclo, string actor, CancellationToken ct);
-    Task<Result<PostulacionDto>> ConBloqueoAsync(Guid id, string cuentaId,
-        Func<Postulacion?, Task<Result<PostulacionDto>>> ejecutar, CancellationToken ct);
+    Task<Result<T>> ConBloqueoAsync<T>(Guid id, string cuentaId,
+        Func<Postulacion?, Task<Result<T>>> ejecutar, CancellationToken ct);
     Task<int?> SiguienteNumeroAsync(int anio, CancellationToken ct);
     Task RegistrarRecepcionAsync(Postulacion postulacion, CicloPostulacion ciclo, CancellationToken ct);
+    Task RegistrarRetiroAsync(Postulacion postulacion, PostulacionRetirada evento, CancellationToken ct);
 }
 
 public sealed record AvanceDocumental(int Cargados, int Total);
@@ -42,6 +43,10 @@ public sealed record IniciarPostulacionCommand(Guid CicloId) : IRequest<Result<P
 public sealed record ObtenerMiPostulacionQuery(Guid Id) : IConsulta<PostulacionDto>;
 // El envío guarda dentro de su propia transacción para mantener el bloqueo durante toda la operación.
 public sealed record EnviarPostulacionCommand(Guid Id) : IRequest<Result<PostulacionDto>>;
+public sealed record RetirarPostulacionCommand(Guid Id, string? EstadoEsperado, string? Motivo)
+    : IRequest<Result<RetiroConfirmado>>;
+
+public sealed record RetiroConfirmado(Guid Id, string Estado, string EstadoVisible, DateTimeOffset UltimoCambio);
 
 public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IRepositorioDePostulantes perfiles,
     IRepositorioDeCiclos ciclos, IPostulacionesPersistencia postulaciones, VerificadorDeDobleBeneficio dobleBeneficio, IReloj reloj,
@@ -49,7 +54,8 @@ public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IReposito
     : IRequestHandler<IniciarPostulacionCommand, Result<PostulacionDto>>,
       IRequestHandler<ObtenerMiPostulacionQuery, Result<PostulacionDto>>,
       IRequestHandler<MisPostulacionesQuery, Result<IReadOnlyList<PostulacionResumenDto>>>,
-      IRequestHandler<EnviarPostulacionCommand, Result<PostulacionDto>>
+      IRequestHandler<EnviarPostulacionCommand, Result<PostulacionDto>>,
+      IRequestHandler<RetirarPostulacionCommand, Result<RetiroConfirmado>>
 {
     public static Error YaExiste(Guid id) => new("Postulacion.YaExisteEnElCiclo",
         "Ya tienes una postulación en este ciclo.", TipoDeError.Conflicto,
@@ -126,7 +132,7 @@ public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IReposito
         var cuenta = CuentaId.Crear(usuario.CuentaId);
         if (cuenta.EsFallido) return NoEncontrada;
 
-        return await postulaciones.ConBloqueoAsync(comando.Id, cuenta.Valor.Valor, async postulacion =>
+        return await postulaciones.ConBloqueoAsync<PostulacionDto>(comando.Id, cuenta.Valor.Valor, async postulacion =>
         {
             if (postulacion is null) return NoEncontrada;
             var perfil = await perfiles.ObtenerPorCuentaAsync(cuenta.Valor, ct);
@@ -152,6 +158,35 @@ public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IReposito
             {
                 UltimoCambio = recepcion, Etapas = [new("Recibida", recepcion)]
             };
+        }, ct);
+    }
+
+    public async Task<Result<RetiroConfirmado>> Handle(RetirarPostulacionCommand comando, CancellationToken ct)
+    {
+        var cuenta = CuentaId.Crear(usuario.CuentaId);
+        if (cuenta.EsFallido) return NoEncontrada;
+        return await postulaciones.ConBloqueoAsync<RetiroConfirmado>(comando.Id, cuenta.Valor.Valor, async postulacion =>
+        {
+            if (postulacion is null) return NoEncontrada;
+            if (!Enum.TryParse<EstadoPostulacion>(comando.EstadoEsperado, out var esperado)
+                || !Enum.IsDefined(esperado) || esperado.ToString() != comando.EstadoEsperado)
+                return Error.Validacion("Postulacion.EstadoEsperadoInvalido", "Indica el estado que viste al abrir la confirmación.");
+
+            if (postulacion.Estado != esperado)
+            {
+                var actual = EstadoVisibleDePostulacion.Nombre(postulacion.Estado);
+                var mensaje = postulacion.Estado is EstadoPostulacion.EnEvaluacion or EstadoPostulacion.Otorgada or EstadoPostulacion.Rechazada
+                    ? $"La postulación ahora está {actual}. La evaluación ya comenzó."
+                    : $"La postulación ahora está {actual}.";
+                return new Error("Postulacion.EstadoCambioAntesDelRetiro", mensaje, TipoDeError.Conflicto,
+                    new Dictionary<string, string[]> { ["estadoActual"] = [postulacion.Estado.ToString()], ["estadoVisible"] = [actual] });
+            }
+
+            var retiro = postulacion.Retirar(comando.Motivo, cuenta.Valor.Valor, reloj.AhoraUtc);
+            if (retiro.EsFallido) return retiro.Error;
+            await postulaciones.RegistrarRetiroAsync(postulacion, retiro.Valor, ct);
+            return new RetiroConfirmado(postulacion.Id, postulacion.Estado.ToString(),
+                EstadoVisibleDePostulacion.Nombre(postulacion.Estado), retiro.Valor.OcurridoEn);
         }, ct);
     }
 }

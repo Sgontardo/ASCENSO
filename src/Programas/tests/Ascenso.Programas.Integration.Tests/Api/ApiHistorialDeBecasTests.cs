@@ -93,6 +93,33 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task UnRetiroAparecePorPersonaYProgramaAunqueLaRecepcionLlegueDespues()
+    {
+        var postulacionId = Guid.NewGuid();
+        var postulanteId = Guid.NewGuid();
+        var programaId = Guid.NewGuid();
+        var cicloId = Guid.NewGuid();
+        var periodoAcademicoId = Guid.NewGuid();
+        var identificacion = IdentificacionNueva();
+        await EventoAsync("PostulacionRetirada", new { postulacionId, postulanteId, programaId, cicloId,
+            periodoAcademicoId, identificacion, motivo = "Cambio de carrera",
+            recibidaEn = "2025-09-01T12:00:00Z", fecha = "2025-09-02T12:00:00Z" });
+        await Task.WhenAll(
+            EventoAsync("PostulacionRecibida", new { postulacionId, fecha = "2025-09-01T12:00:00Z" }),
+            EventoAsync("PostulacionEnVerificacion", new { postulacionId, fecha = "2025-09-02T11:00:00Z" }));
+
+        foreach (var filtro in new[] { $"identificacion={identificacion}", $"programaId={programaId}&periodoAcademicoId={periodoAcademicoId}" })
+        {
+            var historial = await HistorialAsync(filtro);
+            var fila = historial.GetProperty("elementos").EnumerateArray().Single();
+            fila.GetProperty("estado").GetString().Should().Be("Retirada");
+            fila.GetProperty("motivo").GetString().Should().Be("Cambio de carrera");
+            fila.GetProperty("cicloId").GetGuid().Should().Be(cicloId);
+            fila.GetProperty("fecha").GetDateTimeOffset().Should().Be(DateTimeOffset.Parse("2025-09-01T12:00:00Z"));
+        }
+    }
+
+    [Fact]
     public async Task CA392_PorProgramaYPeriodo_Doce()
     {
         var programa = Guid.NewGuid();
