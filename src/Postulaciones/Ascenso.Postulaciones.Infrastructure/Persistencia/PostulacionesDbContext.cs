@@ -69,11 +69,17 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     public DbSet<OutboxRegistro> Outbox => Set<OutboxRegistro>();
     public DbSet<EventoProcesadoRegistro> EventosProcesados => Set<EventoProcesadoRegistro>();
     public DbSet<ConflictoDeInteresRegistro> ConflictosDeInteres => Set<ConflictoDeInteresRegistro>();
+    public DbSet<RankingEmitidoRegistro> RankingsEmitidos => Set<RankingEmitidoRegistro>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Esquema);
         ConfiguracionDePostulaciones.Configurar(modelBuilder);
+        modelBuilder.Entity<RankingEmitidoRegistro>(e =>
+        {
+            e.ToTable("rankings_emitidos");
+            e.HasKey(r => r.CicloId);
+        });
         modelBuilder.Entity<ConflictoDeInteresRegistro>(e =>
         {
             e.ToTable("conflictos_de_interes");

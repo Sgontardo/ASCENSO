@@ -218,5 +218,6 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         fila.Id, fila.PostulanteId, fila.CicloId, fila.ProgramaId, fila.BecaAcumuladaId, fila.Estado, fila.Numero, fila.RecibidaEn,
         fila.Documentos.OrderBy(d => d.Tipo, StringComparer.Ordinal).Select(d => new DocumentoPostulacion(
             d.Id, d.Tipo, d.Obligatorio, d.Versiones.Any(v => v.Vigente))).ToArray(),
-        fila.MotivoNoElegible is null ? null : JsonSerializer.Deserialize<MotivoNoElegible>(fila.MotivoNoElegible, Json));
+        fila.MotivoNoElegible is null ? null : JsonSerializer.Deserialize<MotivoNoElegible>(fila.MotivoNoElegible, Json),
+        fila.FechaLimitePropia);
 }

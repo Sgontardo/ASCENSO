@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.Asignaciones;
 using Ascenso.Evaluacion.Application.MisEvaluaciones;
 using Ascenso.Evaluacion.Application.Rankings;
@@ -9,6 +10,7 @@ using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure.Persistencia;
 using Ascenso.Evaluacion.Integration.Tests.Apoyo;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -139,6 +141,47 @@ public sealed class RankingApiTests : IDisposable
 
         resp.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await Problema(resp)).Title.Should().Be(RankingErrors.RevisionNoCerrada.Codigo);
+    }
+
+    [Fact]
+    public async Task LaEmisionConservaElPreliminarHastaQuePostulacionesConfirmaLaReserva()
+    {
+        var ids = await PrepararCiclo(cerrarRevision: true, puntajeMinimo: null, ("Ana", 9m, 9m));
+        _bd.Condiciones.Registrar(_ciclo, cupo: 1, presupuesto: 5000m);
+        (await _coordinador.PostAsync($"{Base}/ranking/consolidacion", null)).EnsureSuccessStatusCode();
+        var reserva = new ReservaControlada();
+        using var host = _api.WithWebHostBuilder(builder => builder.ConfigureTestServices(s => s.AddSingleton<ICoordinacionDeEmision>(reserva)));
+        using var coordinador = host.CreateClient();
+        coordinador.DefaultRequestHeaders.Authorization = _coordinador.DefaultRequestHeaders.Authorization;
+        using var postulaciones = host.CreateClient();
+        postulaciones.DefaultRequestHeaders.Authorization = new("Bearer",
+            ApiDePrueba.Token(UsuarioId.Nuevo(), ["ServicioInterno"], [], conSegundoFactor: false,
+                clienteAutorizado: "postulaciones-prueba"));
+        var verificar = $"/api/evaluacion/ciclos/{_ciclo.Valor}/ranking/emitido";
+        (await coordinador.GetAsync(verificar)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var solicitud = new { vigenciaListaDeEspera = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)) };
+        var fallo = await coordinador.PostAsJsonAsync($"{Base}/ranking/emision", solicitud);
+        fallo.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        reserva.Postulaciones.Should().Equal(ids.Select(id => id.Valor));
+        var preliminar = await coordinador.GetFromJsonAsync<RankingDto>($"{Base}/ranking");
+        preliminar!.Estado.Should().Be("Preliminar");
+        (await postulaciones.GetFromJsonAsync<bool>(verificar)).Should().BeFalse();
+        reserva.Autorizada = true;
+        (await coordinador.PostAsJsonAsync($"{Base}/ranking/emision", solicitud)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await postulaciones.GetFromJsonAsync<bool>(verificar)).Should().BeTrue();
+    }
+
+    private sealed class ReservaControlada : ICoordinacionDeEmision
+    {
+        public bool Autorizada { get; set; }
+        public IReadOnlyList<Guid> Postulaciones { get; private set; } = [];
+
+        public Task<Result> ReservarAsync(Guid programa, Guid ciclo, IReadOnlyList<Guid> postulaciones, CancellationToken ct)
+        {
+            Postulaciones = postulaciones;
+            return Task.FromResult(Autorizada ? Result.Exito() : Result.Fallo(new Error(
+                "Concurrencia.EmisionNoDisponible", "El ciclo tiene expedientes pendientes.")));
+        }
     }
 
     [Fact]

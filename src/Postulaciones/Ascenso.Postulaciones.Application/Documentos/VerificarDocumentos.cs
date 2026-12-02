@@ -5,9 +5,11 @@ using Ascenso.Postulaciones.Domain.Postulaciones;
 namespace Ascenso.Postulaciones.Application.Documentos;
 
 public sealed record CicloDeVerificacion(Guid Id, Guid ProgramaId, string Periodo, DateTimeOffset Cierre);
-public sealed record FilaDeVerificacion(Guid Id, string? Numero, string Postulante, int Cargados, int Aprobados, int Rechazados);
+public sealed record FilaDeVerificacion(Guid Id, string? Numero, string Postulante, int Cargados, int Aprobados, int Rechazados,
+    string Estado);
 public sealed record DetalleDeVerificacion(Guid Id, string? Numero, string Postulante, string? CondicionAcademica,
-    DateTimeOffset FechaLimite, bool PuedeDecidir, bool DocumentacionVerificada, IReadOnlyList<DocumentoDto> Documentos);
+    DateTimeOffset FechaLimite, bool PuedeDecidir, bool DocumentacionVerificada, IReadOnlyList<DocumentoDto> Documentos,
+    string Estado, uint Version, Guid CicloId, MotivoNoElegible? MotivoNoElegible, EstadoDeAnulacion? Anulacion = null);
 public sealed record DecisionDocumental(string Tipo, int Version, bool Aprueba, string? Motivo, bool AcreditaCondicion);
 
 public interface IConflictosDeInteres
@@ -26,7 +28,8 @@ public interface IRepositorioDeVerificacion
     Task<Result<DetalleDeVerificacion>> DecidirAsync(Guid id, Guid coordinador, DecisionDocumental decision, CancellationToken ct);
 }
 
-public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, IProgramasParaCiclos programas)
+public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, IProgramasParaCiclos programas,
+    IAnulacionNoElegible anulacion)
 {
     public static readonly Error Conflicto = Error.Prohibido("Verificacion.ConflictoDeInteres",
         "Declaraste un conflicto de interés. Otra persona responsable debe verificar esta postulación.");
@@ -58,8 +61,17 @@ public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, 
     {
         var acceso = await AutorizarAsync(await repositorio.ProgramaDePostulacionAsync(id, ct), coordinador, ct);
         if (acceso.EsFallido) return acceso.Error;
-        return decision is null ? await repositorio.DetalleAsync(id, coordinador, ct)
-            : await repositorio.DecidirAsync(id, coordinador, decision, ct);
+        if (decision is not null) return await repositorio.DecidirAsync(id, coordinador, decision, ct);
+        var detalle = await repositorio.DetalleAsync(id, coordinador, ct);
+        if (detalle.EsFallido || detalle.Valor.Estado != nameof(EstadoPostulacion.NoElegible)) return detalle;
+        return detalle.Valor with { Anulacion = await anulacion.DisponibilidadAsync(detalle.Valor.CicloId, ct) };
+    }
+
+    public async Task<Result<AnulacionConfirmada>> AnularAsync(Guid id, Guid coordinador, SolicitudDeAnulacion solicitud,
+        CancellationToken ct)
+    {
+        var acceso = await AutorizarAsync(await repositorio.ProgramaDePostulacionAsync(id, ct), coordinador, ct);
+        return acceso.EsFallido ? acceso.Error : await anulacion.AnularAsync(id, coordinador, solicitud, ct);
     }
 
     private async Task<Result> AutorizarAsync(Guid? programa, Guid coordinador, CancellationToken ct)

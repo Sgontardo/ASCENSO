@@ -56,6 +56,6 @@
 | CA-08.1–08.6 | `aprobarDocumento`, `rechazarDocumento`, permisos |
 | CA-09.1–09.5 | `reemplazarDocumento`, historial de versiones |
 | CA-10.1–10.7 | Proceso 2, `PoliticaCompletitudDocumental` |
-| CA-11.1–11.5 | `anularNoElegible`, `RankingPort` |
+| CA-11.1–11.5, RD-132–RD-134 | `AnularNoElegible`, reserva por ciclo, proyección `rankings_emitidos`, reevaluación en la fecha propia y bitácora de solo inserción. |
 | CA-12.1–12.5 | `EstadoPostulacionView` (sin puntuaciones ni evaluadores) |
 | CA-13.1–13.5 | `retirar`, concurrencia, historial |

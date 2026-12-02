@@ -58,7 +58,7 @@ Retirada es terminal. No se salta etapas (RN-26).
 7. El coordinador responsable sin conflicto de interés puede decidir sobre una versión vigente Cargada mientras la postulación está En verificación y antes del límite propio o, si falta, el del ciclo. La decisión es definitiva para esa versión. El rechazo requiere de 1 a 500 caracteres tras recortar espacios (RD-126 a RD-128).
 8. Cuando todos los obligatorios están Aprobados: documentación verificada.
 9. Retiro solo desde Recibida o En verificación; irreversible.
-10. Anular No elegible: justificación obligatoria, antes del ranking, destino Admitir o Reabrir (fecha futura).
+10. El coordinador responsable puede anular No elegible antes de la emisión del ranking (RD-132). Registra una justificación de hasta 1 000 caracteres y elige Admitir a evaluación o Reabrir subsanación. Reabrir exige una fecha propia futura (RD-133) y conserva todas las versiones de documentos. Si la reevaluación vuelve a dejar la postulación No elegible, se permite otra anulación con nueva justificación (RD-134).
 11. Una postulación No elegible nunca aparece al comité.
 
 ## Comportamiento y eventos

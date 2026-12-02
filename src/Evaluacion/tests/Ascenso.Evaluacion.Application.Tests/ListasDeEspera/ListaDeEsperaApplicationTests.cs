@@ -35,12 +35,15 @@ public class ListaDeEsperaApplicationTests
     private readonly ILecturaDeListaDeEspera _lectura = Substitute.For<ILecturaDeListaDeEspera>();
     private readonly IRegistroDeEventosProcesados _procesados = Substitute.For<IRegistroDeEventosProcesados>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
+    private readonly ICoordinacionDeEmision _coordinacion = Substitute.For<ICoordinacionDeEmision>();
 
     private readonly ServicioDeConsolidacion _consolidacion = new();
     private readonly PoliticaDeLineaDeCorte _corte = new();
 
     public ListaDeEsperaApplicationTests()
     {
+        _coordinacion.ReservarAsync(_programa.Valor, _cicloId.Valor, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Exito());
         _usuario.Id.Returns(_coordinador);
         _usuario.Rol.Returns("Coordinador");
         _usuario.ProgramasACargo.Returns(new HashSet<ProgramaId> { _programa });
@@ -90,7 +93,7 @@ public class ListaDeEsperaApplicationTests
     }
 
     private EmitirRankingHandler EmitirHandler() =>
-        new(_catalogoDeCiclos, _ciclos, _rankings, _listas, _usuario, new RelojFijo());
+        new(_catalogoDeCiclos, _ciclos, _rankings, _listas, _usuario, new RelojFijo(), _coordinacion);
 
     private ObtenerListaDeEsperaHandler ObtenerHandler() =>
         new(_catalogoDeCiclos, _lectura, _usuario, new RelojFijo());

@@ -10,7 +10,7 @@ Una transacción por agregado. Los procesos programados consolidan por postulaci
 | Proceso de cierre ejecutado dos veces | Guarda cada transición una vez y bloquea el ciclo al confirmar `cierreProcesado` y su único evento de resumen. |
 | Proceso interrumpido | Reanuda solo las que siguen en el estado de origen. |
 | Coordinador aprueba mientras el postulante reemplaza | Mismo agregado y `version`; el segundo reintenta con el estado actual. |
-| Anulación mientras se emite el ranking | Consulta a `RankingPort` y verificación de estado dentro de la transacción; el ranking rechaza postulaciones cambiadas luego. |
+| Anulación mientras se emite el ranking | Postulaciones serializa la anulación y la reserva de emisión con el bloqueo de fila del ciclo. La reserva exige que el ranking preliminar corresponda a los expedientes En evaluación y que no haya subsanaciones pendientes. Evaluación confirma la emisión después de la reserva y proyecta `RankingEmitido` vía outbox. |
 | Doble clic al postular | Índice único `(postulanteId, cicloId)` para postulaciones vigentes (RD-02). Un bloqueo compartido del ciclo coordina el alta con el cierre. |
 | Publicar ciclos solapados | Verificación con bloqueo del programa o restricción de exclusión sobre rangos. |
 | Cupo disponible cambia | Se valida al publicar; el cupo del ciclo no se ajusta después. |

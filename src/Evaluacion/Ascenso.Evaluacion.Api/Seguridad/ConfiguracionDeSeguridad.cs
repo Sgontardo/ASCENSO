@@ -6,6 +6,7 @@ namespace Ascenso.Evaluacion.Api.Seguridad;
 
 public static class ConfiguracionDeSeguridad
 {
+    public const string ConsultaDeEmision = "ConsultaDeEmision";
     /// <summary>
     /// Valida en cada solicitud el JWT emitido por Keycloak (KEYCLOAK_URL, KEYCLOAK_REALM y la audiencia
     /// KEYCLOAK_AUDIENCIA, o KEYCLOAK_CLIENT_ID si no se define) y registra la política del comité (D-A2-06).
@@ -34,6 +35,11 @@ public static class ConfiguracionDeSeguridad
 
         services.AddAuthorization(autorizacion =>
         {
+            autorizacion.AddPolicy(ConsultaDeEmision, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole("ServicioInterno")
+                .RequireAssertion(ctx => configuracion["EVALUACION_RANKING_POSTULACIONES_CLIENT_ID"] is { Length: > 0 } cliente
+                    && ctx.User.HasClaim("azp", cliente)));
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorDelPrograma, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolCoordinador)
