@@ -19,6 +19,8 @@ public sealed class CicloRegistro
     public decimal? PromedioMinimo { get; set; }
     public decimal? UmbralIngreso { get; set; }
     public EstadoCiclo Estado { get; set; }
+    public bool CierreProcesado { get; set; }
+    public string? TotalesCierre { get; set; }
     public string Documentos { get; set; } = string.Empty;
     public string Elegibilidad { get; set; } = string.Empty;
     public uint Version { get; set; }
@@ -32,11 +34,15 @@ internal sealed class RepositorioDeCiclos(PostulacionesDbContext db) : IReposito
     public async Task<CicloPostulacion?> ObtenerPorIdAsync(Guid id, CancellationToken ct)
     {
         var fila = await db.Ciclos.SingleOrDefaultAsync(c => c.Id == id, ct);
-        return fila is null ? null : CicloPostulacion.Restaurar(fila.Id, fila.ProgramaId, fila.PeriodoAcademicoId,
+        return fila is null ? null : Restaurar(fila);
+    }
+
+    internal static CicloPostulacion Restaurar(CicloRegistro fila) =>
+        CicloPostulacion.Restaurar(fila.Id, fila.ProgramaId, fila.PeriodoAcademicoId,
             fila.PeriodoAcademico, fila.Apertura, fila.Cierre, fila.LimiteSubsanacion, fila.Cupo, fila.PromedioMinimo,
             fila.UmbralIngreso, JsonSerializer.Deserialize<DocumentoRequerido[]>(fila.Documentos, Json)!,
-            JsonSerializer.Deserialize<ElegibilidadHeredada>(fila.Elegibilidad, Json)!, fila.Estado);
-    }
+            JsonSerializer.Deserialize<ElegibilidadHeredada>(fila.Elegibilidad, Json)!, fila.Estado, fila.CierreProcesado,
+            fila.TotalesCierre is null ? null : JsonSerializer.Deserialize<TotalesDeCierre>(fila.TotalesCierre, Json));
 
     public Task<Guid?> BuscarSuperpuestoAsync(Guid programaId, VentanaCiclo ventana, Guid? excluir, CancellationToken ct) =>
         BuscarSuperpuesto(db, programaId, ventana.Apertura, ventana.Cierre, excluir, ct);

@@ -12,7 +12,7 @@ public interface IPostulacionesPersistencia
 {
     Task<Guid?> BuscarVigenteAsync(Guid postulanteId, Guid cicloId, CancellationToken ct);
     Task<Postulacion?> ObtenerAsync(Guid id, Guid postulanteId, CancellationToken ct);
-    Task AgregarAsync(Postulacion postulacion, CicloPostulacion ciclo, string actor, DateTimeOffset ahora, CancellationToken ct);
+    Task<Result> AgregarAsync(Postulacion postulacion, CicloPostulacion ciclo, string actor, CancellationToken ct);
     Task<Result<PostulacionDto>> ConBloqueoAsync(Guid id, string cuentaId,
         Func<Postulacion?, Task<Result<PostulacionDto>>> ejecutar, CancellationToken ct);
     Task<int?> SiguienteNumeroAsync(int anio, CancellationToken ct);
@@ -26,13 +26,20 @@ public sealed record PostulacionDto(Guid Id, Guid CicloId, Guid ProgramaId, stri
 {
     internal static PostulacionDto Desde(Postulacion p, CicloPostulacion ciclo, DateTimeOffset ahora) =>
         new(p.Id, p.CicloId, p.ProgramaId, p.Estado.ToString(),
-            p.Estado == EstadoPostulacion.EnPreparacion ? "No enviada" : p.Estado.ToString(), p.Numero, p.RecibidaEn,
+            p.Estado switch
+            {
+                EstadoPostulacion.EnPreparacion => "No enviada",
+                EstadoPostulacion.SinEfecto => "Sin efecto",
+                EstadoPostulacion.EnVerificacion => "En verificación",
+                _ => p.Estado.ToString()
+            }, p.Numero, p.RecibidaEn,
             p.BecaAcumuladaId != null, p.BecaAcumuladaId, ciclo.Ventana.Cierre, ciclo.Estado != EstadoCiclo.Cerrado && ciclo.AdmiteEnvio(ahora),
             new AvanceDocumental(p.Documentos.Count(d => d.Obligatorio && d.Cargado), p.Documentos.Count(d => d.Obligatorio)),
             p.Documentos);
 }
 
-public sealed record IniciarPostulacionCommand(Guid CicloId) : IComando<PostulacionDto>;
+// El inicio confirma mientras sostiene el bloqueo compartido del ciclo.
+public sealed record IniciarPostulacionCommand(Guid CicloId) : IRequest<Result<PostulacionDto>>;
 public sealed record ObtenerMiPostulacionQuery(Guid Id) : IConsulta<PostulacionDto>;
 // El envío guarda dentro de su propia transacción para mantener el bloqueo durante toda la operación.
 public sealed record EnviarPostulacionCommand(Guid Id) : IRequest<Result<PostulacionDto>>;
@@ -77,7 +84,8 @@ public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IReposito
 
         var inicio = Postulacion.Iniciar(perfil, ciclo, resultado.Valor.BecaAcumuladaId, ahora);
         if (inicio.EsFallido) return inicio.Error;
-        await postulaciones.AgregarAsync(inicio.Valor, ciclo, perfil.CuentaId.Valor, ahora, ct);
+        var registro = await postulaciones.AgregarAsync(inicio.Valor, ciclo, perfil.CuentaId.Valor, ct);
+        if (registro.EsFallido) return registro.Error;
         return PostulacionDto.Desde(inicio.Valor, ciclo, ahora);
     }
 

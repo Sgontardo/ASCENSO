@@ -29,5 +29,10 @@ public sealed class AbrirYCerrarCiclosJob(IServiceScopeFactory scopes, IReloj re
                 // La siguiente ejecución vuelve a revisar los ciclos tras una actualización concurrente.
             }
         }
+
+        var cierres = lectura.ServiceProvider.GetRequiredService<IPersistenciaDeCierre>();
+        var cola = lectura.ServiceProvider.GetRequiredService<IColaDeCierres>();
+        foreach (var cicloId in await cierres.CiclosPendientesAsync(cancellationToken))
+            cola.Encolar(cicloId);
     }
 }

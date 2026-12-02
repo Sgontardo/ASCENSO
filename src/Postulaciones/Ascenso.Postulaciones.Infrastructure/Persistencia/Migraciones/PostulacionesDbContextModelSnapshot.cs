@@ -143,6 +143,10 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cierre");
 
+                    b.Property<bool>("CierreProcesado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cierre_procesado");
+
                     b.Property<int>("Cupo")
                         .HasColumnType("integer")
                         .HasColumnName("cupo");
@@ -183,6 +187,10 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric")
                         .HasColumnName("promedio_minimo");
 
+                    b.Property<string>("TotalesCierre")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("totales_cierre");
+
                     b.Property<decimal?>("UmbralIngreso")
                         .HasColumnType("numeric")
                         .HasColumnName("umbral_ingreso");
@@ -195,6 +203,10 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_ciclos");
+
+                    b.HasIndex("Cierre")
+                        .HasDatabaseName("ix_ciclos_cierre_pendiente")
+                        .HasFilter("estado = 3 AND NOT cierre_procesado");
 
                     b.HasIndex("Estado", "Apertura")
                         .HasDatabaseName("ix_ciclos_estado_apertura");
@@ -375,6 +387,9 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("Numero")
                         .IsUnique()
                         .HasDatabaseName("ux_postulaciones_numero");
+
+                    b.HasIndex("CicloId", "Estado")
+                        .HasDatabaseName("ix_postulaciones_ciclo_id_estado");
 
                     b.HasIndex("PostulanteId", "CicloId")
                         .IsUnique()

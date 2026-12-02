@@ -1,3 +1,4 @@
+using Ascenso.Postulaciones.Domain.Ciclos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Postulaciones.Infrastructure.Persistencia;
@@ -86,6 +87,9 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
             e.Property(c => c.PeriodoAcademico).HasMaxLength(32).IsRequired();
             e.Property(c => c.Documentos).HasColumnType("jsonb").IsRequired();
             e.Property(c => c.Elegibilidad).HasColumnType("jsonb").IsRequired();
+            e.Property(c => c.TotalesCierre).HasColumnType("jsonb");
+            e.HasIndex(c => c.Cierre).HasFilter($"estado = {(int)EstadoCiclo.Cerrado} AND NOT cierre_procesado")
+                .HasDatabaseName("ix_ciclos_cierre_pendiente");
             e.Property(c => c.Version).HasColumnName("xmin").IsRowVersion();
             e.HasIndex(c => new { c.Estado, c.Apertura });
             e.HasIndex(c => new { c.Estado, c.Cierre });

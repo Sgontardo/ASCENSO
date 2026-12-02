@@ -38,6 +38,9 @@
 | RD-121 | Una versión vigente y conservación de las anteriores | Confirmación transaccional e índice único parcial |
 | RD-122 | La carga sin confirmar queda pendiente de limpieza | Reserva de ruta y limpieza programada después de 24 h |
 | RD-123 | Descarga autorizada mediante enlace de cinco minutos | `GestionDeDocumentos` y firma de Storage |
+| RD-124 | Procesar cada postulación del cierre una sola vez y poder reanudar el trabajo | Bloqueo de fila, transición por estado y transacción por postulación |
+| RD-125 | Dejar sin efecto los borradores al cierre | `Postulacion.DejarSinEfecto` |
+| RD-131 | Emitir un resumen único con el total de transiciones y distinguir un ciclo sin envíos | `CierreProcesado`, historial de estados y outbox |
 
 ## Criterios de aceptación clave (RF-01 / HU-01)
 | CA | Dónde se cubre |

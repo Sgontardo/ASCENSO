@@ -57,7 +57,7 @@ al final, transacción: ciclo.MarcarCierreProcesado(totales) -> CicloDePostulaci
 
 ### 4. Endpoints
 
-El procesamiento es interno. Para soporte se agrega `POST /ciclos/{cicloId}/cierre/reprocesar` con política `ServicioInterno` solo para soporte, que encola el mismo trabajo idempotente.
+El procesamiento es interno. `POST /ciclos/{cicloId}/cierre/reprocesar` encola el mismo trabajo y exige el rol `ServicioInterno` y el cliente configurado en `POSTULACIONES_SOPORTE_CLIENT_ID`.
 
 ## Risks / Trade-offs
 
@@ -67,7 +67,7 @@ El procesamiento es interno. Para soporte se agrega `POST /ciclos/{cicloId}/cier
 ## Migration Plan
 
 - Columnas `cierre_procesado` y `totales_cierre` en `ciclos`.
-- Índice `ix_postulaciones_ciclo_estado`.
+- Índices `ix_postulaciones_ciclo_id_estado` e `ix_ciclos_cierre_pendiente`.
 
 ## Open Questions
 

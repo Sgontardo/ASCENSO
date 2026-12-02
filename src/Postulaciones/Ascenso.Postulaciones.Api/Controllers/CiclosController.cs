@@ -40,4 +40,10 @@ public sealed class CiclosController(ISender sender) : ControllerBase
         var resultado = await sender.Send(new VerificarElegibilidadParaPostularQuery(cicloId), cancellationToken);
         return ResultadoHttp.AActionResult(resultado);
     }
+
+    [HttpPost("ciclos/{cicloId:guid}/cierre/reprocesar")]
+    [Authorize(Policy = PoliticasDeAutorizacion.ReprocesarCierre)]
+    public async Task<IActionResult> ReprocesarCierre(Guid cicloId, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new ReprocesarCierreCommand(cicloId), ct),
+            trabajo => Accepted(trabajo));
 }
