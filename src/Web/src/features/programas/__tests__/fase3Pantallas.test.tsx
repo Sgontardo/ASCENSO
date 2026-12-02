@@ -50,6 +50,27 @@ describe("Emisión de ofertas (HU-34)", () => {
 });
 
 describe("Mi oferta (HU-35, HU-36)", () => {
+  it("permite abrir la carta de otorgamiento en otra pestaña", async () => {
+    const usuario = userEvent.setup();
+    const crearUrl = vi.fn(() => "blob:carta-de-otorgamiento");
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = crearUrl;
+      static revokeObjectURL = vi.fn();
+    });
+
+    try {
+      const vista = como("prueba-postulante", ["Postulante"], <MiOferta ofertaId={ID_OFERTA.emitidaDeAna} />);
+      await usuario.click(await screen.findByRole("button", { name: "Abrir carta de otorgamiento" }));
+      const enlace = await screen.findByRole("link", { name: "Abrir archivo en otra pestaña" });
+      expect(enlace).toHaveAttribute("href", "blob:carta-de-otorgamiento");
+      expect(enlace).toHaveAttribute("target", "_blank");
+      expect(crearUrl).toHaveBeenCalledWith(expect.any(Blob));
+      vista.unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("acepta la oferta dentro del plazo y enlaza al compromiso pendiente (CA-35.2)", async () => {
     const usuario = userEvent.setup();
     const abrirOferta = () => como("prueba-postulante", ["Postulante"], <MiOferta ofertaId={ID_OFERTA.emitidaDeAna} />);

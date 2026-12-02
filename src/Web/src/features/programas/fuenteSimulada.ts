@@ -956,6 +956,9 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
         };
       }),
 
+    descargarCartaDeOferta: (ofertaId) =>
+      esperar(() => ofertaDelPostulante(ofertaId).carta).then((carta) => new Blob([carta], { type: "text/plain" })),
+
     aceptarOferta: (ofertaId) =>
       esperar(() => {
         const oferta = ofertaRespondible(ofertaId);

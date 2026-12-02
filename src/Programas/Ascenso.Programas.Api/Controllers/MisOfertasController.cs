@@ -28,6 +28,14 @@ public class MisOfertasController : ControllerBase
         return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
     }
 
+    [HttpGet("carta")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Carta(Guid id, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new CartaDeMiOfertaQuery(id), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : File(resultado.Valor, "application/pdf", $"carta-de-otorgamiento-{id}.pdf");
+    }
+
     /// <summary>Pasos 3–8: acepta la oferta (antes de la fecha límite y sin doble beneficio).</summary>
     [HttpPost("aceptacion")]
     [ProducesResponseType(typeof(AceptacionDeOfertaDto), StatusCodes.Status200OK)]
