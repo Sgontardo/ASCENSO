@@ -8,7 +8,7 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 
 | Evento | Agregado | Datos | Quién reacciona |
 |---|---|---|---|
-| `ProgramaDeBecaRegistrado` | ProgramaDeBeca | ProgramaId, nombre, periodo, cobertura, cupo, presupuesto total, CoordinadorId | Comunicaciones (aviso al Coordinador: completar configuración), Auditoría |
+| `ProgramaDeBecaRegistrado` | ProgramaDeBeca | ProgramaId, CoordinadorId | Comunicaciones (aviso al Coordinador: completar configuración), Auditoría |
 | `ProgramaDeBecaModificado` | ProgramaDeBeca | ProgramaId, nombres y cupos anterior y nuevo | Modelo de lectura (HU-32), auditoría |
 | `CoordinadorDeProgramaAsignado` | ProgramaDeBeca | ProgramaId, anterior, nuevo | Área 7 (alcance del Coordinador), Comunicaciones, Auditoría |
 | `ConfiguracionDeProgramaGuardada` | ProgramaDeBeca | ProgramaId, ActorId, apartados modificados | Auditoría |
@@ -41,6 +41,27 @@ Los nombres son los del documento de Avance. Donde otra área usaba un nombre di
 | `CompromisoNoEntregadoATiempo` *(HU-37)* | CompromisoDelBecario | CompromisoId, BecaId, fecha límite | Comunicaciones (alerta al Coordinador), Auditoría (actor Sistema) |
 | `CompromisoAprobado` *(HU-38)* | CompromisoDelBecario | CompromisoId, BecaId, Coordinador | **Área 5** (Beca Otorgada → Activa) · **Área 4** (puede programar) · Comunicaciones (Becario y Finanzas) · Auditoría |
 | `CompromisoRechazado` *(HU-38)* | CompromisoDelBecario | CompromisoId, BecaId, motivo | Comunicaciones (Becario: motivo y fecha para volver a cargar), Auditoría |
+
+## Avisos de Programas y persistencia en el outbox
+
+Los cinco avisos que invocan `INotificador` ya cuentan con un evento en el outbox de Programas. `NotificadorAdapter` conserva en memoria el texto de esos avisos y escribe en el log. El mensaje persistido lleva el hecho de negocio y sus identificadores. La prueba `AvisosDeRegistroYRevision_QuedanEnElOutboxDelPrograma` realiza las operaciones por HTTP y comprueba los cinco tipos en PostgreSQL.
+
+| Aviso | Destinatario de la llamada local | Evento en el outbox | Datos útiles para preparar el aviso |
+|---|---|---|---|
+| Registro del programa (HU-26) | Coordinador asignado | `ProgramaDeBecaRegistrado` | `programaId` y `coordinadorId`. El nombre del programa y la acción están en la llamada local. |
+| Cambio de Coordinador (HU-26 y HU-27) | Nuevo Coordinador | `CoordinadorDeProgramaAsignado` | `programaId`, `coordinadorAnteriorId` y `coordinadorNuevoId`. |
+| Envío o reenvío de configuración (HU-27) | Dirección | `ConfiguracionDeProgramaEnviada` | `programaId` y `actorId` del Coordinador que envió. El destinatario se resuelve por rol. |
+| Aprobación de la configuración (HU-28) | Coordinador responsable | `ProgramaDeBecaAprobado` | `programaId`, `coordinadorId` y comentario opcional. La acción de publicar convocatorias se deriva del tipo de evento. |
+| Devolución de la configuración (HU-28) | Coordinador responsable | `ProgramaDeBecaDevuelto` | `programaId`, `coordinadorId` y `observaciones`. |
+
+| Avisos que usan el outbox | Eventos de origen |
+|---|---|
+| Convenio vencido y costo de matrícula faltante | `ConvenioVencido`, `CostoDeMatriculaFaltante`. |
+| Oferta emitida, aceptada, rechazada o expirada | `OfertaEmitida`, `OfertaAceptada`, `OfertaRechazada`, `OfertaExpirada`. La oferta emitida incluye la fecha límite para programar un recordatorio. |
+| Entrega, revisión y vencimiento del compromiso | `CompromisoRequerido`, `CompromisoCargado`, `CompromisoAprobado`, `CompromisoRechazado`, `CompromisoNoEntregadoATiempo`. El compromiso requerido incluye la fecha límite. |
+| Actualización de cifras en pantallas abiertas (HU-32) | `PresupuestoDelProgramaActualizado`, destinado al flujo de SignalR. |
+
+La persistencia del mensaje y su entrega se comprueban por separado. Con `EVENTOS_DESTINOS` configurado, Hangfire despacha por HTTP y reintenta los fallos. El publicador actual no adjunta JWT. Con la lista vacía, el publicador escribe en el log y el despachador puede marcar el mensaje como enviado sin entrega HTTP. La recepción y entrega final del aviso quedan fuera de esta verificación de Programas.
 
 ## Eventos que consume este contexto
 
