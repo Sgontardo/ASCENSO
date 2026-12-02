@@ -82,6 +82,22 @@ El 1 de diciembre de 2026 se recorrió el flujo en Edge con Playwright, el porta
 
 Se usó un proveedor OpenID Connect local con PKCE, firmas JWT y roles de prueba. La API validó la firma, la audiencia y los roles configurados. El inicio de sesión compartido no leyó las variables públicas de Keycloak al arrancar el portal con ellas. El navegador de prueba recibió esas variables mediante Playwright para completar el recorrido. El acceso con el realm institucional queda por verificar.
 
+## Prueba de humo del portal · Fase 3
+
+El 1 de diciembre de 2026 se probó el portal en Edge con Playwright, la API de Programas y una base temporal de PostgreSQL 16 con las migraciones aplicadas.
+
+| Historia | Resultado |
+|---|---|
+| HU-34 · Emisión de ofertas | El Coordinador emitió dos ofertas y la API registró USD 2.400 comprometidos. |
+| HU-35 · Respuesta | El portal ocultó una oferta ajena y la API devolvió 404. El rechazo liberó USD 1.200. La aceptación de la otra oferta generó un compromiso pendiente. |
+| HU-36 · Expiración | Pasaron las tres pruebas de integración con PostgreSQL, incluida la liberación del presupuesto y la emisión de eventos una sola vez. Las pruebas de pantalla también verificaron que una oferta expirada no admite respuesta. |
+| HU-37 y HU-38 · Compromiso | El Becario cargó la primera versión en PDF. El Coordinador la aprobó y el portal mostró los desembolsos habilitados. |
+| HU-39 · Historial | La consulta por identificación mostró la beca Otorgada. Tras enviar un evento local BecaActivada, la búsqueda por identificación y periodo mostró Activa y PostgreSQL confirmó el cambio. |
+
+La sesión empleó un proveedor OpenID Connect local con roles de prueba, configuración inyectada en el navegador y segundo factor simulado en el token. Los documentos se almacenaron localmente. PostgreSQL confirmó la versión cargada y los eventos OfertaAceptada, OfertaRechazada, CompromisoCargado y CompromisoAprobado en el outbox. También pasaron las 17 pruebas de componentes y reglas de la fase 3. Para preparar la bandeja se envió un evento de prueba con los datos completos de cada postulante. La prueba de integración con el JSON de Evaluación confirmó que su selección de solo identificadores sigue devolviendo 500 y deja la bandeja vacía.
+
+Al abrir una ruta protegida con una carga completa, el portal devolvió al usuario a la pantalla de inicio de sesión. Se continuó desde la navegación interna del portal. Al repetir una búsqueda de historial con los mismos filtros, el portal conservó el resultado anterior sin volver a consultar la API. El aviso de aprobación anunció la activación de la beca mientras el historial todavía mostraba Otorgada, a la espera de BecaActivada.
+
 ## Qué revisar antes de entregar
 
 Los supuestos y decisiones de [19-decisiones-y-supuestos.md](19-decisiones-y-supuestos.md), en especial los contratos con otras áreas (D-A3-03 a D-A3-07) y la deuda técnica de la HU-26 (sección "Deuda técnica"), que se corrige dentro de la primera HU que toque cada pieza.
