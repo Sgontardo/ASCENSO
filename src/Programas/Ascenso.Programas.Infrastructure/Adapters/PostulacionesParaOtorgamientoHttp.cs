@@ -21,30 +21,13 @@ internal sealed class PostulacionesParaOtorgamientoHttp(IHttpClientFactory clien
     {
         var prefijoDeCiclos = configuracion["AREA1_CICLOS_URL"];
         var prefijoDePostulaciones = configuracion["AREA1_POSTULACIONES_URL"];
-        var keycloak = configuracion["KEYCLOAK_URL"];
-        var realm = configuracion["KEYCLOAK_REALM"];
-        var id = configuracion["PROGRAMAS_POSTULACIONES_CLIENT_ID"];
-        var secreto = configuracion["PROGRAMAS_POSTULACIONES_CLIENT_SECRET"];
-        if (new[] { prefijoDeCiclos, prefijoDePostulaciones, keycloak, realm, id, secreto }.Any(string.IsNullOrWhiteSpace))
+        if (string.IsNullOrWhiteSpace(prefijoDeCiclos) || string.IsNullOrWhiteSpace(prefijoDePostulaciones))
             return Result.Failure<DatosParaOtorgamiento>(NoDisponible);
 
         try
         {
             using var cliente = clientes.CreateClient(NombreCliente);
-            using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = id!,
-                ["client_secret"] = secreto!
-            });
-            using var respuestaToken = await cliente.PostAsync(
-                $"{keycloak!.TrimEnd('/')}/realms/{Uri.EscapeDataString(realm!)}/protocol/openid-connect/token", credenciales, ct);
-            respuestaToken.EnsureSuccessStatusCode();
-            var token = await respuestaToken.Content.ReadFromJsonAsync<Token>(ct);
-            if (string.IsNullOrWhiteSpace(token?.AccessToken))
-                return Result.Failure<DatosParaOtorgamiento>(NoDisponible);
-
-            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+            cliente.DefaultRequestHeaders.Authorization = await CredencialesParaPostulaciones.ObtenerAsync(cliente, configuracion, ct);
             using var respuestaCiclo = await cliente.GetAsync($"{prefijoDeCiclos!.TrimEnd('/')}/ciclos/{cicloId}", ct);
             if (respuestaCiclo.StatusCode == HttpStatusCode.NotFound)
                 return Result.Failure<DatosParaOtorgamiento>(new Error("Otorgamiento.CicloNoEncontrado",
@@ -66,6 +49,30 @@ internal sealed class PostulacionesParaOtorgamientoHttp(IHttpClientFactory clien
         {
             return Result.Failure<DatosParaOtorgamiento>(NoDisponible);
         }
+    }
+
+}
+
+internal static class CredencialesParaPostulaciones
+{
+    internal static async Task<AuthenticationHeaderValue> ObtenerAsync(HttpClient cliente, IConfiguration config, CancellationToken ct)
+    {
+        var keycloak = config["KEYCLOAK_URL"];
+        var realm = config["KEYCLOAK_REALM"];
+        var id = config["PROGRAMAS_POSTULACIONES_CLIENT_ID"];
+        var secreto = config["PROGRAMAS_POSTULACIONES_CLIENT_SECRET"];
+        if (new[] { keycloak, realm, id, secreto }.Any(string.IsNullOrWhiteSpace))
+            throw new HttpRequestException("Faltan las credenciales de Programas para Postulaciones.");
+        using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials", ["client_id"] = id!, ["client_secret"] = secreto!
+        });
+        using var respuesta = await cliente.PostAsync(
+            $"{keycloak!.TrimEnd('/')}/realms/{Uri.EscapeDataString(realm!)}/protocol/openid-connect/token", credenciales, ct);
+        respuesta.EnsureSuccessStatusCode();
+        var token = await respuesta.Content.ReadFromJsonAsync<Token>(ct);
+        return !string.IsNullOrWhiteSpace(token?.AccessToken) ? new("Bearer", token.AccessToken)
+            : throw new HttpRequestException("Keycloak no devolvió el token de Programas.");
     }
 
     private sealed record Token([property: JsonPropertyName("access_token")] string AccessToken);

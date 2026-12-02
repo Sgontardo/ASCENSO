@@ -223,6 +223,11 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.Equal(ciclo.LimiteSubsanacion, documentos.FechaLimiteSubsanacion);
         Assert.True(documentos.Documentos.Single(d => d.Tipo == "Referencia").PuedeSubsanar);
         Assert.Equal("Ilegible", documentos.Documentos.Single(d => d.Tipo == "Referencia").Versiones.Single().MotivoRechazo);
+        var detalle = (await titular.GetFromJsonAsync<PostulacionDto>($"/mis-postulaciones/{id}"))!;
+        var accion = Assert.Single(detalle.ProximasAcciones!);
+        Assert.Equal("Reemplazar", accion.Tipo);
+        Assert.Equal("Referencia", accion.Documento);
+        Assert.Equal(ciclo.LimiteSubsanacion, accion.FechaLimite);
 
         var subsanacion = $"{referencia}/subsanacion";
         Assert.Equal(HttpStatusCode.NotFound, (await SubirAsync(ajeno, subsanacion)).StatusCode);
@@ -257,6 +262,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.True(documentos.SubsanacionVencida);
         Assert.False(documentos.Documentos.Single(d => d.Tipo == "Referencia").PuedeSubsanar);
         Assert.Equal(3, documentos.Documentos.Single(d => d.Tipo == "Referencia").Versiones.Count);
+        Assert.Empty((await titular.GetFromJsonAsync<PostulacionDto>($"/mis-postulaciones/{id}"))!.ProximasAcciones!);
     }
 
     [Fact]
@@ -508,10 +514,116 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.False(await db.Postulaciones.AnyAsync(p => p.CicloId == ciclo.Id));
     }
 
+    [Fact]
+    public async Task SeguimientoListaSoloLoPropioYOcultaContinuarAlVencerElCiclo()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var otra = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        Assert.Empty((await titular.GetFromJsonAsync<PostulacionResumenDto[]>("/mis-postulaciones"))!);
+        await RegistrarPerfilAsync(titular);
+        await RegistrarPerfilAsync(otra);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var otroId = await IniciarAsync(otra, ciclo.Id);
+        var resumen = Assert.Single((await titular.GetFromJsonAsync<PostulacionResumenDto[]>("/mis-postulaciones"))!);
+        Assert.Equal(id, resumen.Id);
+        Assert.Equal("Beca HU-05", resumen.Programa);
+        Assert.Equal(ciclo.Periodo, resumen.Periodo);
+        Assert.Equal(ciclo.Cierre, resumen.Cierre);
+        Assert.Equal(_reloj.AhoraUtc, resumen.UltimoCambio);
+        Assert.True(resumen.PuedeContinuar);
+        Assert.Equal("No enviada", resumen.EstadoVisible);
+        using var ajena = await titular.GetAsync($"/mis-postulaciones/{otroId}");
+        Assert.Equal(HttpStatusCode.NotFound, ajena.StatusCode);
+        var ruta = $"/mis-postulaciones/{id}";
+        var detalle = (await titular.GetFromJsonAsync<PostulacionDto>(ruta))!;
+        Assert.Equal("ConstanciaAcademica", Assert.Single(Assert.Single(detalle.ProximasAcciones!).ObligatoriosFaltantes!));
+        _reloj.AhoraUtc = ciclo.Cierre;
+        detalle = (await titular.GetFromJsonAsync<PostulacionDto>(ruta))!;
+        Assert.Empty(detalle.ProximasAcciones!);
+        Assert.False(Assert.Single((await titular.GetFromJsonAsync<PostulacionResumenDto[]>("/mis-postulaciones"))!).PuedeContinuar);
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        await db.Ciclos.Where(c => c.Id == ciclo.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCiclo.Cerrado));
+        await scope.ServiceProvider.GetRequiredService<ProcesarCierreDeCicloJob>().EjecutarAsync(ciclo.Id, default);
+        resumen = Assert.Single((await titular.GetFromJsonAsync<PostulacionResumenDto[]>("/mis-postulaciones"))!);
+        Assert.Equal("No enviada", resumen.EstadoVisible);
+        Assert.False(resumen.PuedeContinuar);
+    }
+
+    [Theory]
+    [InlineData("OfertaEmitida", "ascenso-programas-prueba", "Otorgada")]
+    [InlineData("PostulacionRechazadaPorDobleBeneficio", "ascenso-programas-prueba", "Rechazada")]
+    [InlineData("PostulacionRechazada", "ascenso-evaluacion-prueba", "Rechazada")]
+    public async Task SeguimientoAplicaElEventoRealUnaVezYSoloEnEvaluacion(string tipo, string emisor, string destino)
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var sinEnviar = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        var perfil = await RegistrarPerfilAsync(titular);
+        var otroPerfil = await RegistrarPerfilAsync(sinEnviar);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var borrador = await IniciarAsync(sinEnviar, ciclo.Id);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, $"/postulaciones/{id}/documentos/ConstanciaAcademica")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await titular.PostAsync($"/postulaciones/{id}/envio", null)).StatusCode);
+        await using var scope = servidor.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        _reloj.AhoraUtc = ciclo.Cierre;
+        await db.Ciclos.Where(c => c.Id == ciclo.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCiclo.Cerrado));
+        await scope.ServiceProvider.GetRequiredService<ProcesarCierreDeCicloJob>().EjecutarAsync(ciclo.Id, default);
+        var detalleRuta = $"/mis-postulaciones/{id}";
+        var verificacion = (await titular.GetFromJsonAsync<PostulacionDto>(detalleRuta))!;
+        Assert.Equal(new[] { "Recibida", "En verificación" }, verificacion.Etapas!.Select(e => e.EstadoVisible));
+        Assert.Equal(ciclo.Cierre, verificacion.Etapas![1].Fecha);
+        _reloj.AhoraUtc = ciclo.LimiteSubsanacion;
+        await using (var proceso = servidor.Services.CreateAsyncScope())
+            await proceso.ServiceProvider.GetRequiredService<ResolverCompletitudVencidaJob>().EjecutarAsync(default);
+        Assert.Empty((await titular.GetFromJsonAsync<PostulacionDto>(detalleRuta))!.ProximasAcciones!);
+
+        const string eventos = "/integracion/eventos/resultados-postulacion";
+        using var interno = servidor.CreateClient();
+        var ocurrido = _reloj.AhoraUtc.AddMinutes(30);
+        var oferta = Guid.NewGuid();
+        var evento = new { eventoId = Guid.NewGuid(), tipo, ocurridoEn = ocurrido, contenido = new
+        {
+            postulacionId = id, postulanteId = perfil, programaId = _programa, cicloId = ciclo.Id, ofertaId = oferta,
+            puntajeConsolidado = 47, evaluador = "Privado", comentarios = "Privado"
+        } };
+        interno.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token("interno", ["ServicioInterno"],
+            clienteAutorizado: emisor == "ascenso-programas-prueba" ? "ascenso-evaluacion-prueba" : "ascenso-programas-prueba"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await interno.PostAsJsonAsync(eventos, evento)).StatusCode);
+        interno.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token("interno", ["ServicioInterno"], clienteAutorizado: emisor));
+        var envios = await Task.WhenAll(interno.PostAsJsonAsync(eventos, evento), interno.PostAsJsonAsync(eventos, evento));
+        Assert.All(envios, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
+        var idIgnorado = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await interno.PostAsJsonAsync(eventos, evento with
+        {
+            eventoId = idIgnorado, contenido = evento.contenido with { postulacionId = borrador, postulanteId = otroPerfil }
+        })).StatusCode);
+        Assert.Equal("EstadoNoPermiteResultado", await db.EventosIgnorados.Where(e => e.EventoId == idIgnorado)
+            .Select(e => e.Motivo).SingleAsync());
+        var auditoria = await db.Bitacora.Where(b => b.EntidadId == id && b.OcurridoEn == ocurrido).SingleAsync();
+        Assert.Equal(destino == "Otorgada" ? "PostulacionOtorgada" : tipo, auditoria.Evento);
+        Assert.DoesNotContain("puntaje", auditoria.DatosJson);
+        var json = await titular.GetStringAsync(detalleRuta);
+        Assert.DoesNotContain("Privado", json);
+        Assert.DoesNotContain("puntaje", json);
+        var detalle = await titular.GetFromJsonAsync<PostulacionDto>(detalleRuta);
+        Assert.Equal(destino, detalle!.EstadoVisible);
+        Assert.Equal(ocurrido, detalle.UltimoCambio);
+        Assert.Equal(ocurrido, Assert.Single(detalle.Etapas!, e => e.EstadoVisible == destino).Fecha);
+        Assert.Equal(destino == "Otorgada" ? $"/programas/mi-oferta/{oferta}" : null, detalle.EnlaceOferta);
+    }
+
     private WebApplicationFactory<Program> Preparar(ApiDePrueba api, bool acumula, IAlmacenDeArchivos? almacen = null) =>
         api.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("POSTULACIONES_EVALUACION_CLIENT_ID", "ascenso-evaluacion-prueba");
+            builder.UseSetting("POSTULACIONES_PROGRAMAS_CLIENT_ID", "ascenso-programas-prueba");
             builder.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IReloj>(_reloj);

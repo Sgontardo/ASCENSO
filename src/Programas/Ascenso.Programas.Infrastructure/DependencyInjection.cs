@@ -123,14 +123,20 @@ public static class DependencyInjection
         services.AddScoped<ReceptorDeEventos>();
 
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos]);
-        if (destinos.Count == 0)
-            services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
-        else
+        services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+        services.AddHttpClient(PublicadorDeResultadosDePostulacion.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        var basePostulaciones = configuracion["AREA1_CICLOS_URL"];
+        services.AddScoped<IPublicadorDeIntegracion>(sp =>
         {
-            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
-            services.AddScoped<IPublicadorDeIntegracion>(sp => new PublicadorDeIntegracionHttp(
-                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos));
-        }
+            var clientes = sp.GetRequiredService<IHttpClientFactory>();
+            IPublicadorDeIntegracion publicador = destinos.Count == 0
+                ? ActivatorUtilities.CreateInstance<PublicadorDeIntegracionEnLog>(sp)
+                : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
+            if (string.IsNullOrWhiteSpace(basePostulaciones)) return publicador;
+            var destino = new Uri(basePostulaciones.TrimEnd('/') + "/integracion/eventos/resultados-postulacion", UriKind.Absolute);
+            return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);
+        });
 
         if (!configuracion.GetValue(ClaveHangfireHabilitado, defaultValue: true))
             return;

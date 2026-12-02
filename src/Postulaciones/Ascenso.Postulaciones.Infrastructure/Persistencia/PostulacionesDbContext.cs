@@ -68,6 +68,7 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     public DbSet<BitacoraRegistro> Bitacora => Set<BitacoraRegistro>();
     public DbSet<OutboxRegistro> Outbox => Set<OutboxRegistro>();
     public DbSet<EventoProcesadoRegistro> EventosProcesados => Set<EventoProcesadoRegistro>();
+    public DbSet<EventoIgnoradoRegistro> EventosIgnorados => Set<EventoIgnoradoRegistro>();
     public DbSet<ConflictoDeInteresRegistro> ConflictosDeInteres => Set<ConflictoDeInteresRegistro>();
     public DbSet<RankingEmitidoRegistro> RankingsEmitidos => Set<RankingEmitidoRegistro>();
 
@@ -75,6 +76,13 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
     {
         modelBuilder.HasDefaultSchema(Esquema);
         ConfiguracionDePostulaciones.Configurar(modelBuilder);
+        modelBuilder.Entity<EventoIgnoradoRegistro>(e =>
+        {
+            e.ToTable("eventos_ignorados");
+            e.HasKey(x => x.EventoId);
+            e.Property(x => x.Tipo).HasMaxLength(64);
+            e.Property(x => x.Motivo).HasMaxLength(64);
+        });
         modelBuilder.Entity<RankingEmitidoRegistro>(e =>
         {
             e.ToTable("rankings_emitidos");

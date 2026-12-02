@@ -7,7 +7,7 @@ import { useSesion } from "@/shared/auth/AuthContext";
 import { Alerta, Boton, EstadoVacio } from "@/shared/ui";
 import { formatearFecha } from "@/shared/utils";
 import { apiPostulaciones, type MiPostulacion } from "./api";
-import { useConsulta } from "./useConsulta";
+import { useConsulta, useRefrescarAlVencer } from "./useConsulta";
 import { DocumentosDeSoporte } from "./DocumentosDeSoporte";
 
 function fecha(valor: string) {
@@ -26,8 +26,9 @@ export function DetalleDePostulacion({ id }: { id: string }) {
   const [enviando, setEnviando] = useState(false);
   const [confirmacion, setConfirmacion] = useState<{ token?: string; datos: MiPostulacion }>();
   const [error, setError] = useState<{ mensaje: string; faltantes?: string[]; cicloCerrado?: boolean }>();
-  const postulacion = confirmacion && confirmacion.token === token ? confirmacion.datos
-    : resultado && "datos" in resultado ? resultado.datos : null;
+  const postulacion = resultado && "datos" in resultado ? resultado.datos
+    : confirmacion && confirmacion.token === token && !resultado ? confirmacion.datos : null;
+  useRefrescarAlVencer(postulacion?.proximasAcciones?.find((accion) => accion.fechaLimite)?.fechaLimite ?? undefined, reintentar);
 
   async function enviar() {
     setEnviando(true);
@@ -35,6 +36,7 @@ export function DetalleDePostulacion({ id }: { id: string }) {
     try {
       const datos = await apiPostulaciones(token).enviarPost<MiPostulacion>(`/postulaciones/${idSeguro}/envio`, null);
       setConfirmacion({ token, datos });
+      reintentar();
     } catch (fallo) {
       if (fallo instanceof ErrorDeApi && fallo.codigo === "Postulacion.YaRecibida") {
         reintentar();
@@ -65,10 +67,11 @@ export function DetalleDePostulacion({ id }: { id: string }) {
 
   return (
     <section className="max-w-3xl space-y-5">
-      <Link className="text-cuerpo-fuerte text-marca-verde underline" href="/convocatorias">Volver a convocatorias</Link>
+      <Link className="text-cuerpo-fuerte text-marca-verde underline" href="/postulacion">Volver a Mis postulaciones</Link>
       <header className="space-y-2">
         <h1 className="text-titulo-1">{postulacion.estado === "Recibida" ? "Postulación recibida" : "Mi postulación"}</h1>
         <p className="text-cuerpo-fuerte">{postulacion.estadoVisible}</p>
+        {postulacion.programa && <p>{postulacion.programa}{postulacion.periodo && ` · Ciclo ${postulacion.periodo}`}</p>}
         {postulacion.motivoNoElegible && <Alerta tono="peligro" titulo={postulacion.motivoNoElegible.motivo}>
           <ul className="list-disc pl-5">
             {postulacion.motivoNoElegible.documentos.map((tipo) => <li key={tipo}>{tipoDocumento(tipo)}</li>)}
@@ -83,9 +86,35 @@ export function DetalleDePostulacion({ id }: { id: string }) {
         <p className="text-cuerpo">Cierre del ciclo · {fecha(postulacion.cierre)}</p>
         {postulacion.conAcumulacion && <p className="text-cuerpo">Postulación con acumulación de beca</p>}
       </header>
+      {!!postulacion.etapas?.length && <section className="space-y-2" aria-labelledby="etapas-postulacion">
+        <h2 id="etapas-postulacion" className="text-titulo-2">Historial de estados</h2>
+        <ol className="divide-y divide-neutro-borde rounded-xl border border-neutro-borde bg-white px-5">
+          {postulacion.etapas.map((etapa, i) => <li key={`${etapa.fecha}-${i}`} className="flex flex-wrap justify-between gap-2 py-3">
+            <strong>{etapa.estadoVisible}</strong>
+            <time dateTime={etapa.fecha}>{fecha(etapa.fecha)}</time>
+          </li>)}
+        </ol>
+      </section>}
+      {!!postulacion.proximasAcciones?.length && <section className="space-y-2" aria-labelledby="acciones-postulacion">
+        <h2 id="acciones-postulacion" className="text-titulo-2">Próxima acción</h2>
+        <ul className="space-y-2">
+          {postulacion.proximasAcciones.map((accion) => <li key={`${accion.tipo}-${accion.documento ?? ""}`}>
+            {accion.tipo === "CompletarYEnviar" && accion.fechaLimite && <>
+              Completa y envía tu postulación antes del {fecha(accion.fechaLimite)}.
+              {!!accion.obligatoriosFaltantes?.length && <p>Documentos obligatorios pendientes · {accion.obligatoriosFaltantes.map(tipoDocumento).join(", ")}</p>}
+            </>}
+            {(accion.tipo === "Reemplazar" || accion.tipo === "Cargar") && accion.documento && accion.fechaLimite &&
+              <a className="text-marca-verde underline" href="#titulo-documentos">
+                {accion.tipo === "Reemplazar" ? "Reemplaza" : "Carga"} {tipoDocumento(accion.documento)} antes del {fecha(accion.fechaLimite)}.
+              </a>}
+            {accion.tipo === "ResponderOferta" && postulacion.enlaceOferta &&
+              <Link className="text-marca-verde underline" href={postulacion.enlaceOferta}>Responde la oferta de beca</Link>}
+          </li>)}
+        </ul>
+      </section>}
       <section className="space-y-3 rounded-xl border border-neutro-borde bg-white p-5">
         <DocumentosDeSoporte key={postulacion.estado} id={id} deshabilitado={enviando}
-          alCargar={() => setError(undefined)} />
+          alCargar={() => { setError(undefined); reintentar(); }} />
       </section>
       {enPreparacion && !postulacion.admiteEnvio && !error && (
         <Alerta tono="alerta">El ciclo cerró el {fecha(postulacion.cierre)} (hora de Caracas). Tu avance se conserva.</Alerta>

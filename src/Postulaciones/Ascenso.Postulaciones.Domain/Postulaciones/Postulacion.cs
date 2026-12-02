@@ -64,6 +64,7 @@ public sealed class Postulacion
     public CambioDeEstado? UltimoCambio { get; private set; }
     public MotivoNoElegible? MotivoNoElegible { get; private set; }
     public DateTimeOffset? FechaLimitePropia { get; private set; }
+    public Guid? OfertaId { get; private set; }
     public const string ActorDeCierre = "Sistema";
 
     private Postulacion() { }
@@ -170,6 +171,23 @@ public sealed class Postulacion
         return validacion;
     }
 
+    public bool Rechazar(DateTimeOffset ocurridoEn) => AplicarResultado(EstadoPostulacion.Rechazada, ocurridoEn);
+
+    public bool Otorgar(Guid ofertaId, DateTimeOffset ocurridoEn)
+    {
+        if (ofertaId == Guid.Empty || !AplicarResultado(EstadoPostulacion.Otorgada, ocurridoEn)) return false;
+        OfertaId = ofertaId;
+        return true;
+    }
+
+    private bool AplicarResultado(EstadoPostulacion destino, DateTimeOffset ocurridoEn)
+    {
+        if (Estado != EstadoPostulacion.EnEvaluacion) return false;
+        UltimoCambio = new(Estado, destino, ocurridoEn.ToUniversalTime(), ActorDeCierre);
+        Estado = destino;
+        return true;
+    }
+
     private bool AplicarCierre(EstadoCiclo estadoCiclo, EstadoPostulacion origen, EstadoPostulacion destino,
         DateTimeOffset ahora)
     {
@@ -185,10 +203,10 @@ public sealed class Postulacion
     internal static Postulacion Restaurar(Guid id, Guid postulanteId, Guid cicloId, Guid programaId,
         Guid? becaAcumuladaId, EstadoPostulacion estado, string? numero, DateTimeOffset? recibidaEn,
         IReadOnlyList<DocumentoPostulacion> documentos, MotivoNoElegible? motivoNoElegible = null,
-        DateTimeOffset? fechaLimitePropia = null) => new()
+        DateTimeOffset? fechaLimitePropia = null, Guid? ofertaId = null) => new()
         {
             Id = id, PostulanteId = postulanteId, CicloId = cicloId, ProgramaId = programaId,
             BecaAcumuladaId = becaAcumuladaId, Estado = estado, Numero = numero, RecibidaEn = recibidaEn,
-            Documentos = documentos, MotivoNoElegible = motivoNoElegible, FechaLimitePropia = fechaLimitePropia
+            Documentos = documentos, MotivoNoElegible = motivoNoElegible, FechaLimitePropia = fechaLimitePropia, OfertaId = ofertaId
         };
 }

@@ -50,6 +50,9 @@ public static class DependencyInjection
         services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();
         services.AddScoped<IRepositorioDeCiclos, RepositorioDeCiclos>();
         services.AddScoped<IPostulacionesPersistencia, PostulacionesPersistencia>();
+        services.AddScoped<ISeguimientoDePostulaciones, SeguimientoDePostulaciones>();
+        services.AddScoped<IResultadosExternos, ResultadosExternos>();
+        services.AddSingleton(new EnlaceDeOferta(configuration["AREA3_OFERTAS_WEB_URL"]));
         services.AddScoped<IRepositorioDeDocumentos, RepositorioDeDocumentos>();
         services.AddScoped<VerificacionPersistencia>();
         services.AddScoped<IRepositorioDeVerificacion>(sp => sp.GetRequiredService<VerificacionPersistencia>());

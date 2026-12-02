@@ -28,7 +28,7 @@ export interface ItemDeNavegacion {
 export const NAVEGACION: ItemDeNavegacion[] = [
   {
     clave: "postulacion",
-    etiqueta: "Postulación",
+    etiqueta: "Mis postulaciones",
     ruta: "/postulacion",
     area: "postulacion",
     roles: ["Postulante"],

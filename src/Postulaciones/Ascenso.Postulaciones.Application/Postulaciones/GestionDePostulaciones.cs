@@ -1,6 +1,7 @@
 using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.Ciclos;
 using Ascenso.Postulaciones.Application.DobleBeneficio;
+using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Domain.Ciclos;
 using Ascenso.Postulaciones.Domain.Comun;
 using Ascenso.Postulaciones.Domain.Postulaciones;
@@ -23,22 +24,17 @@ public sealed record AvanceDocumental(int Cargados, int Total);
 public sealed record PostulacionDto(Guid Id, Guid CicloId, Guid ProgramaId, string Estado, string EstadoVisible,
     string? Numero, DateTimeOffset? RecibidaEn, bool ConAcumulacion, Guid? BecaAcumuladaId,
     DateTimeOffset Cierre, bool AdmiteEnvio, AvanceDocumental Obligatorios, IReadOnlyList<DocumentoPostulacion> Documentos,
-    MotivoNoElegible? MotivoNoElegible = null)
+    MotivoNoElegible? MotivoNoElegible = null, string? Programa = null, string? Periodo = null,
+    DateTimeOffset? UltimoCambio = null, IReadOnlyList<EtapaDePostulacion>? Etapas = null,
+    IReadOnlyList<ProximaAccion>? ProximasAcciones = null, DocumentosDto? Expediente = null, string? EnlaceOferta = null)
 {
     internal static PostulacionDto Desde(Postulacion p, CicloPostulacion ciclo, DateTimeOffset ahora) =>
-        new(p.Id, p.CicloId, p.ProgramaId, p.Estado.ToString(),
-            p.Estado switch
-            {
-                EstadoPostulacion.EnPreparacion => "No enviada",
-                EstadoPostulacion.SinEfecto => "Sin efecto",
-                EstadoPostulacion.EnVerificacion => "En verificación",
-                EstadoPostulacion.EnEvaluacion => "En evaluación",
-                EstadoPostulacion.NoElegible => "No elegible",
-                _ => p.Estado.ToString()
-            }, p.Numero, p.RecibidaEn,
-            p.BecaAcumuladaId != null, p.BecaAcumuladaId, ciclo.Ventana.Cierre, ciclo.Estado != EstadoCiclo.Cerrado && ciclo.AdmiteEnvio(ahora),
+        new(p.Id, p.CicloId, p.ProgramaId, p.Estado.ToString(), EstadoVisibleDePostulacion.Nombre(p.Estado), p.Numero, p.RecibidaEn,
+            p.BecaAcumuladaId != null, p.BecaAcumuladaId, ciclo.Ventana.Cierre,
+            p.Estado == EstadoPostulacion.EnPreparacion && ciclo.Estado != EstadoCiclo.Cerrado && ciclo.AdmiteEnvio(ahora),
             new AvanceDocumental(p.Documentos.Count(d => d.Obligatorio && d.Cargado), p.Documentos.Count(d => d.Obligatorio)),
-            p.Documentos, p.Estado == EstadoPostulacion.NoElegible ? p.MotivoNoElegible : null);
+            p.Documentos, p.Estado == EstadoPostulacion.NoElegible ? p.MotivoNoElegible : null,
+            ciclo.Elegibilidad.NombrePrograma, ciclo.PeriodoAcademico);
 }
 
 // El inicio confirma mientras sostiene el bloqueo compartido del ciclo.
@@ -48,9 +44,11 @@ public sealed record ObtenerMiPostulacionQuery(Guid Id) : IConsulta<PostulacionD
 public sealed record EnviarPostulacionCommand(Guid Id) : IRequest<Result<PostulacionDto>>;
 
 public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IRepositorioDePostulantes perfiles,
-    IRepositorioDeCiclos ciclos, IPostulacionesPersistencia postulaciones, VerificadorDeDobleBeneficio dobleBeneficio, IReloj reloj)
+    IRepositorioDeCiclos ciclos, IPostulacionesPersistencia postulaciones, VerificadorDeDobleBeneficio dobleBeneficio, IReloj reloj,
+    ISeguimientoDePostulaciones seguimiento, LimitesDeArchivos limites, EnlaceDeOferta enlaces)
     : IRequestHandler<IniciarPostulacionCommand, Result<PostulacionDto>>,
       IRequestHandler<ObtenerMiPostulacionQuery, Result<PostulacionDto>>,
+      IRequestHandler<MisPostulacionesQuery, Result<IReadOnlyList<PostulacionResumenDto>>>,
       IRequestHandler<EnviarPostulacionCommand, Result<PostulacionDto>>
 {
     public static Error YaExiste(Guid id) => new("Postulacion.YaExisteEnElCiclo",
@@ -97,10 +95,30 @@ public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IReposito
         var cuenta = CuentaId.Crear(usuario.CuentaId);
         var perfil = cuenta.EsExitoso ? await perfiles.ObtenerPorCuentaAsync(cuenta.Valor, ct) : null;
         if (perfil is null) return NoEncontrada;
-        var postulacion = await postulaciones.ObtenerAsync(consulta.Id, perfil.Id.Valor, ct);
-        if (postulacion is null) return NoEncontrada;
-        var ciclo = await ciclos.ObtenerPorIdAsync(postulacion.CicloId, ct);
-        return ciclo is null ? NoEncontrada : PostulacionDto.Desde(postulacion, ciclo, reloj.AhoraUtc);
+        var lectura = await seguimiento.ObtenerPropiaAsync(consulta.Id, perfil.Id.Valor, cuenta.Valor.Valor, ct);
+        if (lectura is null) return NoEncontrada;
+        var (postulacion, ciclo, expediente, historial) = lectura;
+        var ahora = reloj.AhoraUtc;
+        var detalle = PostulacionDto.Desde(postulacion, ciclo, ahora);
+        var acciones = PoliticaDeProximaAccion.Evaluar(postulacion.Estado, detalle.AdmiteEnvio,
+            expediente.FechaLimitePropia.HasValue, detalle.Cierre, expediente.FechaLimiteVigente, ahora,
+            expediente.Documentos.Select(d => new DocumentoParaSeguimiento(d.Tipo, d.Obligatorio,
+                d.Versiones.FirstOrDefault(v => v.Version.Vigente)?.Version.Estado)).ToArray());
+        return detalle with
+        {
+            Etapas = historial.Etapas,
+            UltimoCambio = historial.Etapas.LastOrDefault()?.Fecha ?? historial.CreadaEn ?? postulacion.RecibidaEn,
+            Expediente = GestionDeDocumentos.CrearDto(expediente, true, limites, ahora),
+            ProximasAcciones = acciones,
+            EnlaceOferta = postulacion.Estado == EstadoPostulacion.Otorgada && postulacion.OfertaId is Guid oferta ? enlaces.Para(oferta) : null
+        };
+    }
+
+    public async Task<Result<IReadOnlyList<PostulacionResumenDto>>> Handle(MisPostulacionesQuery consulta, CancellationToken ct)
+    {
+        var cuenta = CuentaId.Crear(usuario.CuentaId);
+        var perfil = cuenta.EsExitoso ? await perfiles.ObtenerPorCuentaAsync(cuenta.Valor, ct) : null;
+        return Result.Exito(perfil is null ? [] : await seguimiento.ListarAsync(perfil.Id.Valor, reloj.AhoraUtc, ct));
     }
 
     public async Task<Result<PostulacionDto>> Handle(EnviarPostulacionCommand comando, CancellationToken ct)
@@ -130,7 +148,10 @@ public sealed class GestionDePostulaciones(IContextoDeUsuario usuario, IReposito
             var resultado = postulacion.Enviar(perfil, ciclo, NumeroPostulacion.Crear(anio, secuencia.Value), recepcion);
             if (resultado.EsFallido) return resultado.Error;
             await postulaciones.RegistrarRecepcionAsync(postulacion, ciclo, ct);
-            return PostulacionDto.Desde(postulacion, ciclo, recepcion);
+            return PostulacionDto.Desde(postulacion, ciclo, recepcion) with
+            {
+                UltimoCambio = recepcion, Etapas = [new("Recibida", recepcion)]
+            };
         }, ct);
     }
 }

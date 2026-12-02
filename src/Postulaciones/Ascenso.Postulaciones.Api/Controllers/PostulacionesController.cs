@@ -12,6 +12,10 @@ namespace Ascenso.Postulaciones.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PostulacionesController(ISender sender) : ControllerBase
 {
+    [HttpGet("mis-postulaciones")]
+    public async Task<IActionResult> MisPostulaciones(CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new MisPostulacionesQuery(), ct));
+
     [HttpPost("ciclos/{cicloId:guid}/postulaciones")]
     public async Task<IActionResult> Iniciar(Guid cicloId, CancellationToken ct) =>
         ResultadoHttp.AActionResult(await sender.Send(new IniciarPostulacionCommand(cicloId), ct),

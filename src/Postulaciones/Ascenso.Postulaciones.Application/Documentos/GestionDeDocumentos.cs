@@ -87,9 +87,13 @@ public sealed class GestionDeDocumentos(IRepositorioDeDocumentos documentos, IAl
         var resultado = await AutorizarLecturaAsync(id, acceso, ct);
         if (resultado.EsFallido) return resultado.Error;
         var expediente = resultado.Valor;
+        return CrearDto(expediente, acceso.Postulante && expediente.CuentaId == acceso.CuentaId, limites, reloj.AhoraUtc);
+    }
+
+    internal static DocumentosDto CrearDto(ExpedienteDocumental expediente, bool esDueño, LimitesDeArchivos limites,
+        DateTimeOffset ahora)
+    {
         var obligatorios = expediente.Documentos.Where(d => d.Obligatorio).ToArray();
-        var ahora = reloj.AhoraUtc;
-        var esDueño = acceso.Postulante && expediente.CuentaId == acceso.CuentaId;
         return new DocumentosDto(expediente.Documentos.Select(d => new DocumentoDto(d.Id, d.Tipo, d.Obligatorio,
             (d.Versiones.FirstOrDefault(v => v.Version.Vigente)?.Version.Estado ?? EstadoDocumento.SinCargar).ToString(),
             esDueño && expediente.ValidarCarga(d, false, ahora).EsExitoso,

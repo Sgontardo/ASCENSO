@@ -134,13 +134,15 @@ public static class DependencyInjection
             })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<AutenticacionDePostulaciones>();
-        services.AddHttpClient<IManejadorDeEvento<RankingEmitido>, ProyectarRankingEmitidoHttp>(http =>
+        services.AddHttpClient<ProyectarResultadosHttp>(http =>
             {
                 http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
                 http.Timeout = TimeSpan.FromSeconds(10);
             })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<AutenticacionDePostulaciones>();
+        services.AddTransient<IManejadorDeEvento<RankingEmitido>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
+        services.AddTransient<IManejadorDeEvento<PostulacionRechazada>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
     }
 
     /// <summary>
