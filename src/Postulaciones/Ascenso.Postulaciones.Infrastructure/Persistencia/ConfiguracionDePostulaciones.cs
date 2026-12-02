@@ -33,6 +33,11 @@ internal static class ConfiguracionDePostulaciones
             e.HasKey(v => v.Id);
             e.HasIndex(v => new { v.DocumentoId, v.Numero }).IsUnique();
             e.HasIndex(v => v.DocumentoId).IsUnique().HasFilter("vigente").HasDatabaseName("ux_postulacion_documento_vigente");
+            e.HasIndex(v => v.ReferenciaArchivo);
+            e.Property(v => v.NombreOriginal).HasMaxLength(255);
+            e.Property(v => v.TipoMime).HasMaxLength(80);
+            e.Property(v => v.Sha256).HasMaxLength(64);
+            e.Property(v => v.Estado).HasConversion<string>().HasMaxLength(16);
             e.HasOne<DocumentoDePostulacionRegistro>().WithMany(d => d.Versiones).HasForeignKey(v => v.DocumentoId);
         });
         modelo.Entity<CopiaPerfilRegistro>(e =>

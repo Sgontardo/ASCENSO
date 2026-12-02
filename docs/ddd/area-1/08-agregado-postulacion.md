@@ -53,8 +53,8 @@ Retirada es terminal. No se salta etapas (RN-26).
 2. Crear y enviar dentro de [apertura, cierre) con hora del servidor. Ambas operaciones comparan el perfil actual con la elegibilidad heredada del ciclo (RD-118).
 3. Enviar exige una versión vigente para todos los documentos obligatorios. Los opcionales no bloquean.
 4. El envío conserva la acumulación y guarda la copia cifrada del perfil y el número anual (RD-117). El bloqueo de fila serializa las operaciones sobre una postulación (RD-119).
-5. Formato PDF/JPG/PNG y tamaño máximo; solo tipos requeridos por el ciclo (RD-01).
-6. Con ciclo Cerrado no se carga ni reemplaza por la vía normal; solo se reemplazan Rechazados durante la subsanación.
+5. Solo se cargan tipos requeridos por el ciclo. PDF, JPG y PNG exigen firma, extensión y MIME compatibles. El límite por defecto es 5 MB (RD-01, RD-120).
+6. La carga ordinaria exige que la hora del servidor esté dentro de la ventana. Después del envío solo se permite reemplazar un tipo que ya tenga una versión vigente. Cada reemplazo conserva las versiones anteriores (RD-121). Tras el cierre, solo la subsanación permite reemplazar documentos rechazados.
 7. Aprobar/rechazar: solo En verificación, hasta la fecha límite vigente (ciclo o propia), por coordinador responsable sin conflicto de interés; rechazo con motivo no vacío.
 8. Cuando todos los obligatorios están Aprobados: documentación verificada.
 9. Retiro solo desde Recibida o En verificación; irreversible.

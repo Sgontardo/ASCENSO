@@ -39,6 +39,11 @@ public sealed class VersionDeDocumentoRegistro
     public string ReferenciaArchivo { get; set; } = "";
     public DateTimeOffset CargadaEn { get; set; }
     public bool Vigente { get; set; }
+    public string NombreOriginal { get; set; } = "";
+    public string TipoMime { get; set; } = "application/octet-stream";
+    public long Tamano { get; set; }
+    public string Sha256 { get; set; } = "";
+    public EstadoDocumento Estado { get; set; } = EstadoDocumento.Cargado;
 }
 
 public sealed class CopiaPerfilRegistro

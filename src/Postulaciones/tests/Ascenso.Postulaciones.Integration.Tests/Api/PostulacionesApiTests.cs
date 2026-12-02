@@ -2,14 +2,18 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.Ciclos;
+using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Application.Postulaciones;
 using Ascenso.Postulaciones.Domain.Ciclos;
 using Ascenso.Postulaciones.Domain.DobleBeneficio;
+using Ascenso.Postulaciones.Domain.Postulaciones;
 using Ascenso.Postulaciones.Domain.Postulantes;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Persistencia;
+using Ascenso.Postulaciones.Infrastructure.Trabajos;
 using Ascenso.Postulaciones.Integration.Tests.Apoyo;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,6 +31,168 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     private readonly Guid _coordinador = Guid.NewGuid();
     private readonly Reloj _reloj = new();
     private readonly Guid _beca = Guid.NewGuid();
+
+    [Fact]
+    public async Task CargaEnElFlujoRealYReemplazaDespuesDeEnviarSinAlterarLaCopia()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        using var ajeno = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        using var coordinador = Cliente(servidor, _coordinador, "Coordinador de programa");
+        using var otroCoordinador = Cliente(servidor, Guid.NewGuid(), "Coordinador de programa");
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var ruta = $"/postulaciones/{id}/documentos";
+        var documento = $"{ruta}/ConstanciaAcademica";
+
+        var excedido = await SubirAsync(titular, documento, new byte[5 * 1024 * 1024 + 1]);
+        Assert.Equal(HttpStatusCode.BadRequest, excedido.StatusCode);
+        Assert.Contains("Documento.TamanoNoPermitido", await excedido.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await SubirAsync(titular, documento, "texto"u8.ToArray())).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await SubirAsync(titular, $"{ruta}/otro")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SubirAsync(ajeno, documento)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, documento)).StatusCode);
+
+        var lista = (await titular.GetFromJsonAsync<DocumentosDto>(ruta))!;
+        Assert.Equal(1, lista.ObligatoriosCargados);
+        Assert.Equal("Cargado", lista.Documentos.Single(d => d.Obligatorio).Estado);
+        Assert.Equal(HttpStatusCode.OK, (await coordinador.GetAsync(ruta)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otroCoordinador.GetAsync(ruta)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ajeno.GetAsync(ruta)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await titular.PostAsync($"/postulaciones/{id}/envio", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await SubirAsync(titular, $"{ruta}/Referencia")).StatusCode);
+
+        await using var alcance = servidor.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        var copia = await db.CopiasDePerfil.AsNoTracking().SingleAsync(p => p.PostulacionId == id);
+        Assert.Equal(HttpStatusCode.Created, (await SubirAsync(titular, documento, "%PDF- nueva"u8.ToArray())).StatusCode);
+        var versiones = (await titular.GetFromJsonAsync<DocumentosDto>(ruta))!.Documentos.Single(d => d.Obligatorio).Versiones;
+        Assert.Equal(new[] { 2, 1 }, versiones.Select(v => v.Numero));
+        Assert.Equal(2, Assert.Single(versiones, v => v.Vigente).Numero);
+        Assert.Equal(copia.CopiaCifrada, (await db.CopiasDePerfil.AsNoTracking().SingleAsync(p => p.PostulacionId == id)).CopiaCifrada);
+        Assert.Equal(1, await db.Outbox.CountAsync(m => m.ProgramaId == _programa && m.Nombre == "DocumentoReemplazado"));
+        Assert.Equal(1, await db.Bitacora.CountAsync(m => m.EntidadId == id && m.Evento == "DocumentoCargado"));
+        Assert.False(await db.ArchivosHuerfanos.AnyAsync(a => a.Ruta.StartsWith($"postulaciones/{id:D}/")));
+
+        var rutaDeEnlace = $"{documento}/versiones/1/enlace";
+        Assert.Equal(HttpStatusCode.NotFound, (await ajeno.GetAsync(rutaDeEnlace)).StatusCode);
+        var enlace = (await coordinador.GetFromJsonAsync<EnlaceDeDocumento>(rutaDeEnlace))!;
+        Assert.Equal(_reloj.AhoraUtc.AddMinutes(5), enlace.VenceEn);
+        using var anonimo = servidor.CreateClient();
+        var descarga = await anonimo.GetAsync(enlace.Url);
+        Assert.Equal("attachment", descarga.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal("%PDF- prueba", await descarga.Content.ReadAsStringAsync());
+        _reloj.AhoraUtc = enlace.VenceEn;
+        Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync(enlace.Url)).StatusCode);
+        _reloj.AhoraUtc = ciclo.Cierre;
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await SubirAsync(titular, documento)).StatusCode);
+
+        using var evaluacion = servidor.CreateClient();
+        evaluacion.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            ApiDePrueba.Token("cliente-interno", ["ServicioInterno"], clienteAutorizado: "ascenso-evaluacion-prueba"));
+        Assert.Equal(HttpStatusCode.NotFound, (await evaluacion.GetAsync(rutaDeEnlace)).StatusCode);
+        await db.Postulaciones.Where(p => p.Id == id).ExecuteUpdateAsync(s =>
+            s.SetProperty(p => p.Estado, Ascenso.Postulaciones.Domain.Postulaciones.EstadoPostulacion.EnEvaluacion));
+        Assert.Equal(HttpStatusCode.OK, (await evaluacion.GetAsync(rutaDeEnlace)).StatusCode);
+        evaluacion.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            ApiDePrueba.Token("otra-area", ["ServicioInterno"], clienteAutorizado: "otra-area"));
+        Assert.Equal(HttpStatusCode.NotFound, (await evaluacion.GetAsync(rutaDeEnlace)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ConservaEstadoAnteFallaYEliminaArchivosSinConfirmacionDespuesDeUnDia()
+    {
+        using var api = new ApiDePrueba(bd);
+        var almacen = new AlmacenControlado(_reloj);
+        using var servidor = Preparar(api, acumula: true, almacen);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var ruta = $"/postulaciones/{id}/documentos";
+        almacen.Fallar = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await SubirAsync(titular, $"{ruta}/ConstanciaAcademica")).StatusCode);
+        almacen.Fallar = false;
+        almacen.DespuesDeGuardar = () => _reloj.AhoraUtc = ciclo.Cierre.AddSeconds(-1);
+
+        // Un fallo de PostgreSQL después de almacenar el objeto revierte la versión, el outbox y la bitácora.
+        await using var alcance = servidor.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION postulaciones.rechazar_version_prueba() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'Fallo de persistencia de prueba'; END;
+            $$;
+            CREATE TRIGGER rechazar_version_prueba BEFORE INSERT ON postulaciones.postulacion_versiones_documento
+            FOR EACH ROW EXECUTE FUNCTION postulaciones.rechazar_version_prueba();
+            """);
+        try
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await SubirAsync(titular, $"{ruta}/ConstanciaAcademica")).StatusCode);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                DROP TRIGGER rechazar_version_prueba ON postulaciones.postulacion_versiones_documento;
+                DROP FUNCTION postulaciones.rechazar_version_prueba();
+                """);
+        }
+        Assert.Equal(0, (await titular.GetFromJsonAsync<DocumentosDto>(ruta))!.ObligatoriosCargados);
+        Assert.False(await db.Bitacora.AnyAsync(m => m.EntidadId == id && m.Evento == "DocumentoCargado"));
+        Assert.Equal(2, await db.ArchivosHuerfanos.CountAsync(a => a.Ruta.StartsWith($"postulaciones/{id:D}/")));
+
+        var limpieza = alcance.ServiceProvider.GetRequiredService<LimpiarArchivosHuerfanosJob>();
+        _reloj.AhoraUtc = ciclo.Cierre.AddHours(25);
+        await limpieza.EjecutarAsync(default);
+        Assert.Equal(2, almacen.Eliminados.Count(r => r.StartsWith($"postulaciones/{id:D}/")));
+        Assert.False(await db.ArchivosHuerfanos.AnyAsync(a => a.Ruta.StartsWith($"postulaciones/{id:D}/")));
+    }
+
+    [Fact]
+    public async Task DosCargasConcurrentesConservanUnaSolaVersionVigente()
+    {
+        using var api = new ApiDePrueba(bd);
+        var almacen = new AlmacenControlado(_reloj);
+        var completadas = 0;
+        var barrera = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        almacen.EsperarConfirmacion = async ct =>
+        {
+            if (Interlocked.Increment(ref completadas) == 2) barrera.TrySetResult();
+            await barrera.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+        };
+        using var servidor = Preparar(api, acumula: true, almacen);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+        var ruta = $"/postulaciones/{id}/documentos";
+        var respuestas = await Task.WhenAll(SubirAsync(titular, $"{ruta}/ConstanciaAcademica"),
+            SubirAsync(titular, $"{ruta}/ConstanciaAcademica"));
+        Assert.Single(respuestas, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Single(respuestas, r => r.StatusCode == HttpStatusCode.Conflict);
+        var documentos = (await titular.GetFromJsonAsync<DocumentosDto>(ruta))!;
+        Assert.True(Assert.Single(documentos.Documentos.Single(d => d.Obligatorio).Versiones).Vigente);
+        await using var alcance = servidor.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        Assert.Equal(1, await db.ArchivosHuerfanos.CountAsync(a => a.Ruta.StartsWith($"postulaciones/{id:D}/")));
+    }
+
+    private static async Task<Guid> IniciarAsync(HttpClient cliente, Guid ciclo)
+    {
+        using var inicio = await cliente.PostAsync($"/ciclos/{ciclo}/postulaciones", null);
+        Assert.Equal(HttpStatusCode.Created, inicio.StatusCode);
+        return (await inicio.Content.ReadFromJsonAsync<PostulacionDto>())!.Id;
+    }
+
+    private static async Task<HttpResponseMessage> SubirAsync(HttpClient cliente, string ruta, byte[]? contenido = null)
+    {
+        using var solicitud = new MultipartFormDataContent();
+        var archivo = new ByteArrayContent(contenido ?? "%PDF- prueba"u8.ToArray());
+        archivo.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        solicitud.Add(archivo, "archivo", "constancia.pdf");
+        return await cliente.PostAsync(ruta, solicitud);
+    }
 
     [Fact]
     public async Task PublicaConsultaYEnviaUnaSolaVezConCopiaCifradaYEventos()
@@ -157,14 +323,19 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.False(await db.Postulaciones.AnyAsync(p => p.CicloId == ciclo.Id));
     }
 
-    private WebApplicationFactory<Program> Preparar(ApiDePrueba api, bool acumula) =>
-        api.WithWebHostBuilder(builder => builder.ConfigureTestServices(s =>
+    private WebApplicationFactory<Program> Preparar(ApiDePrueba api, bool acumula, IAlmacenDeArchivos? almacen = null) =>
+        api.WithWebHostBuilder(builder =>
         {
-            s.AddSingleton<IReloj>(_reloj);
-            s.AddSingleton<IProgramasParaCiclos>(new ProgramaDeCiclo(_programa, _coordinador));
-            s.AddSingleton<IProgramas>(new ProgramaDobleBeneficio(acumula));
-            s.AddSingleton<IHistorialDeBecas>(new Historial(_beca));
-        }));
+            builder.UseSetting("POSTULACIONES_EVALUACION_CLIENT_ID", "ascenso-evaluacion-prueba");
+            builder.ConfigureTestServices(s =>
+            {
+                s.AddSingleton<IReloj>(_reloj);
+                s.AddSingleton<IProgramasParaCiclos>(new ProgramaDeCiclo(_programa, _coordinador));
+                s.AddSingleton<IProgramas>(new ProgramaDobleBeneficio(acumula));
+                s.AddSingleton<IHistorialDeBecas>(new Historial(_beca));
+                if (almacen is not null) s.AddSingleton(almacen);
+            });
+        });
 
     private async Task<CicloDetalleDto> PublicarAsync(WebApplicationFactory<Program> api, bool inmediata = true)
     {
@@ -219,5 +390,31 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         public Task<IReadOnlyList<BecaExistente>> BecasPorIdentificacionAsync(Identificacion identificacion,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<BecaExistente>>(
             [new(beca, Guid.NewGuid(), "Otra beca", "2026-1", TipoCobertura.Parcial, EstadoBeca.Activa, PeriodosParaCiclosSimulado.PeriodoId)]);
+    }
+
+    private sealed class AlmacenControlado(IReloj reloj) : IAlmacenDeArchivos
+    {
+        private readonly AlmacenEnMemoria _memoria = new(reloj);
+        public bool Fallar { get; set; }
+        public Action? DespuesDeGuardar { get; set; }
+        public Func<CancellationToken, Task>? EsperarConfirmacion { get; set; }
+        public List<string> Eliminados { get; } = [];
+
+        public async Task GuardarAsync(string ruta, ArchivoValidado archivo, Stream contenido, CancellationToken ct)
+        {
+            if (Fallar) throw new AlmacenDeArchivosNoDisponible();
+            await _memoria.GuardarAsync(ruta, archivo, contenido, ct);
+            DespuesDeGuardar?.Invoke();
+            if (EsperarConfirmacion is not null) await EsperarConfirmacion(ct);
+        }
+
+        public Task<EnlaceDeDocumento> FirmarDescargaAsync(string ruta, DateTimeOffset venceEn, CancellationToken ct) =>
+            _memoria.FirmarDescargaAsync(ruta, venceEn, ct);
+
+        public Task EliminarAsync(string ruta, CancellationToken ct)
+        {
+            Eliminados.Add(ruta);
+            return _memoria.EliminarAsync(ruta, ct);
+        }
     }
 }
