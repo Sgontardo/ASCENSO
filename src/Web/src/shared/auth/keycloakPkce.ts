@@ -105,9 +105,8 @@ export function usuarioDesdeClaims(claims: Record<string, unknown>, token?: stri
   const rolesDelRealm = Array.isArray((claims.realm_access as { roles?: unknown })?.roles)
     ? ((claims.realm_access as { roles: unknown[] }).roles as string[])
     : [];
-  const roles = rolesDelRealm.filter((rol): rol is RolAscenso =>
-    ROLES_CONOCIDOS.includes(rol as RolAscenso),
-  );
+  const roles = [...new Set(rolesDelRealm.map((rol) => rol === "Coordinador de programa" ? "Coordinador" : rol)
+    .filter((rol): rol is RolAscenso => ROLES_CONOCIDOS.includes(rol as RolAscenso)))];
   const programas = Array.isArray(claims.programas) ? (claims.programas as string[]) : [];
   const amr = Array.isArray(claims.amr) ? (claims.amr as string[]) : [];
 

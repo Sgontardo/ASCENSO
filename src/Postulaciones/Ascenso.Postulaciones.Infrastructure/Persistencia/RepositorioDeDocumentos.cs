@@ -27,13 +27,13 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
                               join perfil in db.Postulantes.AsNoTracking() on p.PostulanteId equals perfil.Id
                               join ciclo in db.Ciclos.AsNoTracking() on p.CicloId equals ciclo.Id
                               where p.Id == id && (cuenta == null || perfil.CuentaId == cuenta)
-                              select new { p.Id, p.ProgramaId, perfil.CuentaId, p.Estado, ciclo.Apertura, ciclo.Cierre,
+                              select new { p.Id, p.ProgramaId, p.PostulanteId, perfil.CuentaId, p.Estado, ciclo.Apertura, ciclo.Cierre,
                                   EstadoCiclo = ciclo.Estado }).SingleOrDefaultAsync(ct);
         if (cabecera is null) return null;
         var lista = await db.DocumentosDePostulacion.AsNoTracking().Where(d => d.PostulacionId == id).Include(d => d.Versiones)
             .OrderBy(d => d.Tipo).ToListAsync(ct);
         var ahora = reloj.AhoraUtc;
-        return new ExpedienteDocumental(id, cabecera.ProgramaId, cabecera.CuentaId, cabecera.Estado,
+        return new ExpedienteDocumental(id, cabecera.ProgramaId, cabecera.PostulanteId, cabecera.CuentaId, cabecera.Estado,
             cabecera.EstadoCiclo != EstadoCiclo.Cerrado && cabecera.Apertura <= ahora && ahora < cabecera.Cierre,
             lista.Select(d => new DocumentoAlmacenado(d.Id, d.Tipo, d.Obligatorio,
                 d.Versiones.OrderByDescending(v => v.Numero).Select(v =>
@@ -114,6 +114,7 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
             ProgramaId = expediente.ProgramaId, DatosJson = datos, OcurridoEn = ahora });
     }
 
-    private static VersionDocumento Dto(VersionDeDocumentoRegistro v) =>
-        new(v.Numero, v.NombreOriginal, v.TipoMime, v.Tamano, v.CargadaEn, v.Estado, v.Vigente);
+    internal static VersionDocumento Dto(VersionDeDocumentoRegistro v) =>
+        new(v.Numero, v.NombreOriginal, v.TipoMime, v.Tamano, v.CargadaEn, v.Estado, v.Vigente,
+            v.RevisorId, v.RevisadaEn, v.MotivoRechazo);
 }

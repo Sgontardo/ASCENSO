@@ -16,6 +16,7 @@ public sealed class PostulacionRegistro
     public Guid CicloId { get; set; }
     public Guid ProgramaId { get; set; }
     public Guid? BecaAcumuladaId { get; set; }
+    public DateTimeOffset? FechaLimitePropia { get; set; }
     public EstadoPostulacion Estado { get; set; }
     public string? Numero { get; set; }
     public DateTimeOffset? RecibidaEn { get; set; }
@@ -45,6 +46,9 @@ public sealed class VersionDeDocumentoRegistro
     public long Tamano { get; set; }
     public string Sha256 { get; set; } = "";
     public EstadoDocumento Estado { get; set; } = EstadoDocumento.Cargado;
+    public Guid? RevisorId { get; set; }
+    public DateTimeOffset? RevisadaEn { get; set; }
+    public string? MotivoRechazo { get; set; }
 }
 
 public sealed class CopiaPerfilRegistro

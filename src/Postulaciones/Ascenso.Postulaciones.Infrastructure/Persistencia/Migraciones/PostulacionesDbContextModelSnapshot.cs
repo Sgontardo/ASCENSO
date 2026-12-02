@@ -217,6 +217,15 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.ToTable("ciclos", "postulaciones");
                 });
 
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.ConflictoDeInteresRegistro", b =>
+                {
+                    b.Property<Guid>("DeclaranteId").HasColumnType("uuid").HasColumnName("declarante_id");
+                    b.Property<Guid>("PersonaId").HasColumnType("uuid").HasColumnName("persona_id");
+                    b.Property<DateTimeOffset>("Desde").HasColumnType("timestamp with time zone").HasColumnName("desde");
+                    b.HasKey("DeclaranteId", "PersonaId").HasName("pk_conflictos_de_interes");
+                    b.ToTable("conflictos_de_interes", "postulaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.CopiaPerfilRegistro", b =>
                 {
                     b.Property<Guid>("PostulacionId")
@@ -344,6 +353,9 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid?>("BecaAcumuladaId")
                         .HasColumnType("uuid")
                         .HasColumnName("beca_acumulada_id");
+
+                    b.Property<DateTimeOffset?>("FechaLimitePropia")
+                        .HasColumnType("timestamp with time zone").HasColumnName("fecha_limite_propia");
 
                     b.Property<Guid>("CicloId")
                         .HasColumnType("uuid")
@@ -551,6 +563,12 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("tipo_mime");
+
+                    b.Property<Guid?>("RevisorId").HasColumnType("uuid").HasColumnName("revisor_id");
+                    b.Property<DateTimeOffset?>("RevisadaEn")
+                        .HasColumnType("timestamp with time zone").HasColumnName("revisada_en");
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("motivo_rechazo");
 
                     b.Property<bool>("Vigente")
                         .HasColumnType("boolean")

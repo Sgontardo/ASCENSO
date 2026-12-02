@@ -55,7 +55,7 @@ Retirada es terminal. No se salta etapas (RN-26).
 4. El envío conserva la acumulación y guarda la copia cifrada del perfil y el número anual (RD-117). El bloqueo de fila serializa las operaciones sobre una postulación (RD-119).
 5. Solo se cargan tipos requeridos por el ciclo. PDF, JPG y PNG exigen firma, extensión y MIME compatibles. El límite por defecto es 5 MB (RD-01, RD-120).
 6. La carga ordinaria exige que la hora del servidor esté dentro de la ventana. Después del envío solo se permite reemplazar un tipo que ya tenga una versión vigente. Cada reemplazo conserva las versiones anteriores (RD-121). Tras el cierre, solo la subsanación permite reemplazar documentos rechazados.
-7. Aprobar/rechazar: solo En verificación, hasta la fecha límite vigente (ciclo o propia), por coordinador responsable sin conflicto de interés; rechazo con motivo no vacío.
+7. El coordinador responsable sin conflicto de interés puede decidir sobre una versión vigente Cargada mientras la postulación está En verificación y antes del límite propio o, si falta, el del ciclo. La decisión es definitiva para esa versión. El rechazo requiere de 1 a 500 caracteres tras recortar espacios (RD-126 a RD-128).
 8. Cuando todos los obligatorios están Aprobados: documentación verificada.
 9. Retiro solo desde Recibida o En verificación; irreversible.
 10. Anular No elegible: justificación obligatoria, antes del ranking, destino Admitir o Reabrir (fecha futura).

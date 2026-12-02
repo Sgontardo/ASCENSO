@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
       "/ciclos/:id/postulaciones", "/mis-postulaciones/:id", "/postulaciones/:id/envio",
       "/postulaciones/:id/documentos", "/postulaciones/:id/documentos/:tipo",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/enlace", "/descargas-documentales/:token",
+      "/verificacion/ciclos", "/ciclos/:id/verificacion", "/postulaciones/:id/verificacion",
+      "/postulaciones/:id/documentos/:tipo/versiones/:numero/aprobacion",
+      "/postulaciones/:id/documentos/:tipo/versiones/:numero/rechazo",
       "/perfil", "/universidades", "/universidades/:id/carreras",
     ];
     return [

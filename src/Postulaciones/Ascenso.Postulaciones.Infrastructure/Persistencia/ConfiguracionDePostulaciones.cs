@@ -30,6 +30,7 @@ internal static class ConfiguracionDePostulaciones
         });
         modelo.Entity<VersionDeDocumentoRegistro>(e =>
         {
+            e.Property(v => v.MotivoRechazo).HasMaxLength(500);
             e.ToTable("postulacion_versiones_documento");
             e.HasKey(v => v.Id);
             e.HasIndex(v => new { v.DocumentoId, v.Numero }).IsUnique();

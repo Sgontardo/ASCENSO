@@ -36,7 +36,7 @@ En HU-06, `ValidadorArchivo` comprueba firma, extensión, MIME y tamaño. El lí
 | `ConvenioPort` | Universidades con convenio vigente y carreras elegibles. |
 | `BecasVigentesPort` | Becas vigentes por identificación. |
 | `PeriodoAcademicoPort` | Período actual y registrado. |
-| `ConflictoInteresPort` | Conflicto declarado del coordinador con un postulante. |
+| `IConflictosDeInteres` | Proyección local de `ConflictoDeInteresDeclarado`. Se actualiza por eventos idempotentes y se consulta en la bandeja, el expediente, la descarga del coordinador y la transacción de revisión. |
 | `RankingPort` | ¿Ranking del ciclo emitido? |
 | `RelojPort` | Hora del servidor. |
 | `PublicadorEventos` | Outbox hacia notificaciones y bitácora. |
