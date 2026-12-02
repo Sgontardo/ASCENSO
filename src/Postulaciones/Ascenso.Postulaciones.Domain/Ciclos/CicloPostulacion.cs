@@ -183,7 +183,7 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
         "Constancia de inscripción", "Constancia de admisión"
     };
 
-    private static bool EsConstanciaAcademica(string tipo) => NombresDeConstancia.Contains(tipo.Trim());
+    public static bool EsConstanciaAcademica(string tipo) => NombresDeConstancia.Contains(tipo.Trim());
 }
 
 public static class PoliticaVentanaSinSuperposicion

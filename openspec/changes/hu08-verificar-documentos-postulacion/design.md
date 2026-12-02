@@ -41,13 +41,13 @@ Modelo de referencia:
 
 ### 2. Conflicto de interés (D-09, D-A1-10)
 
-- Proyección `conflictos_de_interes (declaranteId, postulanteId, desde)` alimentada por `ConflictoDeInteresDeclarado` de las Áreas 7 y 2, con consumidor idempotente.
+- Proyección `conflictos_de_interes (declaranteId, personaId, desde)` alimentada por `ConflictoDeInteresDeclarado` de las Áreas 7 y 2. El consumidor HTTP registra el identificador del evento y la proyección en una transacción. Acepta los clientes internos configurados en `POSTULACIONES_CONFLICTOS_CLIENTES`.
 - `IConflictosDeInteres.Existe(coordinadorId, postulanteId)` lee la proyección; la bandeja filtra con un `NOT EXISTS`.
 - Se elige proyección y no consulta en línea porque la bandeja lista muchas postulaciones a la vez.
 
 ### 3. Concurrencia
 
-Concurrencia optimista con `xmin` sobre la postulación: si el postulante reemplaza (HU-09) mientras el Coordinador decide, el segundo recibe 409 y la interfaz recarga el documento.
+La decisión usa el bloqueo de fila de la postulación que ya utiliza la carga documental. Comprueba la versión vigente bajo el bloqueo y devuelve 409 con su número si cambió. La recepción del conflicto y la revisión comparten un bloqueo transaccional por coordinador.
 
 ### 4. Eventos
 
@@ -62,6 +62,7 @@ Concurrencia optimista con `xmin` sobre la postulación: si el postulante reempl
 
 | Método y ruta | Política | Respuestas |
 |---|---|---|
+| `GET /verificacion/ciclos` | `CoordinadorDelPrograma` | 200 ciclos a cargo del coordinador con postulaciones en verificación |
 | `GET /ciclos/{cicloId}/verificacion` | `CoordinadorDelPrograma` | 200 bandeja |
 | `GET /postulaciones/{id}/verificacion` | `CoordinadorDelPrograma` | 200 documentos e historial; 403 conflicto |
 | `POST /postulaciones/{id}/documentos/{tipo}/versiones/{n}/aprobacion` | `CoordinadorDelPrograma` | 200, 403, 409, 422 |
@@ -76,7 +77,7 @@ El rol Miembro del comité no cumple `CoordinadorDelPrograma` (CA-08.6).
 
 ## Migration Plan
 
-- Tabla `conflictos_de_interes` (proyección) y columnas de revisión en `documento_versiones` (revisor, fecha, motivo).
+- Tabla `conflictos_de_interes`, columnas de revisión en `postulacion_versiones_documento` y fecha límite propia nullable en `postulaciones`.
 
 ## Open Questions
 

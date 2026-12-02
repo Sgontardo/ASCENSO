@@ -64,6 +64,13 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     distintivo: "Jefatura",
   },
   {
+    clave: "verificacion-documental",
+    etiqueta: "Verificación documental",
+    ruta: "/postulacion/verificacion",
+    area: "postulacion",
+    roles: ["Coordinador"],
+  },
+  {
     clave: "programas",
     etiqueta: "Programas",
     ruta: "/programas",

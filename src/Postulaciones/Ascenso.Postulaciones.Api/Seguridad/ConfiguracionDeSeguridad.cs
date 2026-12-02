@@ -52,7 +52,7 @@ public static class ConfiguracionDeSeguridad
                     StringComparison.OrdinalIgnoreCase)))
             .AddPolicy(PoliticasDeAutorizacion.CoordinadorDelPrograma, p => p
                 .RequireAuthenticatedUser()
-                .RequireRole("Coordinador de programa")
+                .RequireRole("Coordinador de programa", "Coordinador")
                 .RequireAssertion(ctx => ctx.User.HasClaim(c => c.Type == ClaimsDeAscenso.Amr && c.Value == "otp")))
             .AddPolicy(PoliticasDeAutorizacion.LecturaDeCiclos, p => p
                 .RequireAuthenticatedUser()

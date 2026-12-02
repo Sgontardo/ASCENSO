@@ -51,6 +51,10 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioDeCiclos, RepositorioDeCiclos>();
         services.AddScoped<IPostulacionesPersistencia, PostulacionesPersistencia>();
         services.AddScoped<IRepositorioDeDocumentos, RepositorioDeDocumentos>();
+        services.AddScoped<VerificacionPersistencia>();
+        services.AddScoped<IRepositorioDeVerificacion>(sp => sp.GetRequiredService<VerificacionPersistencia>());
+        services.AddScoped<IConflictosDeInteres>(sp => sp.GetRequiredService<VerificacionPersistencia>());
+        services.AddScoped<VerificarDocumentos>();
         services.AddScoped<LimpiarArchivosHuerfanosJob>();
         var maximoMb = configuration.GetValue<int?>("POSTULACIONES_ARCHIVO_MAX_MB")
             ?? configuration.GetValue<int?>("Postulaciones:Archivos:TamanoMaximoMb") ?? 5;

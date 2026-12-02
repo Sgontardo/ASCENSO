@@ -17,7 +17,7 @@ public sealed record DocumentoAlmacenado(Guid Id, string Tipo, bool Obligatorio,
 {
     public bool Cargado => Versiones.Any(v => v.Version.Vigente);
 }
-public sealed record ExpedienteDocumental(Guid Id, Guid ProgramaId, string CuentaId, EstadoPostulacion Estado,
+public sealed record ExpedienteDocumental(Guid Id, Guid ProgramaId, Guid PostulanteId, string CuentaId, EstadoPostulacion Estado,
     bool DentroDeVentana, IReadOnlyList<DocumentoAlmacenado> Documentos);
 public sealed record DocumentoDto(Guid Id, string Tipo, bool Obligatorio, string Estado, bool PuedeCargar, IReadOnlyList<VersionDocumento> Versiones);
 public sealed record DocumentosDto(IReadOnlyList<DocumentoDto> Documentos, int ObligatoriosCargados, int TotalObligatorios, int MaximoMb);
@@ -50,7 +50,7 @@ public interface IRepositorioDeDocumentos
 }
 
 public sealed class GestionDeDocumentos(IRepositorioDeDocumentos documentos, IAlmacenDeArchivos almacen,
-    IProgramasParaCiclos programas, IReloj reloj, LimitesDeArchivos limites)
+    IProgramasParaCiclos programas, IReloj reloj, LimitesDeArchivos limites, IConflictosDeInteres conflictos)
     : IRequestHandler<ListarDocumentosQuery, Result<DocumentosDto>>,
       IRequestHandler<CargarDocumentoCommand, Result<VersionDocumento>>,
       IRequestHandler<ObtenerEnlaceQuery, Result<EnlaceDeDocumento>>
@@ -148,7 +148,10 @@ public sealed class GestionDeDocumentos(IRepositorioDeDocumentos documentos, IAl
         try
         {
             var programa = await programas.ObtenerAsync(expediente.ProgramaId, ct);
-            return programa?.CoordinadorId == responsable ? Result.Exito(expediente) : Result.Fallo<ExpedienteDocumental>(FueraDeAlcance);
+            if (programa?.CoordinadorId != responsable) return FueraDeAlcance;
+            if (await conflictos.ExisteAsync(responsable, expediente.PostulanteId, expediente.CuentaId, ct))
+                return VerificarDocumentos.Conflicto;
+            return expediente;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is (HttpRequestException or TaskCanceledException or TimeoutException))
         {

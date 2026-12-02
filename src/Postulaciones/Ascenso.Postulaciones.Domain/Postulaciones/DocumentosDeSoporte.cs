@@ -7,7 +7,8 @@ public enum EstadoDocumento { SinCargar, Cargado, Aprobado, Rechazado }
 
 public sealed record ArchivoValidado(string NombreOriginal, string TipoMime, string Extension, long Tamano, string Sha256);
 public sealed record VersionDocumento(int Numero, string NombreOriginal, string TipoMime, long Tamano,
-    DateTimeOffset CargadaEn, EstadoDocumento Estado, bool Vigente);
+    DateTimeOffset CargadaEn, EstadoDocumento Estado, bool Vigente,
+    Guid? RevisorId = null, DateTimeOffset? RevisadaEn = null, string? MotivoRechazo = null);
 
 public static class ValidadorArchivo
 {
