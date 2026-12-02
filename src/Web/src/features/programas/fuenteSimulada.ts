@@ -952,6 +952,7 @@ export function fuenteSimuladaDeProgramas(usuario: UsuarioSesion | null): Fuente
           fechaLimiteDeRespuesta: oferta.fechaLimiteDeRespuesta,
           carta: oferta.carta,
           respondidaEn: oferta.respondidaEn,
+          becaId: oferta.becaId,
         };
       }),
 
