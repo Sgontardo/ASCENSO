@@ -182,6 +182,8 @@ export function fuenteHttpDeProgramas(
       http.obtener<UniversidadResumida[]>(`/programas/universidades${consulta({ buscar: buscar?.trim() })}`, sinCache),
     obtenerUniversidad: (universidadId) =>
       http.obtener<UniversidadDetalle>(`/programas/universidades/${id(universidadId)}`, sinCache),
+    descargarDocumentoDeConvenio: (universidadId, convenioId) =>
+      descargarDocumento(`/programas/universidades/${id(universidadId)}/convenios/${id(convenioId)}/documento`),
     registrarUniversidad: (solicitud, documento) =>
       enviarFormulario<UniversidadDetalle>("/programas/universidades", formularioConDocumento(solicitud, documento)),
     renovarConvenio: (universidadId, convenio, documento) =>

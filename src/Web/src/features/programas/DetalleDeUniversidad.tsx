@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
 import { ErrorDeApi } from "@/shared/api/errores";
@@ -12,6 +12,7 @@ import {
   nombreDePeriodo,
   PERIODOS_ACADEMICOS,
 } from "./catalogos";
+import { ModalDeArchivo } from "./ModalDeArchivo";
 import { CODIGO_DE_DEMOSTRACION } from "./datosSimulados";
 import { esError, esNoEncontrado, mensajeDeError } from "./errores";
 import { aNumero, hoyIso, type Errores } from "./modeloDeDonantes";
@@ -708,8 +709,14 @@ const COLUMNAS_CONVENIOS: ColumnaTabla<Convenio>[] = [
   { clave: "resumen", encabezado: "Resumen", render: (fila) => fila.resumen },
   { clave: "vigencia", encabezado: "Vigencia", render: (fila) => `${fechaCorta(fila.inicio)} – ${fechaCorta(fila.fin)}` },
   { clave: "estado", encabezado: "Estado", render: (fila) => <InsigniaDeConvenio estado={fila.estado} /> },
-  { clave: "documento", encabezado: "Documento", render: () => <span className="text-pequeno text-neutro-texto-3">PDF en el archivo de la Fundación</span> },
 ];
+
+function ModalDeConvenio({ universidadId, convenio, alCerrar }: { universidadId: string; convenio: Convenio; alCerrar: () => void }) {
+  const fuente = useFuenteDeProgramas();
+  const convenioId = convenio.id;
+  const cargar = useCallback(() => fuente.descargarDocumentoDeConvenio(universidadId, convenioId), [fuente, universidadId, convenioId]);
+  return <ModalDeArchivo titulo="Documento del convenio" cargar={cargar} alCerrar={alCerrar} />;
+}
 
 type ModalDeUniversidad = "renovar" | "carrera" | "bancarios" | { retirar: Carrera };
 
@@ -719,6 +726,7 @@ export function DetalleDeUniversidad({ universidadId }: { universidadId: string 
   const esDireccion = !!usuario?.roles.includes("Direccion");
   const universidad = useConsultaDeProgramas(`universidad:${universidadId}`, (f) => f.obtenerUniversidad(universidadId));
   const [modal, setModal] = useState<ModalDeUniversidad>();
+  const [convenioAbierto, setConvenioAbierto] = useState<Convenio>();
   const [aviso, setAviso] = useState<string>();
   const [versionDeCostos, setVersionDeCostos] = useState(0);
 
@@ -811,12 +819,27 @@ export function DetalleDeUniversidad({ universidadId }: { universidadId: string 
 
       <Seccion titulo="Convenios" descripcion="Solo hay un convenio Vigente; los anteriores quedan en el historial.">
         <Tabla
-          columnas={COLUMNAS_CONVENIOS}
+          columnas={[
+            ...COLUMNAS_CONVENIOS,
+            {
+              clave: "documento",
+              encabezado: "Documento",
+              render: (fila) => (
+                <Boton variante="fantasma" tamano="sm" onClick={() => setConvenioAbierto(fila)}>
+                  Abrir PDF
+                </Boton>
+              ),
+            },
+          ]}
           filas={[...datos.convenios].reverse()}
           claveDeFila={(fila) => fila.id}
           mensajeVacio="Sin convenios registrados."
         />
       </Seccion>
+
+      {convenioAbierto && datos.convenios.some((c) => c.id === convenioAbierto.id) && (
+        <ModalDeConvenio universidadId={universidadId} convenio={convenioAbierto} alCerrar={() => setConvenioAbierto(undefined)} />
+      )}
 
       <Seccion titulo="Carreras del convenio" descripcion="Una carrera retirada deja de ofrecerse sin afectar becas vigentes.">
         <Tabla columnas={columnasCarreras} filas={datos.carreras} claveDeFila={(fila) => fila.id} mensajeVacio="Sin carreras." />

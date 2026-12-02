@@ -58,6 +58,27 @@ public sealed class ObtenerUniversidadAliadaHandler : IRequestHandler<ObtenerUni
     }
 }
 
+[RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+public sealed record DocumentoDeConvenioQuery(Guid UniversidadId, Guid ConvenioId) : IRequest<Result<byte[]>>;
+
+public sealed class DocumentoDeConvenioHandler(IUniversidadAliadaRepository universidades, IAlmacenDeDocumentos almacen)
+    : IRequestHandler<DocumentoDeConvenioQuery, Result<byte[]>>
+{
+    private static readonly Error DocumentoNoEncontrado = new("Convenio.DocumentoNoEncontrado", "No se encontró el documento del convenio.");
+
+    public async Task<Result<byte[]>> Handle(DocumentoDeConvenioQuery query, CancellationToken ct)
+    {
+        var universidad = await universidades.ObtenerPorIdAsync(query.UniversidadId, ct);
+        if (universidad is null) return Result.Failure<byte[]>(UniversidadErrors.NoEncontrada);
+
+        var convenio = universidad.Convenios.SingleOrDefault(c => c.Id == query.ConvenioId);
+        if (convenio is null) return Result.Failure<byte[]>(DocumentoNoEncontrado);
+
+        var contenido = await almacen.LeerAsync(convenio.Documento.Ruta, ct);
+        return contenido is null ? Result.Failure<byte[]>(DocumentoNoEncontrado) : Result.Success(contenido);
+    }
+}
+
 // ── Consultas para el Área 1 (contrato de su ConveniosHttpAdapter; design decisión 7) ──
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Integracion, TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]

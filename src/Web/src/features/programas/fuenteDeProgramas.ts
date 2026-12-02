@@ -83,6 +83,7 @@ export interface FuenteDeProgramas {
   // HU-30 · Universidades aliadas (la Dirección administra; el Coordinador consulta)
   listarUniversidades(buscar?: string): Promise<UniversidadResumida[]>;
   obtenerUniversidad(universidadId: string): Promise<UniversidadDetalle>;
+  descargarDocumentoDeConvenio(universidadId: string, convenioId: string): Promise<Blob>;
   registrarUniversidad(solicitud: SolicitudDeRegistroDeUniversidad, documento: File): Promise<UniversidadDetalle>;
   renovarConvenio(universidadId: string, convenio: DatosDelConvenio, documento: File): Promise<UniversidadDetalle>;
   agregarCarrera(universidadId: string, carrera: CarreraConCosto): Promise<UniversidadDetalle>;
