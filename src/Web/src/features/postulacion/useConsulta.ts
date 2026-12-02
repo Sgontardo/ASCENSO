@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/shared/auth/AuthContext";
 import { apiPostulaciones } from "./api";
 
@@ -10,6 +10,7 @@ export function useConsulta<T>(ruta: string | null) {
   const { usuario, cargando } = useSesion();
   const token = usuario?.token;
   const [intento, setIntento] = useState(0);
+  const reintentar = useCallback(() => setIntento((anterior) => anterior + 1), []);
   const [consulta, setConsulta] = useState<{
     ruta: string;
     token?: string;
@@ -31,6 +32,22 @@ export function useConsulta<T>(ruta: string | null) {
   return {
     resultado: consulta && consulta.ruta === ruta && consulta.token === token && consulta.intento === intento
       ? consulta.resultado : undefined,
-    reintentar: () => setIntento((anterior) => anterior + 1),
+    reintentar,
   };
+}
+
+export function useRefrescarAlVencer(fecha: string | undefined, refrescar: () => void) {
+  useEffect(() => {
+    if (!fecha) return;
+    const vence = Date.parse(fecha);
+    if (!Number.isFinite(vence) || vence <= Date.now()) return;
+    let temporizador: number;
+    function programar() {
+      const demora = vence - Date.now();
+      if (demora <= 0) refrescar();
+      else temporizador = window.setTimeout(programar, Math.min(demora + 100, 2_147_483_647));
+    }
+    programar();
+    return () => window.clearTimeout(temporizador);
+  }, [fecha, refrescar]);
 }

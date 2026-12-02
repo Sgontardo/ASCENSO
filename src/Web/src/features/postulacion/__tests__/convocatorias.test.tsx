@@ -6,6 +6,7 @@ import type { EstadoDeSesion } from "@/shared/auth/tipos";
 import { ListadoDeConvocatorias, VistaDeConvocatoria } from "../Convocatorias";
 import { RegistroDePerfil } from "../RegistroDePerfil";
 import { DetalleDePostulacion } from "../DetalleDePostulacion";
+import { MisPostulaciones } from "../MisPostulaciones";
 import type { DetalleConvocatoria } from "../api";
 
 const navegar = vi.hoisted(() => vi.fn());
@@ -135,16 +136,46 @@ describe("Convocatorias", () => {
       id: "existente", estado: "EnPreparacion", estadoVisible: "No enviada",
       cierre: detalle.cierre, admiteEnvio: true, obligatorios: { cargados: 1, total: 1 }, documentos: [],
     };
-    const enviar = vi.fn().mockResolvedValueOnce(Response.json(borrador)).mockResolvedValueOnce(Response.json({
+    const recibida = {
       ...borrador, estado: "Recibida", estadoVisible: "Recibida",
       numero: "POS-2026-000001", recibidaEn: detalle.apertura,
-    }));
+    };
+    const enviar = vi.fn().mockResolvedValueOnce(Response.json(borrador))
+      .mockResolvedValueOnce(Response.json(recibida)).mockResolvedValueOnce(Response.json(recibida));
     vi.stubGlobal("fetch", enviar);
     render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="existente" /></ContextoDeSesion.Provider>);
 
     await userEvent.click(await screen.findByRole("button", { name: "Enviar postulación" }));
     expect(await screen.findByText("POS-2026-000001")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar postulación" })).not.toBeInTheDocument();
+  });
+
+  it("enlaza a convocatorias cuando todavía no hay postulaciones", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json([])));
+    render(<ContextoDeSesion.Provider value={postulante}><MisPostulaciones /></ContextoDeSesion.Provider>);
+    expect(await screen.findByText("Aún no tienes postulaciones.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver convocatorias abiertas" })).toHaveAttribute("href", "/convocatorias");
+  });
+
+  it("ofrece Continuar solo en la postulación que admite envíos", async () => {
+    const fila = { id: "actual", programa: "Beca de mérito", periodo: "2026-2", estadoVisible: "No enviada",
+      ultimoCambio: detalle.apertura, cierre: detalle.cierre, puedeContinuar: true };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json([fila, { ...fila, id: "vencida", puedeContinuar: false }])));
+    render(<ContextoDeSesion.Provider value={postulante}><MisPostulaciones /></ContextoDeSesion.Provider>);
+    expect(await screen.findByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/postulacion/actual");
+    expect(screen.getByRole("link", { name: "Ver detalle" })).toHaveAttribute("href", "/postulacion/vencida");
+  });
+
+  it("muestra las etapas y enlaza la oferta cuando queda otorgada", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+      id: "existente", estado: "Otorgada", estadoVisible: "Otorgada", cierre: detalle.cierre,
+      etapas: [{ estadoVisible: "Recibida", fecha: detalle.apertura }, { estadoVisible: "En verificación", fecha: detalle.cierre }],
+      proximasAcciones: [{ tipo: "ResponderOferta" }], enlaceOferta: "/programas/mi-oferta/oferta",
+    })));
+    render(<ContextoDeSesion.Provider value={postulante}><DetalleDePostulacion id="existente" /></ContextoDeSesion.Provider>);
+    expect(await screen.findByRole("heading", { name: "Historial de estados" })).toBeInTheDocument();
+    expect(screen.getByText("En verificación")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Responde la oferta de beca" })).toHaveAttribute("href", "/programas/mi-oferta/oferta");
   });
 
   it("muestra el motivo y el documento faltante de una postulación no elegible", async () => {

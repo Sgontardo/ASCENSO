@@ -35,3 +35,7 @@ Los demás contextos referencian por ID (`PostulacionId`, `PostulanteId`, `Ciclo
 - `GET /ciclos/{cicloId}/postulaciones?estado=EnEvaluacion` devuelve las postulaciones En evaluación del ciclo.
 - `GET /postulaciones/{id}/expediente` devuelve la copia del perfil tomada al enviar y los enlaces firmados de cinco minutos de los documentos vigentes. Responde 404 si la postulación está en otro estado.
 - Ambas rutas requieren un token interno de la cuenta de servicio de Evaluación. Su identificador de cliente debe coincidir con `POSTULACIONES_EVALUACION_CLIENT_ID`. Evaluación usa `EVALUACION_POSTULACIONES_CLIENT_ID` y `EVALUACION_POSTULACIONES_CLIENT_SECRET` para obtener el token.
+
+### Resultados de postulación de Evaluación y Programas
+
+Ambos servicios entregan los resultados desde sus outboxes a `POST /integracion/eventos/resultados-postulacion` en Postulaciones. Evaluación entrega `PostulacionRechazada`. Programas entrega `OfertaEmitida` y `PostulacionRechazadaPorDobleBeneficio`. Cada resultado se contrasta con el expediente, se deduplica por identificador de evento y solo modifica expedientes En evaluación. La consulta del postulante usa el historial de estados y el identificador de oferta.

@@ -22,6 +22,10 @@ La bitácora es inmutable y guarda actor, fecha, hora y justificación (RN-03).
 | `PostulacionEnEvaluacion` | Postulación | postulacionId, cicloId | Bitácora, Área 2, correo |
 | `PostulacionNoElegible` | Postulación | motivo, documentos | Bitácora, correo; oculta al comité |
 | `ResultadoNoElegibleAnulado` | Postulación | coordinador, justificación, destino, fecha nueva | Bitácora, correo |
+| `PostulacionRechazada` | Evaluación | postulación, postulante, programa, ciclo y fecha | Cambia a Rechazada desde En evaluación. |
+| `PostulacionRechazadaPorDobleBeneficio` | Programas | postulación, postulante, programa, ciclo y fecha | Cambia a Rechazada desde En evaluación. |
+| `OfertaEmitida` | Programas | oferta, postulación, postulante, programa, ciclo y fecha | Cambia a Otorgada desde En evaluación. |
+| `PostulacionOtorgada` | Postulación | postulación, postulante, oferta y evento de origen | Bitácora y outbox para Reportería. |
 | `PostulacionRetirada` | Postulación | estado previo, motivo, fecha | Bitácora, reportería, correo (y coordinador si En verificación) |
 
 ## Convenciones

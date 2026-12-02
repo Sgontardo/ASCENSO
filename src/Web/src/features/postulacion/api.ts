@@ -53,6 +53,24 @@ export interface MiPostulacion {
   conAcumulacion: boolean;
   obligatorios: { cargados: number; total: number };
   documentos: { id: string; tipo: string; obligatorio: boolean; cargado: boolean }[];
+  programa?: string | null;
+  periodo?: string;
+  etapas?: { estadoVisible: string; fecha: string }[];
+  proximasAcciones?: { tipo: "CompletarYEnviar" | "Cargar" | "Reemplazar" | "ResponderOferta";
+    fechaLimite: string | null; documento?: string; obligatoriosFaltantes?: string[] }[];
+  enlaceOferta?: string | null;
+}
+
+export interface PostulacionResumen {
+  id: string;
+  numero: string | null;
+  programa: string | null;
+  cicloId: string;
+  periodo: string;
+  estadoVisible: string;
+  ultimoCambio: string | null;
+  cierre: string;
+  puedeContinuar: boolean;
 }
 
 export function apiPostulaciones(token?: string) {

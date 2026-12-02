@@ -10,6 +10,7 @@ En HU-06, `ValidadorArchivo` comprueba firma, extensión, MIME y tamaño. El lí
 | `PoliticaVentanaSinSuperposicion` | Evita ciclos solapados del mismo programa (HU-03). |
 | `ValidadorArchivo` | Formato y tamaño (RD-01). |
 | `PoliticaAnulacionNoElegible` | Justificación, ranking no emitido, destino válido. |
+| `PoliticaDeProximaAccion` | RD-135. Usa el estado, el plazo vigente y las reglas de carga para indicar qué documentos faltan o deben reemplazarse. En Otorgada, indica responder la oferta. |
 
 ## Servicios de aplicación (procesos)
 `CerrarCicloYPasarAVerificacion`, `VencerSubsanacion`, `AbrirCiclosProgramados`.

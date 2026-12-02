@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Infrastructure.Mensajeria;
@@ -6,6 +7,7 @@ using Ascenso.Programas.Infrastructure.Persistence;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
 using Ascenso.Programas.Integration.Tests.Apoyo;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ascenso.Programas.Integration.Tests.Mensajeria;
@@ -75,6 +77,51 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
 
     private static PublicadorDeIntegracionHttp Http(DestinoFalso destino, params string[] urls)
         => new(new HttpClient(destino), urls.Select(u => new Uri(u)).ToList());
+
+    [Fact]
+    public async Task OfertaSeEntregaAPostulacionesConIdentidadDeServicioYConservaLosOtrosDestinos()
+    {
+        var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
+        var mensaje = new MensajeDeOutbox { Id = Guid.NewGuid(), Tipo = "OfertaEmitida", OcurridoEn = Ahora,
+            Contenido = JsonSerializer.Serialize(new { ofertaId = ids[0], postulacionId = ids[1], programaId = ids[2],
+                cicloId = ids[3], postulanteId = ids[4], montoPorPeriodo = 25 }) };
+        using var destino = new DestinoDeOferta();
+        var clientes = Substitute.For<IHttpClientFactory>();
+        clientes.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(destino, disposeHandler: false));
+        var otros = Substitute.For<IPublicadorDeIntegracion>();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["KEYCLOAK_URL"] = "https://keycloak.test", ["KEYCLOAK_REALM"] = "ascenso",
+            ["PROGRAMAS_POSTULACIONES_CLIENT_ID"] = "programas", ["PROGRAMAS_POSTULACIONES_CLIENT_SECRET"] = "de-prueba"
+        }).Build();
+        var publicador = new PublicadorDeResultadosDePostulacion(otros, clientes, config,
+            new Uri("https://postulaciones.test/integracion/eventos/resultados-postulacion"));
+        await publicador.Publicar(mensaje);
+        destino.Sobre.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
+        var contenido = destino.Sobre.GetProperty("contenido");
+        contenido.GetProperty("ofertaId").GetGuid().Should().Be(ids[0]);
+        contenido.GetProperty("postulanteId").GetGuid().Should().Be(ids[4]);
+        contenido.TryGetProperty("montoPorPeriodo", out _).Should().BeFalse();
+        await otros.Received(1).Publicar(mensaje, Arg.Any<CancellationToken>());
+    }
+
+    private sealed class DestinoDeOferta : HttpMessageHandler
+    {
+        public JsonElement Sobre { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken ct)
+        {
+            if (solicitud.RequestUri!.Host == "keycloak.test")
+            {
+                (await solicitud.Content!.ReadAsStringAsync(ct)).Should().Contain("client_id=programas");
+                return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = "token-programas" }) };
+            }
+            solicitud.RequestUri.AbsolutePath.Should().Be("/integracion/eventos/resultados-postulacion");
+            solicitud.Headers.Authorization?.Parameter.Should().Be("token-programas");
+            Sobre = await solicitud.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            return new(HttpStatusCode.NoContent);
+        }
+    }
 
     [Fact]
     public async Task EntregaConElSobreAcordado_ACadaDestino_YLoMarcaEnviado()

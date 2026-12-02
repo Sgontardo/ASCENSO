@@ -46,7 +46,9 @@ Modelo de referencia:
 
 - Se consumen `PostulacionRechazada` (Área 2), `PostulacionRechazadaPorDobleBeneficio` y `OfertaEmitida` (Área 3) con `eventos_procesados`. `OfertaEmitida` origina `PostulacionOtorgada` en el Área 1.
 - `Postulacion.Rechazar(ocurridoEn)` y `Otorgar(ofertaId, ocurridoEn)` exigen `EnEvaluacion`; si no, el evento va a `eventos_ignorados` para soporte.
-- El enlace a la oferta se arma con `AREA3_OFERTAS_WEB_URL` y el `ofertaId` del evento.
+- El enlace a la oferta usa `/programas/mi-oferta/{ofertaId}`, la ruta de Área 3 del portal. `AREA3_OFERTAS_WEB_URL` permite configurar una base web alternativa.
+- Los outboxes de Evaluación y Programas envían los resultados a `POST /integracion/eventos/resultados-postulacion` usando `AREA1_CICLOS_URL`. El receptor valida el cliente de servicio según el tipo de evento. Ver `POSTULACIONES_EVALUACION_CLIENT_ID` y `POSTULACIONES_PROGRAMAS_CLIENT_ID` en `.env.example`.
+- La deduplicación, la validación de identidad del expediente, el historial, la bitácora y la actualización del estado comparten una transacción. La consulta del postulante muestra el resultado y la fecha sin copiar el contenido de una evaluación.
 
 ### 4. Endpoints
 
@@ -61,8 +63,8 @@ Modelo de referencia:
 
 ## Migration Plan
 
-Tabla `eventos_ignorados`; columna `oferta_id` en `postulaciones`.
+La migración agrega `eventos_ignorados`, `oferta_id` y `creada_en` en `postulaciones`. Para los borradores existentes recupera la fecha de `PostulacionIniciada` cuando está disponible en el outbox.
 
 ## Open Questions
 
-- Confirmar la ruta web para abrir una oferta por su identificador.
+- Validar las cuentas de servicio de los dos emisores en el entorno integrado.

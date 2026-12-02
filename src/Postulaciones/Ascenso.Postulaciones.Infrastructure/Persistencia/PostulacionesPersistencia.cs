@@ -21,6 +21,8 @@ public sealed class PostulacionRegistro
     public EstadoPostulacion Estado { get; set; }
     public string? Numero { get; set; }
     public DateTimeOffset? RecibidaEn { get; set; }
+    public DateTimeOffset? CreadaEn { get; set; }
+    public Guid? OfertaId { get; set; }
     public uint Version { get; set; }
     public List<DocumentoDePostulacionRegistro> Documentos { get; set; } = [];
 }
@@ -107,7 +109,7 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         await db.Postulaciones.AddAsync(new PostulacionRegistro
         {
             Id = p.Id, PostulanteId = p.PostulanteId, CicloId = p.CicloId, ProgramaId = p.ProgramaId,
-            BecaAcumuladaId = p.BecaAcumuladaId, Estado = p.Estado,
+            BecaAcumuladaId = p.BecaAcumuladaId, Estado = p.Estado, CreadaEn = ahora,
             Documentos = p.Documentos.Select(d => new DocumentoDePostulacionRegistro
             {
                 Id = d.Id, Tipo = d.Tipo, Obligatorio = d.Obligatorio
@@ -219,5 +221,5 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         fila.Documentos.OrderBy(d => d.Tipo, StringComparer.Ordinal).Select(d => new DocumentoPostulacion(
             d.Id, d.Tipo, d.Obligatorio, d.Versiones.Any(v => v.Vigente))).ToArray(),
         fila.MotivoNoElegible is null ? null : JsonSerializer.Deserialize<MotivoNoElegible>(fila.MotivoNoElegible, Json),
-        fila.FechaLimitePropia);
+        fila.FechaLimitePropia, fila.OfertaId);
 }

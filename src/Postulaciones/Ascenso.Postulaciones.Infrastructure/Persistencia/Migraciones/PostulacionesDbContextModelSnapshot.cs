@@ -222,6 +222,17 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.ToTable("ciclos", "postulaciones");
                 });
 
+            modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.EventoIgnoradoRegistro", b =>
+                {
+                    b.Property<Guid>("EventoId").HasColumnType("uuid").HasColumnName("evento_id");
+                    b.Property<Guid>("PostulacionId").HasColumnType("uuid").HasColumnName("postulacion_id");
+                    b.Property<string>("Tipo").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("tipo");
+                    b.Property<string>("Motivo").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("motivo");
+                    b.Property<DateTimeOffset>("RegistradoEn").HasColumnType("timestamp with time zone").HasColumnName("registrado_en");
+                    b.HasKey("EventoId").HasName("pk_eventos_ignorados");
+                    b.ToTable("eventos_ignorados", "postulaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Postulaciones.Infrastructure.Persistencia.RankingEmitidoRegistro", b =>
                 {
                     b.Property<Guid>("CicloId").HasColumnType("uuid").HasColumnName("ciclo_id");
@@ -367,6 +378,10 @@ namespace Ascenso.Postulaciones.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid?>("BecaAcumuladaId")
                         .HasColumnType("uuid")
                         .HasColumnName("beca_acumulada_id");
+
+                    b.Property<Guid?>("OfertaId").HasColumnType("uuid").HasColumnName("oferta_id");
+
+                    b.Property<DateTimeOffset?>("CreadaEn").HasColumnType("timestamp with time zone").HasColumnName("creada_en");
 
                     b.Property<DateTimeOffset?>("FechaLimitePropia")
                         .HasColumnType("timestamp with time zone").HasColumnName("fecha_limite_propia");
