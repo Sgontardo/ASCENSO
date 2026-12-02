@@ -62,6 +62,7 @@ public sealed class Postulacion
     public DateTimeOffset? RecibidaEn { get; private set; }
     public CopiaPerfil? Copia { get; private set; }
     public CambioDeEstado? UltimoCambio { get; private set; }
+    public const string ActorDeCierre = "Sistema";
 
     private Postulacion() { }
 
@@ -109,22 +110,45 @@ public sealed class Postulacion
 
     public static Result ValidarAcceso(Postulante perfil, CicloPostulacion ciclo, DateTimeOffset ahora)
     {
-        if (ciclo.Estado == EstadoCiclo.Cerrado || !ciclo.AdmiteEnvio(ahora))
-        {
-            var (mensaje, campo, fecha) = ahora < ciclo.Ventana.Apertura && ciclo.Estado != EstadoCiclo.Cerrado
-                ? ("El ciclo abre el", "apertura", ciclo.Ventana.Apertura)
-                : ("El ciclo cerró el", "cierre", ciclo.Ventana.Cierre);
-            var local = TimeZoneInfo.ConvertTime(fecha, HoraDeLaFundacion);
-            return Result.Fallo(new Error("Postulacion.FueraDeVentana",
-                $"{mensaje} {local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} (hora de Caracas).",
-                Detalles: new Dictionary<string, string[]> { [campo] = [fecha.ToString("O")] }));
-        }
+        var ventana = ValidarVentana(ciclo.Estado, ciclo.Ventana.Apertura, ciclo.Ventana.Cierre, ahora);
+        if (ventana.EsFallido) return ventana;
         if (IndicadorDeElegibilidad.Calcular(ciclo.Elegibilidad, perfil.Academicos.UniversidadId.Valor,
             perfil.Academicos.CarreraId.Valor) != ResultadoDeElegibilidad.Elegible)
         {
             return Result.Fallo(Error.ReglaDeNegocio("Postulacion.NoElegible", "Tu carrera no es elegible en este programa."));
         }
         return Result.Exito();
+    }
+
+    public static Result ValidarVentana(EstadoCiclo estado, DateTimeOffset apertura, DateTimeOffset cierre, DateTimeOffset ahora)
+    {
+        if (estado == EstadoCiclo.Cerrado || ahora < apertura || ahora >= cierre)
+        {
+            var (mensaje, campo, fecha) = ahora < apertura && estado != EstadoCiclo.Cerrado
+                ? ("El ciclo abre el", "apertura", apertura)
+                : ("El ciclo cerró el", "cierre", cierre);
+            var local = TimeZoneInfo.ConvertTime(fecha, HoraDeLaFundacion);
+            return Result.Fallo(new Error("Postulacion.FueraDeVentana",
+                $"{mensaje} {local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} (hora de Caracas).",
+                Detalles: new Dictionary<string, string[]> { [campo] = [fecha.ToString("O")] }));
+        }
+        return Result.Exito();
+    }
+
+    public bool PasarAVerificacion(EstadoCiclo estadoCiclo, DateTimeOffset ahora) =>
+        AplicarCierre(estadoCiclo, EstadoPostulacion.Recibida, EstadoPostulacion.EnVerificacion, ahora);
+
+    public bool DejarSinEfecto(EstadoCiclo estadoCiclo, DateTimeOffset ahora) =>
+        AplicarCierre(estadoCiclo, EstadoPostulacion.EnPreparacion, EstadoPostulacion.SinEfecto, ahora);
+
+    private bool AplicarCierre(EstadoCiclo estadoCiclo, EstadoPostulacion origen, EstadoPostulacion destino,
+        DateTimeOffset ahora)
+    {
+        if (estadoCiclo != EstadoCiclo.Cerrado || Estado != origen || !TransicionesDePostulacion.Permite(Estado, destino))
+            return false;
+        UltimoCambio = new CambioDeEstado(Estado, destino, ahora, ActorDeCierre);
+        Estado = destino;
+        return true;
     }
 
     public static TimeZoneInfo HoraDeLaFundacion { get; } = TimeZoneInfo.FindSystemTimeZoneById("America/Caracas");

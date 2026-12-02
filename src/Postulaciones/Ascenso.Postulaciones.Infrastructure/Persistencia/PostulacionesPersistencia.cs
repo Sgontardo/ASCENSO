@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.Postulaciones;
 using Ascenso.Postulaciones.Domain.Ciclos;
 using Ascenso.Postulaciones.Domain.Comun;
@@ -62,7 +63,8 @@ public sealed class CambioDeEstadoRegistro
     public string Actor { get; set; } = "";
 }
 
-internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifradorDeDatos cifrador) : IPostulacionesPersistencia
+internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifradorDeDatos cifrador,
+    IUnidadDeTrabajo unidad, IReloj reloj) : IPostulacionesPersistencia
 {
     internal const string IndiceVigente = "ux_postulaciones_vigente";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -82,8 +84,21 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         return fila is null ? null : Restaurar(fila);
     }
 
-    public async Task AgregarAsync(Postulacion p, CicloPostulacion ciclo, string actor, DateTimeOffset ahora, CancellationToken ct)
+    public async Task<Result> AgregarAsync(Postulacion p, CicloPostulacion ciclo, string actor, CancellationToken ct)
     {
+        await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+        // Un inicio que ya validó el expediente no puede insertarse después del cierre del ciclo.
+        var ids = await db.Database.SqlQuery<Guid>($"""
+            SELECT id AS "Value" FROM postulaciones.ciclos WHERE id = {ciclo.Id} FOR SHARE
+            """).ToListAsync(ct);
+        if (ids.Count == 0)
+            return Result.Fallo(Error.NoEncontrado("Ciclo.NoEncontrado", "No se encontró el ciclo de postulación."));
+        var fechas = await db.Ciclos.AsNoTracking().Where(c => c.Id == ciclo.Id)
+            .Select(c => new { c.Estado, c.Apertura, c.Cierre }).SingleAsync(ct);
+        var ahora = reloj.AhoraUtc;
+        var ventana = Postulacion.ValidarVentana(fechas.Estado, fechas.Apertura, fechas.Cierre, ahora);
+        if (ventana.EsFallido) return ventana;
+
         await db.Postulaciones.AddAsync(new PostulacionRegistro
         {
             Id = p.Id, PostulanteId = p.PostulanteId, CicloId = p.CicloId, ProgramaId = p.ProgramaId,
@@ -97,19 +112,17 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         {
             postulacionId = p.Id, p.CicloId, p.ProgramaId, personaId = p.PostulanteId, cierre = ciclo.Ventana.Cierre
         });
+        await unidad.GuardarCambiosAsync(ct);
+        await transaccion.CommitAsync(ct);
+        return Result.Exito();
     }
 
     public async Task<Result<PostulacionDto>> ConBloqueoAsync(Guid id, string cuentaId,
         Func<Postulacion?, Task<Result<PostulacionDto>>> ejecutar, CancellationToken ct)
     {
         await using var transaccion = await db.Database.BeginTransactionAsync(ct);
-        var ids = await db.Database.SqlQuery<Guid>($"""
-            SELECT p.id AS "Value" FROM postulaciones.postulaciones p
-            JOIN postulaciones.postulantes perfil ON perfil.id = p.postulante_id
-            WHERE p.id = {id} AND perfil.cuenta_id = {cuentaId}
-            FOR UPDATE OF p
-            """).ToListAsync(ct);
-        var fila = ids.Count == 0 ? null : await db.Postulaciones.Include(p => p.Documentos)
+        var bloqueada = await BloquearFilaAsync(db, id, cuentaId, ct);
+        var fila = !bloqueada ? null : await db.Postulaciones.Include(p => p.Documentos)
             .ThenInclude(d => d.Versiones.Where(v => v.Vigente)).SingleAsync(p => p.Id == id, ct);
 
         var resultado = await ejecutar(fila is null ? null : Restaurar(fila));
@@ -119,6 +132,17 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
             await transaccion.CommitAsync(ct);
         }
         return resultado;
+    }
+
+    internal static async Task<bool> BloquearFilaAsync(PostulacionesDbContext db, Guid id, string? cuentaId, CancellationToken ct)
+    {
+        var ids = await db.Database.SqlQuery<Guid>($"""
+            SELECT p.id AS "Value" FROM postulaciones.postulaciones p
+            JOIN postulaciones.postulantes perfil ON perfil.id = p.postulante_id
+            WHERE p.id = {id} AND (CAST({cuentaId} AS text) IS NULL OR perfil.cuenta_id = {cuentaId})
+            FOR UPDATE OF p
+            """).ToListAsync(ct);
+        return ids.Count != 0;
     }
 
     public async Task<int?> SiguienteNumeroAsync(int anio, CancellationToken ct)
@@ -150,11 +174,7 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         {
             PostulacionId = p.Id, CopiaCifrada = cifrador.Cifrar(JsonSerializer.Serialize(copia, Json))
         });
-        db.CambiosDePostulacion.Add(new CambioDeEstadoRegistro
-        {
-            Id = Guid.NewGuid(), PostulacionId = p.Id, Anterior = cambio.Anterior, Nuevo = cambio.Nuevo,
-            Actor = cambio.Actor, Fecha = cambio.Fecha
-        });
+        AgregarCambioDeEstado(db, p.Id, cambio);
         var datos = new
         {
             postulacionId = p.Id, p.Numero, p.CicloId, p.ProgramaId, personaId = p.PostulanteId,
@@ -171,6 +191,13 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         });
     }
 
+    internal static void AgregarCambioDeEstado(PostulacionesDbContext db, Guid postulacionId, CambioDeEstado cambio) =>
+        db.CambiosDePostulacion.Add(new CambioDeEstadoRegistro
+        {
+            Id = Guid.NewGuid(), PostulacionId = postulacionId, Anterior = cambio.Anterior, Nuevo = cambio.Nuevo,
+            Actor = cambio.Actor, Fecha = cambio.Fecha
+        });
+
     private Guid AgregarEvento(Postulacion p, string nombre, string actor, DateTimeOffset fecha, object datos)
     {
         var id = Guid.NewGuid();
@@ -182,7 +209,7 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
         return id;
     }
 
-    private static Postulacion Restaurar(PostulacionRegistro fila) => Postulacion.Restaurar(
+    internal static Postulacion Restaurar(PostulacionRegistro fila) => Postulacion.Restaurar(
         fila.Id, fila.PostulanteId, fila.CicloId, fila.ProgramaId, fila.BecaAcumuladaId, fila.Estado, fila.Numero, fila.RecibidaEn,
         fila.Documentos.OrderBy(d => d.Tipo, StringComparer.Ordinal).Select(d => new DocumentoPostulacion(
             d.Id, d.Tipo, d.Obligatorio, d.Versiones.Any(v => v.Vigente))).ToArray());

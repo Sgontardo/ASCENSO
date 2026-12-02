@@ -67,6 +67,10 @@ public static class DependencyInjection
         services.AddScoped<IConsultaDeConvocatorias, ConsultaDeConvocatorias>();
         services.AddScoped<ICiclosLectura, LectorDeCiclos>();
         services.AddTransient<AbrirYCerrarCiclosJob>();
+        services.AddScoped<IPersistenciaDeCierre, PersistenciaDeCierre>();
+        services.AddScoped<IColaDeCierres, ColaDeCierresHangfire>();
+        services.AddScoped<ProcesarCierreDeCiclo>();
+        services.AddScoped<ProcesarCierreDeCicloJob>();
 
         AgregarMensajeria(services, configuration, connectionString);
 

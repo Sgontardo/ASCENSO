@@ -17,6 +17,7 @@ internal static class ConfiguracionDePostulaciones
                 .HasFilter("estado NOT IN ('Retirada', 'SinEfecto')").HasDatabaseName(PostulacionesPersistencia.IndiceVigente);
             e.HasIndex(p => p.Numero).IsUnique().HasDatabaseName("ux_postulaciones_numero");
             e.HasIndex(p => p.CicloId);
+            e.HasIndex(p => new { p.CicloId, p.Estado });
             e.HasOne<PostulanteRegistro>().WithMany().HasForeignKey(p => p.PostulanteId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<CicloRegistro>().WithMany().HasForeignKey(p => p.CicloId).OnDelete(DeleteBehavior.Restrict);
         });

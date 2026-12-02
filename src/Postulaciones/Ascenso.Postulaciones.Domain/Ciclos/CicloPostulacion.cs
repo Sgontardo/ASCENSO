@@ -13,6 +13,12 @@ public sealed record CicloDePostulacionPublicado(Guid EventoId, Guid CicloId, Gu
 public sealed record CicloDePostulacionModificado(Guid EventoId, Guid CicloId, DateTimeOffset OcurridoEn) : IEventoDeDominio;
 public sealed record CicloDePostulacionAbierto(Guid EventoId, Guid CicloId, DateTimeOffset OcurridoEn) : IEventoDeDominio;
 public sealed record CicloDePostulacionCerrado(Guid EventoId, Guid CicloId, Guid ProgramaId, DateTimeOffset OcurridoEn) : IEventoDeDominio;
+public sealed record TotalesDeCierre(int TotalEnVerificacion, int TotalSinEfecto, int TotalRetiradas, int TotalRecibidas)
+{
+    public bool SinEnvios => TotalRecibidas == 0;
+}
+public sealed record ResumenDeCicloProcesado(Guid EventoId, Guid CicloId, Guid ProgramaId,
+    Guid CoordinadorId, TotalesDeCierre Totales, DateTimeOffset OcurridoEn) : IEventoDeDominio;
 
 public sealed class CicloPostulacion : RaizDeAgregado<Guid>
 {
@@ -25,6 +31,8 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
     public IReadOnlyList<DocumentoRequerido> Documentos { get; private set; } = Array.Empty<DocumentoRequerido>();
     public ElegibilidadHeredada Elegibilidad { get; private set; } = default!;
     public EstadoCiclo Estado { get; private set; }
+    public bool CierreProcesado { get; private set; }
+    public TotalesDeCierre? TotalesCierre { get; private set; }
 
     private CicloPostulacion() { }
 
@@ -120,6 +128,15 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
 
     public bool AdmiteEnvio(DateTimeOffset ahora) => Ventana.AdmiteEnvio(ahora);
 
+    public bool MarcarCierreProcesado(Guid coordinadorId, TotalesDeCierre totales, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoCiclo.Cerrado || CierreProcesado || coordinadorId == Guid.Empty) return false;
+        CierreProcesado = true;
+        TotalesCierre = totales;
+        AgregarEvento(new ResumenDeCicloProcesado(Guid.NewGuid(), Id, ProgramaId, coordinadorId, totales, ahora));
+        return true;
+    }
+
     public bool PuedeEditar(DateTimeOffset ahora) => Estado == EstadoCiclo.Programado && ahora < Ventana.Apertura;
 
     public static readonly Error ErrorReglaNoEditable = Error.ReglaDeNegocio(
@@ -127,13 +144,14 @@ public sealed class CicloPostulacion : RaizDeAgregado<Guid>
 
     internal static CicloPostulacion Restaurar(Guid id, Guid programaId, Guid periodoId, string codigo,
         DateTimeOffset apertura, DateTimeOffset cierre, DateTimeOffset limite, int cupo, decimal? promedio,
-        decimal? ingreso, IReadOnlyList<DocumentoRequerido> documentos, ElegibilidadHeredada elegibilidad, EstadoCiclo estado) =>
+        decimal? ingreso, IReadOnlyList<DocumentoRequerido> documentos, ElegibilidadHeredada elegibilidad, EstadoCiclo estado,
+        bool cierreProcesado = false, TotalesDeCierre? totalesCierre = null) =>
         new()
         {
             Id = id, ProgramaId = programaId, PeriodoAcademicoId = periodoId, PeriodoAcademico = codigo,
             Ventana = VentanaCiclo.Restaurar(apertura, cierre, limite), Cupo = Cupo.Crear(cupo, cupo).Valor,
             Criterios = CriteriosAdicionales.Crear(promedio, ingreso).Valor, Documentos = documentos,
-            Elegibilidad = elegibilidad, Estado = estado
+            Elegibilidad = elegibilidad, Estado = estado, CierreProcesado = cierreProcesado, TotalesCierre = totalesCierre
         };
 
     private static Result ValidarDocumentos(IReadOnlyList<DocumentoRequerido> documentos)

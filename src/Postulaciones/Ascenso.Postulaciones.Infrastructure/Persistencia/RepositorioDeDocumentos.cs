@@ -51,14 +51,8 @@ internal sealed class RepositorioDeDocumentos(PostulacionesDbContext db, IReloj 
         try
         {
             await using var transaccion = await db.Database.BeginTransactionAsync(ct);
-            // Comparte el mismo bloqueo de fila con los envíos de HU-05.
-            var ids = await db.Database.SqlQuery<Guid>($"""
-                SELECT p.id AS "Value" FROM postulaciones.postulaciones p
-                JOIN postulaciones.postulantes perfil ON perfil.id = p.postulante_id
-                WHERE p.id = {carga.PostulacionId} AND perfil.cuenta_id = {carga.CuentaId}
-                FOR UPDATE OF p
-                """).ToListAsync(ct);
-            if (ids.Count == 0) return GestionDeDocumentos.FueraDeAlcance;
+            if (!await PostulacionesPersistencia.BloquearFilaAsync(db, carga.PostulacionId, carga.CuentaId, ct))
+                return GestionDeDocumentos.FueraDeAlcance;
             var expediente = await ConsultarAsync(carga.PostulacionId, carga.CuentaId, ct);
             var documento = expediente?.Documentos.FirstOrDefault(d => d.Id == carga.DocumentoId);
             if (expediente is null || documento is null) return GestionDeDocumentos.FueraDeAlcance;

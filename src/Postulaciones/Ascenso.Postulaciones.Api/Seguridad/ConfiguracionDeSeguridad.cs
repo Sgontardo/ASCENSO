@@ -20,6 +20,7 @@ public static class PoliticasDeAutorizacion
     public const string CoordinadorDelPrograma = "CoordinadorDelPrograma";
     public const string ServicioInterno = "ServicioInterno";
     public const string LecturaDeCiclos = "LecturaDeCiclos";
+    public const string ReprocesarCierre = "ReprocesarCierre";
 }
 
 public static class ConfiguracionDeSeguridad
@@ -58,6 +59,11 @@ public static class ConfiguracionDeSeguridad
                 .RequireAssertion(ctx => ctx.User.IsInRole("ServicioInterno")
                     || (ctx.User.IsInRole("Coordinador de programa")
                         && ctx.User.HasClaim(ClaimsDeAscenso.Amr, "otp"))))
+            .AddPolicy(PoliticasDeAutorizacion.ReprocesarCierre, p => p
+                .RequireAuthenticatedUser()
+                .RequireRole("ServicioInterno")
+                .RequireAssertion(ctx => configuration["POSTULACIONES_SOPORTE_CLIENT_ID"] is { Length: > 0 } cliente
+                    && ctx.User.HasClaim("azp", cliente)))
             .AddPolicy(PoliticasDeAutorizacion.ServicioInterno, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole("ServicioInterno"));
