@@ -12,7 +12,7 @@ La bitácora es inmutable y guarda actor, fecha, hora y justificación (RN-03).
 | `CicloDePostulacionCerrado` | Ciclo | cicloId, programaId, coordinadorId, totales y sinEnvios | Bitácora al cerrar y resumen único por outbox al terminar el procesamiento |
 | `PostulacionBloqueadaPorDobleBeneficio` | Servicio | postulante, programa, beca, regla | Bitácora |
 | `DocumentoCargado` | Postulación | tipo, versión, fecha | Bitácora |
-| `DocumentoReemplazado` | Postulación | tipo, versión anterior y nueva | Bitácora, coordinador (si estaba rechazado) |
+| `DocumentoReemplazado` | Postulación | tipo, versión anterior y nueva, indicador de rechazo y coordinador en subsanación | Bitácora y aviso al coordinador por Comunicaciones |
 | `PostulacionIniciada` | Postulación | postulación, ciclo, programa, persona y cierre | Outbox, recordatorio de cierre en Comunicaciones |
 | `PostulacionRecibida` | Postulación | número, programa, persona, ciclo, recepción, documentos, próximo paso, universidad y carrera | Bitácora y outbox para Comunicaciones y Reportería |
 | `PostulacionEnVerificacion` | Proceso | postulacionId, número, cicloId, programaId, personaId y fechaLimiteSubsanacion | Bitácora y outbox para Comunicaciones |

@@ -5,6 +5,22 @@ namespace Ascenso.Postulaciones.Domain.Tests.Postulaciones;
 public sealed class DocumentosDeSoporteTests
 {
     [Theory]
+    [InlineData(EstadoDocumento.Rechazado, false, false, true)]
+    [InlineData(EstadoDocumento.Aprobado, true, true, false)]
+    [InlineData(EstadoDocumento.Cargado, true, true, false)]
+    [InlineData(null, true, true, true)]
+    [InlineData(null, true, false, false)]
+    [InlineData(null, false, true, false)]
+    public void SubsanacionExigeRechazoOUnObligatorioFaltanteDuranteReapertura(
+        EstadoDocumento? vigente, bool obligatorio, bool reabierta, bool permitido)
+    {
+        var limite = DateTimeOffset.UnixEpoch.AddDays(1);
+        Assert.Equal(permitido, PoliticaDeCargaDocumental.ValidarSubsanacion(EstadoPostulacion.EnVerificacion,
+            limite, limite.AddSeconds(-1), reabierta, obligatorio, vigente.HasValue, vigente).EsExitoso);
+        Assert.Equal("Subsanacion.PlazoVencido", PoliticaDeCargaDocumental.ValidarSubsanacion(
+            EstadoPostulacion.EnVerificacion, limite, limite, reabierta, obligatorio, vigente.HasValue, vigente).Error.Codigo);
+    }
+    [Theory]
     [InlineData("archivo.pdf", "application/pdf", "255044462D")]
     [InlineData("archivo.JPG", "image/jpeg", "FFD8FF00")]
     [InlineData("archivo.png", "image/png", "89504E470D0A1A0A")]

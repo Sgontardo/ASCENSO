@@ -47,7 +47,7 @@ Modelo de referencia:
 ## Risks / Trade-offs
 
 - [Subida justo antes del vencimiento] → Mitigación: la hora que cuenta es la del servidor al iniciar la transacción, después de subir el archivo; se recomienda a la interfaz advertir cuando falten menos de 10 minutos.
-- [Revisión y reemplazo simultáneos] → Mitigación: `xmin` (409) como en HU-08.
+- [Revisión y reemplazo simultáneos] → Mitigación: bloqueo de fila compartido con HU-08 y nueva comprobación de la versión vigente. Un cambio concurrente de versión devuelve 409.
 
 ## Migration Plan
 

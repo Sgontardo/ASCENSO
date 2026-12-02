@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
       "/convocatorias", "/convocatorias/:id", "/ciclos/:id/verificacion-doble-beneficio",
       "/ciclos/:id/postulaciones", "/mis-postulaciones/:id", "/postulaciones/:id/envio",
       "/postulaciones/:id/documentos", "/postulaciones/:id/documentos/:tipo",
+      "/postulaciones/:id/documentos/:tipo/subsanacion",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/enlace", "/descargas-documentales/:token",
       "/verificacion/ciclos", "/ciclos/:id/verificacion", "/postulaciones/:id/verificacion",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/aprobacion",

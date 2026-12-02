@@ -61,6 +61,19 @@ public static class ValidadorArchivo
 
 public static class PoliticaDeCargaDocumental
 {
+    public static Result ValidarSubsanacion(EstadoPostulacion estado, DateTimeOffset limite, DateTimeOffset ahora,
+        bool reabierta, bool obligatorio, bool tieneVersiones, EstadoDocumento? vigente)
+    {
+        if (estado != EstadoPostulacion.EnVerificacion)
+            return Result.Fallo(Error.ReglaDeNegocio("Subsanacion.EstadoNoPermiteCarga", "La postulación debe estar En verificación."));
+        if (ahora >= limite)
+            return Result.Fallo(Error.ReglaDeNegocio("Subsanacion.PlazoVencido", "La fecha límite de subsanación pasó."));
+        if (vigente == EstadoDocumento.Rechazado || reabierta && obligatorio && !tieneVersiones)
+            return Result.Exito();
+        return Result.Fallo(Error.ReglaDeNegocio("Subsanacion.DocumentoNoRechazado",
+            "Solo puedes reemplazar documentos rechazados o cargar un obligatorio faltante durante una reapertura."));
+    }
+
     public static Result Validar(EstadoPostulacion estado, bool dentroDeVentana, bool yaCargado)
     {
         if (!dentroDeVentana)

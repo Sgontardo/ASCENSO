@@ -18,17 +18,31 @@ public sealed record DocumentoAlmacenado(Guid Id, string Tipo, bool Obligatorio,
     public bool Cargado => Versiones.Any(v => v.Version.Vigente);
 }
 public sealed record ExpedienteDocumental(Guid Id, Guid ProgramaId, Guid PostulanteId, string CuentaId, EstadoPostulacion Estado,
-    bool DentroDeVentana, IReadOnlyList<DocumentoAlmacenado> Documentos);
-public sealed record DocumentoDto(Guid Id, string Tipo, bool Obligatorio, string Estado, bool PuedeCargar, IReadOnlyList<VersionDocumento> Versiones);
-public sealed record DocumentosDto(IReadOnlyList<DocumentoDto> Documentos, int ObligatoriosCargados, int TotalObligatorios, int MaximoMb);
+    bool DentroDeVentana, IReadOnlyList<DocumentoAlmacenado> Documentos, DateTimeOffset LimiteSubsanacion,
+    DateTimeOffset? FechaLimitePropia)
+{
+    public DateTimeOffset FechaLimiteVigente => FechaLimitePropia ?? LimiteSubsanacion;
+
+    public Result ValidarCarga(DocumentoAlmacenado documento, bool subsanacion, DateTimeOffset ahora) =>
+        subsanacion
+            ? PoliticaDeCargaDocumental.ValidarSubsanacion(Estado, FechaLimiteVigente, ahora,
+                FechaLimitePropia.HasValue, documento.Obligatorio, documento.Versiones.Count != 0,
+                documento.Versiones.FirstOrDefault(v => v.Version.Vigente)?.Version.Estado)
+            : PoliticaDeCargaDocumental.Validar(Estado, DentroDeVentana, documento.Cargado);
+}
+public sealed record DocumentoDto(Guid Id, string Tipo, bool Obligatorio, string Estado, bool PuedeCargar,
+    IReadOnlyList<VersionDocumento> Versiones, bool PuedeSubsanar = false);
+public sealed record DocumentosDto(IReadOnlyList<DocumentoDto> Documentos, int ObligatoriosCargados, int TotalObligatorios,
+    int MaximoMb, DateTimeOffset? FechaLimiteSubsanacion = null, bool SubsanacionVencida = false);
 public sealed record EnlaceDeDocumento(string Url, DateTimeOffset VenceEn);
 public sealed record RegistroDeCarga(Guid PostulacionId, Guid DocumentoId, string CuentaId, int Numero,
-    string Ruta, ArchivoValidado Archivo);
+    string Ruta, ArchivoValidado Archivo, Guid? CoordinadorDeSubsanacion = null);
 public sealed record AccesoDocumental(string CuentaId, bool Postulante, bool Coordinador, bool Evaluacion = false);
 public sealed record ListarDocumentosQuery(Guid Id, AccesoDocumental Acceso) : IConsulta<DocumentosDto>;
 public sealed record ObtenerEnlaceQuery(Guid Id, string Tipo, int Numero, AccesoDocumental Acceso) : IConsulta<EnlaceDeDocumento>;
 // La carga confirma su transacción después de subir el archivo.
-public sealed record CargarDocumentoCommand(Guid Id, string Tipo, string Cuenta, Stream Flujo, string Nombre, string Mime)
+public sealed record CargarDocumentoCommand(Guid Id, string Tipo, string Cuenta, Stream Flujo, string Nombre, string Mime,
+    bool Subsanacion = false)
     : IRequest<Result<VersionDocumento>>;
 
 public interface IAlmacenDeArchivos
@@ -64,7 +78,7 @@ public sealed class GestionDeDocumentos(IRepositorioDeDocumentos documentos, IAl
     public Task<Result<DocumentosDto>> Handle(ListarDocumentosQuery pedido, CancellationToken ct) =>
         ListarAsync(pedido.Id, pedido.Acceso, ct);
     public Task<Result<VersionDocumento>> Handle(CargarDocumentoCommand pedido, CancellationToken ct) =>
-        CargarAsync(pedido.Id, pedido.Tipo, pedido.Cuenta, pedido.Flujo, pedido.Nombre, pedido.Mime, ct);
+        CargarAsync(pedido, ct);
     public Task<Result<EnlaceDeDocumento>> Handle(ObtenerEnlaceQuery pedido, CancellationToken ct) =>
         ObtenerEnlaceAsync(pedido.Id, pedido.Tipo, pedido.Numero, pedido.Acceso, ct);
 
@@ -74,41 +88,64 @@ public sealed class GestionDeDocumentos(IRepositorioDeDocumentos documentos, IAl
         if (resultado.EsFallido) return resultado.Error;
         var expediente = resultado.Valor;
         var obligatorios = expediente.Documentos.Where(d => d.Obligatorio).ToArray();
+        var ahora = reloj.AhoraUtc;
+        var esDueño = acceso.Postulante && expediente.CuentaId == acceso.CuentaId;
         return new DocumentosDto(expediente.Documentos.Select(d => new DocumentoDto(d.Id, d.Tipo, d.Obligatorio,
             (d.Versiones.FirstOrDefault(v => v.Version.Vigente)?.Version.Estado ?? EstadoDocumento.SinCargar).ToString(),
-            acceso.Postulante && expediente.CuentaId == acceso.CuentaId
-                && PoliticaDeCargaDocumental.Validar(expediente.Estado, expediente.DentroDeVentana, d.Cargado).EsExitoso,
-            d.Versiones.Select(v => v.Version).ToArray())).ToArray(), obligatorios.Count(d => d.Cargado),
-            obligatorios.Length, limites.MaximoMb);
+            esDueño && expediente.ValidarCarga(d, false, ahora).EsExitoso,
+            d.Versiones.Select(v => v.Version).ToArray(),
+            esDueño && expediente.ValidarCarga(d, true, ahora).EsExitoso)).ToArray(), obligatorios.Count(d => d.Cargado),
+            obligatorios.Length, limites.MaximoMb, expediente.FechaLimiteVigente, ahora >= expediente.FechaLimiteVigente);
     }
 
-    private async Task<Result<VersionDocumento>> CargarAsync(Guid id, string tipo, string cuenta, Stream flujo,
-        string nombre, string mime, CancellationToken ct)
+    private async Task<Result<VersionDocumento>> CargarAsync(CargarDocumentoCommand pedido, CancellationToken ct)
     {
-        var expediente = await documentos.ConsultarAsync(id, cuenta, ct);
+        var expediente = await documentos.ConsultarAsync(pedido.Id, pedido.Cuenta, ct);
         if (expediente is null) return FueraDeAlcance;
-        var documento = BuscarTipo(expediente, tipo);
+        var documento = BuscarTipo(expediente, pedido.Tipo);
         if (documento is null)
             return Error.ReglaDeNegocio("Documento.TipoNoRequerido", "La convocatoria no solicita ese tipo de documento.");
-        var permiso = PoliticaDeCargaDocumental.Validar(expediente.Estado, expediente.DentroDeVentana, documento.Cargado);
+        var permiso = expediente.ValidarCarga(documento, pedido.Subsanacion, reloj.AhoraUtc);
         if (permiso.EsFallido) return permiso.Error;
-        var validado = await ValidadorArchivo.ValidarAsync(flujo, nombre, mime, limites.MaximoMb, ct);
+        var validado = await ValidadorArchivo.ValidarAsync(pedido.Flujo, pedido.Nombre, pedido.Mime, limites.MaximoMb, ct);
         if (validado.EsFallido) return validado.Error;
 
+        Guid? coordinador = null;
+        if (pedido.Subsanacion)
+        {
+            var responsable = await ObtenerResponsableAsync(expediente.ProgramaId, ct);
+            if (responsable.EsFallido) return responsable.Error;
+            coordinador = responsable.Valor;
+        }
         var numero = 1 + (documento.Versiones.Count == 0 ? 0 : documento.Versiones.Max(v => v.Version.Numero));
         var archivo = validado.Valor;
-        var ruta = $"postulaciones/{id:D}/{documento.Id:D}/{numero}-{Guid.NewGuid():N}{archivo.Extension}";
+        var ruta = $"postulaciones/{pedido.Id:D}/{documento.Id:D}/{numero}-{Guid.NewGuid():N}{archivo.Extension}";
         await documentos.ReservarCargaAsync(ruta, reloj.AhoraUtc, ct);
         try
         {
-            await almacen.GuardarAsync(ruta, archivo, flujo, ct);
+            await almacen.GuardarAsync(ruta, archivo, pedido.Flujo, ct);
         }
         catch (AlmacenDeArchivosNoDisponible)
         {
             return AlmacenNoDisponible;
         }
 
-        return await documentos.ConfirmarCargaAsync(new RegistroDeCarga(id, documento.Id, cuenta, numero, ruta, archivo), ct);
+        return await documentos.ConfirmarCargaAsync(new RegistroDeCarga(pedido.Id, documento.Id, pedido.Cuenta,
+            numero, ruta, archivo, coordinador), ct);
+    }
+
+    private async Task<Result<Guid>> ObtenerResponsableAsync(Guid programa, CancellationToken ct)
+    {
+        var error = Error.ServicioNoDisponible("Documento.ProgramaNoDisponible", "No se pudo comprobar quién coordina el programa.");
+        try
+        {
+            var datos = await programas.ObtenerAsync(programa, ct);
+            return datos is not null && datos.CoordinadorId != Guid.Empty ? Result.Exito(datos.CoordinadorId) : Result.Fallo<Guid>(error);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is (HttpRequestException or TaskCanceledException or TimeoutException))
+        {
+            return error;
+        }
     }
 
     private async Task<Result<EnlaceDeDocumento>> ObtenerEnlaceAsync(Guid id, string tipo, int numero,
