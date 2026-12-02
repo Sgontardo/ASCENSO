@@ -37,6 +37,8 @@ export function HistorialDeBecas() {
       programaId: borrador.programaId || undefined,
       periodoAcademicoId: borrador.periodoAcademicoId || undefined,
     });
+    // Los mismos filtros conservan la clave de la consulta.
+    historial.recargar();
   }
 
   const columnas: ColumnaTabla<ElementoDelHistorial>[] = [

@@ -13,12 +13,13 @@ import { HistorialDeBecas } from "../HistorialDeBecas";
 import { MiCompromiso } from "../MiCompromiso";
 import { MiOferta } from "../MiOferta";
 import { RevisionDeCompromisos } from "../RevisionDeCompromisos";
+import type { ElementoDelHistorial } from "../tipos";
 
-function ConSesion({ id, roles, children }: { id: string; roles: RolAscenso[]; children: ReactNode }) {
+function ConSesion({ id, roles, token, children }: { id: string; roles: RolAscenso[]; token?: string; children: ReactNode }) {
   const sesion: EstadoDeSesion = {
-    usuario: { id, nombre: "Usuario de prueba", roles, programas: [], esJefaturaDelComite: false, conSegundoFactor: true },
+    usuario: { id, nombre: "Usuario de prueba", roles, programas: [], esJefaturaDelComite: false, conSegundoFactor: true, token },
     cargando: false,
-    modo: "simulado",
+    modo: token ? "real" : "simulado",
     iniciarSesion: vi.fn(),
     cerrarSesion: vi.fn(),
     iniciarSesionSimulada: vi.fn(),
@@ -119,6 +120,55 @@ describe("Revisión de compromisos (HU-38)", () => {
 });
 
 describe("Historial de becas (HU-39)", () => {
+  it("vuelve a consultar la API al repetir los filtros y muestra el nuevo estado de la beca", async () => {
+    const usuario = userEvent.setup();
+    const ruta = "/api/programas/historial?identificacion=V-27888999";
+    const beca: ElementoDelHistorial = {
+      tipo: "Beca",
+      id: "beca-de-prueba",
+      programaId: ID_PROGRAMA.excelencia,
+      cicloId: null,
+      periodoAcademicoId: null,
+      estado: "Otorgada",
+      cobertura: "Total",
+      motivo: null,
+      montoPorPeriodo: 1200,
+      totalDesembolsado: 0,
+      cumplimiento: null,
+      fecha: "2026-12-01T19:00:00Z",
+      detalleLimitado: false,
+    };
+    const enviar = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      Response.json(url === ruta ? { elementos: [beca], becaVigente: null } : []),
+    );
+
+    try {
+      render(
+        <ConSesion id="prueba-coordinador" roles={["Coordinador"]} token="token-de-prueba">
+          <HistorialDeBecas />
+        </ConSesion>,
+      );
+      const buscar = screen.getByRole("button", { name: "Buscar" });
+      await usuario.type(screen.getByLabelText("Identificación"), "V-27888999");
+      await usuario.click(buscar);
+      expect(await screen.findByText("Otorgada")).toBeInTheDocument();
+      expect(enviar.mock.calls.filter(([url]) => url === ruta)).toHaveLength(1);
+
+      beca.estado = "Activa";
+      await usuario.click(buscar);
+
+      await waitFor(() => {
+        const consultas = enviar.mock.calls.filter(([url]) => url === ruta);
+        expect(consultas).toHaveLength(2);
+        expect(consultas[1][1]).toMatchObject({ method: "GET", cache: "no-store" });
+      });
+      expect(await screen.findByText("Activa")).toBeInTheDocument();
+      expect(screen.queryByText("Otorgada")).not.toBeInTheDocument();
+    } finally {
+      enviar.mockRestore();
+    }
+  });
+
   it("exige un criterio, señala la beca vigente y limita el detalle de programas ajenos", async () => {
     const usuario = userEvent.setup();
     como("prueba-coordinador", ["Coordinador"], <HistorialDeBecas />);
