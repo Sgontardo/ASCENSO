@@ -520,12 +520,13 @@ public sealed class ProgramaDeBeca : AggregateRoot
 
     /// <summary>
     /// HU-33 FA-4 (CA-33.5): libera lo no desembolsado de la reserva del origen y su cupo. Si ya estaba liberada,
-    /// devuelve 0 sin otro evento (CA-36.4). Devuelve el monto liberado.
+    /// devuelve 0 sin otro evento (CA-36.4). Un reintento de la misma operación conserva cualquier reserva posterior.
     /// </summary>
     public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora)
     {
         var reservas = _reservas.Where(r => r.OrigenId == origenId).ToList();
         if (reservas.Count == 0) return Result.Failure<decimal>(ReservaErrors.NoEncontrada);
+        if (reservas.Any(r => r.OperacionDeLiberacionId == operacionId)) return Result.Success(0m);
 
         var vigente = reservas.FirstOrDefault(r => r.EstaVigente);
         if (vigente is null) return Result.Success(0m);

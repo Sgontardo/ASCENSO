@@ -36,8 +36,9 @@ public class ApiReservasDePresupuestoTests : IClassFixture<ApiDePrueba>
             OperacionId = operacion ?? Guid.NewGuid()
         });
 
-    private Task<HttpResponseMessage> LiberarAsync(Guid programa, Guid origen)
-        => Servicio().PostAsJsonAsync($"/api/programas/{programa}/reservas/{origen}/liberacion", new { OperacionId = Guid.NewGuid() });
+    private Task<HttpResponseMessage> LiberarAsync(Guid programa, Guid origen, Guid? operacion = null)
+        => Servicio().PostAsJsonAsync($"/api/programas/{programa}/reservas/{origen}/liberacion",
+            new { OperacionId = operacion ?? Guid.NewGuid() });
 
     [Fact]
     public async Task CA331_CA335_ReservarYLiberar()
@@ -60,6 +61,35 @@ public class ApiReservasDePresupuestoTests : IClassFixture<ApiDePrueba>
         cifras.GetProperty("disponible").GetDecimal().Should().Be(5_000m);
         cifras.GetProperty("cupoDisponible").GetInt32().Should().Be(1);
         cifras.GetProperty("reservas")[0].GetProperty("estado").GetString().Should().Be("Liberada");
+    }
+
+    [Fact]
+    public async Task ReintentoDeLiberacionAnterior_ConservaLaReservaNuevaEnPostgreSql()
+    {
+        var programa = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 1);
+        var oferta = Guid.NewGuid();
+        var operacion = Guid.NewGuid();
+        using var anterior = await ReservarAsync(programa.Id, 1_200m, origenId: oferta);
+        anterior.StatusCode.Should().Be(HttpStatusCode.Created);
+        using var liberacion = await LiberarAsync(programa.Id, oferta, operacion);
+        liberacion.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var nueva = await ReservarAsync(programa.Id, 1_000m, origenId: oferta);
+        nueva.StatusCode.Should().Be(HttpStatusCode.Created);
+        var reservaNuevaId = (await Json(nueva)).GetProperty("reservaId").GetGuid();
+
+        using var reintento = await LiberarAsync(programa.Id, oferta, operacion);
+
+        reintento.StatusCode.Should().Be(HttpStatusCode.OK);
+        var resultado = await Json(reintento);
+        resultado.GetProperty("montoLiberado").GetDecimal().Should().Be(0m);
+        resultado.GetProperty("disponible").GetDecimal().Should().Be(4_000m);
+        resultado.GetProperty("cupoDisponible").GetInt32().Should().Be(0);
+        using var finanzas = _api.Cliente("AdministradorFinanciero");
+        var cifras = await finanzas.GetFromJsonAsync<JsonElement>($"/api/programas/{programa.Id}/reservas");
+        cifras.GetProperty("comprometido").GetDecimal().Should().Be(1_000m);
+        cifras.GetProperty("reservas").EnumerateArray()
+            .Single(r => r.GetProperty("id").GetGuid() == reservaNuevaId)
+            .GetProperty("estado").GetString().Should().Be("Vigente");
     }
 
     [Fact]
