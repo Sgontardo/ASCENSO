@@ -36,6 +36,20 @@ public sealed class AlmacenFirebase : IAlmacenDeDocumentos
         return ReferenciaDeArchivo.Crear(nombre, tipoMime, contenido.LongLength).Valor;
     }
 
+    public async Task<byte[]?> LeerAsync(string ruta, CancellationToken ct = default)
+    {
+        using var flujo = new MemoryStream();
+        try
+        {
+            await _cliente.DownloadObjectAsync(_bucket, ruta, flujo, cancellationToken: ct);
+            return flujo.ToArray();
+        }
+        catch (Google.GoogleApiException error) when (error.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     public Task EliminarAsync(string ruta, CancellationToken ct = default)
         => _cliente.DeleteObjectAsync(_bucket, ruta, cancellationToken: ct);
 }
@@ -60,6 +74,22 @@ public sealed class AlmacenLocalSimulado : IAlmacenDeDocumentos
         var destino = RutaSegura(ruta);
         if (File.Exists(destino)) File.Delete(destino);
         return Task.CompletedTask;
+    }
+
+    public async Task<byte[]?> LeerAsync(string ruta, CancellationToken ct = default)
+    {
+        try
+        {
+            return await File.ReadAllBytesAsync(RutaSegura(ruta), ct);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     private string RutaSegura(string nombre)

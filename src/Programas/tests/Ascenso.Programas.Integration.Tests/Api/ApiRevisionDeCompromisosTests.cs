@@ -108,6 +108,28 @@ public class ApiRevisionDeCompromisosTests : IClassFixture<ApiDePrueba>
         (await EstadoEnHistorialAsync(e)).Should().Be("Activa");
     }
 
+    [Fact]
+    public async Task ArchivoFirmado_SoloCoordinadorResponsableConSegundoFactorYSinConflicto()
+    {
+        var e = await EscenarioAsync();
+        var ruta = $"/api/programas/compromisos/{e.CompromisoId}/versiones/1/archivo";
+        using var coordinador = Coordinador(e);
+        using var respuesta = await coordinador.GetAsync(ruta);
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        respuesta.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        respuesta.Headers.CacheControl!.NoStore.Should().BeTrue();
+        (await respuesta.Content.ReadAsByteArrayAsync()).Should().Equal(PdfFirmado);
+
+        (await coordinador.GetAsync(ruta.Replace("/1/", "/2/"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await _api.Cliente("Coordinador").GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await _api.Cliente("Coordinador", con2FA: false, usuarioId: e.Coordinador).GetAsync(ruta))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        (await EnviarEventoAsync("ConflictoDeInteresDeclarado",
+            new { declaranteId = e.Coordinador, personaId = e.Usuario, causa = "Parentesco" })).EnsureSuccessStatusCode();
+        (await coordinador.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     private static JsonElement ContenidoDe(IEnumerable<MensajeDeOutbox> mensajes, string tipo, Guid becaId) =>
         mensajes.Where(m => m.Tipo == tipo)
             .Select(m => JsonSerializer.Deserialize<JsonElement>(m.Contenido))

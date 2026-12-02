@@ -120,6 +120,7 @@ export interface FuenteDeProgramas {
 
   // HU-38 · Revisión del Coordinador responsable
   listarCompromisosPorRevisar(): Promise<CompromisoPorRevisar[]>;
+  descargarCompromisoFirmado(compromisoId: string, numero: number): Promise<Blob>;
   aprobarCompromiso(compromisoId: string): Promise<void>;
   rechazarCompromiso(compromisoId: string, motivo: string): Promise<void>;
 

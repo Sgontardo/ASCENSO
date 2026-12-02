@@ -27,6 +27,17 @@ public class RevisionDeCompromisosController : ControllerBase
         return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
     }
 
+    [HttpGet("{id:guid}/versiones/{numero:int:min(1)}/archivo")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Archivo(Guid id, int numero, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new ArchivoParaRevisionQuery(id, numero), ct);
+        if (resultado.EsFallo) return resultado.ToProblemDetails();
+
+        var archivo = resultado.Valor;
+        return File(archivo.Contenido, archivo.TipoMime, archivo.Nombre);
+    }
+
     /// <summary>Pasos 3–5: aprueba; el Área 5 activa la beca y se habilitan los desembolsos.</summary>
     [HttpPost("{id:guid}/aprobacion")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
