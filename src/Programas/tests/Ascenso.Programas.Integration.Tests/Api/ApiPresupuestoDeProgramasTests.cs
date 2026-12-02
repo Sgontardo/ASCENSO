@@ -129,13 +129,14 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task PagoYDevolucionParcial_ActualizanLaVistaYEncolanLasCifras()
+    public async Task PagoDevolucionYRevocacion_ActualizanLaVistaSinLiberarDosVeces()
     {
         var p = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 1);
         var ahora = DateTimeOffset.UtcNow;
         var oferta = Guid.NewGuid();
         var pago = Guid.NewGuid();
         var devolucion = Guid.NewGuid();
+        var beca = Guid.NewGuid();
         var reservaId = Guid.Empty;
 
         await ConfirmarMovimientoAsync(programa =>
@@ -143,7 +144,7 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
             var reserva = programa.Reservar(new SolicitudDeReserva(
                 OrigenDeReserva.Oferta, oferta, Guid.NewGuid(), 1_200m, Guid.NewGuid()), ahora);
             reservaId = reserva.Valor.ReservaId!.Value;
-            return programa.VincularReservaABeca(reservaId, oferta, Guid.NewGuid());
+            return programa.VincularReservaABeca(reservaId, oferta, beca);
         });
 
         await ConfirmarMovimientoAsync(programa => programa.ImputarDesembolso(reservaId, 600m, pago, ahora));
@@ -166,6 +167,39 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
             .Select(m => (m.GetProperty("comprometido").GetDecimal(), m.GetProperty("desembolsado").GetDecimal()));
         saldos.Should().ContainSingle(s => s.Item1 == 600m && s.Item2 == 600m);
         saldos.Should().ContainSingle(s => s.Item1 == 750m && s.Item2 == 450m);
+
+        using var integracion = _api.Cliente("Integracion", con2FA: false);
+        var eventoId = Guid.NewGuid();
+        (await RevocarAsync(eventoId)).Should().BeTrue();
+        await VerificarCifrasTrasRevocacionAsync();
+        (await RevocarAsync(eventoId)).Should().BeFalse();
+        (await RevocarAsync(Guid.NewGuid())).Should().BeTrue();
+        await VerificarCifrasTrasRevocacionAsync();
+
+        var liberaciones = await db.Outbox.AsNoTracking()
+            .Where(m => m.Tipo == "PresupuestoLiberado").Select(m => m.Contenido).ToListAsync();
+        liberaciones.Select(m => JsonSerializer.Deserialize<JsonElement>(m))
+            .Where(m => m.GetProperty("origenId").GetGuid() == beca)
+            .Should().ContainSingle().Which.GetProperty("monto").GetDecimal().Should().Be(750m);
+
+        async Task<bool> RevocarAsync(Guid id)
+        {
+            using var respuesta = await integracion.PostAsJsonAsync("/internos/eventos", new
+            {
+                eventoId = id, tipo = "BecaRevocada", origen = "Ascenso.Seguimiento",
+                ocurridoEn = ahora, contenido = new { becaId = beca }
+            });
+            respuesta.EnsureSuccessStatusCode();
+            return (await Json(respuesta)).GetProperty("procesado").GetBoolean();
+        }
+
+        async Task VerificarCifrasTrasRevocacionAsync()
+        {
+            var actual = (await DetalleAsync(p.Id)).GetProperty("cifras");
+            (actual.GetProperty("comprometido").GetDecimal(), actual.GetProperty("desembolsado").GetDecimal(),
+                actual.GetProperty("disponible").GetDecimal(), actual.GetProperty("cupoDisponible").GetInt32())
+                .Should().Be((0m, 450m, 4_550m, 1));
+        }
 
         async Task ConfirmarMovimientoAsync(Func<ProgramaDeBeca, Result> aplicar)
         {
