@@ -218,6 +218,30 @@ public class ReservasDePresupuestoTests
         p.Disponible.Valor.Should().Be(4_000m);
     }
 
+    [Fact]
+    public void ReintentoDeLiberacionAnterior_ConservaLaReservaNuevaElSaldoYElCupo()
+    {
+        var p = Vigente(5_000m, cupo: 1);
+        var oferta = Guid.NewGuid();
+        var liberacionAnterior = Guid.NewGuid();
+        p.Reservar(Oferta(1_200m, oferta), Ahora).Valor.Aceptada.Should().BeTrue();
+        p.Liberar(oferta, liberacionAnterior, Ahora).Valor.Should().Be(1_200m);
+        var nueva = p.Reservar(Oferta(1_000m, oferta), Ahora).Valor.ReservaId;
+        p.LimpiarEventos();
+        var version = p.VersionDeRevision;
+
+        var reintento = p.Liberar(oferta, liberacionAnterior, Ahora);
+
+        reintento.Valor.Should().Be(0m);
+        p.Reservas.Single(r => r.EstaVigente).Id.Should().Be(nueva!.Value);
+        (p.Comprometido.Valor, p.Disponible.Valor, p.CupoDisponible).Should().Be((1_000m, 4_000m, 0));
+        p.VersionDeRevision.Should().Be(version);
+        p.EventosDominio.Should().BeEmpty();
+
+        p.Liberar(oferta, Guid.NewGuid(), Ahora).Valor.Should().Be(1_000m);
+        p.EventosDominio.OfType<PresupuestoLiberado>().Should().ContainSingle(e => e.ReservaId == nueva);
+    }
+
     // ── Pagos y devoluciones ─────────────────────────────────────────────────
 
     [Fact]
