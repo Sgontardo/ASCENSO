@@ -72,12 +72,7 @@ Migración que agrega las tablas de calendario, desembolsos y réplica. Rollback
 
 ## Open Questions
 
-<<<<<<< HEAD
-- Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`; y si el Área 3 conserva la API de respaldo.
-- Calendario de periodos académicos (Área 7, HU de calendario): de dónde salen las fechas de inicio y fin del periodo.
-=======
 - Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`; y si el Área 5 (dueña de `Beca`) ofrece el respaldo HTTP `IBecaOtorgadaPort`.
 - Incorporación de `BecarioDebeRegistrarDatosDePago` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`, donde hoy se usa `BecaActivada` para pedir datos de pago).
 - Contrato HTTP de `IConsultaDePeriodo` con Calendario Académico (Área 7, `area-7/10` §4) para las fechas de inicio y fin del periodo.
->>>>>>> origin/develop
 - Moneda del monto aprobado (decisión 1 del DDD del Área 4).
