@@ -1,3 +1,4 @@
+using Ascenso.Evaluacion.Application.Rankings.CasosLimite;
 using Ascenso.Evaluacion.Domain.Rankings;
 
 namespace Ascenso.Evaluacion.Application.Rankings;
@@ -28,7 +29,8 @@ public sealed record CasoLimiteDto(
     int? CuposEnDisputa,
     decimal? PresupuestoRestante,
     bool Resuelto,
-    bool BloqueaEmision);
+    bool BloqueaEmision,
+    ResolucionDeCasoLimiteDto? Resolucion);
 
 public sealed record RankingDto(
     Guid CicloId,
@@ -82,7 +84,8 @@ public sealed record RankingDto(
                 c.CuposEnDisputa,
                 c.PresupuestoRestante?.Valor,
                 c.Resuelto,
-                c.BloqueaEmision)).ToList());
+                c.BloqueaEmision,
+                c.Resolucion is { } resolucion ? ResolucionDeCasoLimiteDto.Desde(resolucion) : null)).ToList());
     }
 }
 

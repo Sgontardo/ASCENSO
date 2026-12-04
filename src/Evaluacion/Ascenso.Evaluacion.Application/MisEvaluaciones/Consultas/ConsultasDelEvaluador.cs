@@ -21,13 +21,15 @@ public sealed class ObtenerMiBandejaHandler : IRequestHandler<ObtenerMiBandeja, 
     private readonly ILecturaDeEvaluaciones _lectura;
     private readonly ICatalogoDePostulaciones _postulaciones;
     private readonly IUsuarioActual _usuario;
+    private readonly IReloj _reloj;
 
     public ObtenerMiBandejaHandler(
-        ILecturaDeEvaluaciones lectura, ICatalogoDePostulaciones postulaciones, IUsuarioActual usuario)
+        ILecturaDeEvaluaciones lectura, ICatalogoDePostulaciones postulaciones, IUsuarioActual usuario, IReloj reloj)
     {
         _lectura = lectura;
         _postulaciones = postulaciones;
         _usuario = usuario;
+        _reloj = reloj;
     }
 
     public async Task<Result<IReadOnlyList<MiEvaluacionDto>>> Handle(ObtenerMiBandeja q, CancellationToken ct)
@@ -35,7 +37,7 @@ public sealed class ObtenerMiBandejaHandler : IRequestHandler<ObtenerMiBandeja, 
         var filas = await _lectura.DelEvaluador(_usuario.Id, ct);
         var postulaciones = await PostulantesDeLasEvaluaciones.De(_postulaciones, filas, ct);
         return Result.Exito<IReadOnlyList<MiEvaluacionDto>>(
-            filas.Select(f => PostulantesDeLasEvaluaciones.Dto(f, postulaciones)).ToList());
+            filas.Select(f => PostulantesDeLasEvaluaciones.Dto(f, postulaciones, _reloj.Ahora)).ToList());
     }
 }
 
@@ -54,13 +56,15 @@ public sealed class ObtenerMiEvaluacionHandler : IRequestHandler<ObtenerMiEvalua
     private readonly ILecturaDeEvaluaciones _lectura;
     private readonly ICatalogoDePostulaciones _postulaciones;
     private readonly IUsuarioActual _usuario;
+    private readonly IReloj _reloj;
 
     public ObtenerMiEvaluacionHandler(
-        ILecturaDeEvaluaciones lectura, ICatalogoDePostulaciones postulaciones, IUsuarioActual usuario)
+        ILecturaDeEvaluaciones lectura, ICatalogoDePostulaciones postulaciones, IUsuarioActual usuario, IReloj reloj)
     {
         _lectura = lectura;
         _postulaciones = postulaciones;
         _usuario = usuario;
+        _reloj = reloj;
     }
 
     public async Task<Result<MiEvaluacionDto>> Handle(ObtenerMiEvaluacion q, CancellationToken ct)
@@ -70,7 +74,7 @@ public sealed class ObtenerMiEvaluacionHandler : IRequestHandler<ObtenerMiEvalua
             return EvaluacionErrors.NoEncontrado;
 
         var postulaciones = await PostulantesDeLasEvaluaciones.De(_postulaciones, new[] { fila }, ct);
-        return PostulantesDeLasEvaluaciones.Dto(fila, postulaciones);
+        return PostulantesDeLasEvaluaciones.Dto(fila, postulaciones, _reloj.Ahora);
     }
 }
 
@@ -142,7 +146,8 @@ internal static class PostulantesDeLasEvaluaciones
     }
 
     public static MiEvaluacionDto Dto(
-        EvaluacionDelEvaluador fila, IReadOnlyDictionary<PostulacionId, PostulacionEnEvaluacion> postulaciones)
+        EvaluacionDelEvaluador fila, IReadOnlyDictionary<PostulacionId, PostulacionEnEvaluacion> postulaciones,
+        DateTimeOffset ahora)
     {
         var postulacion = postulaciones.GetValueOrDefault(fila.PostulacionId);
         return new MiEvaluacionDto(
@@ -153,8 +158,11 @@ internal static class PostulantesDeLasEvaluaciones
             fila.Estado.ToString(),
             EstadoDeLaDeclaracion.Desde(fila.TieneConflicto),
             fila.DeclaradaEn,
-            fila.FechaLimiteDeRevision,
+            fila.FechaLimiteAplicable,
             fila.RevisionCerrada,
-            Evaluacion.PuedeVerExpedienteCon(fila.Estado, fila.TieneConflicto));
+            Evaluacion.PuedeVerExpedienteCon(fila.Estado, fila.TieneConflicto),
+            fila.EsAdicional,
+            fila.FechaLimiteAdicional,
+            fila.PuedeActuar(ahora));
     }
 }

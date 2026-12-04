@@ -1,0 +1,147 @@
+import type { RolAscenso, UsuarioSesion } from "./tipos";
+
+export type AreaDeNegocio =
+  | "postulacion"
+  | "evaluacion"
+  | "programas"
+  | "desembolsos"
+  | "seguimiento"
+  | "comunicaciones"
+  | "identidad";
+
+export interface ItemDeNavegacion {
+  clave: string;
+  etiqueta: string;
+  ruta: string;
+  area: AreaDeNegocio;
+  roles: RolAscenso[];
+  /** Solo se muestra a quien tenga Jefatura del comité activa. */
+  requiereJefatura?: boolean;
+  /** Distintivo visual junto a la opción (p. ej. "Jefatura"). */
+  distintivo?: string;
+}
+
+/**
+ * Catálogo declarativo del menú del portal. Cada área agrega aquí sus entradas sin tocar
+ * `ShellDelPortal`; el orden del arreglo es el orden del sidebar.
+ */
+export const NAVEGACION: ItemDeNavegacion[] = [
+  {
+    clave: "postulacion",
+    etiqueta: "Mis postulaciones",
+    ruta: "/postulacion",
+    area: "postulacion",
+    roles: ["Postulante"],
+  },
+  {
+    clave: "seguimiento",
+    etiqueta: "Mi seguimiento",
+    ruta: "/seguimiento",
+    area: "seguimiento",
+    roles: ["Postulante", "Becario"],
+  },
+  {
+    clave: "evaluacion",
+    etiqueta: "Evaluación",
+    ruta: "/evaluacion",
+    area: "evaluacion",
+    roles: ["Coordinador", "Direccion"],
+  },
+  {
+    clave: "mis-evaluaciones",
+    etiqueta: "Mis evaluaciones",
+    ruta: "/evaluacion",
+    area: "evaluacion",
+    roles: ["MiembroDelComite"],
+  },
+  {
+    clave: "ranking",
+    etiqueta: "Ranking y casos límite",
+    ruta: "/evaluacion/ranking",
+    area: "evaluacion",
+    roles: ["MiembroDelComite", "Coordinador"],
+    requiereJefatura: true,
+    distintivo: "Jefatura",
+  },
+  {
+    clave: "verificacion-documental",
+    etiqueta: "Verificación documental",
+    ruta: "/postulacion/verificacion",
+    area: "postulacion",
+    roles: ["Coordinador"],
+  },
+  {
+    clave: "programas",
+    etiqueta: "Programas",
+    ruta: "/programas",
+    area: "programas",
+    roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
+  },
+  {
+    clave: "aprobacion-de-programas",
+    etiqueta: "Aprobación de programas",
+    ruta: "/programas/aprobaciones",
+    area: "programas",
+    roles: ["Direccion"],
+  },
+  {
+    clave: "donantes-y-aportes",
+    etiqueta: "Donantes y aportes",
+    ruta: "/programas/donantes",
+    area: "programas",
+    roles: ["Direccion", "AdministradorFinanciero"],
+  },
+  {
+    clave: "universidades-aliadas",
+    etiqueta: "Universidades aliadas",
+    ruta: "/programas/universidades",
+    area: "programas",
+    roles: ["Direccion", "Coordinador"],
+  },
+  {
+    clave: "compromisos-por-revisar",
+    etiqueta: "Compromisos por revisar",
+    ruta: "/programas/compromisos",
+    area: "programas",
+    roles: ["Coordinador"],
+  },
+  {
+    clave: "historial-de-becas",
+    etiqueta: "Historial de becas",
+    ruta: "/programas/historial",
+    area: "programas",
+    roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
+  },
+  {
+    clave: "desembolsos",
+    etiqueta: "Desembolsos",
+    ruta: "/desembolsos",
+    area: "desembolsos",
+    roles: ["AdministradorFinanciero", "Direccion"],
+  },
+  {
+    clave: "comunicaciones",
+    etiqueta: "Comunicaciones",
+    ruta: "/comunicaciones",
+    area: "comunicaciones",
+    roles: ["Direccion", "Auditor"],
+  },
+  {
+    clave: "identidad",
+    etiqueta: "Identidad",
+    ruta: "/identidad",
+    area: "identidad",
+    roles: ["Direccion"],
+  },
+];
+
+/** Entradas visibles para el usuario según sus roles y su capacidad de Jefatura del comité. */
+export function navegacionPorRol(usuario: UsuarioSesion | null): ItemDeNavegacion[] {
+  if (!usuario) return [];
+
+  return NAVEGACION.filter(
+    (item) =>
+      item.roles.some((rol) => usuario.roles.includes(rol)) &&
+      (!item.requiereJefatura || usuario.esJefaturaDelComite),
+  );
+}

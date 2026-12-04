@@ -2,6 +2,7 @@ using Ascenso.Evaluacion.Application;
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Infrastructure.Persistencia;
@@ -37,11 +38,17 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     /// <summary>Condiciones de otorgamiento del Área 3, compartidas: cada prueba registra las de sus ciclos (HU-20).</summary>
     public CondicionesEnMemoria Condiciones { get; } = new();
 
+    /// <summary>Conflictos del Coordinador del Área 7 (HU-22): por defecto, sin conflicto; cada prueba lo ajusta.</summary>
+    public IConflictosDelCoordinador ConflictosDelCoordinador { get; } = Substitute.For<IConflictosDelCoordinador>();
+
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
     public async Task InitializeAsync()
     {
         await _contenedor.StartAsync();
+        ConflictosDelCoordinador.Obtener(
+                Arg.Any<UsuarioId>(), Arg.Any<PostulanteId>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Exito(new ConflictosDelDecisor()));
         await using var servicios = CrearServicios();
         await using var alcance = servicios.CreateAsyncScope();
         await alcance.ServiceProvider.GetRequiredService<EvaluacionDbContext>().Database.MigrateAsync();
@@ -50,7 +57,7 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
     public Task DisposeAsync() => _contenedor.DisposeAsync().AsTask();
 
     public IConfiguration Configuracion() => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true", ["ConsultaDeExpediente:UsarSimulada"] = "true", ["CondicionesDelPrograma:UsarSimulado"] = "true" })
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Evaluacion"] = CadenaDeConexion, ["Keycloak:UsarDirectorioSimulado"] = "true", ["CatalogoDeCiclos:UsarSimulado"] = "true", ["CatalogoDePostulaciones:UsarSimulado"] = "true", ["ConsultaDeExpediente:UsarSimulada"] = "true", ["CondicionesDelPrograma:UsarSimulado"] = "true", ["ConflictosDelCoordinador:UsarSimulado"] = "true" })
         .Build();
 
     /// <summary>Aplicación + infraestructura reales, con el directorio de evaluadores simulado.</summary>
@@ -66,6 +73,8 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
         services.AddSingleton<ICatalogoDePostulaciones>(Postulaciones);
         services.RemoveAll<ICondicionesDelPrograma>();
         services.AddSingleton<ICondicionesDelPrograma>(Condiciones);
+        services.RemoveAll<IConflictosDelCoordinador>();
+        services.AddSingleton(ConflictosDelCoordinador);
         ajustes?.Invoke(services);
         return services.BuildServiceProvider();
     }

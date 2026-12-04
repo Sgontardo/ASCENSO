@@ -15,9 +15,9 @@
 | HU-18 | `GuardarBorradorDeEvaluacion`, `EnviarEvaluacion` | `Evaluacion.GuardarBorrador / Enviar` |
 | HU-19 | `CerrarPeriodoDeRevision`, consulta `ObtenerAvanceDeRevision` | `CicloDeEvaluacion.CerrarPeriodoDeRevision` |
 | HU-20 / HU-21 | `ConsolidarEvaluaciones`, `EmitirRanking` | `ServicioDeConsolidacion` + `PoliticaDeLineaDeCorte` → `Ranking.Preliminar` · `Ranking.Emitir` |
-| HU-22 | `PedirEvaluacionAdicional`, `ConfirmarPuntajeEnDiscrepancia` | `Evaluacion.AsignarAdicional` · `Ranking.ResolverDiscrepanciaPorDecision` · `Ranking.Recalcular` |
-| HU-23 | `ResolverCasoLimite` | `Ranking.ResolverCasoLimite` |
-| HU-24 | manejador `ConformarListaDeEspera` (de `RankingEmitido`), `ProponerSiguienteAlLiberarseCupo`, consulta `ObtenerListaDeEspera` | `ListaDeEspera.Conformar / ProponerSiguiente` |
+| HU-22 | `PedirEvaluacionAdicional`, `ConfirmarPuntajeEnDiscrepancia`, `EnviarEvaluacion` (rama adicional), consulta `ObtenerDiscrepancia`, proceso programado `AlertarEvaluacionesAdicionalesVencidas` | `Evaluacion.AsignarAdicional / Enviar / RegistrarVencimientoAdicional` · `Ranking.ResolverDiscrepanciaPorDecision / RecalcularYResolverPorEvaluacionAdicional` |
+| HU-23 | consulta `ObtenerCasoLimite`, comando `ResolverCasoLimite` (con `ResolutorDeDecisor`: Coordinador o Jefatura activa) | `Ranking.ResolverCasoLimite` |
+| HU-24 | `EmitirRanking` (conforma atómicamente, RD-102), consulta `ObtenerListaDeEspera`, comandos idempotentes `ProponerSiguienteAlLiberarseCupo` y `RetirarDeListaDeEsperaAlEmitirOferta` (+ `/api/evaluacion/integracion/eventos/...`, RD-106, RD-107) | `ListaDeEspera.Conformar / ProponerSiguiente / RegistrarOfertaEmitida` |
 | HU-25 | proceso programado `CerrarListasDeEsperaVencidas` (Hangfire) | `ListaDeEspera.Cerrar` |
 
 Consultas de lectura (bandeja del evaluador, avance de revisión, ranking, lista de espera) pasan **siempre** por `PoliticaDeVisibilidad` y devuelven DTOs, nunca entidades (Clase 09: lo que cruza la frontera son datos simples).

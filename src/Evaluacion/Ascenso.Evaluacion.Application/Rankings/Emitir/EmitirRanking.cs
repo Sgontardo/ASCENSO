@@ -1,5 +1,6 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using Ascenso.Evaluacion.Domain.Rankings;
 using FluentValidation;
 using MediatR;
@@ -28,21 +29,27 @@ public sealed class EmitirRankingHandler : IRequestHandler<EmitirRanking, Result
     private readonly ICatalogoDeCiclos _catalogoDeCiclos;
     private readonly ICicloDeEvaluacionRepository _ciclos;
     private readonly IRankingRepository _rankings;
+    private readonly IListaDeEsperaRepository _listasDeEspera;
     private readonly IUsuarioActual _usuario;
     private readonly IReloj _reloj;
+    private readonly ICoordinacionDeEmision _coordinacion;
 
     public EmitirRankingHandler(
         ICatalogoDeCiclos catalogoDeCiclos,
         ICicloDeEvaluacionRepository ciclos,
         IRankingRepository rankings,
+        IListaDeEsperaRepository listasDeEspera,
         IUsuarioActual usuario,
-        IReloj reloj)
+        IReloj reloj,
+        ICoordinacionDeEmision coordinacion)
     {
         _catalogoDeCiclos = catalogoDeCiclos;
         _ciclos = ciclos;
         _rankings = rankings;
+        _listasDeEspera = listasDeEspera;
         _usuario = usuario;
         _reloj = reloj;
+        _coordinacion = coordinacion;
     }
 
     public async Task<Result<RankingEmitidoDto>> Handle(EmitirRanking c, CancellationToken ct)
@@ -68,6 +75,18 @@ public sealed class EmitirRankingHandler : IRequestHandler<EmitirRanking, Result
         var emision = ranking.Emitir(vigencia.Valor, _usuario.Id, ahora);
         if (emision.EsFallo)
             return emision.Error;
+
+        // RD-102: la lista se conforma en la misma operación (y transacción) que la emisión del ranking.
+        var lista = ListaDeEspera.Conformar(ranking, ahora);
+        if (lista.EsFallo)
+            return lista.Error;
+
+        var reserva = await _coordinacion.ReservarAsync(c.ProgramaId, c.CicloId,
+            ranking.Posiciones.Select(p => p.PostulacionId.Valor).ToArray(), ct);
+        if (reserva.EsFallo)
+            return reserva.Error;
+
+        _listasDeEspera.Agregar(lista.Valor);
 
         return new RankingEmitidoDto(
             ranking.CicloId.Valor,

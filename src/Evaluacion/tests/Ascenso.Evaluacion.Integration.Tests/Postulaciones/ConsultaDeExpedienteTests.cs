@@ -96,7 +96,7 @@ public class ConsultaDeExpedienteTests
                 ["Keycloak:UsarDirectorioSimulado"] = "true",
                 ["CatalogoDeCiclos:UsarSimulado"] = "true",
                 ["CatalogoDePostulaciones:UsarSimulado"] = "true",
-                ["CondicionesDelPrograma:UsarSimulado"] = "true"
+                ["CondicionesDelPrograma:UsarSimulado"] = "true", ["ConflictosDelCoordinador:UsarSimulado"] = "true"
             }.Concat(valores.Select(v => new KeyValuePair<string, string?>(v.Clave, v.Valor)))).Build();
 
     [Fact]

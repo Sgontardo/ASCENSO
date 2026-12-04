@@ -31,18 +31,20 @@ Consultas de lectura (HU-32, HU-39, bandejas) devuelven DTOs, nunca entidades. E
 
 | Proceso | Frecuencia | HU | Idempotencia |
 |---|---|---|---|
-| `ExpirarOfertasVencidas` | Cada 5 minutos | HU-36 | Solo toma ofertas que siguen Emitidas; la liberación usa `OperacionId = OfertaId` (CA-36.4). |
+| `ExpirarOfertasVencidas` *(HU-36, implementado: `ExpiracionDeOfertas` + `TrabajoExpirarOfertas`)* | Cada 5 minutos | HU-36 | Solo toma ofertas que siguen Emitidas; la liberación usa `OperacionId = OfertaId` (CA-36.4). |
 | `VencerConveniosCumplidos` | Diario 00:05 | HU-30 | Solo convenios que siguen Vigentes. |
-| `AlertarCompromisosVencidos` | Diario 00:10 | HU-37 FA-3 | Bandera `AlertaDeVencimientoEmitida`. |
+| `AlertarCompromisosVencidos` *(HU-37, implementado)* | Diario 00:10 | HU-37 FA-3 | Bandera `AlertaDeVencimientoEmitida`. |
 | `DespacharOutbox` | Cada minuto | Todas | Marca de entregado por mensaje; reintento con espera creciente. |
 
 ## Modelos de lectura (CQRS)
 
 | Modelo | Se alimenta de | Sirve a |
 |---|---|---|
-| `presupuesto_de_programa` | `AporteRegistrado`, `AporteAjustado`, `PresupuestoReservado`, `PresupuestoLiberado`, `DesembolsoImputado`, `DesembolsoRevertido`, `CupoDelProgramaAumentado` | HU-32 (pantalla + SignalR), reportería del Área 6 |
-| `historial_de_becas` | Eventos de postulación (Área 1), oferta (este), beca (Área 5) y desembolso (Área 4) | HU-39, `IBecasVigentesPort` (Área 1), `IBecasVigentesReader` (HU-34, HU-35) |
-| `postulaciones_seleccionadas` | `RankingEmitido`, `PostulanteDeListaDeEsperaPropuesto`, `OfertaDeBecaEmitida` | Bandeja de HU-34 |
+| `presupuesto_de_programa` | `ProgramaDeBecaRegistrado`, `ProgramaDeBecaModificado`, `CoordinadorDeProgramaAsignado`, `ConfiguracionDeProgramaEnviada`, `ProgramaDeBecaAprobado`, `ProgramaDeBecaDevuelto`, `AporteRegistrado`, `AporteAjustado`, `PresupuestoReservado`, `PresupuestoLiberado`. Pendientes `DesembolsoImputado` y `DesembolsoRevertido`. | HU-32 (pantalla + SignalR), reportería del Área 6 |
+| `historial_de_becas` *(HU-39, implementado: `historial_postulaciones`, `historial_becas`, `historial_desembolsos`, `historial_reportes`)* | Eventos de postulación (Área 1), oferta (este), beca (Área 5) y desembolso (Área 4) | HU-39, `IBecasVigentesPort` (Área 1), `IBecasVigentesReader` (HU-34, HU-35) |
+
+La proyección de desembolsos conserva el importe devuelto aunque llegue antes del pago. Calcula el neto por desembolso con un mínimo de cero. El receptor confirma la actualización y la deduplicación de cada evento en la misma transacción.
+| `postulaciones_seleccionadas` | `RankingEmitido`, `PostulanteDeListaDeEsperaPropuesto`, `OfertaEmitida` | Bandeja de HU-34 |
 
 ## Ejemplo — HU-34 (emitir una oferta)
 

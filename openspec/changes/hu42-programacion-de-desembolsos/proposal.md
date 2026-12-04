@@ -32,6 +32,6 @@ Las becas deben pagarse según un calendario de fechas, montos y destinatario (R
 - **Microservicios:**
   - `Ascenso.Desembolsos`: agregado `CalendarioDeDesembolsos` con `Desembolso`, réplica `becas_para_pagos`, API y bandeja.
   - Seguimiento (Área 5): **publica** `BecaOtorgada` y `BecaActivada` (con monto aprobado del periodo, programa, universidad y compromiso exigido) y `BecaRenovada`. Contrato por acordar.
-  - Programas y presupuesto (Área 3): ya no publica eventos de beca hacia este servicio; `IBecaOtorgadaPort` queda como respaldo HTTP (a confirmar).
-  - Comunicaciones (Área 6): consume el outbox para notificar al Becario.
+  - Programas y presupuesto (Área 3): ya no publica eventos de beca hacia este servicio; si se requiere respaldo HTTP de beca otorgada (`IBecaOtorgadaPort`), correspondería al Área 5 (dueña de `Beca`), no al Área 3 (por acordar).
+  - Comunicaciones (Área 6): consume el outbox para notificar al Becario (pendiente incorporar `BecarioDebeRegistrarDatosDePago` al catálogo del Área 6).
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `08-value-objects.md`, `09-servicios-fabricas-y-repositorios.md`, `10-eventos-de-dominio.md`, `11-casos-de-uso.md`, `13-trazabilidad-reglas.md`.

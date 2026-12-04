@@ -37,12 +37,12 @@ Pasada la fecha límite **el becario todavía puede cargar** mientras el Coordin
 
 | Método | Parámetros clave | Evento | HU |
 |---|---|---|---|
-| `Requerir` (fábrica) | `becaId`, `becarioId`, `ofertaId`, `programaId`, `coordinadorId`, texto, `diasParaEntregar`, `ahora` | `CompromisoRequerido` | HU-35 FA-1 |
-| `Cargar` | `becarioId` (dueño), `ReferenciaDeArchivo` (ya validado: formato y tamaño, RD-01), `ahora` | `CompromisoCargado` | HU-37 |
-| `Aprobar` | `coordinadorId` (responsable, sin conflicto), `ahora` | `CompromisoAprobado` | HU-38 |
-| `Rechazar` | `coordinadorId`, `MotivoDeRechazo` (no vacío), `ahora` | `CompromisoRechazado` | HU-38 FA-1 |
-| `AlertarVencimiento` | `ahora` | `CompromisoNoEntregadoATiempo` | HU-37 FA-3, CA-37.4 |
-| `HabilitaDesembolsos` | — | — | RN-17, CA-37.3, CA-38.2 |
+| `Requerir` (fábrica) *(HU-35, implementado)* | `becaId`, `becarioId`, `ofertaId`, `programaId`, `coordinadorId`, texto, `diasParaEntregar`, `ahora` | `CompromisoRequerido` | HU-35 FA-1 |
+| `Cargar` *(HU-37, implementado)* | `becarioId` (dueño), `ReferenciaDeArchivo` (ya validado: formato y tamaño, RD-01), `ahora` | `CompromisoCargado` | HU-37 |
+| `Aprobar` *(HU-38, implementado)* | `coordinadorId` (responsable, sin conflicto), `ahora` | `CompromisoAprobado` | HU-38 |
+| `Rechazar` *(HU-38, implementado)* | `coordinadorId`, `MotivoDeRechazo` (no vacío), `ahora` | `CompromisoRechazado` | HU-38 FA-1 |
+| `AlertarVencimiento` *(HU-37, implementado)* | `ahora` | `CompromisoNoEntregadoATiempo` | HU-37 FA-3, CA-37.4 |
+| `HabilitaDesembolsos` *(HU-37, implementado)* | — | — | RN-17, CA-37.3, CA-38.2 |
 
 ## Invariantes
 
@@ -64,6 +64,9 @@ Para el Área 4, la consulta `IEstadoDelCompromiso.HabilitaDesembolsos(becaId)` 
 
 | Situación | Resultado |
 |---|---|
-| El programa no exige compromiso (no existe `CompromisoDelBecario` para la beca) | `true` |
+| La oferta aceptada de la beca indica que el compromiso es opcional | `true` |
 | Compromiso Aprobado | `true` |
-| Compromiso Pendiente, En revisión o Rechazado | `false` |
+| Compromiso obligatorio ausente, Pendiente, En revisión o Rechazado | `false` |
+| Identificador de beca sin oferta aceptada en Programas | HTTP 404 |
+
+La oferta aceptada conserva la obligación aplicable a la beca. La consulta evalúa ese requisito de desembolso. El Área 4 verifica las demás condiciones de pago.

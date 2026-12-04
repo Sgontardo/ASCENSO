@@ -3,6 +3,7 @@ using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comites;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
+using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Microsoft.EntityFrameworkCore;
 
@@ -127,6 +128,35 @@ internal sealed class EvaluacionRepository : IEvaluacionRepository
         .ToHashSet();
 
     public void Agregar(Evaluacion evaluacion) => _db.Evaluaciones.Add(evaluacion);
+
+    /// <summary>
+    /// Adicionales Asignadas o En borrador con la fecha propia vencida (&lt;= ahora) y sin aviso previo, tomadas con
+    /// FOR UPDATE para que dos ejecuciones del proceso no avisen dos veces (HU-22 FA-4, RD-94).
+    /// </summary>
+    public async Task<IReadOnlyList<Evaluacion>> AdicionalesVencidasSinAlerta(
+        DateTimeOffset ahora, CancellationToken ct = default)
+    {
+        var estadoAsignada = EstadoEvaluacion.Asignada.ToString();
+        var estadoEnBorrador = EstadoEvaluacion.EnBorrador.ToString();
+        await _db.Database.ExecuteSqlAsync(
+            $"""
+            SELECT 1 FROM evaluacion.evaluacion
+            WHERE es_adicional = true
+              AND estado IN ({estadoAsignada}, {estadoEnBorrador})
+              AND fecha_limite_adicional IS NOT NULL
+              AND fecha_limite_adicional <= {ahora}
+              AND vencimiento_notificado_en IS NULL
+            FOR UPDATE
+            """, ct);
+
+        return await _db.Evaluaciones
+            .Where(e => e.EsAdicional
+                        && (e.Estado == EstadoEvaluacion.Asignada || e.Estado == EstadoEvaluacion.EnBorrador)
+                        && e.FechaLimiteAdicional != null
+                        && e.FechaLimiteAdicional.Valor <= ahora
+                        && e.VencimientoNotificadoEn == null)
+            .ToListAsync(ct);
+    }
 }
 
 internal sealed class RankingRepository : IRankingRepository
@@ -139,6 +169,18 @@ internal sealed class RankingRepository : IRankingRepository
         _db.Rankings.SingleOrDefaultAsync(r => r.CicloId == cicloId, ct);
 
     public void Agregar(Ranking ranking) => _db.Rankings.Add(ranking);
+}
+
+internal sealed class ListaDeEsperaRepository : IListaDeEsperaRepository
+{
+    private readonly EvaluacionDbContext _db;
+
+    public ListaDeEsperaRepository(EvaluacionDbContext db) => _db = db;
+
+    public Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId, CancellationToken ct = default) =>
+        _db.ListasDeEspera.SingleOrDefaultAsync(l => l.CicloId == cicloId, ct);
+
+    public void Agregar(ListaDeEspera lista) => _db.ListasDeEspera.Add(lista);
 }
 
 /// <summary>Registro de idempotencia de los manejadores locales; se guarda con la unidad de trabajo.</summary>

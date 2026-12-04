@@ -116,7 +116,20 @@ public sealed class PoliticaDeLineaDeCorte
             if (grupo.Count >= 2 && algunaCabeEnPresupuesto)
             {
                 // FA-3: empate en la línea de corte (2+ postulaciones compitiendo por cupos o presupuesto restante).
-                var cuposEnDisputa = Math.Min(cupoRestante, grupo.Count);
+                // RD-96: N nunca supera los integrantes del grupo que realmente caben juntos en el presupuesto restante.
+                var maxPorPresupuesto = 0;
+                var acumulado = Dinero.Cero;
+                foreach (var monto in grupo.Select(x => x.Dato.MontoEstimado).OrderBy(m => m.Valor))
+                {
+                    var siguiente = acumulado.Sumar(monto);
+                    if (!siguiente.CabeEn(presupuestoRestante))
+                        break;
+
+                    acumulado = siguiente;
+                    maxPorPresupuesto++;
+                }
+
+                var cuposEnDisputa = Math.Min(cupoRestante, Math.Min(grupo.Count - 1, maxPorPresupuesto));
                 casosLimite.Add(CasoLimite.Empate(
                     grupo.Select(x => x.Dato.PostulacionId).ToList(),
                     cuposEnDisputa,

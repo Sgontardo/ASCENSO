@@ -1,0 +1,69 @@
+using System.Net;
+using System.Text.Json;
+using Ascenso.Desembolsos.Integration.Tests.Infraestructura;
+
+namespace Ascenso.Desembolsos.Integration.Tests.Api;
+
+[Collection(PostgresCollection.Nombre)]
+public sealed class SwaggerTests : IDisposable
+{
+    private readonly ApiDePrueba _api;
+
+    public SwaggerTests(PostgresFixture pg) => _api = new ApiDePrueba(pg);
+
+    public void Dispose() => _api.Dispose();
+
+    [Fact]
+    public async Task Swagger_lista_todos_los_endpoints_con_su_esquema_Bearer()
+    {
+        var respuesta = await _api.CreateClient().GetAsync("/swagger/v1/swagger.json");
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var doc = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        var raiz = doc.RootElement;
+
+        var rutas = raiz.GetProperty("paths");
+        rutas.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(new[]
+        {
+            "/api/desembolsos/mi-beca/datos-de-pago",
+            "/api/desembolsos/mi-beca/datos-de-pago/modificacion/solicitud",
+            "/api/desembolsos/mi-beca/datos-de-pago/modificacion/confirmacion",
+            "/api/desembolsos/mi-beca/datos-de-pago/historial",
+            "/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/solicitud",
+            "/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/confirmacion",
+            "/api/desembolsos/becarios/{becarioId}/datos-de-pago/historial"
+        });
+
+        var baseMiBeca = rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago");
+        baseMiBeca.TryGetProperty("post", out _).Should().BeTrue();
+        baseMiBeca.TryGetProperty("get", out _).Should().BeTrue();
+
+        rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/modificacion/solicitud")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/modificacion/confirmacion")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/historial")
+            .TryGetProperty("get", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/solicitud")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/confirmacion")
+            .TryGetProperty("post", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/historial")
+            .TryGetProperty("get", out _).Should().BeTrue();
+
+        var bearer = raiz.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer");
+        bearer.GetProperty("type").GetString().Should().Be("http");
+        bearer.GetProperty("scheme").GetString().Should().Be("bearer");
+        bearer.GetProperty("bearerFormat").GetString().Should().Be("JWT");
+
+        raiz.GetProperty("security").GetArrayLength().Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task La_interfaz_de_Swagger_esta_disponible_en_Development()
+    {
+        var respuesta = await _api.CreateClient().GetAsync("/swagger/index.html");
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+}

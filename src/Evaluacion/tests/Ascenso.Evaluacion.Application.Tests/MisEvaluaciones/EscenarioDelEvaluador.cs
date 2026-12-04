@@ -1,8 +1,10 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Application.Rankings.Consolidar;
 using Ascenso.Evaluacion.Application.Tests.Apoyo;
 using Ascenso.Evaluacion.Domain.Ciclos;
 using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Evaluaciones;
+using Ascenso.Evaluacion.Domain.Rankings;
 using NSubstitute;
 
 namespace Ascenso.Evaluacion.Application.Tests.MisEvaluaciones;
@@ -39,6 +41,9 @@ internal sealed class EscenarioDelEvaluador
             new PostulacionEnEvaluacion(Postulacion, Postulante, CicloId, Programa, "María Rodríguez",
                 Ahora.AddDays(-10), "UCAB", "Ingeniería Informática")
         });
+        CatalogoDeCiclos.Obtener(CicloId, Arg.Any<CancellationToken>())
+            .Returns(new CicloDePostulacion(CicloId, Programa, Ahora.AddDays(-20)));
+        Rankings.ObtenerDelCiclo(CicloId, Arg.Any<CancellationToken>()).Returns((Domain.Rankings.Ranking?)null);
     }
 
     public ProgramaId Programa { get; } = ProgramaId.Nuevo();
@@ -57,6 +62,10 @@ internal sealed class EscenarioDelEvaluador
     public ILecturaDeEvaluaciones Lectura { get; } = Substitute.For<ILecturaDeEvaluaciones>();
     public ILecturaDeRubricas Rubricas { get; } = Substitute.For<ILecturaDeRubricas>();
     public IConsultaDeExpediente Expedientes { get; } = Substitute.For<IConsultaDeExpediente>();
+    public ICatalogoDeCiclos CatalogoDeCiclos { get; } = Substitute.For<ICatalogoDeCiclos>();
+    public ICondicionesDelPrograma Condiciones { get; } = Substitute.For<ICondicionesDelPrograma>();
+    public ILecturaDeRevision LecturaDeRevision { get; } = Substitute.For<ILecturaDeRevision>();
+    public IRankingRepository Rankings { get; } = Substitute.For<IRankingRepository>();
 
     /// <summary>Una evaluación de la postulación del escenario, del evaluador indicado.</summary>
     public Evaluacion Nueva(UsuarioId evaluador, EstadoEvaluacion estado, MotivoDeAnulacion? motivo = null,

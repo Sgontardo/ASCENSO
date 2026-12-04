@@ -36,4 +36,11 @@ public interface IEvaluacionRepository
 
     /// <summary>Registra una evaluación nueva; se guarda al confirmar la unidad de trabajo.</summary>
     void Agregar(Evaluacion evaluacion);
+
+    /// <summary>
+    /// Evaluaciones adicionales Asignadas o En borrador con la fecha límite propia vencida (&lt;= ahora) y sin
+    /// alerta previa, tomadas con <c>SELECT … FOR UPDATE</c> para avisar una sola vez (HU-22 FA-4, RD-94).
+    /// </summary>
+    Task<IReadOnlyList<Evaluacion>> AdicionalesVencidasSinAlerta(
+        DateTimeOffset ahora, CancellationToken ct = default);
 }

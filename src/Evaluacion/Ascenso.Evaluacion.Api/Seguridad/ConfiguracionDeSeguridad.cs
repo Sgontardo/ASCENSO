@@ -6,6 +6,7 @@ namespace Ascenso.Evaluacion.Api.Seguridad;
 
 public static class ConfiguracionDeSeguridad
 {
+    public const string ConsultaDeEmision = "ConsultaDeEmision";
     /// <summary>
     /// Valida en cada solicitud el JWT emitido por Keycloak (KEYCLOAK_URL, KEYCLOAK_REALM y la audiencia
     /// KEYCLOAK_AUDIENCIA, o KEYCLOAK_CLIENT_ID si no se define) y registra la política del comité (D-A2-06).
@@ -34,9 +35,20 @@ public static class ConfiguracionDeSeguridad
 
         services.AddAuthorization(autorizacion =>
         {
+            autorizacion.AddPolicy(ConsultaDeEmision, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole("ServicioInterno")
+                .RequireAssertion(ctx => configuracion["EVALUACION_RANKING_POSTULACIONES_CLIENT_ID"] is { Length: > 0 } cliente
+                    && ctx.User.HasClaim("azp", cliente)));
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorDelPrograma, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolCoordinador)
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
+            // HU-23: consultar el ranking y resolver casos límite con Coordinador o Jefatura activa del comité (RD-99).
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorOJefaturaDelComite, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolCoordinador, ClaimsDeAscenso.RolMiembroDelComite)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
 
             // HU-17: el alcance no es un programa sino el dueño de la evaluación, que verifica cada handler (RD-56).
@@ -44,6 +56,14 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolMiembroDelComite)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
+            // HU-24 RD-107: eventos de Área 3/4 con rol de integración o Coordinador con 2FA; nunca anónimo.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(contexto =>
+                    contexto.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || (contexto.User.IsInRole(ClaimsDeAscenso.RolCoordinador)
+                        && TieneSegundoFactor(contexto.User))));
         });
 
         return services;

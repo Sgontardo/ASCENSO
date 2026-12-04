@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure.Ciclos;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Infrastructure.Identidad;
@@ -32,6 +33,9 @@ public static class DependencyInjection
     /// <summary>Clave de configuración de la URL base de condiciones de otorgamiento del Área 3 (HU-20).</summary>
     public const string ClaveCondicionesDelPrograma = "AREA3_PROGRAMAS_URL";
 
+    /// <summary>Clave de configuración de la URL base de conflictos del Coordinador del Área 7 (HU-22).</summary>
+    public const string ClaveConflictosDelCoordinador = "AREA7_CONFLICTOS_URL";
+
     /// <summary>Clave que habilita el servidor de Hangfire y el trabajo recurrente del outbox.</summary>
     public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
 
@@ -51,12 +55,14 @@ public static class DependencyInjection
         services.AddScoped<IEvaluacionRepository, EvaluacionRepository>();
         services.AddScoped<ICicloDeEvaluacionRepository, CicloDeEvaluacionRepository>();
         services.AddScoped<IRankingRepository, RankingRepository>();
+        services.AddScoped<IListaDeEsperaRepository, ListaDeEsperaRepository>();
         services.AddScoped<ILecturaDelComite, LecturaDelComite>();
         services.AddScoped<ILecturaDeEvaluaciones, LecturaDeEvaluaciones>();
         services.AddScoped<ILecturaDeRubricas, LecturaDeRubricas>();
         services.AddScoped<ILecturaDeAsignaciones, LecturaDeAsignaciones>();
         services.AddScoped<ILecturaDeRevision, LecturaDeRevision>();
         services.AddScoped<ILecturaDeRanking, LecturaDeRanking>();
+        services.AddScoped<ILecturaDeListaDeEspera, LecturaDeListaDeEspera>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
@@ -68,10 +74,14 @@ public static class DependencyInjection
 
         AgregarMensajeria(services, configuracion, cadena);
         AgregarDirectorioDeEvaluadores(services, configuracion);
+        services.AddTransient(sp => new AutenticacionDePostulaciones(sp.GetRequiredService<IHttpClientFactory>(), configuracion));
+        services.AddHttpClient(AutenticacionDePostulaciones.ClienteIdentidad)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         AgregarCatalogoDeCiclos(services, configuracion);
         AgregarCatalogoDePostulaciones(services, configuracion);
         AgregarConsultaDeExpediente(services, configuracion);
         AgregarCondicionesDelPrograma(services, configuracion);
+        AgregarConflictosDelCoordinador(services, configuracion);
 
         return services;
     }
@@ -104,6 +114,7 @@ public static class DependencyInjection
         if (configuracion.GetValue<bool>(CatalogoDeCiclosSimulado.ClaveUsar))
         {
             services.AddSingleton<ICatalogoDeCiclos>(CatalogoDeCiclosSimulado.Desde(configuracion));
+            services.AddSingleton<ICoordinacionDeEmision, CoordinacionDeEmisionSimulada>();
             return;
         }
 
@@ -114,7 +125,24 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDeCiclosSimulado.ClaveUsar}=true.");
 
         services.AddHttpClient<ICatalogoDeCiclos, CatalogoDeCiclosHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
+        services.AddHttpClient<ICoordinacionDeEmision, CoordinacionDeEmisionHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(10);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
+        services.AddHttpClient<ProyectarResultadosHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(10);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
+        services.AddTransient<IManejadorDeEvento<RankingEmitido>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
+        services.AddTransient<IManejadorDeEvento<PostulacionRechazada>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
     }
 
     /// <summary>
@@ -136,7 +164,8 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {CatalogoDePostulacionesSimulado.ClaveUsar}=true.");
 
         services.AddHttpClient<ICatalogoDePostulaciones, CatalogoDePostulacionesHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
     }
 
     /// <summary>
@@ -158,7 +187,8 @@ public static class DependencyInjection
                 $"(ver .env.example). Solo en desarrollo puede usarse {ConsultaDeExpedienteSimulada.ClaveUsar}=true.");
 
         services.AddHttpClient<IConsultaDeExpediente, ConsultaDeExpedienteHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .AddHttpMessageHandler<AutenticacionDePostulaciones>();
     }
 
     private static void AgregarCondicionesDelPrograma(IServiceCollection services, IConfiguration configuracion)
@@ -179,11 +209,34 @@ public static class DependencyInjection
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
     }
 
-    private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
+    /// <summary>
+    /// Conflictos del Coordinador del Área 7 (HU-22): HTTP si está configurado; el simulado solo si se pide
+    /// explícitamente (la API lo permite únicamente en Development). Sin ninguno de los dos, el servicio no arranca
+    /// (D-A2-08, fallo cerrado).
+    /// </summary>
+    private static void AgregarConflictosDelCoordinador(IServiceCollection services, IConfiguration configuracion)
     {
+        if (configuracion.GetValue<bool>(ConflictosDelCoordinadorSimulado.ClaveUsar))
+        {
+            services.AddSingleton<IConflictosDelCoordinador>(ConflictosDelCoordinadorSimulado.Desde(configuracion));
+            return;
+        }
+
+        var url = configuracion[ClaveConflictosDelCoordinador];
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException(
+                $"Falta la variable de entorno {ClaveConflictosDelCoordinador} con la URL de conflictos del Coordinador del Área 7 " +
+                $"(ver .env.example). Solo en desarrollo puede usarse {ConflictosDelCoordinadorSimulado.ClaveUsar}=true.");
+
+        services.AddHttpClient<IConflictosDelCoordinador, ConflictosDelCoordinadorHttp>(http =>
+            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+    }
+
+    private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)    {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
         services.AddTransient<TrabajoAlertarRevisionesVencidas>();
+        services.AddTransient<TrabajoAlertarEvaluacionesAdicionalesVencidas>();
 
         var destino = configuracion[ClaveDestinoDeEventos];
         if (string.IsNullOrWhiteSpace(destino))
@@ -219,6 +272,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoAlertarRevisionesVencidas>(
             TrabajoAlertarRevisionesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
+        _trabajos.AddOrUpdate<TrabajoAlertarEvaluacionesAdicionalesVencidas>(
+            TrabajoAlertarEvaluacionesAdicionalesVencidas.Id, t => t.Ejecutar(), Cron.Hourly());
         return Task.CompletedTask;
     }
 

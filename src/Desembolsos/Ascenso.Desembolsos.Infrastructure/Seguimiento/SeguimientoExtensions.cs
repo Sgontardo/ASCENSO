@@ -1,0 +1,54 @@
+using Ascenso.Desembolsos.Application.Abstracciones;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ascenso.Desembolsos.Infrastructure.Seguimiento;
+
+public static class SeguimientoExtensions
+{
+    public const string ClaveUrl = "SEGUIMIENTO_URL";
+    public const string ClaveSimulado = "SEGUIMIENTO_SIMULADO";
+
+    /// <summary>Registra IConsultaEstadoBeca. Fuera de Development, el simulado o la falta de URL impiden arrancar (D-A2-08).</summary>
+    public static IServiceCollection AgregarConsultaEstadoBeca(
+        this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
+    {
+        var simulado = configuracion.GetValue<bool>(ClaveSimulado);
+        var url = configuracion[ClaveUrl];
+
+        if (simulado)
+        {
+            if (!esDesarrollo)
+                throw new InvalidOperationException(
+                    $"{ClaveSimulado} solo está permitido en Development: el estado de la beca no puede simularse en producción.");
+            return AgregarSimulado(services);
+        }
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            if (!esDesarrollo)
+                throw new InvalidOperationException(
+                    $"Falta {ClaveUrl}: sin Seguimiento no se puede verificar el estado de la beca.");
+            return AgregarSimulado(services);
+        }
+
+        // La barra final evita que un prefijo (http://gw/seguimiento) se pierda al combinar rutas.
+        var normalizada = url.EndsWith('/') ? url : url + "/";
+        if (!Uri.TryCreate(normalizada, UriKind.Absolute, out var baseUri)
+            || (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException($"{ClaveUrl} no es una URL http(s) válida.");
+
+        services.AddHttpClient<IConsultaEstadoBeca, ConsultaEstadoBecaSeguimiento>(http =>
+        {
+            http.BaseAddress = baseUri;
+            http.Timeout = TimeSpan.FromSeconds(5); // consulta de lectura con espera corta
+        });
+        return services;
+    }
+
+    private static IServiceCollection AgregarSimulado(IServiceCollection services)
+    {
+        services.AddScoped<IConsultaEstadoBeca, ConsultaEstadoBecaSimulada>();
+        return services;
+    }
+}

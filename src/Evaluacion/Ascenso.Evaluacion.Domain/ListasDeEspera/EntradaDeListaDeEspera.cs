@@ -1,0 +1,60 @@
+using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Domain.Rankings;
+
+namespace Ascenso.Evaluacion.Domain.ListasDeEspera;
+
+/// <summary>
+/// Entrada de una postulación dentro de la lista de espera del ciclo (entidad interna de <see cref="ListaDeEspera"/>).
+/// Conserva la posición notificada al postulante aunque la entrada pase a <see cref="EstadoDeEntradaEnListaDeEspera.Llamada"/>
+/// (HU-24 CA-24.6, RD-104).
+/// </summary>
+public sealed class EntradaDeListaDeEspera
+{
+    private EntradaDeListaDeEspera() { } // EF Core
+
+    internal EntradaDeListaDeEspera(
+        PostulacionId postulacionId,
+        PostulanteId postulanteId,
+        string nombreDelPostulante,
+        int posicion,
+        Puntaje puntajeConsolidado,
+        Dinero montoEstimado)
+    {
+        PostulacionId = postulacionId;
+        PostulanteId = postulanteId;
+        NombreDelPostulante = nombreDelPostulante;
+        Posicion = posicion;
+        PuntajeConsolidado = puntajeConsolidado;
+        MontoEstimado = montoEstimado;
+        Estado = EstadoDeEntradaEnListaDeEspera.EnEspera;
+    }
+
+    public PostulacionId PostulacionId { get; private set; }
+    public PostulanteId PostulanteId { get; private set; }
+    public string NombreDelPostulante { get; private set; } = string.Empty;
+    public int Posicion { get; private set; }
+    public Puntaje PuntajeConsolidado { get; private set; } = null!;
+    public Dinero MontoEstimado { get; private set; } = Dinero.Cero;
+    public EstadoDeEntradaEnListaDeEspera Estado { get; private set; }
+    public DateTimeOffset? PropuestaEn { get; private set; }
+    public Dinero? MontoLiberadoPropuesta { get; private set; }
+    public DateTimeOffset? LlamadaEn { get; private set; }
+
+    /// <summary>Marca la entrada como propuesta sin emitir oferta alguna (HU-24 CA-24.3, RD-103).</summary>
+    internal void Proponer(DateTimeOffset ahora, Dinero montoLiberado)
+    {
+        Estado = EstadoDeEntradaEnListaDeEspera.Propuesta;
+        PropuestaEn = ahora;
+        MontoLiberadoPropuesta = montoLiberado;
+    }
+
+    /// <summary>Retira la entrada de las pendientes al emitirse su oferta, sin renumerar (HU-24 paso 7, RD-104).</summary>
+    internal void MarcarLlamada(DateTimeOffset ahora)
+    {
+        Estado = EstadoDeEntradaEnListaDeEspera.Llamada;
+        LlamadaEn = ahora;
+    }
+
+    internal ResumenDeEntradaDeListaDeEspera Resumir() =>
+        new(PostulacionId, PostulanteId, NombreDelPostulante, Posicion, PuntajeConsolidado.Valor, MontoEstimado.Valor);
+}

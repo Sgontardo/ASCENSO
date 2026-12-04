@@ -1,0 +1,46 @@
+using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Infrastructure.Mensajeria;
+using Ascenso.Desembolsos.Infrastructure.Persistencia;
+using Ascenso.Desembolsos.Infrastructure.Seguimiento;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
+using Ascenso.Desembolsos.Infrastructure.Tiempo;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ascenso.Desembolsos.Infrastructure;
+
+public static class DependencyInjection
+{
+    public const string ClaveRutaDeClaves = "DESEMBOLSOS_CLAVES_RUTA";
+
+    public static IServiceCollection AgregarInfraestructura(
+        this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
+    {
+        var cadena = CadenaDeConexion.Desde(configuracion);
+
+        services.AddDbContext<DesembolsosDbContext>(o => o.ConfigurarDesembolsos(cadena));
+        services.AddScoped<RegistroDeAgregados>();
+        services.AddScoped<IDatosDePagoRepository, DatosDePagoRepository>();
+        services.AddScoped<IDatosDePagoQueries, DatosDePagoQueries>();
+        services.AddScoped<IReglasDeCuentaPorBanco, ReglasDeCuentaPorBanco>();
+        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        services.AddSingleton<IReloj, RelojDelSistema>();
+
+        // Si se pierden las claves, los números de cuenta cifrados no se pueden recuperar.
+        var claves = services.AddDataProtection().SetApplicationName("Ascenso.Desembolsos");
+        var ruta = configuracion[ClaveRutaDeClaves];
+        if (!string.IsNullOrWhiteSpace(ruta))
+            claves.PersistKeysToFileSystem(new DirectoryInfo(ruta));
+        else if (!esDesarrollo)
+            throw new InvalidOperationException(
+                $"Falta {ClaveRutaDeClaves}: sin claves persistentes los datos de pago cifrados se perderían al reiniciar.");
+        services.AddSingleton<IProtectorDeDatos, ProtectorDeDatos>();
+        services.AddScoped<IRegistroDeSeguridad, RegistroDeSeguridad>();
+
+        services.AgregarConsultaEstadoBeca(configuracion, esDesarrollo);
+        services.AgregarServicioOtp(configuracion, esDesarrollo);
+        services.AgregarMensajeria(configuracion, cadena);
+        return services;
+    }
+}
