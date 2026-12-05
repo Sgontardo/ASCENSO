@@ -17,6 +17,7 @@ const PASOS = [
   { titulo: "Comité evaluador", descripcion: "Miembros activos y Jefatura" },
   { titulo: "Rúbrica", descripcion: "Criterios y pesos del ciclo" },
   { titulo: "Asignación", descripcion: "Evaluadores por postulación" },
+  { titulo: "Revisión", descripcion: "Avance y cierre del período" },
 ];
 
 const ENLACES = [
@@ -24,6 +25,7 @@ const ENLACES = [
   { etiqueta: "Comité", ruta: "/evaluacion/comite" },
   { etiqueta: "Rúbrica", ruta: "/evaluacion/rubrica" },
   { etiqueta: "Asignación", ruta: "/evaluacion/asignaciones" },
+  { etiqueta: "Revisión", ruta: "/evaluacion/revision" },
 ];
 
 /**

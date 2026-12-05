@@ -22,7 +22,7 @@ export function AccesoDenegado({
 }
 
 export const MENSAJE_SIN_SEGUNDO_FACTOR =
-  "Esta sección requiere verificación en dos pasos (2FA) para el Coordinador responsable. " +
+  "Esta sección requiere verificación en dos pasos (2FA) para operar en el módulo de Evaluación. " +
   "Vuelve a iniciar sesión e introduce tu segundo factor.";
 
 /**
