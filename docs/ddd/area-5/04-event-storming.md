@@ -4,12 +4,12 @@
 
 | Comando | Actor | Evento | Política (reacción) |
 |---|---|---|---|
-| *(reacción a `OfertaAceptada`)* | Sistema | `BecaOtorgada` | Crea la beca `Otorgada`; si el programa no exige compromiso, la activa de inmediato. |
-| *(reacción a `CompromisoAprobado`)* | Sistema | `BecaActivada` | Activa la beca (`Otorgada` → `Activa`). |
-| `SuspenderBeca` | Coordinador | `BecaSuspendida` | Detiene los desembolsos (Área 4); notifica a becario y finanzas (asíncrono). |
-| `PosponerRevisionDeSuspension` | Coordinador | `FechaDeRevisionModificada` | Área 4 actualiza la fecha de revisión de la alerta (HU-46). |
-| `ReactivarBeca` | Coordinador | `BecaReactivada` | Reanuda los desembolsos detenidos (asíncrono). |
-| `RevocarBeca` | Coordinador (con OTP) | `BecaRevocada` | El Área 4 cancela los pendientes y el Área 3 libera presupuesto y cupo, ambos al recibir `BecaRevocada` (asíncrono); el Área 2 propone al siguiente de la lista de espera. |
+| *(reacción a `OfertaAceptada`)* | Sistema | `BecaOtorgada` | Crea la beca `Otorgada`; si el programa no exige compromiso, la activa de inmediato. Si falta resolver `universidadId` o el código de periodo, reintenta sin marcar procesado. |
+| *(reacción a `CompromisoAprobado`)* | Sistema | `BecaActivada` | Activa la beca (`Otorgada` → `Activa`). Si llega antes que `OfertaAceptada`, reintenta sin marcar procesado hasta que exista la beca. |
+| `SuspenderBeca` *(expuesto; disparado desde Área 4 en HU-45)* | Coordinador | `BecaSuspendida` | Detiene los desembolsos (Área 4); notifica a becario y finanzas (asíncrono). |
+| `PosponerRevisionDeSuspension` *(expuesto; disparado desde Área 4 en HU-46)* | Coordinador | `FechaDeRevisionModificada` | Área 4 actualiza la fecha de revisión de la alerta (HU-46). |
+| `ReactivarBeca` *(expuesto; disparado desde Área 4 en HU-47)* | Coordinador | `BecaReactivada` | Reanuda los desembolsos detenidos (asíncrono). |
+| `RevocarBeca` *(expuesto; disparado desde Área 4 en HU-48)* | Coordinador (con OTP) | `BecaRevocada` | El Área 4 cancela los pendientes y el Área 3 libera presupuesto y cupo, ambos al recibir `BecaRevocada` (asíncrono); el Área 2 propone al siguiente de la lista de espera. |
 | `SolicitarRenovacion` | Becario | `RenovacionSolicitada` | Publica `RenovacionSolicitada`; el Área 3 reserva y responde con `PresupuestoReservado` o `ReservaDePresupuestoRechazada`; notifica al Coordinador. |
 | *(reacción a `PresupuestoReservado`)* | Sistema | — | Marca la renovación con reserva efectiva (`Reservado`). |
 | *(reacción a `ReservaDePresupuestoRechazada`)* | Sistema | — | Marca la renovación "sin presupuesto reservado" (`SinReserva`) y advierte al Coordinador. |
@@ -26,7 +26,7 @@
 | *(proceso al terminar el periodo)* | Sistema | `ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada` | Notifica al becario; evalúa; alerta si hay discrepancia. |
 | *(proceso al vencer la fecha límite)* | Sistema | `ReporteAcademicoNoEntregado` | Alerta a becario y coordinador. |
 | `EvaluarPermanencia` | Sistema | `PermanenciaCumplida` / `PermanenciaIncumplida` / `LlamadoDeAtencionRegistrado` | Aplica el llamado solo; propone suspensión o revocación. |
-| `ConfirmarConsecuencia` / `AjustarConsecuencia` / `DescartarConsecuencia` | Coordinador | `ConsecuenciaConfirmada` / `Ajustada` / `Descartada` | Confirmada → ejecuta `SuspenderBeca` o `RevocarBeca`. |
+| `ConfirmarConsecuencia` / `AjustarConsecuencia` / `DescartarConsecuencia` | Coordinador | `ConsecuenciaConfirmada` / `Ajustada` / `Descartada` | Confirmada → ejecuta `Beca.Suspender` o `Beca.Revocar` internamente en la misma unidad de trabajo (HU-55). |
 
 ## Dudas resueltas
 

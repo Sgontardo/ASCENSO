@@ -34,7 +34,7 @@ Las consultas de HU-46 (bandeja de alertas), HU-49 y HU-50 no usan estos reposit
 |---|---|
 | `IConsultaEstadoBeca` | `EstadoParaPagos(becaId)`: consulta de lectura a Seguimiento, sin bloqueo y con tiempo de espera corto; falla cerrado. |
 | `IPresupuestoProgramaPort` | Solo lectura: `ObtenerResumen(programaId, periodo)` para HU-50. Los movimientos de presupuesto ya no son llamadas: salen como eventos `DesembolsoPagado`, `DesembolsoDevuelto` y `DesembolsoCancelado`. |
-| `IBecaOtorgadaPort` | Respaldo HTTP cuando la réplica aún no tiene la beca (a confirmar). |
+| `IBecaOtorgadaPort` | Respaldo HTTP cuando la réplica aún no tiene la beca (`GET /api/seguimiento/becas/{becaId}`, contrato provisional de HU-42 que implementa `hu51`). |
 | `IContextoDeBecaPort` | Consulta al Área 3 del Coordinador responsable, nombre del becario y nombre del programa para alertas (HU-46). |
 | `IConvenioUniversidadPort` | Datos de pago de la universidad aliada (HU-30). |
 | `IServicioOtp` | `Emitir(actorId, operacion)`; `Validar(actorId, operacion, codigo)` → `ComprobanteOtp`; aplica vigencia e intentos. |

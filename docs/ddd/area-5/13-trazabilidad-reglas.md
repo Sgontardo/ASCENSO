@@ -19,6 +19,7 @@
 | RD-17 El reporte de la universidad prevalece | INV-SEG-03 |
 | RD-18 Renovar mientras haya periodos disponibles | INV-BEC-07 |
 | RD-19 La consecuencia la propone el sistema | INV-SEG-06 |
+| RD-23 Control de acceso en el servidor (rol, alcance y 2FA en cada operación) | Regla transversal en `Application`/API (definida en `area-7/17-trazabilidad-reglas.md`) |
 
 ## Invariante → criterios de aceptación que la prueban
 
@@ -26,18 +27,18 @@ Cada CA tiene una prueba nombrada con su número (por ejemplo `CA_58_5_Suspendid
 
 | Invariante | CA |
 |---|---|
-| INV-BEC-01 | CA-45.5, CA-47.3, CA-48.4, CA-58.5, CA-58.6 |
-| INV-BEC-02 | CA-47.3, CA-48.4, CA-58.6 |
-| INV-BEC-03 | CA-45.1, CA-45.3, CA-45.4, CA-45.5 |
-| INV-BEC-04 | CA-47.1, CA-48.2 |
-| INV-BEC-05 | CA-47.1, CA-47.2, CA-47.5 |
-| INV-BEC-06 | CA-48.1, CA-48.2, CA-48.3, CA-48.5, CA-48.6, CA-48.7 |
+| INV-BEC-01 | CA-58.5, CA-58.6 *(y CA-45.5, CA-47.3, CA-48.4 en Área 4)* |
+| INV-BEC-02 | CA-58.6 *(y CA-47.3, CA-48.4 en Área 4)* |
+| INV-BEC-03 | Pruebas de HU-55 y HU-60 *(CA-45.1, CA-45.3, CA-45.4, CA-45.5 quedan como tarea del Área 4)* |
+| INV-BEC-04 | Cierre de suspensión al revocar probado con HU-55 *(cierre al reactivar y CA-47.1, CA-48.2 quedan como tarea del Área 4)* |
+| INV-BEC-05 | **Pendiente del Área 4 (HU-47):** CA-47.1, CA-47.2, CA-47.5 |
+| INV-BEC-06 | Probado con HU-55 para revocación por consecuencia *(CA-48.1 a CA-48.7 quedan como tarea del Área 4)* |
 | INV-BEC-07 | CA-56.1, CA-56.2, CA-56.3, CA-56.4 |
 | INV-BEC-08 | CA-57.1, CA-57.3, CA-57.4, CA-57.5 |
 | INV-BEC-09 | CA-57.2 |
 | INV-BEC-10 | CA-58.1, CA-58.2, CA-58.3, CA-58.4, CA-58.5 |
-| INV-BEC-11 | CA-59.1, CA-59.2, CA-59.3, CA-59.4, CA-60.1, CA-60.2, CA-60.3, CA-60.4, CA-60.5 |
-| INV-BEC-12 | CA-47.5, CA-55.3 |
+| INV-BEC-11 | CA-59.1, CA-59.2, CA-59.3, CA-59.4, CA-60.1, CA-60.2, CA-60.3, CA-60.4 *(CA-60.5 se prueba cuando exista la reactivación)* |
+| INV-BEC-12 | CA-55.3 *(y CA-47.5 en Área 4)* |
 | INV-BEC-13 | Sin CA: pruebas propias (CP) |
 | INV-BEC-14 | Sin CA: pruebas propias (CP) |
 | INV-BEC-15 | Sin CA: pruebas propias (CP) |
@@ -56,9 +57,10 @@ Cada CA tiene una prueba nombrada con su número (por ejemplo `CA_58_5_Suspendid
 
 | CA | Se prueba en |
 |---|---|
-| CA-45.2, CA-45.6, CA-48.5 (presupuesto intacto y concurrencia con un pago) | Pruebas de contrato entre servicios. CA-45.6 y CA-48.5 ya no son una garantía absoluta: se cubren con la consulta previa y la conciliación del Área 4. |
-| CA-46.1 a CA-46.5 (alerta de revisión) | Se prueban en `area-4` (`RevisionDeSuspension` y proceso diario de HU-46); aquí solo `PosponerRevisionDeSuspension` y `FechaDeRevisionModificada` |
+| CA-45.2, CA-45.6, CA-48.5 (presupuesto intacto y concurrencia con un pago) | Área 4 y pruebas de contrato entre servicios. CA-45.6 y CA-48.5 se cubren con la consulta previa y la conciliación del Área 4. |
+| CA-46.1 a CA-46.5 (alerta de revisión) | Área 4 (`RevisionDeSuspension` y proceso diario de HU-46) |
 | CA-47.4 (periodo cerrado) | Efecto financiero en `area-4` (INV-CAL-11) |
+| CA-60.5 (reactivar tras fin de pausa) | Se prueba cuando exista la reactivación (`Beca.Reactivar`, HU-47 / Área 4) |
 | CA-51.5 (constancias en Firebase) | `IAlmacenDeArchivos` (infraestructura) |
 | CA-52.1, CA-52.2 (certificación y normalización) | Proceso de HU-52 y VO `Promedio` |
 | CA-52.4 (API caída), CA-52.5 (credenciales en variables de entorno) | Infraestructura; el segundo con el test de arquitectura/configuración |

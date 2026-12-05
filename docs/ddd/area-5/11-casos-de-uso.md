@@ -1,54 +1,68 @@
 # 11 · Casos de uso
 
-Un caso de uso por HU. Viven en `Ascenso.Application`; solo orquestan. Los **procesos programados** son servicios de `Application` que invocan comandos y son idempotentes.
+Un caso de uso por HU (HU-51 a HU-61). Viven en `Ascenso.Seguimiento.Application`; solo orquestan. Los **procesos programados** son servicios de `Application` que invocan comandos y son idempotentes.
 
 | HU | Comando / Consulta | Agregado · método | Puertos que usa |
 |---|---|---|---|
-| (Área 3) | Manejador de `OfertaAceptada` | `Beca.Otorgar` (y `Activar` si no hay compromiso) | `IBecaRepository` |
+| (Área 3) | Manejador de `OfertaEmitida` (**[CONFIRMAR D1]**) | Proyección auxiliar de `universidadId` | — |
+| (Área 3) | Manejador de `OfertaAceptada` | `Beca.Otorgar` (y `Activar` si `!exigeCompromiso`) | `IBecaRepository`, `IConsultaDePeriodos` |
 | (Área 3) | Manejador de `CompromisoAprobado` | `Beca.Activar` | `IBecaRepository` |
-| HU-45 | `SuspenderBeca` | `Beca.Suspender` | `IConflictoDeInteresPort` |
-| HU-46 | `PosponerRevisionDeSuspension` (la alerta la ejecuta el Área 4) | `Beca.PosponerRevisionDeSuspension` | — (publica `FechaDeRevisionModificada`) |
-| HU-47 | `ReactivarBeca` | `Beca.Reactivar` | `IProveedorEstatusAcademico` (FA-6 de HU-52), `IConflictoDeInteresPort` |
-| HU-48 | `RevocarBeca` | `Beca.Revocar` | `IServicioOtp`, `IConflictoDeInteresPort` |
 | HU-51 | `EntregarReporteAcademico` | `SeguimientoAcademico.RecibirReporteDelBecario` / `CorregirReporte` | `IAlmacenDeArchivos`, `IConfiguracionDelPrograma` |
-| HU-51 [#20] | Manejador de `PeriodoDeReporteAbierto` | `SeguimientoAcademico.Abrir` | `IBecasQueries` |
-| HU-52 | *(proceso al terminar el periodo)* | `SeguimientoAcademico.RecibirReporteCertificado` | `IProveedorEstatusAcademico` (fábrica por universidad), `INotificador` |
-| HU-53 | *(proceso diario)* | Consulta + notificación | Puerto de consulta, `INotificador` |
+| HU-51 [#20] | Manejador de `PeriodoDeReporteAbierto` | `SeguimientoAcademico.Abrir` | `IBecasQueries`, `IPeriodosDeReporteRepository` |
+| HU-52 | *(proceso al terminar el periodo)* | `SeguimientoAcademico.RecibirReporteCertificado` | `IProveedorEstatusAcademico` (fábrica por universidad), `IConsultaDePeriodos`, `INotificador` |
+| HU-53 | *(proceso diario)* | Consulta + notificación + propuesta de consecuencia (3ra falta) | Puerto de consulta, `INotificador`, `ISeguimientoAcademicoRepository` |
 | HU-54 | Manejador de `ReporteAcademicoRecibido` | `SeguimientoAcademico.Evaluar` | `IConfiguracionDelPrograma`, `EvaluadorDePermanencia` |
-| HU-55 | `ConfirmarConsecuencia` / `AjustarConsecuencia` / `DescartarConsecuencia` | `SeguimientoAcademico.*Consecuencia` y, si aplica, `Beca.Suspender` / `Revocar` | `IServicioOtp` (revocación), `IConflictoDeInteresPort` |
+| HU-55 | `ConfirmarConsecuencia` / `AjustarConsecuencia` / `DescartarConsecuencia` | `SeguimientoAcademico.*Consecuencia` y, si confirma suspensión/revocación, `Beca.Suspender` / `Beca.Revocar` en **una sola unidad de trabajo** | `IBecaRepository`, `ISeguimientoAcademicoRepository`, `IServicioOtp` (revocación), `IConflictoDeInteresPort` |
 | HU-56 | `SolicitarRenovacion` | `Beca.SolicitarRenovacion` | `IConfiguracionDelPrograma`, `IReloj` |
-| HU-56 | Manejadores de `PresupuestoReservado` / `ReservaDePresupuestoRechazada` | `Beca.RegistrarResultadoDeReserva` | — |
+| HU-56 | Manejadores de `PresupuestoReservado` / `ReservaDePresupuestoRechazada` | `Beca.RegistrarResultadoDeReserva` | `IBecaRepository` |
 | HU-56 [#20] | Manejador de `VentanaDeRenovacionAbierta` | Guardar la ventana | `IVentanasDeRenovacionRepository` |
 | HU-57 | `AprobarRenovacion` / `RechazarRenovacion` | `Beca.AprobarRenovacion` / `RechazarRenovacion` | `PoliticaDeRenovacion`, `IConflictoDeInteresPort` |
-| HU-58 | *(proceso al cierre de ventana y al fin de periodo)* | `Beca.Concluir` | `IConfiguracionDelPrograma`, plazo de gracia de finanzas |
-| HU-59 | `SolicitarPausa` | `Beca.SolicitarPausa` | `IAlmacenDeArchivos`, `IConfiguracionDelPrograma` |
-| HU-60 | `AprobarPausa` / `RechazarPausa` + *(proceso diario)* `AplicarPausa` | `Beca.AprobarPausa` / `RechazarPausa` / `AplicarPausa` | `IConflictoDeInteresPort`, `IReloj` |
-| HU-61 | `ConsultarLineaDeTiempo` | Consulta (proyección de la bitácora) | Solo lectura; muestra a cada rol solo sus detalles; niega acceso a becas ajenas |
+| HU-58 | *(proceso al cierre de ventana y al fin de periodo)* | `Beca.Concluir` | `IConfiguracionDelPrograma`, `IConsultaDePeriodos`, `IConsultaDeDesembolsosPendientes` (plazo de gracia) |
+| HU-59 | `SolicitarPausa` / `RetirarSolicitudDePausa` | `Beca.SolicitarPausa` / `RetirarSolicitudDePausa` | `IAlmacenDeArchivos`, `IConfiguracionDelPrograma` |
+| HU-60 | `AprobarPausa` / `RechazarPausa` + *(proceso diario)* `AplicarPausa` | `Beca.AprobarPausa` / `RechazarPausa` / `AplicarPausa` (`Beca.Suspender` tipo pausa) | `IConflictoDeInteresPort`, `IReloj` |
+| HU-61 | `ConsultarLineaDeTiempo` | Consulta (proyección de la bitácora) | `IFuenteDeLineaDeTiempo` (`NivelDeDetalle` por rol; niega acceso a becas ajenas) |
 
-## Ejemplo de handler: revocar una beca (HU-48)
+> **Fuera de los 11 changes del Área 5 (HU-45 a HU-48, Área 4):** `SuspenderBeca`, `PosponerRevisionDeSuspension`, `ReactivarBeca` y `RevocarBeca` (directos del Coordinador) se implementan según la decisión A2 sobre el agregado `Beca` (`IConflictoDeInteresPort`, `IProveedorEstatusAcademico` para matrícula, `IServicioOtp` para revocación).
+
+## Ejemplo de handler: confirmar una consecuencia (HU-55)
 
 ```csharp
-public sealed class RevocarBecaHandler : ICommandHandler<RevocarBeca, Result>
+public sealed class ConfirmarConsecuenciaHandler : ICommandHandler<ConfirmarConsecuencia, Result>
 {
-    public async Task<Result> Handle(RevocarBeca cmd, CancellationToken ct)
+    public async Task<Result> Handle(ConfirmarConsecuencia cmd, CancellationToken ct)
     {
-        // 1. OTP primero: sus intentos fallidos se guardan en su propia transacción.
-        var otp = await _otp.Validar(cmd.ActorId, Operacion.RevocarBeca, cmd.Codigo, ct);
-        if (otp.EsFallo) return otp;
         await _conflictos.Verificar(cmd.ActorId, cmd.BecaId, ct);
+
+        // Si la consecuencia a confirmar es Revocacion, OTP primero (intentos fallidos en su propia transacción).
+        ComprobanteOtp? otp = null;
+        if (cmd.RequiereOtp)
+        {
+            var validacion = await _otp.Validar(cmd.ActorId, Operacion.RevocarBeca, cmd.Huella, cmd.CodigoOtp!, ct);
+            if (validacion.EsFallo) return validacion;
+            otp = validacion.Valor;
+        }
 
         await using var uow = await _uow.BeginAsync(ct);
 
-        // 2. Se bloquea la fila de esta beca para serializar los comandos de este servicio.
+        // Orden fijo de bloqueo: Beca -> SeguimientoAcademico (ver 12-consistencia-y-concurrencia.md).
         var beca = await _becas.ObtenerPorIdConBloqueo(cmd.BecaId, ct);
+        var seguimiento = await _seguimientos.ObtenerPorBecaYPeriodo(cmd.BecaId, cmd.Periodo, ct);
 
-        // 3. Toda la regla vive en el agregado.
-        var resultado = beca.Revocar(cmd.Causa, cmd.Motivo, otp.Valor, cmd.Decision);
-        if (resultado.EsFallo) return resultado;
+        var confirmacion = seguimiento.ConfirmarConsecuencia(cmd.ConsecuenciaId, cmd.Justificacion, cmd.Decision);
+        if (confirmacion.EsFallo) return confirmacion;
+
+        var efecto = confirmacion.Valor switch
+        {
+            Consecuencia.Suspension => beca.Suspender(TipoDeSuspension.PorIncumplimientoORevision, cmd.Motivo, cmd.AccionEsperada, cmd.FechaDeRevision, cmd.Decision),
+            Consecuencia.Revocacion => beca.Revocar(CausaDeRevocacion.IncumplimientoGrave, cmd.Motivo, otp!, cmd.Huella, cmd.Decision),
+            _ => Result.Success()
+        };
+        if (efecto.EsFallo) return efecto;
 
         await _becas.Guardar(beca, ct);
-        await uow.CommitAsync(ct);   // BecaRevocada sale por outbox; el Área 4 y el Área 3 reaccionan de forma asíncrona.
-        return resultado;
+        await _seguimientos.Guardar(seguimiento, ct);
+        await uow.CommitAsync(ct); // BecaSuspendida / BecaRevocada salen por outbox tras el commit.
+        return Result.Success();
     }
 }
 ```

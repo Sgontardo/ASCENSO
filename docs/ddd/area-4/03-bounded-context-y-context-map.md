@@ -31,13 +31,14 @@ Beca · SeguimientoAcademico BecaRevocada · BecaConcluida · BecaRenovada · Fe
 | `AcademicContext` → este | **Customer/Supplier** | Eventos asíncronos por outbox (`BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`, `FechaDeRevisionModificada`). Este contexto los consume de forma idempotente con `versionDeEstado` y mantiene la réplica `becas_para_pagos`. Solo antes de confirmar un pago hace una consulta de lectura (`IConsultaEstadoBeca`). |
 | Este → `ProgramContext` | **Eventos (Published Language)** | Publica `DesembolsoPagado`, `DesembolsoDevuelto` y `DesembolsoCancelado`; el Área 3 mueve y libera el presupuesto al recibirlos. Solo lectura: `IPresupuestoProgramaPort.ObtenerResumen` (HU-50). |
 | Este → genéricos | **Conformist** | `IServicioOtp`, `INotificador`, `IBitacoraDeAuditoria`, `IReloj`. |
-| Shared Kernel con Áreas 3 y 5 | **Shared Kernel** | `Dinero`, `PeriodoAcademico`, `ContextoDeDecision`, `ComprobanteOtp` (ver [08](08-value-objects.md)). |
+| Shared Kernel con Áreas 3 y 5 | **Shared Kernel** | `Dinero`, `PeriodoAcademico`, `ComprobanteOtp` (en `Ascenso.Desembolsos.Domain.Comun`); `ContextoDeDecision` aún no implementado aquí (ver [08](08-value-objects.md)). |
 
 ## Contratos con otros contextos
 
 | Contrato | Dirección | Contenido |
 |---|---|---|
-| `IConsultaEstadoBeca.EstadoParaPagos(becaId)` | Este ← Área 5 | `Habilitada` / `NoHabilitada`, consulta de lectura sin bloqueo y con tiempo de espera corto; si falla, el pago se rechaza. |
+| `IConsultaEstadoBeca` (`GET /api/seguimiento/becas/{becaId}/estado-para-pagos`) | Este ← Área 5 | `{ becarioId, estado }` con el texto exacto de `EstadoDeLaBeca`, lectura sin bloqueo y falla cerrada. |
+| `IBecaOtorgadaPort` (`GET /api/seguimiento/becas/{becaId}`) | Este ← Área 5 | Respaldo provisional (HU-42) cuando la réplica aún no tiene la beca (`becarioId`, `programaId`, `universidadId`, `estado`, `periodo`, `montoAprobadoDelPeriodo`, `compromisoExigido`, `compromisoAprobado`, `versionDeEstado`). |
 | Eventos de la beca | Este ← Área 5 | `BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`, `FechaDeRevisionModificada` (ver [10](10-eventos-de-dominio.md)). |
 | `DesembolsoPagado`, `DesembolsoDevuelto`, `DesembolsoCancelado` | Este → Área 3 | El Área 3 traslada comprometido ↔ desembolsado y libera el comprometido (#12). |
 | `IPresupuestoProgramaPort.ObtenerResumen` | Este → Área 3 | Solo lectura, para el reporte (HU-50). |

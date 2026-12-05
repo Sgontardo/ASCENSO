@@ -4,25 +4,30 @@
 
 | HU | Título | RF | Prioridad | Dónde se resuelve |
 |---|---|---|---|---|
-| HU-45 | Suspender una beca | RF-21 | Debe tener | `Beca.Suspender` |
-| HU-46 | Alertar la fecha de revisión de una suspensión | RF-21 | Debe tener | La alerta la ejecuta el Área 4; aquí solo `Beca.PosponerRevisionDeSuspension` y la publicación de `FechaDeRevisionModificada` |
-| HU-47 | Reactivar una beca suspendida | RF-21, RF-27 | Debe tener | `Beca.Reactivar` |
-| HU-48 | Revocar una beca (OTP) | RF-22 | Debe tener | `Beca.Revocar` |
 | HU-51 | Entregar el reporte académico | RF-24 | Debe tener | `SeguimientoAcademico.RecibirReporteDelBecario` |
 | HU-52 | Recibir el reporte desde la universidad aliada | RF-24 | Debe tener | `RecibirReporteCertificado` (vía ACL) |
 | HU-53 | Alertar el reporte no entregado | RF-24 | Debe tener | Proceso diario |
 | HU-54 | Evaluar las condiciones de permanencia | RF-25 | Debe tener | `SeguimientoAcademico.Evaluar` |
-| HU-55 | Aplicar la consecuencia por incumplimiento | RF-25 | Debe tener | `Confirmar`/`Ajustar`/`DescartarConsecuencia` |
+| HU-55 | Aplicar la consecuencia por incumplimiento | RF-25 | Debe tener | `Confirmar`/`Ajustar`/`DescartarConsecuencia`; si confirma suspensión o revocación, ejecuta `Beca.Suspender` / `Beca.Revocar` internamente |
 | HU-56 | Solicitar la renovación | RF-26 | Debe tener | `Beca.SolicitarRenovacion` |
 | HU-57 | Evaluar la solicitud de renovación | RF-26 | Debe tener | `Beca.AprobarRenovacion` / `RechazarRenovacion` |
 | HU-58 | Concluir becas sin renovación o con duración cumplida | RF-26 | Debe tener | Proceso programado + `Beca.Concluir` |
 | HU-59 | Solicitar una pausa | RF-27 | Debería tener | `Beca.SolicitarPausa` |
-| HU-60 | Evaluar la solicitud de pausa | RF-27 | Debería tener | `Beca.AprobarPausa` / `RechazarPausa` / `AplicarPausa` |
+| HU-60 | Evaluar la solicitud de pausa | RF-27 | Debería tener | `Beca.AprobarPausa` / `RechazarPausa` / `AplicarPausa` (ejecuta `Beca.Suspender` con tipo pausa) |
 | HU-61 | Consultar la línea de tiempo de la beca | RF-28 | Debe tener | Consulta (proyección de la bitácora) |
 
-HU-45, HU-47 y HU-48 están redactadas en el documento del Área 4, pero son operaciones del agregado `Beca`; por eso se modelan aquí. Su efecto sobre los pagos está en `area-4/06`.
+En esta área, `Beca.Suspender` se ejecuta únicamente desde HU-55 (consecuencia) y HU-60 (pausa), y `Beca.Revocar` únicamente desde HU-55 (consecuencia).
 
 Además, el Área 5 crea y activa la beca a partir de eventos del Área 3, sin HU propia: `OfertaAceptada` → `BecaOtorgada`; `CompromisoAprobado` → `BecaActivada`.
+
+## Fuera de esta área (operaciones sobre `Beca` asignadas al Área 4)
+
+| HU | Título | RF | Dueño | Operaciones del modelo involucradas |
+|---|---|---|---|---|
+| HU-45 | Suspender una beca | RF-21 | Área 4 | Comando directo del Coordinador (`Beca.Suspender`) + detención de desembolsos en Área 4 |
+| HU-46 | Alertar la fecha de revisión de una suspensión | RF-21 | Área 4 | Alerta diaria en Área 4 + comando `Beca.PosponerRevisionDeSuspension` (`FechaDeRevisionModificada`) |
+| HU-47 | Reactivar una beca suspendida | RF-21, RF-27 | Área 4 | Comando directo del Coordinador (`Beca.Reactivar`) + reanudación de desembolsos en Área 4 |
+| HU-48 | Revocar una beca (OTP) | RF-22 | Área 4 | Comando directo del Coordinador (`Beca.Revocar`) + cancelación de pendientes en Área 4 |
 
 ## Subdominios
 
@@ -47,6 +52,8 @@ Además, el Área 5 crea y activa la beca a partir de eventos del Área 3, sin H
 
 | Área | Qué se necesita |
 |---|---|
-| Área 3 | **Eventos que consume:** `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]. **Consulta:** condiciones de permanencia y consecuencias, mínimo de renovación, duración, pausa máxima, excepción de conclusión (`IConfiguracionDelPrograma`). |
-| Área 4 | Recibe los eventos de la beca (`BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada`, `FechaDeRevisionModificada`) y consulta `EstadoParaPagos` antes de confirmar un pago. |
+| Área 3 | **Eventos que consume:** `OfertaEmitida` (**[CONFIRMAR D1]**), `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]. **Consulta:** condiciones de permanencia y consecuencias, mínimo de renovación, pausa máxima, compromiso exigido, excepción de conclusión (`IConfiguracionDelPrograma`, ver D5). |
+| Área 4 | Recibe los eventos de la beca (`BecaOtorgada`, `BecaActivada`, `BecaSuspendida`, `BecaRevocada`, `BecaConcluida`, `BecaRenovada` desde `hu51`–`hu61`; `FechaDeRevisionModificada` y `BecaReactivada` corresponden a HU-46/HU-47) y consulta `EstadoParaPagos` (`GET /api/seguimiento/becas/{becaId}/estado-para-pagos`) y `GET /api/seguimiento/becas/{becaId}`. Seguimiento consulta `IConsultaDeDesembolsosPendientes` para el plazo de gracia de HU-58. |
 | Área 2 | Lista de espera al liberarse un cupo por revocación (HU-24), al recibir `BecaRevocada`. |
+| Área 7 | `IConsultaDePeriodos` (fechas de fin de periodo y código `"AAAA-N"`), OTP y claims de Keycloak. |
+| Área 6 | `IFuenteDeLineaDeTiempo` (bitácora consolidada para HU-61). |

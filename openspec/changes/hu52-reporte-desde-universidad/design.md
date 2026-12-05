@@ -1,0 +1,42 @@
+# Design: HU-52 Recibir el reporte académico desde la universidad aliada
+
+## Context
+
+Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa el esqueleto y los agregados de HU-51. Patrón ACL: el dominio define el puerto y cada universidad tiene un adaptador (`docs/ddd/area-5/03`, `09`).
+
+## Goals / Non-Goals
+
+**Goals:** puerto `IProveedorEstatusAcademico`, `FabricaDeProveedoresAcademicos`, un adaptador simulado por universidad, `RecibirReporteCertificado`, resolución de reporte vigente y proceso programado idempotente.
+**Non-Goals:** integración real en tiempo real con sistemas académicos; la evaluación de permanencia (HU-54); la reactivación que usa la consulta puntual de matrícula (HU-47, fuera de esta área, que reutilizará `ObtenerMatriculaVigente`).
+
+## Decisions
+
+### 1. Puerto y adaptadores
+`IProveedorEstatusAcademico.ObtenerReporte(universidadId, identificacion, periodo)` y `ObtenerMatriculaVigente(...)` devuelven `EstatusAcademicoNormalizado` (promedio en escala común, aprobadas, reprobadas, matrícula). Un adaptador por universidad en `Infrastructure`; `FabricaDeProveedoresAcademicos` elige según la universidad de la beca. La conversión de escala vive en `Promedio.NormalizarA20()`, no en el adaptador. Credenciales y URL por universidad desde variables de entorno (CA-52.5). El dominio no referencia adaptadores (prueba de arquitectura).
+
+### 2. Agregado
+`SeguimientoAcademico.RecibirReporteCertificado(EstatusAcademicoNormalizado)` registra el reporte con origen `Universidad`, publica `ReporteAcademicoCertificadoPorUniversidad` y, si ya había reporte del becario con valores distintos, `DiscrepanciaDeReporteDetectada` (INV-SEG-03). `ResolutorDeReporteVigente` decide el vigente. `RegistrarRetiroInformado` registra el retiro y alerta (INV-SEG-10); la beca no cambia.
+
+### 3. Proceso programado
+Hangfire. Por cada seguimiento abierto sin reporte certificado de una universidad con intercambio, consulta la API. Idempotente: un reporte por beca y periodo; registra `(beca, periodo, día)`. Reintentos: 3 espaciados (configurable) con `ConsultaAUniversidadFallida`; tras el tercero alerta al Coordinador y la Dirección y no bloquea al resto. Los fallos por becario (no reconocido, datos inválidos) se guardan para revisión y el proceso sigue.
+
+### 4. Cuándo el reporte está completo
+Si el programa tiene condiciones que la universidad no informa, el reporte certificado queda a la espera de que el becario las complete (HU-51 FA-3) antes de evaluar. Se notifica al becario.
+
+### 5. Eventos
+`ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada`, `ConsultaAUniversidadFallida`: `becaId`, `becarioId`, `personaId`, `programaId`, `universidadId`, `periodoAcademicoId`, `periodo`, `instante`. El Área 3 lee `becaId` y `periodoAcademicoId` del primero.
+
+## Risks / Trade-offs
+
+- [La API de cada universidad es simulada] → los adaptadores quedan aislados; cambiar a una real solo toca `Infrastructure`.
+- [Una respuesta inválida podría exponer datos del becario en logs] → solo se guarda la respuesta para revisión, sin registrarla en el log técnico.
+
+## Migration Plan
+
+Migración que agrega la tabla de respuestas guardadas para revisión y la marca de discrepancia. Rollback: revertirla.
+
+## Open Questions
+
+- Cómo se determina "al terminar el periodo" (se asume la apertura del seguimiento; confirmar con el Área 7).
+- Qué identificación del becario espera cada universidad.
+- Si el reporte certificado con condiciones propias pendientes cuenta como "completo" para evaluar (decisión 4).

@@ -16,9 +16,10 @@ Restricciones:
 - Agregado `RevisionDeSuspension` con la política de avisos (primer aviso, repetición, escalamiento) probada sin base de datos (TDD).
 - Proceso diario robusto: independiente por suspensión, idempotente por día y que se recupera de una caída.
 - Panel de alertas del Coordinador con alcance por programa.
+- Operación `Beca.PosponerRevisionDeSuspension` y endpoint del Coordinador en `Ascenso.Seguimiento` (acuerdo A2) publicando `FechaDeRevisionModificada`.
 
 **Non-Goals:**
-- Posponer la fecha de revisión, reactivar o revocar la beca (Área 5): aquí solo se reacciona a sus eventos.
+- Reactivar o revocar la beca (HU-47, HU-48).
 - El envío real de correos (Área 6) y la resolución de los destinatarios de la Dirección (Comunicaciones los obtiene por rol).
 - Recordatorios antes del vencimiento (RF-30, Área 6).
 

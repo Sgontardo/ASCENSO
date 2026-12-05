@@ -9,12 +9,13 @@ Restricción: Seguimiento (Área 5) es dueño del estado de la beca; este servic
 ## Goals / Non-Goals
 
 **Goals:**
+- Endpoint y handler `SuspenderBeca` en `Ascenso.Seguimiento` (reutilizando `Beca.Suspender`, `IConflictoDeInteresPort` y `ContextoDeDecision`).
 - `DetenerProgramados` en el agregado.
 - Manejador de `BecaSuspendida` idempotente y tolerante a desorden.
 - Contrato de los eventos de estado de la beca que consume este servicio.
 
 **Non-Goals:**
-- La suspensión de la beca y la alerta de revisión (Área 5, HU-45 y HU-46).
+- La alerta diaria de revisión (HU-46).
 - Liberar presupuesto (la suspensión no lo hace).
 
 ## Decisions

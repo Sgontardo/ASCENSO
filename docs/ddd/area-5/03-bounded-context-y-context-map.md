@@ -30,12 +30,12 @@ API de Universidad Aliada (ACL: Adapter + Fábrica)
 
 | Relación | Patrón | Detalle |
 |---|---|---|
-| Este → `DisbursementContext` | **Customer/Supplier** (este es upstream) | Eventos de la beca asíncronos por outbox; este servicio **expone** la consulta de lectura `EstadoParaPagos` (`GET /api/seguimiento/becas/{becaId}/estado-para-pagos`). |
-| `ProgramContext` → este | **Published Language** | Eventos `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]; consulta de configuración por `IConfiguracionDelPrograma`. |
-| Este → `ProgramContext` | **Eventos** | Publica `BecaOtorgada`, `BecaActivada`, `RenovacionSolicitada`, `RenovacionRechazada`, `BecaRevocada`, `BecaConcluida`. El Área 3 reserva y libera presupuesto y cupo al recibirlos. Ya no hay `IPresupuestoProgramaPort`. |
+| Este → `DisbursementContext` | **Customer/Supplier** (este es upstream) | Eventos de la beca asíncronos por outbox; este servicio **expone** las consultas de lectura `EstadoParaPagos` (`GET /api/seguimiento/becas/{becaId}/estado-para-pagos`) y el detalle provisional `GET /api/seguimiento/becas/{becaId}` (HU-42). |
+| `ProgramContext` → este | **Published Language** | Eventos `OfertaEmitida` (**[CONFIRMAR D1]**), `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]; consulta de configuración por `IConfiguracionDelPrograma`. |
+| Este → `ProgramContext` | **Eventos** | Publica `BecaOtorgada`, `BecaActivada`, `RenovacionSolicitada`, `RenovacionRechazada`, `BecaRevocada`, `BecaConcluida` y eventos de reportes. El Área 3 actualiza el historial y reserva/libera presupuesto y cupo (ver D6 en [15](15-decisiones-y-supuestos.md)). |
 | Este → API de universidad | **ACL (Adapter + Factory)** | Un adaptador por universidad traduce su formato a `EstatusAcademicoNormalizado`; credenciales en variables de entorno. |
 | Este → Área 2 | **Customer/Supplier** | `BecaRevocada` hace que la lista de espera proponga al siguiente (HU-24). |
-| Shared Kernel con Áreas 3 y 4 | **Shared Kernel** | `Dinero`, `PeriodoAcademico`, `ContextoDeDecision`, `ComprobanteOtp` (definidos en `area-4/08`). |
+| Shared Kernel con Áreas 3 y 4 | **Shared Kernel** | `Dinero`, `PeriodoAcademico`, `ComprobanteOtp` (con `Huella`, definidos en `Ascenso.Desembolsos.Domain.Comun`); `ContextoDeDecision` se modela en este contexto (ver [08](08-value-objects.md) y Decisión 10 de [15](15-decisiones-y-supuestos.md)). |
 
 ## ACL de universidades
 
