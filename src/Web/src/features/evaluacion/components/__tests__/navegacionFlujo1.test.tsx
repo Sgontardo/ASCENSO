@@ -31,6 +31,25 @@ describe("NavegacionFlujo1", () => {
     expect(screen.getByRole("link", { name: "Panel" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Comité" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Asignación" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Revisión" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("incluye el paso y el enlace de Revisión preservando programa y ciclo", () => {
+    rutaActual.mockReturnValue("/evaluacion/revision");
+
+    render(
+      <ConSesion usuario={usuarioCon(["Coordinador"], { programas: [PROGRAMA] })}>
+        <NavegacionFlujo1 pasoActual={3} programaId={PROGRAMA} cicloId={CICLO} />
+      </ConSesion>,
+    );
+
+    expect(screen.getAllByText("Revisión").length).toBeGreaterThan(0);
+    const enlaceRevision = screen.getByRole("link", { name: "Revisión" });
+    expect(enlaceRevision).toHaveAttribute(
+      "href",
+      `/evaluacion/revision?programaId=${PROGRAMA}&cicloId=${CICLO}`,
+    );
+    expect(enlaceRevision).toHaveAttribute("aria-current", "page");
   });
 
   it("muestra selector de programa cuando el Coordinador tiene más de uno y navega preservando el ciclo", async () => {

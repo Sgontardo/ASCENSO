@@ -105,16 +105,31 @@ describe("PanelEvaluacion — Flujo 1", () => {
     );
   });
 
-  it("muestra la entrada de Mis evaluaciones al MiembroDelComite sin enlace roto ni consultas de Coordinador", async () => {
+  it("muestra la entrada real de Mis evaluaciones al MiembroDelComite sin consultas de Coordinador", async () => {
     const api = apiFalsa();
     renderizar(api, usuarioCon(["MiembroDelComite"], { esJefaturaDelComite: false }));
 
-    expect(await screen.findByText(/Tus evaluaciones pendientes/i)).toBeInTheDocument();
-    expect(screen.getByText(/Próximamente/i)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Mis evaluaciones" })).toBeNull();
+    expect(await screen.findByRole("link", { name: "Mis evaluaciones" })).toHaveAttribute(
+      "href",
+      "/evaluacion/mis-evaluaciones",
+    );
+    expect(screen.queryByText(/Próximamente/i)).toBeNull();
     expect(screen.queryByText("Preparación de la evaluación")).toBeNull();
     expect(api.obtenerComite).not.toHaveBeenCalled();
     expect(api.obtenerBandejaDeAsignacion).not.toHaveBeenCalled();
+  });
+
+  it("rechaza al MiembroDelComite sin segundo factor con el aviso 2FA", async () => {
+    const api = apiFalsa();
+    renderizar(
+      api,
+      usuarioCon(["MiembroDelComite"], { conSegundoFactor: false }),
+    );
+
+    expect(await screen.findByText("Acceso denegado")).toBeInTheDocument();
+    expect(screen.getByText(/verificación en dos pasos/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Mis evaluaciones" })).toBeNull();
+    expect(api.obtenerMiBandeja).not.toHaveBeenCalled();
   });
 
   it("muestra acceso denegado 403 a Direccion sin mostrar la vista de miembro ni consultar al backend", async () => {

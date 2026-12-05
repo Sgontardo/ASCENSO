@@ -100,6 +100,22 @@ describe("GuardiaDeRuta", () => {
     expect(screen.queryByText("Contenido del comité")).toBeNull();
   });
 
+  it("miembro del comité sin verificación en dos pasos ve 403 con el mensaje neutral 2FA", () => {
+    render(
+      <ConSesion usuario={{ ...usuario(["MiembroDelComite"]), conSegundoFactor: false }}>
+        <GuardiaDeRuta rolesPermitidos={["MiembroDelComite"]} requiereSegundoFactor>
+          <p>Contenido de la bandeja</p>
+        </GuardiaDeRuta>
+      </ConSesion>,
+    );
+
+    expect(screen.getByText("Acceso denegado")).toBeInTheDocument();
+    expect(screen.getByText(/verificación en dos pasos/i)).toBeInTheDocument();
+    expect(screen.getByText(/\(2FA\)/)).toBeInTheDocument();
+    expect(screen.getByText(/módulo de Evaluación/i)).toBeInTheDocument();
+    expect(screen.queryByText("Contenido de la bandeja")).toBeNull();
+  });
+
   it("coordinador con verificación en dos pasos renderiza los hijos de una ruta que la exige", () => {
     render(
       <ConSesion usuario={usuario(["Coordinador"])}>

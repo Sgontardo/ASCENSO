@@ -1,5 +1,5 @@
 /**
- * Contratos del Flujo 1 del Área 2 (HU-14 a HU-16) en lenguaje ubicuo del negocio.
+ * Contratos de los Flujos 1 y 2 del Área 2 (HU-14 a HU-19) en lenguaje ubicuo del negocio.
  * Los nombres de propiedades reflejan 1:1 los DTOs del microservicio `Ascenso.Evaluacion.Api`.
  */
 
@@ -146,4 +146,160 @@ export interface EvaluacionAsignadaDto {
 export interface AsignacionRealizadaDto {
   fechaLimiteDeRevision: string;
   evaluaciones: EvaluacionAsignadaDto[];
+}
+
+// ── Flujo 2: HU-17 (bandeja y declaración de conflicto) ──────────────────────────────────────────
+
+export type EstadoEvaluacion = "Asignada" | "EnBorrador" | "Enviada" | "Anulada";
+
+export type EstadoDeLaDeclaracion = "Pendiente" | "SinConflicto" | "ConConflicto";
+
+export type CausaDeConflicto =
+  | "Parentesco"
+  | "RelacionAcademica"
+  | "RelacionLaboral"
+  | "RelacionPersonal"
+  | "Otra";
+
+export type EstadoPeriodo = "NoIniciado" | "Abierto" | "Cerrado";
+
+export interface MiEvaluacionDto {
+  evaluacionId: string;
+  programaId: string;
+  cicloId: string;
+  postulacionId: string;
+  nombreDelPostulante: string;
+  universidad: string;
+  carrera: string;
+  estado: EstadoEvaluacion;
+  declaracion: EstadoDeLaDeclaracion;
+  declaradaEn: string | null;
+  fechaLimiteDeRevision: string | null;
+  revisionCerrada: boolean;
+  puedeVerExpediente: boolean;
+  esAdicional: boolean;
+  fechaLimiteAdicional: string | null;
+  puedeActuar: boolean;
+}
+
+export interface DeclaracionDeConflictoSolicitud {
+  causa: CausaDeConflicto;
+  explicacion: string;
+}
+
+export interface DeclaracionRegistradaDto {
+  evaluacionId: string;
+  estado: EstadoEvaluacion;
+  declaracion: EstadoDeLaDeclaracion;
+  declaradaEn: string | null;
+  puedeVerExpediente: boolean;
+}
+
+// ── Flujo 2: HU-18 (expediente, rúbrica, borrador y envío) ──────────────────────────────────────
+
+export interface DatoDelExpediente {
+  nombre: string;
+  valor: string;
+}
+
+export interface DocumentoDelExpediente {
+  nombre: string;
+  tipo: string;
+  enlace: string;
+}
+
+export interface ExpedienteDto {
+  postulacionId: string;
+  datos: DatoDelExpediente[];
+  documentos: DocumentoDelExpediente[];
+}
+
+export interface NotaDto {
+  criterioId: string;
+  puntuacion: number | null;
+  comentario: string | null;
+}
+
+export interface NotasDeMiEvaluacionDto {
+  evaluacionId: string;
+  estado: EstadoEvaluacion;
+  notas: NotaDto[];
+  puntaje: number | null;
+  borradorGuardadoEn: string | null;
+  enviadaEn: string | null;
+}
+
+export interface ExpedienteParaEvaluarDto {
+  evaluacionId: string;
+  expediente: ExpedienteDto;
+  rubrica: RubricaDto | null;
+  miEvaluacion: NotasDeMiEvaluacionDto | null;
+}
+
+export interface NotaSolicitada {
+  criterioId: string;
+  puntuacion: number | null;
+  comentario: string | null;
+}
+
+export interface NotasDeLaEvaluacionSolicitud {
+  notas: NotaSolicitada[];
+}
+
+export interface EvaluacionEnviadaDto {
+  evaluacionId: string;
+  estado: EstadoEvaluacion;
+  puntaje: number;
+  enviadaEn: string;
+}
+
+// ── Flujo 2: HU-19 (visibilidad cruzada y cierre de revisión) ───────────────────────────────────
+
+export interface NotaConCriterioDto {
+  criterio: string;
+  puntuacion: number | null;
+  comentario: string | null;
+}
+
+export interface EvaluacionDelComiteDto {
+  evaluador: string;
+  puntaje: number | null;
+  notas: NotaConCriterioDto[];
+  esPropia: boolean;
+}
+
+export interface PuntuacionesDelComiteDto {
+  evaluacionId: string;
+  postulacionId: string;
+  evaluaciones: EvaluacionDelComiteDto[];
+}
+
+export interface AvanceDePostulacionDto {
+  postulacionId: string;
+  nombreDelPostulante: string;
+  asignadas: number;
+  enBorrador: number;
+  enviadas: number;
+  anuladas: number;
+  minimo: number;
+  requiereReasignacion: boolean;
+  sinEvaluaciones: boolean;
+  evaluadoresPendientes: string[];
+  evaluaciones: EvaluacionDelComiteDto[] | null;
+}
+
+export interface AvanceDeRevisionDto {
+  cicloId: string;
+  estadoPeriodo: EstadoPeriodo;
+  fechaLimiteDeRevision: string | null;
+  revisionCerrada: boolean;
+  pendientes: number;
+  puedeCerrarse: boolean;
+  postulaciones: AvanceDePostulacionDto[];
+}
+
+export interface PeriodoCerradoDto {
+  cicloId: string;
+  cerradoEn: string;
+  evaluadoresNotificados: number;
 }

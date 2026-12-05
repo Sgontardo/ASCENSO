@@ -218,6 +218,208 @@ describe("evaluacionApi — HU-16 (asignación de evaluadores)", () => {
   });
 });
 
+describe("evaluacionApi — Flujo 2 (HU-17 a HU-19)", () => {
+  const RAICES_MIS_EVALUACIONES = `${BASE}/api/evaluacion/mis-evaluaciones`;
+  const EVALUACION = "8a2c5d10-3b4e-4f61-8c70-00000000e1a1";
+  const RUTA_REVISION = `${RAIZ}/ciclos/${CICLO}/revision`;
+
+  const miEvaluacion = {
+    evaluacionId: EVALUACION,
+    programaId: PROGRAMA,
+    cicloId: CICLO,
+    postulacionId: POSTULACION,
+    nombreDelPostulante: "Postulante de Ejemplo",
+    universidad: "UCAB",
+    carrera: "Ingeniería Informática",
+    estado: "Asignada",
+    declaracion: "Pendiente",
+    declaradaEn: null,
+    fechaLimiteDeRevision: "2026-12-15T23:59:00.000Z",
+    revisionCerrada: false,
+    puedeVerExpediente: false,
+    esAdicional: false,
+    fechaLimiteAdicional: null,
+    puedeActuar: true,
+  };
+
+  it("obtiene la bandeja del evaluador con GET", async () => {
+    const fetchFalso = fetchQueDevuelve([miEvaluacion]);
+
+    const bandeja = await apiCon(fetchFalso).obtenerMiBandeja();
+
+    expect(bandeja).toHaveLength(1);
+    expect(llamada(fetchFalso)[0]).toBe(RAICES_MIS_EVALUACIONES);
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it("obtiene una evaluación propia con GET sobre su ruta", async () => {
+    const fetchFalso = fetchQueDevuelve(miEvaluacion);
+
+    await apiCon(fetchFalso).obtenerMiEvaluacion(EVALUACION);
+
+    expect(llamada(fetchFalso)[0]).toBe(`${RAICES_MIS_EVALUACIONES}/${EVALUACION}`);
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it("obtiene el expediente de la evaluación con GET", async () => {
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: EVALUACION,
+      expediente: { postulacionId: POSTULACION, datos: [], documentos: [] },
+      rubrica: null,
+      miEvaluacion: null,
+    });
+
+    await apiCon(fetchFalso).obtenerExpedienteDeMiEvaluacion(EVALUACION);
+
+    expect(llamada(fetchFalso)[0]).toBe(`${RAICES_MIS_EVALUACIONES}/${EVALUACION}/expediente`);
+  });
+
+  it("declara sin conflicto con POST sin cuerpo ni Content-Type", async () => {
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: EVALUACION,
+      estado: "Asignada",
+      declaracion: "SinConflicto",
+      declaradaEn: "2026-12-01T10:00:00.000Z",
+      puedeVerExpediente: true,
+    });
+
+    const registrada = await apiCon(fetchFalso).declararSinConflicto(EVALUACION);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(registrada.declaracion).toBe("SinConflicto");
+    expect(url).toBe(`${RAICES_MIS_EVALUACIONES}/${EVALUACION}/declaracion-sin-conflicto`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBeUndefined();
+    expect(new Headers(iniciar.headers).get("Content-Type")).toBeNull();
+  });
+
+  it("declara conflicto de interés con POST y el cuerpo causa/explicación", async () => {
+    const solicitud = { causa: "Parentesco" as const, explicacion: "Es mi prima hermana." };
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: EVALUACION,
+      estado: "Anulada",
+      declaracion: "ConConflicto",
+      declaradaEn: "2026-12-01T10:00:00.000Z",
+      puedeVerExpediente: false,
+    });
+
+    await apiCon(fetchFalso).declararConflictoDeInteres(EVALUACION, solicitud);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RAICES_MIS_EVALUACIONES}/${EVALUACION}/declaracion-de-conflicto`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("guarda el borrador con PUT y el arreglo de notas", async () => {
+    const solicitud = {
+      notas: [{ criterioId: "c-1", puntuacion: 8, comentario: null }],
+    };
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: EVALUACION,
+      estado: "EnBorrador",
+      notas: solicitud.notas,
+      puntaje: null,
+      borradorGuardadoEn: "2026-12-01T10:00:00.000Z",
+      enviadaEn: null,
+    });
+
+    await apiCon(fetchFalso).guardarBorradorDeEvaluacion(EVALUACION, solicitud);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RAICES_MIS_EVALUACIONES}/${EVALUACION}/borrador`);
+    expect(iniciar.method).toBe("PUT");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("envía la evaluación con POST y el arreglo de notas", async () => {
+    const solicitud = {
+      notas: [{ criterioId: "c-1", puntuacion: 8, comentario: "Buen desempeño" }],
+    };
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: EVALUACION,
+      estado: "Enviada",
+      puntaje: 76,
+      enviadaEn: "2026-12-02T10:00:00.000Z",
+    });
+
+    await apiCon(fetchFalso).enviarEvaluacion(EVALUACION, solicitud);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RAICES_MIS_EVALUACIONES}/${EVALUACION}/envio`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("obtiene las puntuaciones del comité con GET", async () => {
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: EVALUACION,
+      postulacionId: POSTULACION,
+      evaluaciones: [],
+    });
+
+    await apiCon(fetchFalso).obtenerPuntuacionesDelComite(EVALUACION);
+
+    expect(llamada(fetchFalso)[0]).toBe(
+      `${RAICES_MIS_EVALUACIONES}/${EVALUACION}/puntuaciones-del-comite`,
+    );
+  });
+
+  it("obtiene el avance de revisión del ciclo con GET", async () => {
+    const fetchFalso = fetchQueDevuelve({
+      cicloId: CICLO,
+      estadoPeriodo: "Abierto",
+      fechaLimiteDeRevision: "2026-12-15T23:59:00.000Z",
+      revisionCerrada: false,
+      pendientes: 0,
+      puedeCerrarse: true,
+      postulaciones: [],
+    });
+
+    const avance = await apiCon(fetchFalso).obtenerAvanceDeRevision(PROGRAMA, CICLO);
+
+    expect(avance.estadoPeriodo).toBe("Abierto");
+    expect(llamada(fetchFalso)[0]).toBe(RUTA_REVISION);
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it("cierra el periodo de revisión con POST sin cuerpo ni Content-Type", async () => {
+    const fetchFalso = fetchQueDevuelve({
+      cicloId: CICLO,
+      cerradoEn: "2026-12-16T09:00:00.000Z",
+      evaluadoresNotificados: 3,
+    });
+
+    const cerrado = await apiCon(fetchFalso).cerrarPeriodoDeRevision(PROGRAMA, CICLO);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(cerrado.evaluadoresNotificados).toBe(3);
+    expect(url).toBe(`${RUTA_REVISION}/cierre`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBeUndefined();
+    expect(new Headers(iniciar.headers).get("Content-Type")).toBeNull();
+  });
+
+  it.each([403, 404, 409, 422])(
+    "propaga el ErrorDeApi del Flujo 2 cuando responde %i",
+    async (estado) => {
+      const fetchFalso = fetchQueDevuelve(
+        { title: `Evaluacion.${estado}`, detail: `Rechazo ${estado}`, status: estado },
+        estado,
+      );
+
+      const promesa = apiCon(fetchFalso).obtenerMiBandeja();
+
+      await expect(promesa).rejects.toBeInstanceOf(ErrorDeApi);
+      await expect(promesa).rejects.toMatchObject({
+        estado,
+        codigo: `Evaluacion.${estado}`,
+        mensaje: `Rechazo ${estado}`,
+      });
+    },
+  );
+});
+
 describe("evaluacionApi — propagación de ProblemDetails", () => {
   it.each([400, 403, 404, 409, 422])(
     "propaga el ErrorDeApi del backend cuando responde %i",

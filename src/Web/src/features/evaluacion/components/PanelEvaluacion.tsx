@@ -31,9 +31,12 @@ function EntradaDelMiembro() {
           Revisa las postulaciones asignadas a tu comité, declara conflictos y registra tus
           puntuaciones.
         </p>
-        <p className="mt-1 font-semibold">
-          Próximamente disponible en el Flujo 2 de Evaluación.
-        </p>
+        <Link
+          href="/evaluacion/mis-evaluaciones"
+          className="mt-2 inline-block font-semibold text-marca-verde underline"
+        >
+          Mis evaluaciones
+        </Link>
       </Alerta>
     </section>
   );
@@ -96,7 +99,11 @@ export function PanelEvaluacion({
   useCargaInicial(cargar);
 
   if (!usuario) return null;
-  if (!esCoordinador) return esMiembroDelComite ? <EntradaDelMiembro /> : <AccesoDenegado />;
+  if (!esCoordinador) {
+    if (!esMiembroDelComite) return <AccesoDenegado />;
+    if (!conSegundoFactor) return <AccesoDenegado mensaje={MENSAJE_SIN_SEGUNDO_FACTOR} />;
+    return <EntradaDelMiembro />;
+  }
   if (!conSegundoFactor) return <AccesoDenegado mensaje={MENSAJE_SIN_SEGUNDO_FACTOR} />;
 
   const miembrosActivos = comite?.miembros.filter((miembro) => miembro.activo).length ?? 0;
