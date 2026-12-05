@@ -5,10 +5,14 @@ import type { ApiDeEvaluacion } from "@/features/evaluacion/api/evaluacionApi";
 import type {
   AvanceDeRevisionDto,
   BandejaDeAsignacionDto,
+  CasoLimiteDetalleDto,
   ComiteDto,
+  DiscrepanciaDto,
   EvaluacionDelComiteDto,
   ExpedienteParaEvaluarDto,
+  ListaDeEsperaDto,
   MiEvaluacionDto,
+  RankingDto,
   RubricaDto,
 } from "@/features/evaluacion/tipos";
 import { ContextoDeSesion } from "@/shared/auth/AuthContext";
@@ -19,8 +23,11 @@ export const CICLO = "8a2c5d10-3b4e-4f61-8c70-0000000026a1";
 export const OTRO_CICLO = "8a2c5d10-3b4e-4f61-8c70-0000000025a1";
 export const POSTULACION_UNO = "8a2c5d10-3b4e-4f61-8c70-00000000a0f1";
 export const POSTULACION_DOS = "8a2c5d10-3b4e-4f61-8c70-00000000a0f2";
+export const POSTULACION_TRES = "8a2c5d10-3b4e-4f61-8c70-00000000a0f3";
 export const EVALUACION = "8a2c5d10-3b4e-4f61-8c70-00000000e1a1";
 export const OTRA_EVALUACION = "8a2c5d10-3b4e-4f61-8c70-00000000e1a2";
+export const CASO_LIMITE = "8a2c5d10-3b4e-4f61-8c70-00000000f1a1";
+export const CASO_PRESUPUESTO = "8a2c5d10-3b4e-4f61-8c70-00000000f1a2";
 export const ANA = "6f1f3b2a-0c1d-4a55-9a10-0000000000a1";
 export const LUIS = "6f1f3b2a-0c1d-4a55-9a10-0000000000a2";
 export const CARLA = "6f1f3b2a-0c1d-4a55-9a10-0000000000b1";
@@ -192,6 +199,30 @@ export function apiFalsa(sobrescrituras: Partial<ApiDeEvaluacion> = {}): ApiDeEv
       cerradoEn: "2026-12-16T09:00:00.000Z",
       evaluadoresNotificados: 2,
     }),
+    // ── Flujo 3 ──────────────────────────────────────────────────────────────────────────────────
+    obtenerRanking: vi.fn().mockResolvedValue(RANKING_PRELIMINAR),
+    consolidarEvaluaciones: vi.fn().mockResolvedValue(RANKING_PRELIMINAR),
+    emitirRanking: vi.fn().mockResolvedValue(RANKING_EMITIDO_RESUMEN),
+    obtenerDiscrepancia: vi.fn().mockResolvedValue(DISCREPANCIA_BASE),
+    pedirEvaluacionAdicional: vi.fn().mockResolvedValue({
+      evaluacionId: OTRA_EVALUACION,
+      postulacionId: POSTULACION_DOS,
+      evaluadorId: ANA,
+      estado: "Asignada",
+      fechaLimite: "2026-12-28T23:59:00.000Z",
+      asignadaEn: "2026-12-18T10:00:00.000Z",
+    }),
+    confirmarPuntajeEnDiscrepancia: vi.fn().mockResolvedValue({
+      postulacionId: POSTULACION_DOS,
+      forma: "DecisionJustificada",
+      justificacion: "El consolidado es correcto.",
+      puntajeConsolidado: 78,
+      diferencia: 12,
+      resueltaEn: "2026-12-18T10:00:00.000Z",
+    }),
+    obtenerCasoLimite: vi.fn().mockResolvedValue(CASO_LIMITE_EMPATE),
+    resolverCasoLimite: vi.fn().mockResolvedValue(RANKING_PRELIMINAR),
+    obtenerListaDeEspera: vi.fn().mockResolvedValue(LISTA_VIGENTE),
     ...sobrescrituras,
   };
 }
@@ -350,4 +381,265 @@ export const AVANCE_CERRADO: AvanceDeRevisionDto = {
     enviadas: 2,
     evaluaciones: EVALUACIONES_DEL_COMITE,
   })),
+};
+
+// ── Fixtures del Flujo 3 ────────────────────────────────────────────────────────────────────────
+
+export const RANKING_PRELIMINAR: RankingDto = {
+  cicloId: CICLO,
+  estado: "Preliminar",
+  cupoDelCiclo: 2,
+  presupuestoDisponible: 5000,
+  lineaDeCorte: { ultimaPosicionDentro: 2, cupoUsado: 2, presupuestoUsado: 4000 },
+  cupoRestante: 0,
+  presupuestoRestante: 1000,
+  alerta: "El cupo del ciclo está completo.",
+  vigenciaListaDeEspera: null,
+  consolidadoEn: "2026-12-17T10:00:00.000Z",
+  emitidoEn: null,
+  puedeEmitirse: false,
+  posiciones: [
+    {
+      posicion: 1,
+      postulacionId: POSTULACION_UNO,
+      postulanteId: "postulante-1",
+      nombreDelPostulante: "María Fernanda Rojas",
+      puntajeConsolidado: 90,
+      montoEstimado: 2000,
+      discrepancia: null,
+      discrepanciaResuelta: false,
+      enDiscrepancia: false,
+      ubicacion: "DentroDelCorte",
+    },
+    {
+      posicion: 2,
+      postulacionId: POSTULACION_DOS,
+      postulanteId: "postulante-2",
+      nombreDelPostulante: "Carlos Andrade",
+      puntajeConsolidado: 78,
+      montoEstimado: 2000,
+      discrepancia: 12,
+      discrepanciaResuelta: false,
+      enDiscrepancia: true,
+      ubicacion: "DentroDelCorte",
+    },
+    {
+      posicion: 3,
+      postulacionId: POSTULACION_TRES,
+      postulanteId: "postulante-3",
+      nombreDelPostulante: "Pedro José Blanco",
+      puntajeConsolidado: 70,
+      montoEstimado: 2000,
+      discrepancia: 5,
+      discrepanciaResuelta: true,
+      enDiscrepancia: false,
+      ubicacion: "ListaDeEspera",
+    },
+  ],
+  casosLimite: [
+    {
+      casoLimiteId: CASO_LIMITE,
+      tipo: "Empate",
+      postulacionesInvolucradas: [POSTULACION_DOS, POSTULACION_TRES],
+      cuposEnDisputa: 1,
+      presupuestoRestante: 1000,
+      resuelto: false,
+      bloqueaEmision: true,
+      resolucion: null,
+    },
+  ],
+};
+
+export const RANKING_EMITIDO: RankingDto = {
+  ...RANKING_PRELIMINAR,
+  estado: "Emitido",
+  alerta: null,
+  vigenciaListaDeEspera: "2026-12-31",
+  emitidoEn: "2026-12-18T10:00:00.000Z",
+  puedeEmitirse: false,
+  casosLimite: RANKING_PRELIMINAR.casosLimite.map((caso) => ({
+    ...caso,
+    resuelto: true,
+    bloqueaEmision: false,
+    resolucion: {
+      decisorId: CARLA,
+      rol: "Coordinador",
+      seleccionadas: [POSTULACION_DOS],
+      justificaciones: { [POSTULACION_DOS]: "Mayor puntaje consolidado." },
+      justificacionGeneral: null,
+      resueltoEn: "2026-12-17T12:00:00.000Z",
+    },
+  })),
+};
+
+export const RANKING_EMITIDO_RESUMEN = {
+  cicloId: CICLO,
+  ultimaPosicionDentro: 2,
+  cupoUsado: 2,
+  presupuestoUsado: 4000,
+  seleccionadas: 2,
+  enListaDeEspera: 1,
+  rechazadasPorMinimo: 1,
+  vigenciaListaDeEspera: "2026-12-31",
+  emitidoEn: "2026-12-18T10:00:00.000Z",
+};
+
+export const DISCREPANCIA_BASE: DiscrepanciaDto = {
+  programaId: PROGRAMA,
+  cicloId: CICLO,
+  postulacionId: POSTULACION_DOS,
+  nombreDelPostulante: "Carlos Andrade",
+  estadoRanking: "Preliminar",
+  puntajeConsolidado: 78,
+  diferencia: 12,
+  umbral: 10,
+  enDiscrepancia: true,
+  formaDeResolucion: null,
+  evaluaciones: [
+    {
+      evaluacionId: EVALUACION,
+      evaluadorId: ANA,
+      nombreDelEvaluador: "Ana Pérez",
+      puntaje: 86,
+      notas: [
+        { criterioId: CRITERIO_UNO, puntuacion: 9, comentario: "Ensayo sobresaliente" },
+        { criterioId: CRITERIO_DOS, puntuacion: 8, comentario: "Buena entrevista" },
+      ],
+    },
+    {
+      evaluacionId: OTRA_EVALUACION,
+      evaluadorId: LUIS,
+      nombreDelEvaluador: "Luis Gómez",
+      puntaje: 70,
+      notas: [{ criterioId: CRITERIO_UNO, puntuacion: 7, comentario: "Ensayo aceptable" }],
+    },
+  ],
+  evaluacionAdicionalVigenteId: null,
+  fechaLimiteAdicionalVigente: null,
+  miembrosElegibles: [{ usuarioId: MARCO, nombre: "Marco Díaz" }],
+  acciones: { pedirEvaluacionAdicional: true, confirmarPuntaje: true, incorporarMiembro: false },
+};
+
+export const CASO_LIMITE_EMPATE: CasoLimiteDetalleDto = {
+  programaId: PROGRAMA,
+  cicloId: CICLO,
+  casoLimiteId: CASO_LIMITE,
+  tipo: "Empate",
+  cuposEnDisputa: 1,
+  presupuestoRestante: 3000,
+  resuelto: false,
+  bloqueaEmision: true,
+  involucradas: [
+    {
+      postulacionId: POSTULACION_DOS,
+      postulanteId: "postulante-2",
+      nombreDelPostulante: "Carlos Andrade",
+      puntajeConsolidado: 78,
+      montoEstimado: 2000,
+      evaluaciones: [
+        {
+          evaluacionId: EVALUACION,
+          evaluadorId: ANA,
+          nombreDelEvaluador: "Ana Pérez",
+          puntaje: 86,
+          notas: [{ criterioId: CRITERIO_UNO, puntuacion: 9, comentario: "Ensayo sobresaliente" }],
+        },
+      ],
+      cabeEnPresupuestoRestante: true,
+    },
+    {
+      postulacionId: POSTULACION_TRES,
+      postulanteId: "postulante-3",
+      nombreDelPostulante: "Pedro José Blanco",
+      puntajeConsolidado: 78,
+      montoEstimado: 2000,
+      evaluaciones: [
+        {
+          evaluacionId: OTRA_EVALUACION,
+          evaluadorId: LUIS,
+          nombreDelEvaluador: "Luis Gómez",
+          puntaje: 78,
+          notas: [{ criterioId: CRITERIO_UNO, puntuacion: 8, comentario: "Ensayo correcto" }],
+        },
+      ],
+      cabeEnPresupuestoRestante: true,
+    },
+  ],
+  candidatasQueCaben: [],
+  resolucion: null,
+};
+
+export const CASO_LIMITE_PRESUPUESTO: CasoLimiteDetalleDto = {
+  ...CASO_LIMITE_EMPATE,
+  casoLimiteId: CASO_PRESUPUESTO,
+  tipo: "PresupuestoInsuficiente",
+  cuposEnDisputa: null,
+  presupuestoRestante: 1500,
+  involucradas: [
+    {
+      ...CASO_LIMITE_EMPATE.involucradas[0],
+      montoEstimado: 2000,
+      cabeEnPresupuestoRestante: false,
+    },
+  ],
+  candidatasQueCaben: [
+    {
+      ...CASO_LIMITE_EMPATE.involucradas[1],
+      montoEstimado: 1200,
+      cabeEnPresupuestoRestante: true,
+    },
+  ],
+};
+
+const ENTRADA_EN_ESPERA = {
+  postulacionId: POSTULACION_TRES,
+  postulanteId: "postulante-3",
+  nombreDelPostulante: "Pedro José Blanco",
+  posicion: 3,
+  puntajeConsolidado: 70,
+  montoEstimado: 2000,
+  estado: "EnEspera" as const,
+  propuestaEn: null,
+  montoLiberadoPropuesta: null,
+};
+
+const ENTRADA_PROPUESTA = {
+  postulacionId: POSTULACION_DOS,
+  postulanteId: "postulante-2",
+  nombreDelPostulante: "Carlos Andrade",
+  posicion: 4,
+  puntajeConsolidado: 68,
+  montoEstimado: 1800,
+  estado: "Propuesta" as const,
+  propuestaEn: "2026-12-20T10:00:00.000Z",
+  montoLiberadoPropuesta: 1800,
+};
+
+const ENTRADA_LLAMADA = {
+  ...ENTRADA_PROPUESTA,
+  estado: "Llamada" as const,
+  propuestaEn: "2026-12-19T10:00:00.000Z",
+};
+
+const ENTRADA_RECHAZADA = {
+  ...ENTRADA_EN_ESPERA,
+  posicion: 5,
+  estado: "Rechazada" as const,
+};
+
+export const LISTA_VIGENTE: ListaDeEsperaDto = {
+  cicloId: CICLO,
+  programaId: PROGRAMA,
+  vigenciaHasta: "2026-12-31",
+  estado: "Vigente",
+  entradas: [ENTRADA_EN_ESPERA, ENTRADA_PROPUESTA],
+  llamadas: [ENTRADA_LLAMADA],
+  rechazadas: [],
+};
+
+export const LISTA_CERRADA: ListaDeEsperaDto = {
+  ...LISTA_VIGENTE,
+  estado: "Cerrada",
+  entradas: [],
+  rechazadas: [ENTRADA_RECHAZADA],
 };

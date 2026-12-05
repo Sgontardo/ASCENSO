@@ -18,6 +18,8 @@ const PASOS = [
   { titulo: "Rúbrica", descripcion: "Criterios y pesos del ciclo" },
   { titulo: "Asignación", descripcion: "Evaluadores por postulación" },
   { titulo: "Revisión", descripcion: "Avance y cierre del período" },
+  { titulo: "Ranking", descripcion: "Consolidación y emisión" },
+  { titulo: "Lista de espera", descripcion: "Consulta y cierre" },
 ];
 
 const ENLACES = [
@@ -26,6 +28,8 @@ const ENLACES = [
   { etiqueta: "Rúbrica", ruta: "/evaluacion/rubrica" },
   { etiqueta: "Asignación", ruta: "/evaluacion/asignaciones" },
   { etiqueta: "Revisión", ruta: "/evaluacion/revision" },
+  { etiqueta: "Ranking", ruta: "/evaluacion/ranking" },
+  { etiqueta: "Lista de espera", ruta: "/evaluacion/lista-de-espera" },
 ];
 
 /**
