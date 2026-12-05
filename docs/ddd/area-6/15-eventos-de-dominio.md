@@ -82,7 +82,8 @@ Columnas: **Notif.** = genera notificación (catálogo de HU-62) · **Plazo** = 
 | `PostulanteDeListaDeEsperaPropuesto` | 2 | Coordinador responsable · emitir carta de otorgamiento en Área 3 para esa postulación (HU-24 CA-24.3/CA-24.4, D-06) | — | — |
 | `CupoReintegradoPorListaVacia` | 2 | Coordinador responsable · cupo y presupuesto reintegrados al programa por lista de espera vacía (HU-24 FA-1) | — | — |
 | `PresupuestoLiberadoInsuficienteParaListaDeEspera` | 2 | Coordinador responsable · evaluar caso límite por monto liberado menor que primera en espera (HU-24 FA-2) | — | — |
-| `PostulacionRechazada` | 2, 3 | Postulante · ninguna | — | ✓ |
+| `ListaDeEsperaCerrada` | 2 | Coordinador responsable · resumen del cierre automático y cantidad de postulaciones rechazadas (HU-25) | — | — |
+| `PostulacionRechazada` | 2, 3 | Postulante · resultado y motivo (`"Puntaje consolidado por debajo del puntaje mínimo de aprobación"` en HU-20 o `"No otorgada por falta de cupo o presupuesto"` en HU-25, CA-25.2) | — | ✓ |
 | `OfertaDeBecaEmitida` | 3 | Postulante · aceptar o rechazar antes de la fecha | A RespuestaAOferta | ✓ (comprometido) |
 | `OfertaDeBecaAceptada` / `OfertaDeBecaRechazada` | 3 | Postulante (confirmación), Coordinador | C RespuestaAOferta | — |
 | `OfertaDeBecaExpirada` | 3 | Postulante, Coordinador | X RespuestaAOferta | ✓ |

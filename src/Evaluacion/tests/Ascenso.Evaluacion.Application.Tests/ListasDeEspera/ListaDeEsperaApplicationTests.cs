@@ -4,6 +4,7 @@ using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.ListasDeEspera;
 using Ascenso.Evaluacion.Application.ListasDeEspera.Consultas;
 using Ascenso.Evaluacion.Application.ListasDeEspera.Integracion;
+using Ascenso.Evaluacion.Application.ListasDeEspera.Vencimiento;
 using Ascenso.Evaluacion.Application.Rankings.Emitir;
 using Ascenso.Evaluacion.Application.Tests.Apoyo;
 using Ascenso.Evaluacion.Domain.Ciclos;
@@ -11,6 +12,7 @@ using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using Ascenso.Evaluacion.Domain.Rankings;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace Ascenso.Evaluacion.Application.Tests.ListasDeEspera;
 
@@ -33,6 +35,7 @@ public class ListaDeEsperaApplicationTests
     private readonly IRankingRepository _rankings = Substitute.For<IRankingRepository>();
     private readonly IListaDeEsperaRepository _listas = Substitute.For<IListaDeEsperaRepository>();
     private readonly ILecturaDeListaDeEspera _lectura = Substitute.For<ILecturaDeListaDeEspera>();
+    private readonly IEjecutorDeCierreDeListaDeEspera _ejecutor = Substitute.For<IEjecutorDeCierreDeListaDeEspera>();
     private readonly IRegistroDeEventosProcesados _procesados = Substitute.For<IRegistroDeEventosProcesados>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
     private readonly ICoordinacionDeEmision _coordinacion = Substitute.For<ICoordinacionDeEmision>();
@@ -98,6 +101,12 @@ public class ListaDeEsperaApplicationTests
     private ObtenerListaDeEsperaHandler ObtenerHandler() =>
         new(_catalogoDeCiclos, _lectura, _usuario, new RelojFijo());
 
+    private CerrarListaDeEsperaVencidaHandler CerrarHandler(IReloj? reloj = null) =>
+        new(_ciclos, _listas, reloj ?? new RelojFijo());
+
+    private CerrarListasDeEsperaVencidas Orquestador() =>
+        new(_listas, _ejecutor, new RelojFijo(), new LoggerEnMemoria<CerrarListasDeEsperaVencidas>());
+
     private ProponerSiguienteAlLiberarseCupoHandler ProponerHandler(IReloj? reloj = null) =>
         new(_ciclos, _listas, _procesados, reloj ?? new RelojFijo());
 
@@ -146,7 +155,10 @@ public class ListaDeEsperaApplicationTests
             [new EntradaDeListaDeEsperaDto(
                 PostulacionId.Nuevo().Valor, PostulanteId.Nuevo().Valor, "Luis", 1,
                 79.00m, 1000.00m, "EnEspera", null, null)],
-            []);
+            [],
+            [new EntradaDeListaDeEsperaDto(
+                PostulacionId.Nuevo().Valor, PostulanteId.Nuevo().Valor, "Carla", 2,
+                70.00m, 800.00m, "Rechazada", null, null)]);
         _lectura.Obtener(_cicloId, Hoy, Arg.Any<CancellationToken>()).Returns(lista);
 
         var resultado = await ObtenerHandler().Handle(
@@ -156,6 +168,8 @@ public class ListaDeEsperaApplicationTests
         resultado.Valor.VigenciaHasta.Should().Be(Hoy.AddDays(30));
         resultado.Valor.Estado.Should().Be("Vigente");
         resultado.Valor.Entradas.Should().ContainSingle().Which.Should().BeEquivalentTo(lista.Entradas[0]);
+        resultado.Valor.Llamadas.Should().BeEmpty();
+        resultado.Valor.Rechazadas.Should().ContainSingle().Which.Should().BeEquivalentTo(lista.Rechazadas[0]);
     }
 
     [Fact]
@@ -387,6 +401,113 @@ public class ListaDeEsperaApplicationTests
         resultado.Valor.Retirada.Should().BeFalse();
         await _ciclos.DidNotReceiveWithAnyArgs().ObtenerParaModificar(default, default);
         await _listas.DidNotReceiveWithAnyArgs().ObtenerDelCiclo(default, default);
+    }
+
+    // ── Cierre automático de la lista vencida (HU-25) ──
+
+    [Fact]
+    public async Task CA_25_1_CerrarHandler_CierraLaListaVencidaYDevuelveLasRechazadas()
+    {
+        var (ciclo, lista) = PrepararLista(0, Hoy.AddDays(1),
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        _ciclos.ObtenerParaModificar(_cicloId, Arg.Any<CancellationToken>()).Returns(ciclo);
+        _listas.ObtenerDelCiclo(_cicloId, Arg.Any<CancellationToken>()).Returns(lista);
+
+        var resultado = await CerrarHandler(new RelojEn(Ahora.AddDays(1))).Handle(
+            new CerrarListaDeEsperaVencida(_cicloId.Valor), default);
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.YaCerrada.Should().BeFalse();
+        resultado.Valor.CantidadDeRechazadas.Should().Be(2);
+        resultado.Valor.Rechazadas.Should().BeEquivalentTo(
+            lista.Entradas.Select(e => e.PostulacionId.Valor));
+        lista.EstaCerrada.Should().BeTrue();
+        lista.Entradas.Should().OnlyContain(e => e.Estado == EstadoDeEntradaEnListaDeEspera.Rechazada);
+        lista.EventosPendientes.Should().ContainSingle(e => e is ListaDeEsperaCerrada);
+        lista.EventosPendientes.OfType<PostulacionRechazada>().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task FA_3_CerrarHandler_ConListaYaCerrada_EsIdempotente()
+    {
+        var (ciclo, lista) = PrepararLista(0, Hoy.AddDays(1),
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        lista.Cerrar(Ahora.AddDays(1)).EsExito.Should().BeTrue();
+        lista.LimpiarEventos();
+        _ciclos.ObtenerParaModificar(_cicloId, Arg.Any<CancellationToken>()).Returns(ciclo);
+        _listas.ObtenerDelCiclo(_cicloId, Arg.Any<CancellationToken>()).Returns(lista);
+
+        var resultado = await CerrarHandler(new RelojEn(Ahora.AddDays(2))).Handle(
+            new CerrarListaDeEsperaVencida(_cicloId.Valor), default);
+
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.YaCerrada.Should().BeTrue();
+        resultado.Valor.CantidadDeRechazadas.Should().Be(0);
+        resultado.Valor.Rechazadas.Should().BeEmpty();
+        lista.EventosPendientes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CerrarHandler_AntesDeLaVigencia_DevuelveAunVigente()
+    {
+        var (ciclo, lista) = PrepararLista(0, Hoy.AddDays(2),
+            ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        _ciclos.ObtenerParaModificar(_cicloId, Arg.Any<CancellationToken>()).Returns(ciclo);
+        _listas.ObtenerDelCiclo(_cicloId, Arg.Any<CancellationToken>()).Returns(lista);
+
+        var resultado = await CerrarHandler(new RelojEn(Ahora.AddDays(1))).Handle(
+            new CerrarListaDeEsperaVencida(_cicloId.Valor), default);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Should().Be(ListaDeEsperaErrors.AunVigente);
+        lista.EstaCerrada.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CerrarHandler_SinCiclo_DevuelveNoEncontrado()
+    {
+        _ciclos.ObtenerParaModificar(_cicloId, Arg.Any<CancellationToken>())
+            .Returns((CicloDeEvaluacion?)null);
+
+        var resultado = await CerrarHandler().Handle(
+            new CerrarListaDeEsperaVencida(_cicloId.Valor), default);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Should().Be(CicloErrors.NoEncontrado);
+    }
+
+    [Fact]
+    public async Task CerrarHandler_SinListaConformada_DevuelveNoEncontrado()
+    {
+        var (ciclo, _) = PrepararLista(1, ("Ana", 1000m, 90m), ("Luis", 1000m, 80m));
+        _ciclos.ObtenerParaModificar(_cicloId, Arg.Any<CancellationToken>()).Returns(ciclo);
+        _listas.ObtenerDelCiclo(_cicloId, Arg.Any<CancellationToken>()).Returns((ListaDeEspera?)null);
+
+        var resultado = await CerrarHandler().Handle(
+            new CerrarListaDeEsperaVencida(_cicloId.Valor), default);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Should().Be(ListaDeEsperaErrors.NoEncontrado);
+    }
+
+    [Fact]
+    public async Task FA_3_Orquestador_CierraCadaCicloYUnaFallaNoImpideLosDemas()
+    {
+        var primero = CicloId.Nuevo();
+        var segundo = CicloId.Nuevo();
+        _listas.ObtenerCiclosConListaVencidaSinCerrar(Hoy, Arg.Any<CancellationToken>())
+            .Returns(new[] { primero, segundo });
+        _ejecutor.EjecutarAsync(primero.Valor, Arg.Any<CancellationToken>())
+            .Returns(Result.Exito(new ResultadoDeCierreDeListaDto(false, 1, [Guid.NewGuid()])));
+        _ejecutor.EjecutarAsync(segundo.Valor, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("fallo transitorio"));
+
+        var resumen = await Orquestador().EjecutarAsync();
+
+        resumen.Cerradas.Should().Be(1);
+        resumen.Fallidas.Should().Be(1);
+        await _ejecutor.Received(1).EjecutarAsync(primero.Valor, Arg.Any<CancellationToken>());
+        await _ejecutor.Received(1).EjecutarAsync(segundo.Valor, Arg.Any<CancellationToken>());
     }
 
     // ── Serialización de los eventos nuevos ──

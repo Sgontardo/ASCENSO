@@ -127,16 +127,78 @@ public sealed class ListaDeEspera : RaizDeAgregado
 
     /// <summary>
     /// Pasa a <c>Llamada</c> la entrada de la postulación al recibirse <c>OfertaEmitida</c>, conservando intactas las
-    /// posiciones y el orden relativo de las demás (RD-104). Si la postulación no está en la lista o ya era
-    /// <c>Llamada</c>, termina sin error y devuelve <c>false</c>.
+    /// posiciones y el orden relativo de las demás (RD-104). Si la lista ya está cerrada, o la postulación no está
+    /// en la lista o ya era <c>Llamada</c> o <c>Rechazada</c>, termina sin error y devuelve <c>false</c>.
     /// </summary>
     public bool RegistrarOfertaEmitida(PostulacionId postulacionId, DateTimeOffset ahora)
     {
+        if (EstaCerrada)
+            return false;
+
         var entrada = _entradas.SingleOrDefault(e => e.PostulacionId == postulacionId);
-        if (entrada is null || entrada.Estado == EstadoDeEntradaEnListaDeEspera.Llamada)
+        if (entrada is null
+            || entrada.Estado == EstadoDeEntradaEnListaDeEspera.Llamada
+            || entrada.Estado == EstadoDeEntradaEnListaDeEspera.Rechazada)
             return false;
 
         entrada.MarcarLlamada(ahora);
         return true;
+    }
+
+    /// <summary>Motivo oficial del rechazo al cerrarse la lista por falta de cupo o presupuesto (HU-25 RD-109).</summary>
+    public const string MotivoDeRechazoPorCierre = "No otorgada por falta de cupo o presupuesto";
+
+    /// <summary>
+    /// Cierra la lista cuando llegó su fecha de vigencia (HU-25 CA-25.1, RD-105, RD-108): marca <c>EstaCerrada</c> y
+    /// <c>CerradaEn</c>, pasa a <c>Rechazada</c> solo las entradas pendientes (<c>EnEspera</c> y <c>Propuesta</c>),
+    /// conserva intactas las <c>Llamada</c> y registra <see cref="ListaDeEsperaCerrada"/> más un
+    /// <see cref="PostulacionRechazada"/> por cada rechazada. Si ya estaba cerrada no hace nada ni repite eventos
+    /// (FA-3); antes de la vigencia devuelve <see cref="ListaDeEsperaErrors.AunVigente"/>.
+    /// </summary>
+    public Result<IReadOnlyList<PostulacionId>> Cerrar(DateTimeOffset ahora)
+    {
+        if (EstaCerrada)
+            return Result.Exito<IReadOnlyList<PostulacionId>>(Array.Empty<PostulacionId>());
+
+        if (!Vigencia.Vencio(DateOnly.FromDateTime(ahora.UtcDateTime)))
+            return ListaDeEsperaErrors.AunVigente;
+
+        EstaCerrada = true;
+        CerradaEn = ahora;
+
+        var rechazadas = _entradas
+            .Where(e => e.Estado != EstadoDeEntradaEnListaDeEspera.Llamada)
+            .OrderBy(e => e.Posicion)
+            .ToList();
+
+        foreach (var entrada in rechazadas)
+            entrada.MarcarRechazada();
+
+        var ids = rechazadas.Select(e => e.PostulacionId).ToList();
+
+        Registrar(new ListaDeEsperaCerrada(
+            CicloId,
+            ProgramaId,
+            Vigencia.Hasta,
+            ids.Count,
+            ids,
+            ahora));
+
+        foreach (var entrada in rechazadas)
+        {
+            Registrar(new PostulacionRechazada(
+                CicloId,
+                ProgramaId,
+                entrada.PostulacionId,
+                entrada.PostulanteId,
+                entrada.PuntajeConsolidado.Valor,
+                PuntajeMinimo: null,
+                ahora)
+            {
+                Motivo = MotivoDeRechazoPorCierre
+            });
+        }
+
+        return Result.Exito<IReadOnlyList<PostulacionId>>(ids);
     }
 }
