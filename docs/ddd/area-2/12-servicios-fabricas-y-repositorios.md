@@ -84,10 +84,10 @@ public interface IRankingRepository
 public interface IListaDeEsperaRepository
 {
     Task<ListaDeEspera?> ObtenerDelCiclo(CicloId cicloId, CancellationToken ct = default);
-    Task<IReadOnlyList<ListaDeEspera>> ObtenerVencidasSinCerrar(DateOnly hoy, CancellationToken ct = default); // HU-25
+    Task<IReadOnlyList<CicloId>> ObtenerCiclosConListaVencidaSinCerrar(DateOnly hoy, CancellationToken ct = default); // HU-25, índice (esta_cerrada, vigencia_hasta)
     void Agregar(ListaDeEspera lista);
 }
-// Consulta de lectura CQRS: ILecturaDeListaDeEspera.Obtener(cicloId, ct) -> ListaDeEsperaDto? (FA-4)
+// Consulta de lectura CQRS: ILecturaDeListaDeEspera.Obtener(cicloId, hoy, ct) -> ListaDeEsperaDto? (FA-4, RD-112 con Rechazadas)
 ```
 
 ## Puertos de salida (los define el interior, los implementa Infraestructura)
