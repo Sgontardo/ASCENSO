@@ -178,7 +178,23 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
         var cuenta = Guid.Parse(await db.Postulantes.Where(p => p.Id == post.PostulanteId).Select(p => p.CuentaId).SingleAsync());
         Token(titular, cuenta, "Postulante");
         var documentos = await titular.GetFromJsonAsync<DocumentosDto>($"/postulaciones/{post.Id}/documentos");
-        Assert.True(documentos!.Documentos.Single(d => d.Obligatorio).PuedeSubsanar);
+        var obligatorio = documentos!.Documentos.Single(d => d.Obligatorio);
+        Assert.True(obligatorio.PuedeSubsanar);
+        var documentoRuta = $"/postulaciones/{post.Id}/documentos/{obligatorio.Id}";
+        using (var formulario = new MultipartFormDataContent())
+        {
+            var archivo = new ByteArrayContent("%PDF- prueba"u8.ToArray());
+            archivo.Headers.ContentType = new("application/pdf");
+            formulario.Add(archivo, "archivo", "constancia.pdf");
+            using var reemplazo = await titular.PostAsync($"{documentoRuta}/subsanacion", formulario);
+            Assert.Equal(HttpStatusCode.Created, reemplazo.StatusCode);
+        }
+        var actualizado = (await titular.GetFromJsonAsync<DocumentosDto>($"/postulaciones/{post.Id}/documentos"))!
+            .Documentos.Single(d => d.Id == obligatorio.Id);
+        Assert.Equal(new[] { 3, 2, 1 }, actualizado.Versiones.Select(v => v.Numero));
+        Assert.Equal(3, Assert.Single(actualizado.Versiones, v => v.Vigente).Numero);
+        using var rechazo = await cliente.PostAsJsonAsync($"{documentoRuta}/versiones/3/rechazo", new { motivo = "Constancia ilegible" });
+        Assert.Equal(HttpStatusCode.OK, rechazo.StatusCode);
         using var evaluacion = host.CreateClient();
         Token(evaluacion, Guid.NewGuid(), "ServicioInterno", servicio: "evaluacion-prueba");
         var reserva = $"/ciclos/{ciclo}/ranking/reserva-de-emision";
