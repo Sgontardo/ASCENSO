@@ -72,7 +72,9 @@ Migración que agrega las tablas de calendario, desembolsos y réplica. Rollback
 
 ## Open Questions
 
-- Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`; y si el Área 5 (dueña de `Beca`) ofrece el respaldo HTTP `IBecaOtorgadaPort`.
+- Contrato de eventos del Área 5 (`BecaOtorgada`, `BecaActivada`, `BecaRenovada`) con monto aprobado, programa, universidad y `compromisoExigido`, aislado en `BecaEventosAdapter`; y confirmación de respaldo HTTP `IBecaOtorgadaPort` en el Área 5 (`SEGUIMIENTO_URL`).
 - Incorporación de `BecarioDebeRegistrarDatosDePago` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`, donde hoy se usa `BecaActivada` para pedir datos de pago).
-- Contrato HTTP de `IConsultaDePeriodo` con Calendario Académico (Área 7, `area-7/10` §4) para las fechas de inicio y fin del periodo.
-- Moneda del monto aprobado (decisión 1 del DDD del Área 4).
+- Contrato HTTP de `IConsultaDePeriodo` con Calendario Académico (Área 7, `AREA7_CALENDARIO_URL`, `area-7/10` §4): hoy el Área 1 solo consume `{ codigo }`, pero Desembolsos necesita también `fechaInicio` y `fechaFin` para `PlanificadorDeCalendario` e `INV-CAL-02` (mientras tanto, adaptador simulado en `Development` y pruebas).
+- Contratos provisionales: `GET api/seguimiento/becas/{becaId}` (detalle de la beca; respaldo de la réplica) y `GET api/calendario/periodos/por-codigo/{codigo}` + `periodo-actual` con `fechaInicio`/`fechaFin` (el Área 1 ya usa `periodos/{id}` por Guid, de ahí el prefijo `por-codigo/`). Pendiente confirmar con las Áreas 5 y 7.
+- Moneda del monto aprobado (decisión 1 del DDD del Área 4): se asume moneda configurable por defecto para `Dinero` hasta confirmar con el profesor; asimismo queda pendiente confirmar la decisión 3 (`Detenido` dentro del tope `INV-CAL-01`, que hoy ya aplica el spec).
+- Nomenclatura de puertos: se mantienen separados `ICalendarioDesembolsosRepository` (agregado) e `ICalendarioDeDesembolsosQueries` (lecturas CQRS), coherente con `IDatosDePagoRepository` / `IDatosDePagoQueries`.

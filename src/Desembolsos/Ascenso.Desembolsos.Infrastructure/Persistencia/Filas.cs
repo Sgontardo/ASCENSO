@@ -66,3 +66,48 @@ public sealed class EventoProcesadoFila
     public Guid EventoId { get; set; }
     public DateTimeOffset ProcesadoEn { get; set; }
 }
+
+public sealed class CalendarioFila
+{
+    public Guid CalendarioId { get; set; }
+    public Guid BecaId { get; set; }
+    public Guid BecarioId { get; set; }
+    public string Periodo { get; set; } = "";
+    public int PeriodoAnio { get; set; }
+    public int PeriodoNumero { get; set; }
+    public string Modalidad { get; set; } = "";
+    public decimal MontoAprobado { get; set; }
+    public string Moneda { get; set; } = "";
+    public DateTimeOffset CreadoEn { get; set; }
+    public DateTimeOffset ActualizadoEn { get; set; }
+}
+
+public sealed class DesembolsoFila
+{
+    public Guid DesembolsoId { get; set; }
+    public Guid CalendarioId { get; set; }
+    public decimal Monto { get; set; }
+    public DateOnly FechaProgramada { get; set; }
+    public string DestinatarioTipo { get; set; } = "";
+    public Guid DestinatarioId { get; set; }
+    public string Estado { get; set; } = "";
+    public Guid? DesembolsoOrigenId { get; set; }
+}
+
+public sealed class BecaParaPagosFila
+{
+    public Guid BecaId { get; set; }
+    public Guid BecarioId { get; set; }
+    public Guid ProgramaId { get; set; }
+    public Guid? UniversidadId { get; set; }
+    public string Estado { get; set; } = "";
+    public decimal MontoAprobadoDelPeriodo { get; set; }
+    public string Moneda { get; set; } = "";
+    public string Periodo { get; set; } = "";
+    public int PeriodoAnio { get; set; }
+    public int PeriodoNumero { get; set; }
+    public bool CompromisoExigido { get; set; }
+    public bool CompromisoAprobado { get; set; }
+    public long VersionDeEstado { get; set; }
+    public DateTimeOffset ActualizadaEn { get; set; }
+}

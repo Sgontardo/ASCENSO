@@ -18,6 +18,7 @@ public static class ResultadoHttp
         var c when c.EndsWith("NoEncontrado", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
         var c when c.StartsWith("Concurrencia.", StringComparison.Ordinal) => StatusCodes.Status409Conflict,
         "DatosDePago.YaRegistrados" => StatusCodes.Status409Conflict,
+        "Calendario.YaProgramado" => StatusCodes.Status409Conflict,
         OtpErrors.CodigoServicioNoDisponible => StatusCodes.Status503ServiceUnavailable,
         var c when c.StartsWith("Validacion.", StringComparison.Ordinal) => StatusCodes.Status400BadRequest,
         _ => StatusCodes.Status422UnprocessableEntity

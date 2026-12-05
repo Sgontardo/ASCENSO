@@ -1,4 +1,5 @@
 using Ascenso.Desembolsos.Application.Comportamientos;
+using Ascenso.Desembolsos.Domain.Calendario;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +20,12 @@ public static class DependencyInjection
             c.AddOpenBehavior(typeof(TransaccionBehavior<,>));
         });
         services.AddValidatorsFromAssembly(ensamblado);
+
+        // Servicio de dominio sin estado: una estrategia por modalidad (OCP).
+        services.AddSingleton<IEstrategiaDeCalendario, EstrategiaMensual>();
+        services.AddSingleton<IEstrategiaDeCalendario, EstrategiaPorSemestre>();
+        services.AddSingleton<IEstrategiaDeCalendario, EstrategiaPagoDirectoALaUniversidad>();
+        services.AddSingleton<PlanificadorDeCalendario>();
         return services;
     }
 }

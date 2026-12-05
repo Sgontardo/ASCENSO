@@ -15,6 +15,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using NSubstitute;
 
 namespace Ascenso.Desembolsos.Integration.Tests.Api;
 
@@ -65,6 +66,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
         builder.UseSetting("Hangfire:Habilitado", "false");
+        builder.UseSetting("SEGUIMIENTO_SIMULADO", "true");
+        builder.UseSetting("AREA7_CALENDARIO_SIMULADO", "true");
 
         builder.ConfigureTestServices(services =>
         {

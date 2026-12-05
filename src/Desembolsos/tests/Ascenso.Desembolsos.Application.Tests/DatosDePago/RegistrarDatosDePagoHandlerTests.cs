@@ -16,6 +16,7 @@ public class RegistrarDatosDePagoHandlerTests
     private readonly IConsultaEstadoBeca _becas = Substitute.For<IConsultaEstadoBeca>();
     private readonly IReglasDeCuentaPorBanco _reglas = Substitute.For<IReglasDeCuentaPorBanco>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
+    private readonly ICalendarioDeDesembolsosQueries _calendarios = Substitute.For<ICalendarioDeDesembolsosQueries>();
 
     private readonly BecarioId _becarioId = BecarioId.Nuevo();
     private readonly BecaId _becaId = BecaId.Nuevo();
@@ -31,10 +32,11 @@ public class RegistrarDatosDePagoHandlerTests
             .Returns(new InformacionDeBeca(_becarioId, EstadoDeLaBeca.Activa));
         _reglas.ObtenerAsync("Banco Uno", Arg.Any<CancellationToken>())
             .Returns(new ReglaDeCuenta(20, null));
+        _calendarios.TodosVanALaUniversidadAsync(Arg.Any<BecaId>(), Arg.Any<CancellationToken>()).Returns(false);
     }
 
     private RegistrarDatosDePagoHandler Handler() =>
-        new(_usuario, _repo, _becas, _reglas, _reloj);
+        new(_usuario, _repo, _becas, _reglas, _reloj, _calendarios);
 
     private RegistrarDatosDePago Comando(
         string banco = "Banco Uno",
@@ -100,11 +102,13 @@ public class RegistrarDatosDePagoHandlerTests
     {
         _becas.ObtenerAsync(_becaId, Arg.Any<CancellationToken>())
             .Returns(new InformacionDeBeca(BecarioId.Nuevo(), EstadoDeLaBeca.Activa));
+        _calendarios.TodosVanALaUniversidadAsync(default, default).ReturnsForAnyArgs(true);
 
         var r = await Handler().Handle(Comando(), CancellationToken.None);
 
         r.Error.Should().Be(Error.AccesoDenegado);
         await _repo.DidNotReceiveWithAnyArgs().AgregarAsync(default!, default);
+        await _calendarios.DidNotReceiveWithAnyArgs().TodosVanALaUniversidadAsync(default, default);
     }
 
     [Fact]
@@ -132,6 +136,33 @@ public class RegistrarDatosDePagoHandlerTests
         r.Error.Codigo.Should().Be("DatosDePago.BecaNoPermiteRegistro");
         r.Error.Mensaje.Should().Contain(estado.ToString());
         await _repo.DidNotReceiveWithAnyArgs().AgregarAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task FA_4_Si_todos_los_desembolsos_van_a_la_universidad_se_avisa_y_no_se_registra()
+    {
+        var cmd = Comando();
+        _calendarios.TodosVanALaUniversidadAsync(new BecaId(cmd.BecaId), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var r = await Handler().Handle(cmd, CancellationToken.None);
+
+        r.EsFallo.Should().BeTrue();
+        r.Error.Codigo.Should().Be("DatosDePago.NoRequeridos");
+        await _repo.DidNotReceiveWithAnyArgs().AgregarAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Si_no_todos_van_a_la_universidad_el_registro_continua()
+    {
+        var cmd = Comando();
+        _calendarios.TodosVanALaUniversidadAsync(new BecaId(cmd.BecaId), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var r = await Handler().Handle(cmd, CancellationToken.None);
+
+        r.EsExito.Should().BeTrue();
+        await _repo.Received(1).AgregarAsync(Arg.Any<DatosDePagoDelBecario>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

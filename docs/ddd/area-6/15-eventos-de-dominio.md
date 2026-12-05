@@ -94,6 +94,7 @@ Columnas: **Notif.** = genera notificación (catálogo de HU-62) · **Plazo** = 
 | `AporteRegistrado` / `AporteAjustado` | 3 | — | — | ✓ (gestionado) |
 | `PresupuestoReservado` / `PresupuestoLiberado` | 3 | — | — | ✓ (comprometido) |
 | `CalendarioDeDesembolsosProgramado` | 4 | Becario · ninguna | — | — |
+| `BecarioDebeRegistrarDatosDePago` | 4 | Becario · registrar datos de pago (HU-42 FA-3) | — | — |
 | `DesembolsoPagado` | 4 | Becario · ninguna | — | ✓ (desembolsado) |
 | `DesembolsoFallido` / `DesembolsoDevuelto` | 4 | Becario · verificar datos de pago | — | ✓ |
 | `DatosDePagoModificados` | 4 | Becario · avisar si no lo hizo él | — | — |

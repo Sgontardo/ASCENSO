@@ -12,19 +12,22 @@ public sealed class RegistrarDatosDePagoHandler : IRequestHandler<RegistrarDatos
     private readonly IConsultaEstadoBeca _becas;
     private readonly IReglasDeCuentaPorBanco _reglas;
     private readonly IReloj _reloj;
+    private readonly ICalendarioDeDesembolsosQueries _calendarios;
 
     public RegistrarDatosDePagoHandler(
         IUsuarioActual usuario,
         IDatosDePagoRepository repositorio,
         IConsultaEstadoBeca becas,
         IReglasDeCuentaPorBanco reglas,
-        IReloj reloj)
+        IReloj reloj,
+        ICalendarioDeDesembolsosQueries calendarios)
     {
         _usuario = usuario;
         _repositorio = repositorio;
         _becas = becas;
         _reglas = reglas;
         _reloj = reloj;
+        _calendarios = calendarios;
     }
 
     public async Task<Result<DatosDePagoDto>> Handle(RegistrarDatosDePago cmd, CancellationToken ct)
@@ -48,6 +51,10 @@ public sealed class RegistrarDatosDePagoHandler : IRequestHandler<RegistrarDatos
             return Result.Fallo<DatosDePagoDto>(Error.AccesoDenegado);
         if (!beca.PermiteRegistrarDatosDePago)
             return Result.Fallo<DatosDePagoDto>(RegistroDeDatosDePagoErrors.BecaNoPermiteRegistro(beca.Estado.ToString()));
+
+        // HU-40 FA-4: si todos sus desembolsos van a la universidad aliada, no necesita datos propios.
+        if (await _calendarios.TodosVanALaUniversidadAsync(new BecaId(cmd.BecaId), ct))
+            return Result.Fallo<DatosDePagoDto>(RegistroDeDatosDePagoErrors.NoRequeridos);
 
         // 6-8. Regla del banco y reglas de dominio.
         var datos = await DatosDePagoMapeo.ConstruirDatosBancariosAsync(
