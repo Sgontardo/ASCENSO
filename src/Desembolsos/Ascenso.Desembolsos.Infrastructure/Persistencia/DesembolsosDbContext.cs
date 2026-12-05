@@ -14,6 +14,9 @@ public sealed class DesembolsosDbContext : DbContext
     public DbSet<BitacoraFila> Bitacora => Set<BitacoraFila>();
     public DbSet<OutboxFila> Outbox => Set<OutboxFila>();
     public DbSet<EventoProcesadoFila> EventosProcesados => Set<EventoProcesadoFila>();
+    public DbSet<CalendarioFila> Calendarios => Set<CalendarioFila>();
+    public DbSet<DesembolsoFila> Desembolsos => Set<DesembolsoFila>();
+    public DbSet<BecaParaPagosFila> BecasParaPagos => Set<BecaParaPagosFila>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -78,6 +81,45 @@ public sealed class DesembolsosDbContext : DbContext
         {
             e.ToTable("eventos_procesados");
             e.HasKey(x => new { x.Manejador, x.EventoId });
+        });
+
+        mb.Entity<CalendarioFila>(e =>
+        {
+            e.ToTable("calendarios_de_desembolsos");
+            e.HasKey(x => x.CalendarioId);
+            e.Property(x => x.Periodo).HasMaxLength(10).IsRequired();
+            e.Property(x => x.Modalidad).HasMaxLength(40).IsRequired();
+            e.Property(x => x.MontoAprobado).HasPrecision(18, 2);
+            e.Property(x => x.Moneda).HasMaxLength(3).IsRequired();
+            // Un calendario por beca y periodo, comparando el periodo normalizado (2026-1 == 2026-I).
+            e.HasIndex(x => new { x.BecaId, x.PeriodoAnio, x.PeriodoNumero })
+                .IsUnique().HasDatabaseName("ux_calendarios_beca_periodo");
+            e.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid")
+                .ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+        });
+
+        mb.Entity<DesembolsoFila>(e =>
+        {
+            e.ToTable("desembolsos");
+            e.HasKey(x => x.DesembolsoId);
+            e.Property(x => x.Monto).HasPrecision(18, 2);
+            e.Property(x => x.DestinatarioTipo).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Estado).HasMaxLength(20).IsRequired();
+            e.HasOne<CalendarioFila>().WithMany().HasForeignKey(x => x.CalendarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CalendarioId);
+            e.HasIndex(x => x.Estado);
+        });
+
+        mb.Entity<BecaParaPagosFila>(e =>
+        {
+            e.ToTable("becas_para_pagos");
+            e.HasKey(x => x.BecaId);
+            e.Property(x => x.Estado).HasMaxLength(20).IsRequired();
+            e.Property(x => x.MontoAprobadoDelPeriodo).HasPrecision(18, 2);
+            e.Property(x => x.Moneda).HasMaxLength(3).IsRequired();
+            e.Property(x => x.Periodo).HasMaxLength(10).IsRequired();
+            e.HasIndex(x => new { x.PeriodoAnio, x.PeriodoNumero, x.Estado });
         });
     }
 }

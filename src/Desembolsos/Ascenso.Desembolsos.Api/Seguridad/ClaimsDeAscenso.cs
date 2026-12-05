@@ -15,7 +15,9 @@ public static class ClaimsDeAscenso
 
     public const string RolBecario = Application.Abstracciones.RolesDeAscenso.Becario;
     public const string RolAdministradorFinanciero = Application.Abstracciones.RolesDeAscenso.AdministradorFinanciero;
+    public const string RolIntegracion = "Integracion";
 
     public const string PoliticaBecario = "Becario";
     public const string PoliticaAdministradorFinanciero = "AdministradorFinanciero";
+    public const string PoliticaIntegracion = "Integracion";
 }

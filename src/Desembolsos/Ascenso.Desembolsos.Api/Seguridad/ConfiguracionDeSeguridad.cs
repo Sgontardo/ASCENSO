@@ -50,6 +50,10 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolAdministradorFinanciero)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracion, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion));
         });
 
         return services;

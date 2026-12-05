@@ -23,6 +23,81 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.BecaParaPagosFila", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<DateTimeOffset>("ActualizadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizada_en");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<bool>("CompromisoAprobado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("compromiso_aprobado");
+
+                    b.Property<bool>("CompromisoExigido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("compromiso_exigido");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<decimal>("MontoAprobadoDelPeriodo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_aprobado_del_periodo");
+
+                    b.Property<string>("Periodo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("periodo");
+
+                    b.Property<int>("PeriodoAnio")
+                        .HasColumnType("integer")
+                        .HasColumnName("periodo_anio");
+
+                    b.Property<int>("PeriodoNumero")
+                        .HasColumnType("integer")
+                        .HasColumnName("periodo_numero");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid?>("UniversidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("universidad_id");
+
+                    b.Property<long>("VersionDeEstado")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_de_estado");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_becas_para_pagos");
+
+                    b.HasIndex("PeriodoAnio", "PeriodoNumero", "Estado")
+                        .HasDatabaseName("ix_becas_para_pagos_periodo_anio_periodo_numero_estado");
+
+                    b.ToTable("becas_para_pagos", "desembolsos");
+                });
+
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.BitacoraFila", b =>
                 {
                     b.Property<Guid>("Id")
@@ -69,6 +144,76 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_bitacora_ocurrido_en");
 
                     b.ToTable("bitacora", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.CalendarioFila", b =>
+                {
+                    b.Property<Guid>("CalendarioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("calendario_id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("modalidad");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<decimal>("MontoAprobado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_aprobado");
+
+                    b.Property<string>("Periodo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("periodo");
+
+                    b.Property<int>("PeriodoAnio")
+                        .HasColumnType("integer")
+                        .HasColumnName("periodo_anio");
+
+                    b.Property<int>("PeriodoNumero")
+                        .HasColumnType("integer")
+                        .HasColumnName("periodo_numero");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("CalendarioId")
+                        .HasName("pk_calendarios_de_desembolsos");
+
+                    b.HasIndex("BecaId", "PeriodoAnio", "PeriodoNumero")
+                        .IsUnique()
+                        .HasDatabaseName("ux_calendarios_beca_periodo");
+
+                    b.ToTable("calendarios_de_desembolsos", "desembolsos");
                 });
 
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoFila", b =>
@@ -209,6 +354,58 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("datos_de_pago_historial", "desembolsos");
                 });
 
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DesembolsoFila", b =>
+                {
+                    b.Property<Guid>("DesembolsoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("desembolso_id");
+
+                    b.Property<Guid>("CalendarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("calendario_id");
+
+                    b.Property<Guid?>("DesembolsoOrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("desembolso_origen_id");
+
+                    b.Property<Guid>("DestinatarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destinatario_id");
+
+                    b.Property<string>("DestinatarioTipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("destinatario_tipo");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("FechaProgramada")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_programada");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto");
+
+                    b.HasKey("DesembolsoId")
+                        .HasName("pk_desembolsos");
+
+                    b.HasIndex("CalendarioId")
+                        .HasDatabaseName("ix_desembolsos_calendario_id");
+
+                    b.HasIndex("Estado")
+                        .HasDatabaseName("ix_desembolsos_estado");
+
+                    b.ToTable("desembolsos", "desembolsos");
+                });
+
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.EventoProcesadoFila", b =>
                 {
                     b.Property<string>("Manejador")
@@ -300,6 +497,16 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_datos_de_pago_historial_datos_de_pago_becario_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DesembolsoFila", b =>
+                {
+                    b.HasOne("Ascenso.Desembolsos.Infrastructure.Persistencia.CalendarioFila", null)
+                        .WithMany()
+                        .HasForeignKey("CalendarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_desembolsos_calendarios_de_desembolsos_calendario_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,4 +1,6 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Infrastructure.Calendario;
+using Ascenso.Desembolsos.Infrastructure.Eventos;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
 using Ascenso.Desembolsos.Infrastructure.Seguimiento;
@@ -23,6 +25,11 @@ public static class DependencyInjection
         services.AddScoped<RegistroDeAgregados>();
         services.AddScoped<IDatosDePagoRepository, DatosDePagoRepository>();
         services.AddScoped<IDatosDePagoQueries, DatosDePagoQueries>();
+        services.AddScoped<ICalendarioDesembolsosRepository, CalendarioDesembolsosRepository>();
+        services.AddScoped<ICalendarioDeDesembolsosQueries, CalendarioDeDesembolsosQueries>();
+        services.AddScoped<IBecasParaPagosRepository, BecasParaPagosRepository>();
+        services.AddScoped<IEventosProcesados, EventosProcesadosRepository>();
+        services.AddSingleton<BecaEventosAdapter>();
         services.AddScoped<IReglasDeCuentaPorBanco, ReglasDeCuentaPorBanco>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         services.AddSingleton<IReloj, RelojDelSistema>();
@@ -39,6 +46,9 @@ public static class DependencyInjection
         services.AddScoped<IRegistroDeSeguridad, RegistroDeSeguridad>();
 
         services.AgregarConsultaEstadoBeca(configuracion, esDesarrollo);
+        services.AgregarBecaOtorgadaPort(configuracion, esDesarrollo);
+        services.AgregarConsultaDePeriodo(configuracion, esDesarrollo);
+        services.AddScoped<IAvisosAlBecario, AvisosAlBecario>();
         services.AgregarServicioOtp(configuracion, esDesarrollo);
         services.AgregarMensajeria(configuracion, cadena);
         return services;

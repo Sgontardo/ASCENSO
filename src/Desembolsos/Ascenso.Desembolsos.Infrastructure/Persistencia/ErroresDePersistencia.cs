@@ -1,3 +1,4 @@
+using Ascenso.Desembolsos.Domain.Calendario;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Domain.DatosDePago;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,8 @@ public static class ErroresDePersistencia
             Error.Conflicto("Los datos cambiaron mientras se guardaban. Intente de nuevo."),
         { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "pk_datos_de_pago" } } =>
             DatosDePagoErrors.YaRegistrados(),
+        { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_calendarios_beca_periodo" } } =>
+            CalendarioErrors.YaProgramado,
         { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
             Error.Conflicto("Ya existe un registro con esos datos."),
         _ => null
