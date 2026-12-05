@@ -303,3 +303,232 @@ export interface PeriodoCerradoDto {
   cerradoEn: string;
   evaluadoresNotificados: number;
 }
+
+// ── Flujo 3: HU-20 a HU-25 (ranking, discrepancias, casos límite y lista de espera) ──────────────
+
+export type EstadoRanking = "Preliminar" | "Emitido";
+
+export type UbicacionRespectoDelCorte = "DentroDelCorte" | "ListaDeEspera" | "BajoPuntajeMinimo";
+
+export type TipoDeCasoLimite = "Empate" | "PresupuestoInsuficiente";
+
+export type RolDecisor = "Coordinador" | "JefaturaDelComite";
+
+export type FormaDeResolucion = "DecisionJustificada" | "EvaluacionAdicional";
+
+export type EstadoListaDeEspera = "Vigente" | "Vencida" | "Cerrada";
+
+export type EstadoDeEntradaEnListaDeEspera = "EnEspera" | "Propuesta" | "Llamada" | "Rechazada";
+
+export interface LineaDeCorteDto {
+  ultimaPosicionDentro: number;
+  cupoUsado: number;
+  presupuestoUsado: number;
+}
+
+export interface PosicionEnRankingDto {
+  posicion: number;
+  postulacionId: string;
+  postulanteId: string;
+  nombreDelPostulante: string;
+  puntajeConsolidado: number;
+  montoEstimado: number;
+  discrepancia: number | null;
+  discrepanciaResuelta: boolean;
+  enDiscrepancia: boolean;
+  ubicacion: UbicacionRespectoDelCorte;
+}
+
+export interface ResolucionDeCasoLimiteDto {
+  decisorId: string;
+  rol: RolDecisor;
+  seleccionadas: string[];
+  justificaciones: Record<string, string>;
+  justificacionGeneral: string | null;
+  resueltoEn: string;
+}
+
+export interface CasoLimiteDto {
+  casoLimiteId: string;
+  tipo: TipoDeCasoLimite;
+  postulacionesInvolucradas: string[];
+  cuposEnDisputa: number | null;
+  presupuestoRestante: number | null;
+  resuelto: boolean;
+  bloqueaEmision: boolean;
+  resolucion: ResolucionDeCasoLimiteDto | null;
+}
+
+export interface RankingDto {
+  cicloId: string;
+  estado: EstadoRanking;
+  cupoDelCiclo: number;
+  presupuestoDisponible: number;
+  lineaDeCorte: LineaDeCorteDto;
+  cupoRestante: number;
+  presupuestoRestante: number;
+  alerta: string | null;
+  vigenciaListaDeEspera: string | null;
+  consolidadoEn: string;
+  emitidoEn: string | null;
+  puedeEmitirse: boolean;
+  posiciones: PosicionEnRankingDto[];
+  casosLimite: CasoLimiteDto[];
+}
+
+export interface EmitirRankingSolicitud {
+  vigenciaListaDeEspera: string;
+}
+
+export interface RankingEmitidoDto {
+  cicloId: string;
+  ultimaPosicionDentro: number;
+  cupoUsado: number;
+  presupuestoUsado: number;
+  seleccionadas: number;
+  enListaDeEspera: number;
+  rechazadasPorMinimo: number;
+  vigenciaListaDeEspera: string;
+  emitidoEn: string;
+}
+
+export interface NotaDeLaDiscrepanciaDto {
+  criterioId: string;
+  puntuacion: number | null;
+  comentario: string | null;
+}
+
+export interface EvaluacionDeLaDiscrepanciaDto {
+  evaluacionId: string;
+  evaluadorId: string;
+  nombreDelEvaluador: string;
+  puntaje: number;
+  notas: NotaDeLaDiscrepanciaDto[];
+}
+
+export interface MiembroElegibleDto {
+  usuarioId: string;
+  nombre: string;
+}
+
+export interface AccionesDeResolucionDto {
+  pedirEvaluacionAdicional: boolean;
+  confirmarPuntaje: boolean;
+  incorporarMiembro: boolean;
+}
+
+export interface DiscrepanciaDto {
+  programaId: string;
+  cicloId: string;
+  postulacionId: string;
+  nombreDelPostulante: string;
+  estadoRanking: EstadoRanking;
+  puntajeConsolidado: number;
+  diferencia: number | null;
+  umbral: number | null;
+  enDiscrepancia: boolean;
+  formaDeResolucion: FormaDeResolucion | null;
+  evaluaciones: EvaluacionDeLaDiscrepanciaDto[];
+  evaluacionAdicionalVigenteId: string | null;
+  fechaLimiteAdicionalVigente: string | null;
+  miembrosElegibles: MiembroElegibleDto[];
+  acciones: AccionesDeResolucionDto;
+}
+
+export interface EvaluacionAdicionalSolicitud {
+  evaluadorId: string;
+  fechaLimite: string;
+}
+
+export interface EvaluacionAdicionalSolicitadaDto {
+  evaluacionId: string;
+  postulacionId: string;
+  evaluadorId: string;
+  estado: EstadoEvaluacion;
+  fechaLimite: string;
+  asignadaEn: string;
+}
+
+export interface ConfirmacionDePuntajeSolicitud {
+  justificacion: string;
+}
+
+export interface DiscrepanciaResueltaDto {
+  postulacionId: string;
+  forma: FormaDeResolucion;
+  justificacion: string | null;
+  puntajeConsolidado: number;
+  diferencia: number | null;
+  resueltaEn: string;
+}
+
+export interface NotaDelCasoLimiteDto {
+  criterioId: string;
+  puntuacion: number | null;
+  comentario: string | null;
+}
+
+export interface EvaluacionDelCasoLimiteDto {
+  evaluacionId: string;
+  evaluadorId: string;
+  nombreDelEvaluador: string;
+  puntaje: number;
+  notas: NotaDelCasoLimiteDto[];
+}
+
+export interface PostulacionDelCasoLimiteDto {
+  postulacionId: string;
+  postulanteId: string;
+  nombreDelPostulante: string;
+  puntajeConsolidado: number;
+  montoEstimado: number;
+  evaluaciones: EvaluacionDelCasoLimiteDto[];
+  cabeEnPresupuestoRestante: boolean;
+}
+
+export interface CasoLimiteDetalleDto {
+  programaId: string;
+  cicloId: string;
+  casoLimiteId: string;
+  tipo: TipoDeCasoLimite;
+  cuposEnDisputa: number | null;
+  presupuestoRestante: number | null;
+  resuelto: boolean;
+  bloqueaEmision: boolean;
+  involucradas: PostulacionDelCasoLimiteDto[];
+  candidatasQueCaben: PostulacionDelCasoLimiteDto[];
+  resolucion: ResolucionDeCasoLimiteDto | null;
+}
+
+export interface SeleccionDelCasoLimiteSolicitud {
+  postulacionId: string;
+  justificacion: string;
+}
+
+export interface ResolucionDeCasoLimiteSolicitud {
+  seleccionadas: SeleccionDelCasoLimiteSolicitud[];
+  ordenListaDeEspera: string[];
+  justificacionGeneral: string | null;
+}
+
+export interface EntradaDeListaDeEsperaDto {
+  postulacionId: string;
+  postulanteId: string;
+  nombreDelPostulante: string;
+  posicion: number;
+  puntajeConsolidado: number;
+  montoEstimado: number;
+  estado: EstadoDeEntradaEnListaDeEspera;
+  propuestaEn: string | null;
+  montoLiberadoPropuesta: number | null;
+}
+
+export interface ListaDeEsperaDto {
+  cicloId: string;
+  programaId: string;
+  vigenciaHasta: string;
+  estado: EstadoListaDeEspera;
+  entradas: EntradaDeListaDeEsperaDto[];
+  llamadas: EntradaDeListaDeEsperaDto[];
+  rechazadas: EntradaDeListaDeEsperaDto[];
+}

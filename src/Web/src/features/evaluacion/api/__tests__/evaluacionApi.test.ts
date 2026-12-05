@@ -420,6 +420,192 @@ describe("evaluacionApi — Flujo 2 (HU-17 a HU-19)", () => {
   );
 });
 
+describe("evaluacionApi — Flujo 3 (HU-20 a HU-25)", () => {
+  const CASO_LIMITE = "8a2c5d10-3b4e-4f61-8c70-00000000f1a1";
+  const RUTA_RANKING = `${RAIZ}/ciclos/${CICLO}/ranking`;
+  const RUTA_LISTA = `${RAIZ}/ciclos/${CICLO}/lista-de-espera`;
+
+  const ranking = {
+    cicloId: CICLO,
+    estado: "Preliminar",
+    cupoDelCiclo: 10,
+    presupuestoDisponible: 5000,
+    lineaDeCorte: { ultimaPosicionDentro: 10, cupoUsado: 10, presupuestoUsado: 4000 },
+    cupoRestante: 0,
+    presupuestoRestante: 1000,
+    alerta: null,
+    vigenciaListaDeEspera: null,
+    consolidadoEn: "2026-12-17T10:00:00.000Z",
+    emitidoEn: null,
+    puedeEmitirse: false,
+    posiciones: [],
+    casosLimite: [],
+  };
+
+  it("obtiene el ranking del ciclo con GET", async () => {
+    const fetchFalso = fetchQueDevuelve(ranking);
+
+    const leido = await apiCon(fetchFalso).obtenerRanking(PROGRAMA, CICLO);
+
+    expect(leido.estado).toBe("Preliminar");
+    expect(llamada(fetchFalso)[0]).toBe(RUTA_RANKING);
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it("consolida las evaluaciones con POST sin cuerpo ni Content-Type", async () => {
+    const fetchFalso = fetchQueDevuelve(ranking);
+
+    await apiCon(fetchFalso).consolidarEvaluaciones(PROGRAMA, CICLO);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RUTA_RANKING}/consolidacion`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBeUndefined();
+    expect(new Headers(iniciar.headers).get("Content-Type")).toBeNull();
+  });
+
+  it("emite el ranking con POST y la vigencia de la lista de espera", async () => {
+    const solicitud = { vigenciaListaDeEspera: "2026-12-31" };
+    const fetchFalso = fetchQueDevuelve({
+      cicloId: CICLO,
+      ultimaPosicionDentro: 10,
+      cupoUsado: 10,
+      presupuestoUsado: 4000,
+      seleccionadas: 10,
+      enListaDeEspera: 3,
+      rechazadasPorMinimo: 1,
+      vigenciaListaDeEspera: "2026-12-31",
+      emitidoEn: "2026-12-18T10:00:00.000Z",
+    });
+
+    await apiCon(fetchFalso).emitirRanking(PROGRAMA, CICLO, solicitud);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RUTA_RANKING}/emision`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("obtiene la discrepancia de una postulación con GET", async () => {
+    const fetchFalso = fetchQueDevuelve({ postulacionId: POSTULACION, evaluaciones: [] });
+
+    await apiCon(fetchFalso).obtenerDiscrepancia(PROGRAMA, CICLO, POSTULACION);
+
+    expect(llamada(fetchFalso)[0]).toBe(
+      `${RUTA_RANKING}/postulaciones/${POSTULACION}/discrepancia`,
+    );
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it("pide una evaluación adicional con POST y su cuerpo", async () => {
+    const solicitud = {
+      evaluadorId: USUARIO,
+      fechaLimite: "2026-12-28T23:59:00.000Z",
+    };
+    const fetchFalso = fetchQueDevuelve({
+      evaluacionId: "e-adicional",
+      postulacionId: POSTULACION,
+      evaluadorId: USUARIO,
+      estado: "Asignada",
+      fechaLimite: solicitud.fechaLimite,
+      asignadaEn: "2026-12-18T10:00:00.000Z",
+    });
+
+    await apiCon(fetchFalso).pedirEvaluacionAdicional(PROGRAMA, CICLO, POSTULACION, solicitud);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RUTA_RANKING}/postulaciones/${POSTULACION}/evaluaciones-adicionales`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("confirma el puntaje consolidado con POST y la justificación", async () => {
+    const solicitud = { justificacion: "El consolidado es correcto." };
+    const fetchFalso = fetchQueDevuelve({
+      postulacionId: POSTULACION,
+      forma: "DecisionJustificada",
+      justificacion: solicitud.justificacion,
+      puntajeConsolidado: 76,
+      diferencia: 14,
+      resueltaEn: "2026-12-18T10:00:00.000Z",
+    });
+
+    await apiCon(fetchFalso).confirmarPuntajeEnDiscrepancia(
+      PROGRAMA,
+      CICLO,
+      POSTULACION,
+      solicitud,
+    );
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RUTA_RANKING}/postulaciones/${POSTULACION}/confirmacion-puntaje`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("obtiene el detalle del caso límite con GET", async () => {
+    const fetchFalso = fetchQueDevuelve({ casoLimiteId: CASO_LIMITE, tipo: "Empate" });
+
+    await apiCon(fetchFalso).obtenerCasoLimite(PROGRAMA, CICLO, CASO_LIMITE);
+
+    expect(llamada(fetchFalso)[0]).toBe(`${RUTA_RANKING}/casos-limite/${CASO_LIMITE}`);
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it("resuelve el caso límite con POST y la selección ordenada", async () => {
+    const solicitud = {
+      seleccionadas: [{ postulacionId: POSTULACION, justificacion: "Mayor puntaje" }],
+      ordenListaDeEspera: [],
+      justificacionGeneral: null,
+    };
+    const fetchFalso = fetchQueDevuelve(ranking);
+
+    await apiCon(fetchFalso).resolverCasoLimite(PROGRAMA, CICLO, CASO_LIMITE, solicitud);
+
+    const [url, iniciar] = llamada(fetchFalso);
+    expect(url).toBe(`${RUTA_RANKING}/casos-limite/${CASO_LIMITE}/resolucion`);
+    expect(iniciar.method).toBe("POST");
+    expect(iniciar.body).toBe(JSON.stringify(solicitud));
+  });
+
+  it("obtiene la lista de espera del ciclo con GET", async () => {
+    const fetchFalso = fetchQueDevuelve({
+      cicloId: CICLO,
+      programaId: PROGRAMA,
+      vigenciaHasta: "2026-12-31",
+      estado: "Vigente",
+      entradas: [],
+      llamadas: [],
+      rechazadas: [],
+    });
+
+    const lista = await apiCon(fetchFalso).obtenerListaDeEspera(PROGRAMA, CICLO);
+
+    expect(lista.estado).toBe("Vigente");
+    expect(llamada(fetchFalso)[0]).toBe(RUTA_LISTA);
+    expect(llamada(fetchFalso)[1].method).toBe("GET");
+  });
+
+  it.each([400, 403, 404, 409, 422])(
+    "propaga el ErrorDeApi del Flujo 3 cuando responde %i",
+    async (estado) => {
+      const fetchFalso = fetchQueDevuelve(
+        { title: `Ranking.${estado}`, detail: `Rechazo ${estado}`, status: estado },
+        estado,
+      );
+
+      const promesa = apiCon(fetchFalso).obtenerRanking(PROGRAMA, CICLO);
+
+      await expect(promesa).rejects.toBeInstanceOf(ErrorDeApi);
+      await expect(promesa).rejects.toMatchObject({
+        estado,
+        codigo: `Ranking.${estado}`,
+        mensaje: `Rechazo ${estado}`,
+      });
+    },
+  );
+});
+
 describe("evaluacionApi — propagación de ProblemDetails", () => {
   it.each([400, 403, 404, 409, 422])(
     "propaga el ErrorDeApi del backend cuando responde %i",

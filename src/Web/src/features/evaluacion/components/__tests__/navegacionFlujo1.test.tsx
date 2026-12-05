@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { NavegacionFlujo1 } from "@/features/evaluacion/components/NavegacionFlujo1";
-import { CICLO, ConSesion, PROGRAMA, usuarioCon } from "@/features/evaluacion/testing/apoyo";
+import {
+  CICLO,
+  ConSesion,
+  PROGRAMA,
+  usuarioCon,
+} from "@/features/evaluacion/testing/apoyo";
 
 const SEGUNDO_PROGRAMA = "8a2c5d10-3b4e-4f61-8c70-00000000c0a2";
 
@@ -50,6 +55,27 @@ describe("NavegacionFlujo1", () => {
       `/evaluacion/revision?programaId=${PROGRAMA}&cicloId=${CICLO}`,
     );
     expect(enlaceRevision).toHaveAttribute("aria-current", "page");
+  });
+
+  it("incluye los pasos y enlaces de Ranking y Lista de espera preservando el contexto", () => {
+    rutaActual.mockReturnValue("/evaluacion/ranking");
+
+    render(
+      <ConSesion usuario={usuarioCon(["Coordinador"], { programas: [PROGRAMA] })}>
+        <NavegacionFlujo1 pasoActual={4} programaId={PROGRAMA} cicloId={CICLO} />
+      </ConSesion>,
+    );
+
+    const enlaceRanking = screen.getByRole("link", { name: "Ranking" });
+    expect(enlaceRanking).toHaveAttribute(
+      "href",
+      `/evaluacion/ranking?programaId=${PROGRAMA}&cicloId=${CICLO}`,
+    );
+    expect(enlaceRanking).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Lista de espera" })).toHaveAttribute(
+      "href",
+      `/evaluacion/lista-de-espera?programaId=${PROGRAMA}&cicloId=${CICLO}`,
+    );
   });
 
   it("muestra selector de programa cuando el Coordinador tiene más de uno y navega preservando el ciclo", async () => {

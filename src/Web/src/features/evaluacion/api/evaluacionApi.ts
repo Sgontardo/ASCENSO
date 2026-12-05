@@ -6,19 +6,30 @@ import type {
   AvanceDeRevisionDto,
   BandejaDeAsignacionDto,
   CandidatosAlComiteDto,
+  CasoLimiteDetalleDto,
   ComiteDto,
+  ConfirmacionDePuntajeSolicitud,
   DeclaracionDeConflictoSolicitud,
   DeclaracionRegistradaDto,
+  DiscrepanciaDto,
+  DiscrepanciaResueltaDto,
+  EmitirRankingSolicitud,
+  EvaluacionAdicionalSolicitud,
+  EvaluacionAdicionalSolicitadaDto,
   EvaluacionEnviadaDto,
   EvaluacionPorReasignarDto,
   EvaluadoresDisponiblesDto,
   ExpedienteParaEvaluarDto,
   GuardarRubricaSolicitud,
+  ListaDeEsperaDto,
   MiEvaluacionDto,
   NotasDeLaEvaluacionSolicitud,
   NotasDeMiEvaluacionDto,
   PeriodoCerradoDto,
   PuntuacionesDelComiteDto,
+  RankingDto,
+  RankingEmitidoDto,
+  ResolucionDeCasoLimiteSolicitud,
   RespuestaDelComite,
   RubricaAnteriorDto,
   RubricaDto,
@@ -88,6 +99,44 @@ export interface ApiDeEvaluacion {
   obtenerPuntuacionesDelComite(evaluacionId: string): Promise<PuntuacionesDelComiteDto>;
   obtenerAvanceDeRevision(programaId: string, cicloId: string): Promise<AvanceDeRevisionDto>;
   cerrarPeriodoDeRevision(programaId: string, cicloId: string): Promise<PeriodoCerradoDto>;
+
+  // ── Flujo 3: HU-20 a HU-25 ────────────────────────────────────────────────────────────────────
+  obtenerRanking(programaId: string, cicloId: string): Promise<RankingDto>;
+  consolidarEvaluaciones(programaId: string, cicloId: string): Promise<RankingDto>;
+  emitirRanking(
+    programaId: string,
+    cicloId: string,
+    solicitud: EmitirRankingSolicitud,
+  ): Promise<RankingEmitidoDto>;
+  obtenerDiscrepancia(
+    programaId: string,
+    cicloId: string,
+    postulacionId: string,
+  ): Promise<DiscrepanciaDto>;
+  pedirEvaluacionAdicional(
+    programaId: string,
+    cicloId: string,
+    postulacionId: string,
+    solicitud: EvaluacionAdicionalSolicitud,
+  ): Promise<EvaluacionAdicionalSolicitadaDto>;
+  confirmarPuntajeEnDiscrepancia(
+    programaId: string,
+    cicloId: string,
+    postulacionId: string,
+    solicitud: ConfirmacionDePuntajeSolicitud,
+  ): Promise<DiscrepanciaResueltaDto>;
+  obtenerCasoLimite(
+    programaId: string,
+    cicloId: string,
+    casoLimiteId: string,
+  ): Promise<CasoLimiteDetalleDto>;
+  resolverCasoLimite(
+    programaId: string,
+    cicloId: string,
+    casoLimiteId: string,
+    solicitud: ResolucionDeCasoLimiteSolicitud,
+  ): Promise<RankingDto>;
+  obtenerListaDeEspera(programaId: string, cicloId: string): Promise<ListaDeEsperaDto>;
 }
 
 /**
@@ -196,6 +245,52 @@ export function crearEvaluacionApi(cliente: ClienteHttp = clienteHttp): ApiDeEva
         `${rutaDelCiclo(programaId, cicloId)}/revision/cierre`,
         undefined,
       ),
+
+    obtenerRanking: (programaId, cicloId) =>
+      cliente.obtener<RankingDto>(`${rutaDelCiclo(programaId, cicloId)}/ranking`),
+
+    consolidarEvaluaciones: (programaId, cicloId) =>
+      cliente.enviarPost<RankingDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/consolidacion`,
+        undefined,
+      ),
+
+    emitirRanking: (programaId, cicloId, solicitud) =>
+      cliente.enviarPost<RankingEmitidoDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/emision`,
+        solicitud,
+      ),
+
+    obtenerDiscrepancia: (programaId, cicloId, postulacionId) =>
+      cliente.obtener<DiscrepanciaDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/postulaciones/${postulacionId}/discrepancia`,
+      ),
+
+    pedirEvaluacionAdicional: (programaId, cicloId, postulacionId, solicitud) =>
+      cliente.enviarPost<EvaluacionAdicionalSolicitadaDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/postulaciones/${postulacionId}/evaluaciones-adicionales`,
+        solicitud,
+      ),
+
+    confirmarPuntajeEnDiscrepancia: (programaId, cicloId, postulacionId, solicitud) =>
+      cliente.enviarPost<DiscrepanciaResueltaDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/postulaciones/${postulacionId}/confirmacion-puntaje`,
+        solicitud,
+      ),
+
+    obtenerCasoLimite: (programaId, cicloId, casoLimiteId) =>
+      cliente.obtener<CasoLimiteDetalleDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/casos-limite/${casoLimiteId}`,
+      ),
+
+    resolverCasoLimite: (programaId, cicloId, casoLimiteId, solicitud) =>
+      cliente.enviarPost<RankingDto>(
+        `${rutaDelCiclo(programaId, cicloId)}/ranking/casos-limite/${casoLimiteId}/resolucion`,
+        solicitud,
+      ),
+
+    obtenerListaDeEspera: (programaId, cicloId) =>
+      cliente.obtener<ListaDeEsperaDto>(`${rutaDelCiclo(programaId, cicloId)}/lista-de-espera`),
   };
 }
 
