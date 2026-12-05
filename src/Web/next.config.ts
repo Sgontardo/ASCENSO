@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
       "/postulaciones/:id/documentos/:tipo/subsanacion",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/enlace", "/descargas-documentales/:token",
       "/verificacion/ciclos", "/ciclos/:id/verificacion", "/postulaciones/:id/verificacion",
+      "/postulaciones/:id/anulacion-no-elegible",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/aprobacion",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/rechazo",
       "/perfil", "/universidades", "/universidades/:id/carreras",
