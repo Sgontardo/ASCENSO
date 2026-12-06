@@ -1,5 +1,6 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Infrastructure.Calendario;
+using Ascenso.Desembolsos.Infrastructure.Programas;
 using Ascenso.Desembolsos.Infrastructure.Seguimiento;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,5 +77,33 @@ public class RegistroDeAdaptadoresTests
         using var proveedor = servicios.BuildServiceProvider();
 
         proveedor.GetRequiredService<IConsultaDePeriodo>().Should().BeOfType<ConsultaDePeriodoSimulada>();
+    }
+
+    // ── IDatosDePagoDelConvenioPort ──────────────────────────────────────────
+
+    [Fact]
+    public void Convenio_simulado_fuera_de_Development_impide_arrancar()
+    {
+        var accion = () => new ServiceCollection()
+            .AgregarDatosDePagoDelConvenio(Config(("AREA3_PROGRAMAS_SIMULADO", "true")), esDesarrollo: false);
+
+        accion.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Convenio_sin_url_fuera_de_Development_impide_arrancar()
+    {
+        var accion = () => new ServiceCollection().AgregarDatosDePagoDelConvenio(Config(), esDesarrollo: false);
+
+        accion.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Convenio_sin_url_en_Development_usa_el_simulado()
+    {
+        var servicios = new ServiceCollection().AgregarDatosDePagoDelConvenio(Config(), esDesarrollo: true);
+        using var proveedor = servicios.BuildServiceProvider();
+
+        proveedor.GetRequiredService<IDatosDePagoDelConvenioPort>().Should().BeOfType<DatosDePagoDelConvenioSimulado>();
     }
 }

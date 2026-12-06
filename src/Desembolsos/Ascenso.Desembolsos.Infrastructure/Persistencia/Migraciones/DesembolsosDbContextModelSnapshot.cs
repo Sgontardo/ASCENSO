@@ -216,6 +216,80 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("calendarios_de_desembolsos", "desembolsos");
                 });
 
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.ConciliacionDePagoFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<DateTimeOffset>("ConfirmadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmado_en");
+
+                    b.Property<Guid>("DesembolsoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("desembolso_id");
+
+                    b.Property<DateTimeOffset>("DetectadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detectada_en");
+
+                    b.Property<string>("EstadoDeLaBeca")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado_de_la_beca");
+
+                    b.Property<DateTimeOffset>("InstanteDelCambio")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("instante_del_cambio");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<bool>("Pendiente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pendiente");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conciliaciones_de_pago");
+
+                    b.HasIndex("BecaId")
+                        .HasDatabaseName("ix_conciliaciones_de_pago_beca_id");
+
+                    b.HasIndex("DesembolsoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_conciliaciones_desembolso");
+
+                    b.HasIndex("Pendiente", "DetectadaEn")
+                        .HasDatabaseName("ix_conciliaciones_de_pago_pendiente_detectada_en");
+
+                    b.ToTable("conciliaciones_de_pago", "desembolsos");
+                });
+
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoFila", b =>
                 {
                     b.Property<Guid>("BecarioId")
@@ -365,6 +439,10 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("calendario_id");
 
+                    b.Property<DateTimeOffset?>("ConfirmadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmado_en");
+
                     b.Property<Guid?>("DesembolsoOrigenId")
                         .HasColumnType("uuid")
                         .HasColumnName("desembolso_origen_id");
@@ -394,14 +472,58 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto");
 
+                    b.Property<string>("PagoCuentaDestinoEnmascarada")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("pago_cuenta_destino_enmascarada");
+
+                    b.Property<Guid?>("PagoDestinatarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_destinatario_id");
+
+                    b.Property<string>("PagoDestinatarioTipo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("pago_destinatario_tipo");
+
+                    b.Property<DateOnly?>("PagoFecha")
+                        .HasColumnType("date")
+                        .HasColumnName("pago_fecha");
+
+                    b.Property<string>("PagoMetodo")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("pago_metodo");
+
+                    b.Property<string>("PagoMoneda")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("pago_moneda");
+
+                    b.Property<decimal?>("PagoMonto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("pago_monto");
+
+                    b.Property<string>("PagoReferencia")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("pago_referencia");
+
                     b.HasKey("DesembolsoId")
                         .HasName("pk_desembolsos");
 
                     b.HasIndex("CalendarioId")
                         .HasDatabaseName("ix_desembolsos_calendario_id");
 
+                    b.HasIndex("DesembolsoOrigenId")
+                        .HasDatabaseName("ix_desembolsos_desembolso_origen_id");
+
                     b.HasIndex("Estado")
                         .HasDatabaseName("ix_desembolsos_estado");
+
+                    b.HasIndex("Estado", "FechaProgramada")
+                        .HasDatabaseName("ix_desembolsos_estado_fecha_programada");
 
                     b.ToTable("desembolsos", "desembolsos");
                 });
@@ -489,6 +611,16 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("reglas_de_cuenta_por_banco", "desembolsos");
                 });
 
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.ConciliacionDePagoFila", b =>
+                {
+                    b.HasOne("Ascenso.Desembolsos.Infrastructure.Persistencia.DesembolsoFila", null)
+                        .WithMany()
+                        .HasForeignKey("DesembolsoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_conciliaciones_de_pago_desembolsos_desembolso_id");
+                });
+
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoHistorialFila", b =>
                 {
                     b.HasOne("Ascenso.Desembolsos.Infrastructure.Persistencia.DatosDePagoFila", null)
@@ -507,6 +639,12 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_desembolsos_calendarios_de_desembolsos_calendario_id");
+
+                    b.HasOne("Ascenso.Desembolsos.Infrastructure.Persistencia.DesembolsoFila", null)
+                        .WithMany()
+                        .HasForeignKey("DesembolsoOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_desembolsos_desembolsos_desembolso_origen_id");
                 });
 #pragma warning restore 612, 618
         }

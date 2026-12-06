@@ -3,6 +3,7 @@ using Ascenso.Desembolsos.Infrastructure.Calendario;
 using Ascenso.Desembolsos.Infrastructure.Eventos;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
+using Ascenso.Desembolsos.Infrastructure.Programas;
 using Ascenso.Desembolsos.Infrastructure.Seguimiento;
 using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Ascenso.Desembolsos.Infrastructure.Tiempo;
@@ -25,8 +26,17 @@ public static class DependencyInjection
         services.AddScoped<RegistroDeAgregados>();
         services.AddScoped<IDatosDePagoRepository, DatosDePagoRepository>();
         services.AddScoped<IDatosDePagoQueries, DatosDePagoQueries>();
-        services.AddScoped<ICalendarioDesembolsosRepository, CalendarioDesembolsosRepository>();
-        services.AddScoped<ICalendarioDeDesembolsosQueries, CalendarioDeDesembolsosQueries>();
+        services.AddScoped<CalendarioDesembolsosRepository>();
+        services.AddScoped<ICalendarioDesembolsosRepository>(
+            sp => sp.GetRequiredService<CalendarioDesembolsosRepository>());
+        services.AddScoped<ICalendarioPorDesembolsoRepository>(
+            sp => sp.GetRequiredService<CalendarioDesembolsosRepository>());
+        services.AddScoped<CalendarioDeDesembolsosQueries>();
+        services.AddScoped<ICalendarioDeDesembolsosQueries>(
+            sp => sp.GetRequiredService<CalendarioDeDesembolsosQueries>());
+        services.AddScoped<IDesembolsosProgramadosQueries>(
+            sp => sp.GetRequiredService<CalendarioDeDesembolsosQueries>());
+        services.AddScoped<IConciliacionDePagosRepository, ConciliacionDePagosRepository>();
         services.AddScoped<IBecasParaPagosRepository, BecasParaPagosRepository>();
         services.AddScoped<IEventosProcesados, EventosProcesadosRepository>();
         services.AddSingleton<BecaEventosAdapter>();
@@ -48,6 +58,7 @@ public static class DependencyInjection
         services.AgregarConsultaEstadoBeca(configuracion, esDesarrollo);
         services.AgregarBecaOtorgadaPort(configuracion, esDesarrollo);
         services.AgregarConsultaDePeriodo(configuracion, esDesarrollo);
+        services.AgregarDatosDePagoDelConvenio(configuracion, esDesarrollo);
         services.AddScoped<IAvisosAlBecario, AvisosAlBecario>();
         services.AgregarServicioOtp(configuracion, esDesarrollo);
         services.AgregarMensajeria(configuracion, cadena);

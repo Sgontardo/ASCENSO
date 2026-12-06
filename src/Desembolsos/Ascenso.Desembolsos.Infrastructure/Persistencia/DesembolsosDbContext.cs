@@ -17,6 +17,7 @@ public sealed class DesembolsosDbContext : DbContext
     public DbSet<CalendarioFila> Calendarios => Set<CalendarioFila>();
     public DbSet<DesembolsoFila> Desembolsos => Set<DesembolsoFila>();
     public DbSet<BecaParaPagosFila> BecasParaPagos => Set<BecaParaPagosFila>();
+    public DbSet<ConciliacionDePagoFila> ConciliacionesDePago => Set<ConciliacionDePagoFila>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -105,10 +106,35 @@ public sealed class DesembolsosDbContext : DbContext
             e.Property(x => x.Monto).HasPrecision(18, 2);
             e.Property(x => x.DestinatarioTipo).HasMaxLength(30).IsRequired();
             e.Property(x => x.Estado).HasMaxLength(20).IsRequired();
+            e.Property(x => x.PagoMonto).HasPrecision(18, 2);
+            e.Property(x => x.PagoMoneda).HasMaxLength(3);
+            e.Property(x => x.PagoMetodo).HasMaxLength(50);
+            e.Property(x => x.PagoReferencia).HasMaxLength(120);
+            e.Property(x => x.PagoDestinatarioTipo).HasMaxLength(30);
+            e.Property(x => x.PagoCuentaDestinoEnmascarada).HasMaxLength(60);
             e.HasOne<CalendarioFila>().WithMany().HasForeignKey(x => x.CalendarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<DesembolsoFila>().WithMany().HasForeignKey(x => x.DesembolsoOrigenId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.CalendarioId);
             e.HasIndex(x => x.Estado);
+            e.HasIndex(x => new { x.Estado, x.FechaProgramada });
+        });
+
+        mb.Entity<ConciliacionDePagoFila>(e =>
+        {
+            e.ToTable("conciliaciones_de_pago");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Monto).HasPrecision(18, 2);
+            e.Property(x => x.Moneda).HasMaxLength(3).IsRequired();
+            e.Property(x => x.EstadoDeLaBeca).HasMaxLength(20).IsRequired();
+            e.HasOne<DesembolsoFila>().WithMany().HasForeignKey(x => x.DesembolsoId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.DesembolsoId).IsUnique().HasDatabaseName("ux_conciliaciones_desembolso");
+            e.HasIndex(x => x.BecaId);
+            e.HasIndex(x => new { x.Pendiente, x.DetectadaEn });
+            e.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid")
+                .ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         });
 
         mb.Entity<BecaParaPagosFila>(e =>

@@ -42,6 +42,11 @@ builder.Services.AddSwaggerGen(swagger =>
     };
     swagger.AddSecurityDefinition("Bearer", esquema);
     swagger.AddSecurityRequirement(new OpenApiSecurityRequirement { [esquema] = Array.Empty<string>() });
+
+    var xmlArchivo = $"{typeof(Program).Assembly.GetName().Name}.xml";
+    var xmlRuta = Path.Combine(AppContext.BaseDirectory, xmlArchivo);
+    if (File.Exists(xmlRuta))
+        swagger.IncludeXmlComments(xmlRuta, includeControllerXmlComments: true);
 });
 
 var app = builder.Build();

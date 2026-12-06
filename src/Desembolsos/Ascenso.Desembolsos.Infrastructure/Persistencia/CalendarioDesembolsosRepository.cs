@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Desembolsos.Infrastructure.Persistencia;
 
-public sealed class CalendarioDesembolsosRepository : ICalendarioDesembolsosRepository
+public sealed class CalendarioDesembolsosRepository
+    : ICalendarioDesembolsosRepository, ICalendarioPorDesembolsoRepository
 {
     private readonly DesembolsosDbContext _db;
     private readonly RegistroDeAgregados _registro;
@@ -46,6 +47,59 @@ public sealed class CalendarioDesembolsosRepository : ICalendarioDesembolsosRepo
             return null;
 
         var desembolsos = await _db.Desembolsos.Where(d => d.CalendarioId == fila.CalendarioId).ToListAsync(ct);
+        return Reconstituir(fila, desembolsos);
+    }
+
+    public async Task<CalendarioDeDesembolsos?> ObtenerPorDesembolsoAsync(
+        DesembolsoId desembolsoId, CancellationToken ct)
+    {
+        var calendarioId = await _db.Desembolsos.AsNoTracking()
+            .Where(d => d.DesembolsoId == desembolsoId.Valor)
+            .Select(d => (Guid?)d.CalendarioId)
+            .SingleOrDefaultAsync(ct);
+        if (calendarioId is null)
+            return null;
+
+        var fila = await _db.Calendarios.AsNoTracking()
+            .SingleOrDefaultAsync(c => c.CalendarioId == calendarioId.Value, ct);
+        if (fila is null)
+            return null;
+
+        var desembolsos = await _db.Desembolsos.AsNoTracking()
+            .Where(d => d.CalendarioId == fila.CalendarioId).ToListAsync(ct);
+        return Reconstituir(fila, desembolsos);
+    }
+
+    public async Task<CalendarioDeDesembolsos?> ObtenerPorDesembolsoConBloqueoAsync(
+        DesembolsoId desembolsoId, CancellationToken ct)
+    {
+        foreach (var entrada in _db.ChangeTracker.Entries()
+                     .Where(e => e.Entity is CalendarioFila or DesembolsoFila)
+                     .ToList())
+        {
+            entrada.State = EntityState.Detached;
+        }
+
+        var fila = await _db.Calendarios
+            .FromSqlInterpolated($"""
+                SELECT c.calendario_id, c.beca_id, c.becario_id, c.periodo, c.periodo_anio,
+                       c.periodo_numero, c.modalidad, c.monto_aprobado, c.moneda,
+                       c.creado_en, c.actualizado_en, c.xmin
+                FROM desembolsos.calendarios_de_desembolsos AS c
+                WHERE c.calendario_id = (
+                    SELECT d.calendario_id
+                    FROM desembolsos.desembolsos AS d
+                    WHERE d.desembolso_id = {desembolsoId.Valor}
+                )
+                FOR UPDATE OF c
+                """)
+            .SingleOrDefaultAsync(ct);
+        if (fila is null)
+            return null;
+
+        var desembolsos = await _db.Desembolsos
+            .Where(d => d.CalendarioId == fila.CalendarioId)
+            .ToListAsync(ct);
         return Reconstituir(fila, desembolsos);
     }
 
@@ -92,26 +146,76 @@ public sealed class CalendarioDesembolsosRepository : ICalendarioDesembolsosRepo
         {
             var existente = _db.Desembolsos.Local.FirstOrDefault(x => x.DesembolsoId == d.Id.Valor);
             if (existente is null)
+            {
                 _db.Desembolsos.Add(AFila(calendario.Id, d));
+            }
             else
+            {
+                existente.Monto = d.Monto.Monto;
                 existente.Estado = d.Estado.ToString();
+                existente.ConfirmadoEn = d.ConfirmadoEn;
+                CopiarPago(existente, d.Pago);
+            }
         }
 
         _registro.Anotar(calendario);
         return Task.CompletedTask;
     }
 
-    private static DesembolsoFila AFila(CalendarioId calendarioId, Desembolso d) => new()
+    private static DesembolsoFila AFila(CalendarioId calendarioId, Desembolso d)
     {
-        DesembolsoId = d.Id.Valor,
-        CalendarioId = calendarioId.Valor,
-        Monto = d.Monto.Monto,
-        FechaProgramada = d.FechaProgramada,
-        DestinatarioTipo = d.Destinatario.Tipo.ToString(),
-        DestinatarioId = d.Destinatario.Id,
-        Estado = d.Estado.ToString(),
-        DesembolsoOrigenId = d.DesembolsoOrigenId?.Valor
-    };
+        var fila = new DesembolsoFila
+        {
+            DesembolsoId = d.Id.Valor,
+            CalendarioId = calendarioId.Valor,
+            Monto = d.Monto.Monto,
+            FechaProgramada = d.FechaProgramada,
+            DestinatarioTipo = d.Destinatario.Tipo.ToString(),
+            DestinatarioId = d.Destinatario.Id,
+            Estado = d.Estado.ToString(),
+            DesembolsoOrigenId = d.DesembolsoOrigenId?.Valor,
+            ConfirmadoEn = d.ConfirmadoEn
+        };
+        CopiarPago(fila, d.Pago);
+        return fila;
+    }
+
+    private static void CopiarPago(DesembolsoFila fila, DatosDelPago? pago)
+    {
+        fila.PagoFecha = pago?.FechaDePago;
+        fila.PagoMonto = pago?.Monto.Monto;
+        fila.PagoMoneda = pago?.Monto.Moneda;
+        fila.PagoMetodo = pago?.Metodo;
+        fila.PagoReferencia = pago?.Referencia;
+        fila.PagoDestinatarioTipo = pago?.Destinatario.Tipo.ToString();
+        fila.PagoDestinatarioId = pago?.Destinatario.Id;
+        fila.PagoCuentaDestinoEnmascarada = pago?.CuentaDestinoEnmascarada;
+    }
+
+    private static Destinatario ReconstituirDestinatario(string tipo, Guid id) =>
+        Enum.Parse<TipoDeDestinatario>(tipo) == TipoDeDestinatario.Becario
+            ? Destinatario.ParaBecario(new BecarioId(id))
+            : Destinatario.ParaUniversidad(new UniversidadId(id));
+
+    private static DatosDelPago? ReconstituirPago(DesembolsoFila d, string monedaPorDefecto)
+    {
+        if (d.PagoFecha is not { } fecha
+            || d.PagoMonto is not { } monto
+            || d.PagoMetodo is null
+            || d.PagoReferencia is null
+            || d.PagoDestinatarioTipo is null
+            || d.PagoDestinatarioId is not { } destinatarioId)
+            return null;
+
+        var basePago = DatosDelPago.Crear(
+            fecha,
+            Dinero.Crear(monto, d.PagoMoneda ?? monedaPorDefecto).Valor,
+            d.PagoMetodo,
+            d.PagoReferencia,
+            ReconstituirDestinatario(d.PagoDestinatarioTipo, destinatarioId)).Valor;
+
+        return d.PagoCuentaDestinoEnmascarada is { } cuenta ? basePago.ConCuentaDestino(cuenta) : basePago;
+    }
 
     private static CalendarioDeDesembolsos Reconstituir(CalendarioFila fila, IEnumerable<DesembolsoFila> desembolsos)
     {
@@ -127,10 +231,10 @@ public sealed class CalendarioDesembolsosRepository : ICalendarioDesembolsosRepo
                 new DesembolsoId(d.DesembolsoId),
                 Dinero.Crear(d.Monto, moneda).Valor,
                 d.FechaProgramada,
-                Enum.Parse<TipoDeDestinatario>(d.DestinatarioTipo) == TipoDeDestinatario.Becario
-                    ? Destinatario.ParaBecario(new BecarioId(d.DestinatarioId))
-                    : Destinatario.ParaUniversidad(new UniversidadId(d.DestinatarioId)),
+                ReconstituirDestinatario(d.DestinatarioTipo, d.DestinatarioId),
                 Enum.Parse<EstadoDesembolso>(d.Estado),
-                d.DesembolsoOrigenId is { } origen ? new DesembolsoId(origen) : null)).ToList());
+                d.DesembolsoOrigenId is { } origen ? new DesembolsoId(origen) : null,
+                ReconstituirPago(d, moneda),
+                d.ConfirmadoEn)).ToList());
     }
 }
