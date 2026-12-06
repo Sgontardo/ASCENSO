@@ -1,9 +1,12 @@
 // Raíz de composición del microservicio Ascenso.Comunicaciones (Área 6 — Comunicaciones).
 using System.Text.Json.Serialization;
 using Ascenso.Comunicaciones.Api.Seguridad;
+using Ascenso.Comunicaciones.Api.TiempoReal;
+using Ascenso.Comunicaciones.Application.Notificaciones;
 using Ascenso.Comunicaciones.Application;
 using Ascenso.Comunicaciones.Infrastructure;
 using Ascenso.Comunicaciones.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -38,6 +41,17 @@ builder.Services.AddProblemDetails();
 builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration);
 builder.Services.AgregarSeguridad(builder.Configuration);
+
+// Tiempo real del centro de notificaciones (CA-62.4).
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, ProveedorDeIdDeUsuario>();
+builder.Services.AddSingleton<IEmisorEnTiempoReal, EmisorSignalR>();
+
+// Los adaptadores simulados solo se admiten en desarrollo (misma regla que el Área 2).
+string[] clavesSimuladas = ["DirectorioDeDestinatarios:UsarSimulado"];
+foreach (var claveSimulada in clavesSimuladas)
+    if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(claveSimulada))
+        throw new InvalidOperationException($"{claveSimulada} solo puede usarse en el entorno Development.");
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(swagger =>
@@ -83,11 +97,15 @@ app.UseAuthentication();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<HubDeNotificaciones>(HubDeNotificaciones.Ruta);
 
 // Salud del servicio para el compose y el gateway; sin autenticación.
 app.MapGet("/salud", () => Results.Ok(new { estado = "ok", servicio = "Ascenso.Comunicaciones" }))
     .AllowAnonymous()
     .ExcludeFromDescription();
+
+if (string.IsNullOrWhiteSpace(app.Configuration["SMTP_HOST"]))
+    app.Logger.LogWarning("Sin SMTP_HOST: los correos de las notificaciones solo se escriben en el log.");
 
 app.Run();
 

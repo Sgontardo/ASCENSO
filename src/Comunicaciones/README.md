@@ -12,10 +12,26 @@ PostgreSQL, bitácora local y outbox despachado por Hangfire con el sobre común
 | Salud | `GET /salud` |
 | Eventos entrantes | `POST /internos/eventos`: guarda cada evento una sola vez en `eventos_recibidos` |
 
+## HU-62 · Notificaciones de hitos
+
+Cada evento de otra área que entra por `POST /internos/eventos` queda en `eventos_recibidos`; un trabajo de Hangfire
+(cada minuto) lo traduce con `CatalogoDeNotificaciones` (la capa anticorrupción con los nombres y campos reales de los
+eventos de las Áreas 2, 3, 4 y 7) y crea una notificación por destinatario, una sola vez por evento.
+
+| | |
+|---|---|
+| Centro de notificaciones | `GET /api/comunicaciones/notificaciones?pagina=1&tamano=20` (no leídas primero) |
+| Marcar leída | `POST /api/comunicaciones/notificaciones/{id}/leida` → 204; una ajena responde 404 |
+| Tiempo real | SignalR en `/hubs/notificaciones` con `?access_token=<JWT>`; mensaje `notificacionNueva` |
+| Correo | SMTP (`SMTP_*`, `PORTAL_URL`); sin `SMTP_HOST` se escribe en el log. Cola de Hangfire `notificaciones` |
+| Reintentos | `Notificaciones__MaximoDeIntentos` (3) con espera de 2, 4, 8… minutos; al agotarse queda `Fallida` en la bitácora |
+
+**Destinatarios.** Los eventos traen solo ids (postulante, becario, usuario, programa). Mientras no exista la consulta
+de contactos de las Áreas 1, 3 y 7, en desarrollo se usa el directorio simulado (`DirectorioDeDestinatarios:UsarSimulado`
+y la sección `DirectorioSimulado` de appsettings); fuera de desarrollo el evento queda en la bandeja y se reintenta.
+Un destinatario sin correo recibe la notificación en el portal y el coordinador del programa recibe un aviso.
+
 ## Estado
 
-Esqueleto: compila, arranca, recibe eventos y tiene la migración inicial. Falta el dominio:
-
-- HU-62 notificaciones (`Notificacion`, `PlantillaDeNotificacion`), HU-63/64 recordatorios (`Plazo`, `PoliticaDeComunicacion`), HU-65/66 consultas (`Consulta`).
-- Procesar los eventos guardados en `eventos_recibidos` (catálogo en `docs/ddd/area-6/15-eventos-de-dominio.md`).
-- Hub de SignalR para el centro de notificaciones y la mensajería.
+- Hecho: HU-62.
+- Falta: HU-63/64 recordatorios (`Plazo`, `PoliticaDeComunicacion`), HU-65/66 consultas (`Consulta`).

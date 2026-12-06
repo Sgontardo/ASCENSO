@@ -1,4 +1,7 @@
+using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Comportamientos;
+using Ascenso.Comunicaciones.Application.Notificaciones;
+using Ascenso.Comunicaciones.Domain.Notificaciones;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,6 +26,10 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(ensamblado, includeInternalTypes: true);
+
+        // HU-62: catálogo de notificaciones (ACL) y empuje en tiempo real al confirmarse cada notificación.
+        services.AddSingleton<CatalogoDeNotificaciones>();
+        services.AddScoped<IManejadorDeEvento<NotificacionCreada>, EmpujarNotificacionCreada>();
 
         return services;
     }

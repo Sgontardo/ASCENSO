@@ -1,0 +1,104 @@
+using System.Text.Json;
+using Ascenso.Comunicaciones.Application.Notificaciones;
+
+namespace Ascenso.Comunicaciones.Application.Tests.Notificaciones;
+
+public class CatalogoDeNotificacionesTests
+{
+    private readonly CatalogoDeNotificaciones _catalogo = new();
+
+    private static JsonElement Json(object contenido) => JsonSerializer.SerializeToElement(contenido, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+    [Fact]
+    public void OfertaEmitida_AlPostulanteConAccionYFechaLimite()
+    {
+        var postulante = Guid.NewGuid();
+        var limite = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
+
+        var solicitud = _catalogo.Traducir("OfertaEmitida", Json(new
+        {
+            ofertaId = Guid.NewGuid(), programaId = Guid.NewGuid(), postulanteId = postulante, fechaLimiteDeRespuesta = limite,
+            carta = "texto de la carta", montoPorPeriodo = 100m
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Postulante(postulante));
+        solicitud.AccionEsperada.Should().Be("Acepte o rechace la oferta");
+        solicitud.FechaLimite.Should().Be(limite);
+        solicitud.ProgramaId.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void DesembolsoPagado_AlBecarioSinAccion_ConIdsTipadosComoObjeto()
+    {
+        var becario = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("DesembolsoPagado", Json(new
+        {
+            becaId = new { valor = Guid.NewGuid() }, becarioId = new { valor = becario }, monto = 1250.5m, moneda = "USD"
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        solicitud.AccionEsperada.Should().BeNull();
+        solicitud.QueOcurrio.Should().Contain("USD");
+    }
+
+    [Fact]
+    public void OfertaAceptada_AlPostulanteYAlCoordinadorDelPrograma()
+    {
+        var programa = Guid.NewGuid();
+
+        var solicitudes = _catalogo.Traducir("OfertaAceptada", Json(new { postulanteId = Guid.NewGuid(), programaId = programa }));
+
+        solicitudes.Select(s => s.Destinatario.Clase).Should().BeEquivalentTo(
+            new[] { ClaseDeDestinatario.Postulante, ClaseDeDestinatario.CoordinadorDelPrograma });
+    }
+
+    [Fact]
+    public void ListaDeEsperaConformada_UnaPorPostulanteConSuPosicion()
+    {
+        var solicitudes = _catalogo.Traducir("ListaDeEsperaConformada", Json(new
+        {
+            programaId = Guid.NewGuid(), vigenciaHasta = "2026-12-31",
+            entradas = new[]
+            {
+                new { postulanteId = Guid.NewGuid(), posicion = 1, nombreDelPostulante = "A", puntajeConsolidado = 90m },
+                new { postulanteId = Guid.NewGuid(), posicion = 2, nombreDelPostulante = "B", puntajeConsolidado = 85m }
+            }
+        }));
+
+        solicitudes.Should().HaveCount(2);
+        solicitudes[1].QueOcurrio.Should().Contain("posición 2").And.Contain("31/12/2026");
+        solicitudes.Should().OnlyContain(s => !s.QueOcurrio.Contains("85"));
+    }
+
+    [Fact]
+    public void RankingSinDiscrepancias_NoNotifica()
+    {
+        _catalogo.Traducir("RankingConsolidado", Json(new { programaId = Guid.NewGuid(), cantidadDeDiscrepancias = 0 }))
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ElConflictoDelComite_LoManejaEvaluacion_NoSeNotificaAqui()
+    {
+        _catalogo.Traducir("ConflictoDeInteresDeclarado", Json(new { evaluadorId = Guid.NewGuid(), postulanteId = Guid.NewGuid() }))
+            .Should().BeEmpty();
+        _catalogo.Traducir("ConflictoDeInteresDeclarado", Json(new { declaranteId = Guid.NewGuid(), postulanteId = Guid.NewGuid() }))
+            .Should().ContainSingle().Which.Destinatario.Should().Be(DestinatarioSolicitado.ConRol("Direccion"));
+    }
+
+    [Fact]
+    public void EventoFueraDelCatalogo_NoGeneraSolicitudes()
+    {
+        _catalogo.Conoce("AporteRegistrado").Should().BeFalse();
+        _catalogo.Traducir("AporteRegistrado", Json(new { monto = 10 })).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EventoSinElCampoDelDestinatario_EsIlegible()
+    {
+        var traducir = () => _catalogo.Traducir("DesembolsoPagado", Json(new { monto = 1m, moneda = "USD" }));
+
+        traducir.Should().Throw<FormatException>().WithMessage("*becarioId*");
+    }
+}

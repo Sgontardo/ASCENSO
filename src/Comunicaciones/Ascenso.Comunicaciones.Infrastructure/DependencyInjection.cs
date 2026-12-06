@@ -1,5 +1,7 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
+using Ascenso.Comunicaciones.Application.Notificaciones;
 using Ascenso.Comunicaciones.Infrastructure.Contexto;
+using Ascenso.Comunicaciones.Infrastructure.Notificaciones;
 using Ascenso.Comunicaciones.Infrastructure.Mensajeria;
 using Ascenso.Comunicaciones.Infrastructure.Persistencia;
 using Hangfire;
@@ -37,15 +39,40 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        AgregarNotificaciones(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
+    }
+
+    /// <summary>Notificaciones de hitos (HU-62): repositorio, lectura, directorio, canales y envío en segundo plano.</summary>
+    private static void AgregarNotificaciones(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<INotificacionesRepository, NotificacionesRepository>();
+        services.AddScoped<ILecturaDeNotificaciones, LecturaDeNotificaciones>();
+        services.AddSingleton<IPoliticaDeReintentos, PoliticaDeReintentos>();
+        services.AddSingleton<ICanalesDelPrograma, SinCanalesAdicionales>();
+        services.AddSingleton<IEmisorEnTiempoReal, EmisorEnTiempoRealNulo>(); // la API lo reemplaza por SignalR
+        services.AddScoped<IManejadorDeEventoRecibido, NotificarHitoAlRecibirEvento>();
+        services.AddSingleton<TrabajoEnviarNotificaciones>();
+
+        if (string.IsNullOrWhiteSpace(configuracion[CanalDeCorreoSmtp.ClaveHost]))
+            services.AddSingleton<ICanalDeEnvio, CanalDeCorreoEnLog>();
+        else
+            services.AddSingleton<ICanalDeEnvio, CanalDeCorreoSmtp>();
+
+        if (configuracion.GetValue<bool>(DirectorioDeDestinatariosSimulado.ClaveUsar))
+            services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosSimulado>();
+        else
+            services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosNoDisponible>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
     {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
+        services.AddSingleton<ProcesadorDeEventosRecibidos>();
+        services.AddTransient<TrabajoProcesarEventosRecibidos>();
 
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion);
         if (destinos.Count == 0)
@@ -68,12 +95,12 @@ public static class DependencyInjection
             .UsePostgreSqlStorage(
                 opciones => opciones.UseNpgsqlConnection(cadena),
                 new PostgreSqlStorageOptions { SchemaName = "hangfire_comunicaciones" }));
-        services.AddHangfireServer();
+        services.AddHangfireServer(servidor => servidor.Queues = new[] { "default", TrabajoEnviarNotificaciones.Cola });
         services.AddHostedService<RegistroDeTrabajosRecurrentes>();
     }
 }
 
-/// <summary>Al arrancar, programa los trabajos recurrentes del servicio (el outbox cada minuto).</summary>
+/// <summary>Al arrancar, programa los trabajos recurrentes del servicio (outbox, bandeja de entrada y envío de notificaciones, cada minuto).</summary>
 internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 {
     private readonly IRecurringJobManager _trabajos;
@@ -83,6 +110,10 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
     public Task StartAsync(CancellationToken ct)
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoProcesarEventosRecibidos>(
+            TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoEnviarNotificaciones>(
+            TrabajoEnviarNotificaciones.Id, TrabajoEnviarNotificaciones.Cola, t => t.Ejecutar(), Cron.Minutely());
         return Task.CompletedTask;
     }
 

@@ -1,0 +1,271 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Ascenso.Comunicaciones.Application.Notificaciones;
+
+/// <summary>Lo que el catálogo pide notificar por un evento: tipo, destinatario y contenido.</summary>
+public sealed record SolicitudDeNotificacion(
+    string Tipo, DestinatarioSolicitado Destinatario, string QueOcurrio, string? AccionEsperada, DateTimeOffset? FechaLimite,
+    string Enlace, Guid? ProgramaId);
+
+/// <summary>
+/// Catálogo de notificaciones de hitos (HU-62; docs/ddd/area-6/15-eventos-de-dominio.md §3) y traductor de los eventos
+/// de las otras áreas (ACL): es el único lugar que conoce sus nombres y campos. Usa los eventos que esas áreas ya
+/// publican hoy, con sus nombres reales (p. ej. "OfertaEmitida" del Área 3). Ningún texto lleva datos socioeconómicos.
+/// Un evento fuera del catálogo no genera notificaciones.
+/// </summary>
+public sealed class CatalogoDeNotificaciones
+{
+    public const string TipoDestinatarioSinCorreo = "DestinatarioSinCorreo";
+
+    private delegate IEnumerable<SolicitudDeNotificacion> Traduccion(Lector evento);
+
+    private readonly Dictionary<string, (string Titulo, Traduccion Traducir)> _entradas = new(StringComparer.Ordinal);
+
+    public CatalogoDeNotificaciones()
+    {
+        // ── Área 2 · Evaluación ────────────────────────────────────────────────────────────────────────────────
+        Agregar("PostulacionRechazada", "Resultado de su postulación", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Postulante(e.Id("postulanteId")),
+                e.TextoOpcional("motivo") is { } motivo
+                    ? $"Su postulación no fue aprobada: {motivo}."
+                    : "Su postulación no fue aprobada: el puntaje consolidado quedó por debajo del puntaje mínimo de aprobación.",
+                null, null, "/postulaciones")
+        });
+        Agregar("EvaluacionAdicionalSolicitada", "Evaluación adicional asignada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("evaluadorId")), "Se le asignó una evaluación adicional de una postulación.",
+                "Envíe su evaluación", e.FechaOpcional("fechaLimite"), "/comite/evaluaciones")
+        });
+        Agregar("EvaluacionAdicionalVencida", "Evaluación adicional vencida", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")),
+                "Una evaluación adicional venció sin que el evaluador la enviara.",
+                "Pida otra evaluación adicional o confirme el puntaje con una justificación", null, "/evaluacion/discrepancias")
+        });
+        Agregar("RankingConsolidado", "Ranking con discrepancias", e => e.Entero("cantidadDeDiscrepancias") > 0
+            ? new[]
+            {
+                Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")),
+                    $"El ranking del ciclo se consolidó con {e.Entero("cantidadDeDiscrepancias")} discrepancia(s) entre evaluadores.",
+                    "Resuelva las discrepancias antes de emitir el ranking", null, "/evaluacion/ranking")
+            }
+            : Array.Empty<SolicitudDeNotificacion>());
+        Agregar("ListaDeEsperaConformada", "Lista de espera", e => e.Lista("entradas").Select(entrada =>
+            Para(e, DestinatarioSolicitado.Postulante(entrada.Id("postulanteId")),
+                $"Quedó en la posición {entrada.Entero("posicion")} de la lista de espera, vigente hasta el {e.FechaTexto("vigenciaHasta")}. " +
+                "Si se libera un cupo, la Fundación le avisará.",
+                null, null, "/postulaciones")));
+        Agregar("PostulanteDeListaDeEsperaPropuesto", "Cupo liberado en la lista de espera", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")),
+                $"Se liberó un cupo y corresponde a la posición {e.Entero("posicion")} de la lista de espera.",
+                "Emita la carta de otorgamiento en Programas para esa postulación", null, "/programas/ofertas")
+        });
+        Agregar("CupoReintegradoPorListaVacia", "Cupo reintegrado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")),
+                "Se reintegraron un cupo y su presupuesto al programa porque la lista de espera está vacía.", null, null, "/programas")
+        });
+        Agregar("PresupuestoLiberadoInsuficienteParaListaDeEspera", "Caso límite en la lista de espera", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")),
+                "El monto liberado no alcanza para la primera postulación de la lista de espera.",
+                "Evalúe el caso límite", null, "/evaluacion/lista-de-espera")
+        });
+        Agregar("ListaDeEsperaCerrada", "Lista de espera cerrada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")),
+                $"La lista de espera se cerró al vencer su vigencia; {e.Entero("cantidadDeRechazadas")} postulación(es) quedaron rechazadas.",
+                null, null, "/evaluacion/lista-de-espera")
+        });
+
+        // ── Área 3 · Programas y Fondos ────────────────────────────────────────────────────────────────────────
+        Agregar("OfertaEmitida", "Oferta de beca", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Postulante(e.Id("postulanteId")), "La Fundación le otorgó una beca.",
+                "Acepte o rechace la oferta", e.FechaOpcional("fechaLimiteDeRespuesta"), $"/ofertas/{e.Id("ofertaId")}")
+        });
+        Agregar("OfertaAceptada", "Oferta aceptada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Postulante(e.Id("postulanteId")), "Aceptó la oferta de beca. ¡Bienvenido al programa!",
+                null, null, "/becas"),
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")), "Un postulante aceptó la oferta de beca.", null, null, "/programas/ofertas")
+        });
+        Agregar("OfertaRechazada", "Oferta rechazada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Postulante(e.Id("postulanteId")), "Registramos que rechazó la oferta de beca.", null, null, "/postulaciones"),
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")), "Un postulante rechazó la oferta de beca.", null, null, "/programas/ofertas")
+        });
+        Agregar("OfertaExpirada", "Oferta vencida", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Postulante(e.Id("postulanteId")), "La oferta de beca venció sin respuesta.", null, null, "/postulaciones"),
+            Para(e, DestinatarioSolicitado.CoordinadorDe(e.Id("programaId")), "Una oferta de beca venció sin respuesta del postulante.",
+                null, null, "/programas/ofertas")
+        });
+        Agregar("CompromisoRequerido", "Compromiso del becario", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), "Debe entregar el compromiso del becario firmado.",
+                "Cargue el compromiso firmado", e.FechaOpcional("fechaLimiteDeEntrega"), $"/becas/{e.Id("becaId")}/compromiso")
+        });
+        Agregar("CompromisoRechazado", "Compromiso rechazado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), $"Su compromiso fue rechazado: {e.Texto("motivo")}.",
+                "Cargue una nueva versión del compromiso", e.FechaOpcional("fechaLimiteDeEntrega"), $"/becas/{e.Id("becaId")}/compromiso")
+        });
+        Agregar("CompromisoCargado", "Compromiso por revisar", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("coordinadorId")), "Un becario cargó su compromiso.",
+                "Revise el compromiso", null, "/programas/compromisos")
+        });
+        Agregar("CompromisoAprobado", "Compromiso aprobado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), "Su compromiso fue aprobado.", null, null, $"/becas/{e.Id("becaId")}")
+        });
+        Agregar("CompromisoNoEntregadoATiempo", "Compromiso no entregado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("coordinadorId")), "Un becario no entregó su compromiso antes de la fecha límite.",
+                null, null, "/programas/compromisos")
+        });
+
+        // ── Área 4 · Desembolsos ───────────────────────────────────────────────────────────────────────────────
+        Agregar("CalendarioDeDesembolsosProgramado", "Calendario de desembolsos", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se programó su calendario de desembolsos del periodo {e.Texto("periodo")}: {e.Entero("cantidadDeDesembolsos")} desembolso(s).",
+                null, null, "/becas/desembolsos")
+        });
+        Agregar("BecarioDebeRegistrarDatosDePago", "Registre sus datos de pago", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), "Su beca está lista para recibir desembolsos.",
+                "Registre sus datos de pago", null, "/becas/datos-de-pago")
+        });
+        Agregar("DesembolsoPagado", "Desembolso pagado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), $"Se pagó un desembolso de {e.Monto("monto")} {e.Texto("moneda")}.",
+                null, null, "/becas/desembolsos")
+        });
+        Agregar("DesembolsoFallido", "Desembolso no pagado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), $"Un desembolso no se pudo pagar: {e.Texto("motivo")}.",
+                e.TextoOpcional("accionEsperada") ?? "Verifique sus datos de pago", null, "/becas/datos-de-pago")
+        });
+        Agregar("DesembolsoDevuelto", "Desembolso devuelto", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), $"El banco devolvió un desembolso: {e.Texto("motivo")}.",
+                e.TextoOpcional("accionEsperada") ?? "Verifique sus datos de pago", null, "/becas/datos-de-pago")
+        });
+        Agregar("DatosDePagoModificados", "Datos de pago modificados", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se modificaron sus datos de pago: ahora la cuenta termina en {e.Texto("ultimosCuatroNuevo")}.",
+                "Si usted no hizo este cambio, comuníquese con la Fundación", null, "/becas/datos-de-pago")
+        });
+
+        // ── Área 7 · Identidad y Acceso + Calendario ───────────────────────────────────────────────────────────
+        // Solo el del Área 7 (trae declaranteId); el del comité (evaluadorId) lo maneja Evaluación con EvaluacionAnulada.
+        Agregar("ConflictoDeInteresDeclarado", "Conflicto de interés declarado", e => e.Tiene("declaranteId")
+            ? new[]
+            {
+                Para(e, DestinatarioSolicitado.ConRol("Direccion"), "Un miembro del personal declaró un conflicto de interés con un postulante.",
+                    "Asigne un responsable alterno", null, "/administracion/conflictos")
+            }
+            : Array.Empty<SolicitudDeNotificacion>());
+        Agregar("ResponsableReasignado", "Nuevo caso a su cargo", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("alternoId")),
+                "La Dirección le asignó las decisiones sobre un postulante por un conflicto de interés de otro responsable.",
+                null, null, "/postulaciones")
+        });
+        Agregar("PeriodoSiguienteFaltante", "Falta el próximo periodo académico", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.ConRol("Direccion"),
+                $"El periodo {e.Texto("actual")} termina el {e.FechaTexto("fechaFinDelActual")} y no hay un periodo siguiente registrado.",
+                "Registre el próximo periodo académico", null, "/administracion/calendario")
+        });
+
+        _entradas[TipoDestinatarioSinCorreo] = ("Destinatario sin correo", _ => Array.Empty<SolicitudDeNotificacion>());
+    }
+
+    public bool Conoce(string tipo) => _entradas.ContainsKey(tipo) && tipo != TipoDestinatarioSinCorreo;
+
+    public string TituloDe(string tipo) => _entradas.TryGetValue(tipo, out var entrada) ? entrada.Titulo : "Aviso de ASCENSO";
+
+    public IReadOnlyCollection<string> Tipos => _entradas.Keys.Where(t => t != TipoDestinatarioSinCorreo).ToList();
+
+    /// <summary>Traduce el evento; lanza <see cref="FormatException"/> si le falta un campo obligatorio.</summary>
+    public IReadOnlyList<SolicitudDeNotificacion> Traducir(string tipo, JsonElement contenido) =>
+        Conoce(tipo) ? _entradas[tipo].Traducir(new Lector(tipo, contenido)).ToList() : Array.Empty<SolicitudDeNotificacion>();
+
+    /// <summary>Aviso al Coordinador cuando un destinatario no tiene correo válido (HU-62 FA-4).</summary>
+    public static SolicitudDeNotificacion AvisoDeDestinatarioSinCorreo(Guid programaId, string nombre) => new(
+        TipoDestinatarioSinCorreo, DestinatarioSolicitado.CoordinadorDe(programaId),
+        $"Una notificación para {nombre} quedó solo en la plataforma porque no tiene un correo válido.",
+        "Pida a la persona que actualice su correo", null, "/programas", programaId);
+
+    private void Agregar(string tipo, string titulo, Traduccion traducir) => _entradas[tipo] = (titulo, traducir);
+
+    private static SolicitudDeNotificacion Para(
+        Lector e, DestinatarioSolicitado destinatario, string queOcurrio, string? accion, DateTimeOffset? fechaLimite, string enlace) =>
+        new(e.Tipo, destinatario, queOcurrio, accion, fechaLimite, enlace, e.IdOpcional("programaId"));
+
+    /// <summary>Lee los campos del evento en camelCase; los ids tipados pueden venir como uuid o como { valor }.</summary>
+    private sealed class Lector
+    {
+        private static readonly CultureInfo Venezuela = CultureInfo.GetCultureInfo("es-VE");
+        private readonly JsonElement _json;
+
+        public Lector(string tipo, JsonElement json)
+        {
+            Tipo = tipo;
+            _json = json;
+        }
+
+        public string Tipo { get; }
+
+        public bool Tiene(string campo) => Campo(campo) is { ValueKind: not JsonValueKind.Null };
+
+        public Guid Id(string campo) => IdOpcional(campo) ?? throw Falta(campo);
+
+        public Guid? IdOpcional(string campo)
+        {
+            var valor = Campo(campo);
+            if (valor is { ValueKind: JsonValueKind.Object } objeto)
+                valor = objeto.TryGetProperty("valor", out var v) ? v : objeto.TryGetProperty("value", out var w) ? w : null;
+            return valor is { ValueKind: JsonValueKind.String } texto && texto.TryGetGuid(out var id) && id != Guid.Empty ? id : null;
+        }
+
+        public string Texto(string campo) => TextoOpcional(campo) ?? throw Falta(campo);
+
+        public string? TextoOpcional(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.String } valor && !string.IsNullOrWhiteSpace(valor.GetString())
+                ? valor.GetString()!.Trim() : null;
+
+        public int Entero(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetInt32() : throw Falta(campo);
+
+        public string Monto(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetDecimal().ToString("N2", Venezuela) : throw Falta(campo);
+
+        public DateTimeOffset? FechaOpcional(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.String } valor && valor.TryGetDateTimeOffset(out var fecha) ? fecha : null;
+
+        public string FechaTexto(string campo)
+        {
+            var texto = Texto(campo);
+            return DateTime.TryParse(texto, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha)
+                ? fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : texto;
+        }
+
+        public IEnumerable<Lector> Lista(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.Array } lista
+                ? lista.EnumerateArray().Select(elemento => new Lector(Tipo, elemento)).ToList()
+                : throw Falta(campo);
+
+        private JsonElement? Campo(string campo) =>
+            _json.ValueKind == JsonValueKind.Object && _json.TryGetProperty(campo, out var valor) ? valor : null;
+
+        private FormatException Falta(string campo) => new($"El evento {Tipo} no trae el campo '{campo}'.");
+    }
+}
