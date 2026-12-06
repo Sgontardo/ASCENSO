@@ -1,4 +1,6 @@
 using Ascenso.Reporteria.Application.Abstracciones;
+using Ascenso.Reporteria.Application.Bitacora;
+using Ascenso.Reporteria.Infrastructure.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Contexto;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
@@ -37,15 +39,29 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        AgregarBitacora(services);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
+    }
+
+    /// <summary>Bitácora de auditoría consolidada (HU-70): cadena sellada, consolidación y verificación diaria.</summary>
+    private static void AgregarBitacora(IServiceCollection services)
+    {
+        services.AddScoped<CadenaDeBitacora>();
+        services.AddScoped<ICadenaDeBitacora>(sp => sp.GetRequiredService<CadenaDeBitacora>());
+        services.AddScoped<ILecturaDeLaCadena>(sp => sp.GetRequiredService<CadenaDeBitacora>());
+        services.AddScoped<IAvisosDeIntegracion, AvisosDeIntegracionPorOutbox>();
+        services.AddScoped<IManejadorDeEventoRecibido, ConsolidarAlRecibirRegistroDeBitacora>();
+        services.AddSingleton<TrabajoVerificarIntegridadDeLaBitacora>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
     {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
+        services.AddSingleton<ProcesadorDeEventosRecibidos>();
+        services.AddTransient<TrabajoProcesarEventosRecibidos>();
 
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion);
         if (destinos.Count == 0)
@@ -73,18 +89,41 @@ public static class DependencyInjection
     }
 }
 
-/// <summary>Al arrancar, programa los trabajos recurrentes del servicio (el outbox cada minuto).</summary>
+/// <summary>
+/// Al arrancar, programa los trabajos recurrentes del servicio: outbox y bandeja de entrada cada minuto, y la
+/// verificación diaria de la bitácora en la hora de la Fundación.
+/// </summary>
 internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 {
-    private readonly IRecurringJobManager _trabajos;
+    public const string ClaveZonaHoraria = "Fundacion:ZonaHoraria";
 
-    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos) => _trabajos = trabajos;
+    private readonly IRecurringJobManager _trabajos;
+    private readonly IConfiguration _configuracion;
+
+    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos, IConfiguration configuracion)
+    {
+        _trabajos = trabajos;
+        _configuracion = configuracion;
+    }
 
     public Task StartAsync(CancellationToken ct)
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoProcesarEventosRecibidos>(
+            TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoVerificarIntegridadDeLaBitacora>(TrabajoVerificarIntegridadDeLaBitacora.Id,
+            t => t.Ejecutar(),
+            _configuracion[TrabajoVerificarIntegridadDeLaBitacora.ClaveCron] is { Length: > 0 } cron
+                ? cron : TrabajoVerificarIntegridadDeLaBitacora.CronPorDefecto,
+            new RecurringJobOptions { TimeZone = ZonaDeLaFundacion() });
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+
+    private TimeZoneInfo ZonaDeLaFundacion()
+    {
+        var id = _configuracion[ClaveZonaHoraria] is { Length: > 0 } zona ? zona : "America/Caracas";
+        return TimeZoneInfo.TryFindSystemTimeZoneById(id, out var encontrada) ? encontrada : TimeZoneInfo.Utc;
+    }
 }

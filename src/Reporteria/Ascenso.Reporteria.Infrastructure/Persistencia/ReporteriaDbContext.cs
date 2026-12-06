@@ -1,3 +1,4 @@
+using Ascenso.Reporteria.Domain.Bitacora;
 using Ascenso.Reporteria.Domain.Comun;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +17,7 @@ public sealed class ReporteriaDbContext : DbContext
 
     public ReporteriaDbContext(DbContextOptions<ReporteriaDbContext> options) : base(options) { }
 
-    public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
+    public DbSet<RegistroDeBitacora> RegistrosDeBitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
 
@@ -26,25 +27,49 @@ public sealed class ReporteriaDbContext : DbContext
         modelo.Ignore<IEventoDeDominio>();
 
         MapearInfraestructuraComun(modelo);
+        MapearBitacora(modelo);
     }
 
-    /// <summary>Bitácora local, outbox e inbox: las tres tablas técnicas que tienen todos los servicios.</summary>
+    /// <summary>
+    /// Bitácora de auditoría consolidada (HU-70). Sin versión de fila: nunca se actualiza. La migración agrega el
+    /// disparador que rechaza UPDATE, DELETE y TRUNCATE. Los datos van como texto (no jsonb) porque forman parte del
+    /// sello y jsonb reordena las claves.
+    /// </summary>
+    private static void MapearBitacora(ModelBuilder modelo)
+    {
+        modelo.Entity<RegistroDeBitacora>(registro =>
+        {
+            registro.ToTable("registro_de_bitacora");
+            registro.HasKey(r => r.Id);
+            registro.Property(r => r.Id).ValueGeneratedNever();
+            registro.HasIndex(r => r.Secuencia).IsUnique();
+            registro.HasIndex(r => r.ClaveDeIdempotencia).IsUnique();
+            registro.HasIndex(r => new { r.ProgramaId, r.OcurridoEn });
+            registro.HasIndex(r => r.PersonaAfectadaId);
+            registro.HasIndex(r => new { r.EntidadTipo, r.EntidadId });
+            registro.HasIndex(r => r.ActorUsuarioId);
+            registro.HasIndex(r => r.Accion);
+            registro.Property(r => r.Origen).HasMaxLength(100);
+            registro.Property(r => r.ActorTipo).HasConversion<string>().HasMaxLength(20);
+            registro.Property(r => r.ActorNombre).HasMaxLength(200);
+            registro.Property(r => r.ActorRol).HasMaxLength(100);
+            registro.Property(r => r.Accion).HasMaxLength(150);
+            registro.Property(r => r.EntidadTipo).HasMaxLength(100);
+            registro.Property(r => r.EntidadId).HasMaxLength(200);
+            registro.Property(r => r.EstadoAnterior).HasMaxLength(100);
+            registro.Property(r => r.EstadoNuevo).HasMaxLength(100);
+            registro.Property(r => r.Justificacion).HasMaxLength(4000);
+            registro.Property(r => r.Datos).HasColumnType("text");
+            registro.Property(r => r.Correlacion).HasMaxLength(100);
+            registro.Property(r => r.HashAnterior).HasMaxLength(64).IsFixedLength();
+            registro.Property(r => r.Hash).HasMaxLength(64).IsFixedLength();
+            registro.Ignore(r => r.Actor);
+        });
+    }
+
+    /// <summary>Outbox e inbox: las tablas técnicas de mensajería.</summary>
     private static void MapearInfraestructuraComun(ModelBuilder modelo)
     {
-        modelo.Entity<RegistroDeBitacora>(bitacora =>
-        {
-            bitacora.ToTable("bitacora");
-            bitacora.HasKey(b => b.Id);
-            bitacora.Property(b => b.Id).UseIdentityAlwaysColumn();
-            bitacora.HasIndex(b => b.EventoId).IsUnique();
-            bitacora.HasIndex(b => b.OcurridoEn);
-            bitacora.Property(b => b.Evento).HasMaxLength(100);
-            bitacora.Property(b => b.Agregado).HasMaxLength(100);
-            bitacora.Property(b => b.ActorRol).HasMaxLength(100).IsRequired();
-            bitacora.Property(b => b.Datos).HasColumnType("jsonb");
-            bitacora.Property(b => b.Correlacion).HasMaxLength(100);
-        });
-
         modelo.Entity<MensajeDeOutbox>(outbox =>
         {
             outbox.ToTable("outbox");

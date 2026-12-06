@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ascenso.Reporteria.Architec
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ascenso.Reporteria.Domain.Tests", "tests\Ascenso.Reporteria.Domain.Tests\Ascenso.Reporteria.Domain.Tests.csproj", "{F07AD9B8-8AEA-41AE-8E56-D2BA30A726CC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ascenso.Reporteria.Integration.Tests", "tests\Ascenso.Reporteria.Integration.Tests\Ascenso.Reporteria.Integration.Tests.csproj", "{61E3D511-9ECE-4573-9325-059CFDFBCB2C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -56,10 +58,15 @@ Global
 		{F07AD9B8-8AEA-41AE-8E56-D2BA30A726CC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F07AD9B8-8AEA-41AE-8E56-D2BA30A726CC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F07AD9B8-8AEA-41AE-8E56-D2BA30A726CC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{61E3D511-9ECE-4573-9325-059CFDFBCB2C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{61E3D511-9ECE-4573-9325-059CFDFBCB2C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{61E3D511-9ECE-4573-9325-059CFDFBCB2C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{61E3D511-9ECE-4573-9325-059CFDFBCB2C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{8561D21A-C0E6-4307-AFB0-4312636FB993} = {E6FEE5E1-3902-4621-9389-DEED7E65EA97}
 		{8E1297C8-98F3-4206-9F24-A62AB8673C54} = {E6FEE5E1-3902-4621-9389-DEED7E65EA97}
 		{F07AD9B8-8AEA-41AE-8E56-D2BA30A726CC} = {E6FEE5E1-3902-4621-9389-DEED7E65EA97}
+		{61E3D511-9ECE-4573-9325-059CFDFBCB2C} = {E6FEE5E1-3902-4621-9389-DEED7E65EA97}
 	EndGlobalSection
 EndGlobal

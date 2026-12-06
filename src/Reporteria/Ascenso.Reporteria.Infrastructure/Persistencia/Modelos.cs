@@ -1,24 +1,6 @@
 namespace Ascenso.Reporteria.Infrastructure.Persistencia;
 
 /// <summary>
-/// Fila de la bitácora local del servicio: una por evento de dominio, escrita en la misma transacción que la
-/// decisión. Viaja después por el outbox hacia Auditoría (DDD del proyecto §7.3).
-/// </summary>
-public sealed class RegistroDeBitacora
-{
-    public long Id { get; set; }
-    public Guid EventoId { get; set; }
-    public string Evento { get; set; } = string.Empty;
-    public string Agregado { get; set; } = string.Empty;
-    public Guid ActorId { get; set; }
-    public string ActorRol { get; set; } = string.Empty;
-    public string Datos { get; set; } = "{}";
-    public DateTimeOffset OcurridoEn { get; set; }
-    public DateTimeOffset RegistradoEn { get; set; }
-    public string Correlacion { get; set; } = string.Empty;
-}
-
-/// <summary>
 /// Mensaje de integración pendiente de entregar (Transactional Outbox). Se escribe en la misma transacción que
 /// el cambio y lo entrega el despachador.
 /// </summary>
