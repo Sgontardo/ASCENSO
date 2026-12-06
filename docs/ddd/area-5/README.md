@@ -6,7 +6,7 @@ Esta carpeta contiene el **modelo de dominio** de la capability `seguimiento`. E
 
 **Regla de oro:** *el código debe hablar como habla el negocio.* Los nombres de estos documentos son los nombres de las clases, métodos, eventos y tablas.
 
-Fuentes: PRD de ASCENSO (RF-21, RF-22, RF-24 a RF-28), historias de usuario del Área 5 (HU-51 a HU-61) y las de suspensión, reactivación y revocación redactadas en el Área 4 (HU-45 a HU-48), reglas RN/RD, Clase 08 (DDD) y Clase 09 (Arquitectura).
+Fuentes: PRD de ASCENSO (RF-24 a RF-28, y efectos sobre `Beca` en RF-21/RF-22), historias de usuario del Área 5 (HU-51 a HU-61; el lado de `Beca` de HU-45 a HU-48 se implementa en el Área 4), reglas RN/RD, Clase 08 (DDD) y Clase 09 (Arquitectura).
 
 ## Contenido
 
@@ -36,10 +36,8 @@ docs/ddd/area-5/
 |---|---|
 | Cualquier HU del área | [02](02-lenguaje-ubicuo.md) (nombres) + [11](11-casos-de-uso.md) (qué agregado y método) |
 | Otorgamiento y activación de la beca desde eventos del Área 3 | [06](06-agregado-beca.md), [10](10-eventos-de-dominio.md) |
-| HU-45 / HU-46 / HU-47 Suspender, posponer revisión, reactivar | [06](06-agregado-beca.md) |
-| HU-48 Revocar | [06](06-agregado-beca.md), [12](12-consistencia-y-concurrencia.md) |
 | HU-51 / HU-52 / HU-53 Reportes académicos | [07](07-agregado-seguimiento-academico.md), [09](09-servicios-fabricas-y-repositorios.md) (ACL de universidades) |
-| HU-54 / HU-55 Permanencia y consecuencias | [07](07-agregado-seguimiento-academico.md), [09](09-servicios-fabricas-y-repositorios.md) (`EvaluadorDePermanencia`) |
+| HU-54 / HU-55 Permanencia y consecuencias (incluye `Suspender`/`Revocar`) | [07](07-agregado-seguimiento-academico.md), [06](06-agregado-beca.md), [09](09-servicios-fabricas-y-repositorios.md) (`EvaluadorDePermanencia`) |
 | HU-56 / HU-57 / HU-58 Renovación y conclusión | [06](06-agregado-beca.md), [09](09-servicios-fabricas-y-repositorios.md) (`PoliticaDeRenovacion`) |
 | HU-59 / HU-60 Pausa | [06](06-agregado-beca.md) |
 | HU-61 Línea de tiempo | [11](11-casos-de-uso.md) |
@@ -48,13 +46,13 @@ docs/ddd/area-5/
 
 ## Cómo usarlo con OpenSpec
 
-Cuando se cree el change del Área 5 (por ejemplo `area-5-seguimiento`), su `design.md` y su `tasks.md` deben referenciar estos archivos para que la IA los lea durante `/opsx:apply`.
+El Área 5 se especifica en **11 changes** (`hu51` a `hu61`), tomando `hu51` como change base. El `design.md` y el `tasks.md` de cada change deben referenciar estos archivos para que la IA los lea durante `/opsx:apply`.
 
 ## Resumen del modelo
 
 | Agregado | Tipo | HU | RF |
 |---|---|---|---|
-| `Beca` (con `Suspensión`, `Renovación`, `SolicitudDePausa`) | Core | HU-45 a HU-48, HU-56 a HU-60 y otorgamiento/activación (eventos) | RF-21, RF-22, RF-26, RF-27 |
+| `Beca` (con `Suspensión`, `Renovación`, `SolicitudDePausa`) | Core | HU-55 (`Suspender`/`Revocar` vía consecuencia), HU-56 a HU-60 y otorgamiento/activación (eventos). *(Lado de `Beca` de HU-45 a HU-48: fuera de esta área, Área 4)* | RF-25, RF-26, RF-27 (modelo compartido con RF-21, RF-22) |
 | `SeguimientoAcademico` (con `ReporteAcademico`, `EvaluacionPermanencia`, `ConsecuenciaPropuesta`) | Core | HU-51 a HU-55 | RF-24, RF-25 |
 | Consulta (sin agregado) | Core | HU-61 | RF-28 |
 

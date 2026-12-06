@@ -107,7 +107,7 @@ El sistema MUST registrar en la bitácora DesembolsoPagado (usuario, fecha y hor
 - **WHEN** termina la operación
 - **THEN** no hay fila de DesembolsoPagado ni notificación
 
-### Requirement: Acceso del Administrador financiero
+### Requirement: Acceso del Administrador financiero para confirmar desembolsos
 Solo el Administrador financiero, con sesión con verificación en dos pasos, MUST poder confirmar desembolsos; el servidor MUST verificarlo en cada operación a partir del token. (RN-12)
 
 #### Scenario: Sesión sin permiso

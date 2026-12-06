@@ -9,10 +9,10 @@ Un caso de uso por HU. Viven en `Ascenso.Application`; solo orquestan: cargan ag
 | HU-42 | `ProgramarCalendario` | `CalendarioDeDesembolsos.Programar` / `AgregarDesembolso` | `IConsultaEstadoBeca`, `IConfiguracionDelPrograma` (compromiso), `IDatosDePagoRepository`, `PlanificadorDeCalendario` |
 | HU-43 | `ConfirmarDesembolso` | `CalendarioDeDesembolsos.ConfirmarPago` | `IServicioOtp`, `IConsultaEstadoBeca` (lectura, sin bloqueo), `IDatosDePagoRepository` |
 | HU-44 | `RegistrarFallaDeDesembolso`, `RegistrarDevolucion`, `ReprogramarDesembolso` | `RegistrarFalla` / `RegistrarDevolucion` / `Reprogramar` | `IConsultaEstadoBeca` |
-| HU-45 *(lado financiero)* | Manejador de `BecaSuspendida` (asíncrono, idempotente) | `DetenerProgramados` | — |
-| HU-46 | *(proceso diario)* `RegistrarAvisoDeRevisionVencida` + consulta `ObtenerAlertasDeRevisionDeSuspension` + manejadores de `BecaSuspendida` / `FechaDeRevisionModificada` / `BecaReactivada` / `BecaRevocada` | `RevisionDeSuspension.RegistrarAvisoSiCorresponde` / `Registrar` / `PosponerRevision` / `Resolver` | `IRevisionDeSuspensionRepository`, `IContextoDeBecaPort`, `IReloj`, `INotificador` |
-| HU-47 *(lado financiero)* | Manejador de `BecaReactivada` (asíncrono, idempotente) | `ReanudarDetenidos` | `IReloj`, `IConsultaPeriodo` |
-| HU-48 *(lado financiero)* | Manejador de `BecaRevocada` (asíncrono, idempotente) | `CancelarPendientesPorFinDeBeca` | — (el Área 3 libera al recibir `DesembolsoCancelado`) |
+| HU-45 *(lado financiero + `Beca`)* | Manejador de `BecaSuspendida` en `Desembolsos` + `SuspenderBeca` en `Ascenso.Seguimiento` | `DetenerProgramados` / `Beca.Suspender` | `IConflictoDeInteresPort` (en Seguimiento, acuerdo A2) |
+| HU-46 | *(proceso diario)* `RegistrarAvisoDeRevisionVencida` + consulta `ObtenerAlertasDeRevisionDeSuspension` + manejadores de eventos + `PosponerRevisionDeSuspension` en `Ascenso.Seguimiento` | `RevisionDeSuspension.*` / `Beca.PosponerRevisionDeSuspension` | `IRevisionDeSuspensionRepository`, `IContextoDeBecaPort`, `IReloj`, `INotificador` |
+| HU-47 *(lado financiero + `Beca`)* | Manejador de `BecaReactivada` en `Desembolsos` + `ReactivarBeca` en `Ascenso.Seguimiento` | `ReanudarDetenidos` / `Beca.Reactivar` | `IReloj`, `IConsultaPeriodo`; `IProveedorEstatusAcademico`, `IConflictoDeInteresPort` (en Seguimiento, acuerdo A2) |
+| HU-48 *(lado financiero + `Beca`)* | Manejador de `BecaRevocada` en `Desembolsos` + `RevocarBeca` en `Ascenso.Seguimiento` | `CancelarPendientesPorFinDeBeca` / `Beca.Revocar` | `IServicioOtp`, `IConflictoDeInteresPort` (en Seguimiento, acuerdo A2) |
 | HU-49 | `ConsultarMisDesembolsos` | Consulta (modelo de lectura) | Solo lectura; niega acceso a becas ajenas (CA-49.4) |
 | HU-50 | `GenerarReporteFinanciero` | Consulta + exportación | `IPresupuestoProgramaPort` (solo lectura: `ObtenerResumen`); segundo plano si el reporte es grande (FA-2) |
 

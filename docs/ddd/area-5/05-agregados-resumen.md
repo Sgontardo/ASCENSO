@@ -3,6 +3,8 @@
 | Agregado | Raíz | Entidades internas | Clave | Invariantes protegidas |
 |---|---|---|---|---|
 | Beca | `Beca` | `Suspension`, `Renovacion`, `SolicitudDePausa` | `BecaId` | Otorgamiento único por oferta, activación con compromiso, transiciones de estado, finales irreversibles, suspensión con revisión, reactivación con matrícula, revocación con OTP, renovación y conclusión, pausa. |
+
+> **Nota sobre alcance:** las operaciones de `Beca` sin HU propia dentro de los 11 changes del Área 5 (`PosponerRevisionDeSuspension`, `Reactivar` y la invocación directa de `Suspender`/`Revocar` de HU-45 y HU-48) permanecen en el modelo de dominio para quien implemente el lado de `Beca` de HU-45 a HU-48 (Área 4 según la Decisión 1 de [15](15-decisiones-y-supuestos.md)).
 | Seguimiento académico | `SeguimientoAcademico` | `ReporteAcademico`, `EvaluacionPermanencia`, `ConsecuenciaPropuesta` | `BecaId` + `PeriodoAcademico` | Reporte completo, universidad prevalece, evaluación de todas las condiciones, consecuencia más severa, decisiones con justificación. |
 
 ## Por qué estos límites

@@ -1,6 +1,6 @@
 # 06 · Agregado `Beca`
 
-**Raíz:** `Beca` · **Clave:** `BecaId` · **HU:** 45, 46, 47, 48, 56, 57, 58, 59, 60.
+**Raíz:** `Beca` · **Clave:** `BecaId` · **HU:** 55, 56, 57, 58, 59, 60 (y 45–48 fuera de esta área).
 
 ## Estado
 
@@ -30,10 +30,10 @@
 |---|---|---|---|
 | `Otorgar` (fábrica estática) | datos de `OfertaAceptada`, `ContextoDeDecision` | `BecaOtorgada` | evento del Área 3 |
 | `Activar` | `ContextoDeDecision` | `BecaActivada` | evento `CompromisoAprobado` |
-| `Suspender` | `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision`, `ContextoDeDecision` | `BecaSuspendida` | HU-45 |
-| `PosponerRevisionDeSuspension` | `nuevaFecha`, `ContextoDeDecision` | `FechaDeRevisionModificada` | HU-46 FA-4 |
-| `Reactivar` | `VerificacionDeMatricula`, `ContextoDeDecision` | `BecaReactivada` | HU-47 |
-| `Revocar` | `CausaDeRevocacion`, `motivo`, `ComprobanteOtp`, `ContextoDeDecision` | `BecaRevocada` | HU-48 |
+| `Suspender` | `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision`, `ContextoDeDecision` | `BecaSuspendida` | Área 4 (HU-45); también HU-55 y HU-60 |
+| `PosponerRevisionDeSuspension` | `nuevaFecha`, `ContextoDeDecision` | `FechaDeRevisionModificada` | Área 4 (HU-46) |
+| `Reactivar` | `VerificacionDeMatricula`, `ContextoDeDecision` | `BecaReactivada` | Área 4 (HU-47) |
+| `Revocar` | `CausaDeRevocacion`, `motivo`, `ComprobanteOtp`, `ContextoDeDecision` | `BecaRevocada` | Área 4 (HU-48); también HU-55 |
 | `SolicitarRenovacion` | `PeriodoSiguiente`, `ventana`, `ContextoDeDecision` | `RenovacionSolicitada` | HU-56 |
 | `RegistrarResultadoDeReserva` | `renovacionId`, `ResultadoDeReserva` | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-56 FA-4 |
 | `AprobarRenovacion` | `DictamenDeRenovacion`, `ContextoDeDecision` | `RenovacionAprobada`, `BecaRenovada` | HU-57 |
@@ -70,7 +70,7 @@
 
 El agregado recibe estos datos ya resueltos como parámetros (VO), porque vienen de otros contextos:
 
-- **Conflicto de interés del coordinador** con el becario (precondición de HU-45, 47, 48, 57, 60): `IConflictoDeInteresPort`, verificado en `Application`.
+- **Conflicto de interés del coordinador** con el becario (precondición de HU-55, 57, 60 y de HU-45, 47, 48 en Área 4): `IConflictoDeInteresPort`, verificado en `Application`.
 - **Dictamen de renovación**: lo calcula `PoliticaDeRenovacion` con el reporte vigente, la evaluación y la reserva ([09](09-servicios-fabricas-y-repositorios.md)).
 - **Matrícula vigente**: `VerificacionDeMatricula`, desde la constancia o la API de la universidad.
 
@@ -83,6 +83,7 @@ public sealed class Beca : AggregateRoot
         CausaDeRevocacion causa,
         string motivo,
         ComprobanteOtp otp,
+        string huellaEsperada,
         ContextoDeDecision decision)
     {
         if (!Estado.EsActivo)
@@ -90,7 +91,7 @@ public sealed class Beca : AggregateRoot
         if (string.IsNullOrWhiteSpace(motivo))
             return Result.Failure(BecaErrors.MotivoObligatorio);
 
-        var comprobante = otp.Exigir(Operacion.RevocarBeca, decision.ActorId);
+        var comprobante = otp.Exigir(Operacion.RevocarBeca, decision.ActorId, huellaEsperada);
         if (comprobante.EsFallo)
             return comprobante;
 

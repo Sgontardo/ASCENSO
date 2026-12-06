@@ -1,18 +1,21 @@
-# Design: HU-47 (lado financiero) Reanudar los desembolsos de una beca reactivada
+# Design: HU-47 Reactivar una beca y reanudar sus desembolsos
 
 ## Context
 
-Ver `proposal.md` y `specs/desembolsos/spec.md`. Reutiliza el patrón de consumo de eventos de la HU-45 (lado financiero): idempotencia, versión de estado y réplica `becas_para_pagos`. Modelo: `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md` (INV-CAL-11) y `12-consistencia-y-concurrencia.md`.
+Ver `proposal.md` y `specs/desembolsos/spec.md`. Abarca dos microservicios desacoplados sin transacciones compartidas (acuerdo A1/A2):
+- `Ascenso.Seguimiento`: implementa `Beca.Reactivar` (`docs/ddd/area-5/06-agregado-beca.md`, INV-BEC-05), el handler `ReactivarBeca` y su endpoint, publicando `BecaReactivada` por outbox.
+- `Ascenso.Desembolsos`: reutiliza el patrón de consumo de eventos de la HU-45 (idempotencia, versión de estado y réplica `becas_para_pagos`). Modelo: `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md` (INV-CAL-11) y `12-consistencia-y-concurrencia.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- `ReanudarDetenidos` en el agregado.
+- `Beca.Reactivar`, handler `ReactivarBeca` y endpoint `POST /api/seguimiento/becas/{becaId}/reactivar` en `Ascenso.Seguimiento` (acuerdo A2).
+- `ReanudarDetenidos` en `CalendarioDeDesembolsos`.
 - Manejador de `BecaReactivada` con el mismo patrón idempotente.
 
 **Non-Goals:**
-- La reactivación de la beca y la verificación de matrícula (Área 5, HU-47).
 - Reprogramar desembolsos Fallidos o Devueltos (HU-44).
+- Reactivar becas en estado final `Concluida` o `Revocada` (prohibido por RN-19 / INV-BEC-02).
 
 ## Decisions
 
@@ -28,6 +31,11 @@ Mismo patrón de la HU-45 (decisión 3): idempotencia por id de evento y versió
 ### 3. Presupuesto
 Los `DesembolsoCancelado` salen por outbox hacia el Área 3, que libera el comprometido. Los reanudados no mueven presupuesto.
 
+### 4. Lado de `Beca` en `Ascenso.Seguimiento` (acuerdo A2)
+- Dominio (`Beca.Reactivar(VerificacionDeMatricula, ContextoDeDecision)`): solo desde `Suspendida` (INV-BEC-05; falla con `TransicionNoPermitida` en `Concluida`/`Revocada`, CA-47.3), exige matrícula vigente verificada y justificación obligatoria, resuelve la suspensión `Vigente` (`Resuelta`), pasa la beca a `Activa` (incluso si venía de `Renovada`, RD-16), incrementa `VersionDeEstado` y registra `BecaReactivada(becaId, becarioId, personaId, programaId, periodoVigente, periodoAcademicoId, versionDeEstado, instante)`.
+- Handler `ReactivarBeca`: verifica conflicto de interés (`IConflictoDeInteresPort`), resuelve `VerificacionDeMatricula` (vía `IProveedorEstatusAcademico` o constancia adjunta verificada), bloquea `Beca`, invoca `Beca.Reactivar` y guarda con bitácora y outbox.
+- Endpoint: `POST /api/seguimiento/becas/{becaId}/reactivar` (`Coordinador` + 2FA + alcance por programa). Payload: `{ justificacion, origenVerificacion, referenciaConstancia? }`.
+
 ## Risks / Trade-offs
 
 - [Reactivar una beca que venía de Renovada] → la beca vuelve a Activa (RD-16); no cambia el comportamiento de este servicio.
@@ -40,5 +48,4 @@ No requiere migración. Rollback: no aplica.
 
 ## Open Questions
 
-- Campo `periodoVigente` en `BecaReactivada` (Área 5).
 - Notificación a finanzas por `DesembolsoReanudado` / `DesembolsoCancelado` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`).

@@ -25,14 +25,14 @@ Del servicio de OTP, que registra la bitácora: `CodigoDeVerificacionEnviado`, `
 
 | Evento | Acción en este contexto | Modo |
 |---|---|---|
-| `BecaOtorgada` | Crea la réplica con monto aprobado del periodo, programa, universidad y compromiso exigido | Asinc. |
-| `BecaActivada` | Marca la beca Activa y el compromiso aprobado en la réplica; habilita programar | Asinc. |
-| `BecaSuspendida` | `DetenerProgramados`; `RevisionDeSuspension.Registrar` (con `suspensionId` y `programaId`, HU-46) | Asinc. |
-| `FechaDeRevisionModificada` | `RevisionDeSuspension.PosponerRevision`: actualiza la fecha de revisión de la suspensión (alerta de HU-46) | Asinc. |
-| `BecaReactivada` | `ReanudarDetenidos`; `RevisionDeSuspension.Resolver` | Asinc. |
-| `BecaRevocada` | `CancelarPendientesPorFinDeBeca`; `RevisionDeSuspension.Resolver` | Asinc. |
-| `BecaConcluida` | `CancelarPendientesPorFinDeBeca` | Asinc. |
-| `BecaRenovada` | Habilita la programación del nuevo periodo (aviso a finanzas) | Asinc. |
+| `BecaOtorgada` | Crea la réplica con `becaId`, `becarioId`, `programaId`, `universidadId`, `periodo` (texto), `montoAprobadoDelPeriodo`, `compromisoExigido`, `versionDeEstado` (ignora campos adicionales como `personaId` o `periodoAcademicoId`) | Asinc. |
+| `BecaActivada` | Marca la beca Activa y el compromiso aprobado en la réplica; habilita programar (requiere `becaId`, `periodo`, `montoAprobadoDelPeriodo`, `versionDeEstado` en `BecaEventosAdapter`) | Asinc. |
+| `BecaSuspendida` | `DetenerProgramados`; `RevisionDeSuspension.Registrar` (espera `becaId`, `suspensionId`, `programaId`, `tipo`, `motivo`, `accionEsperada`, `fechaDeRevision?`/`revisionIndefinida`, `versionDeEstado`, `instante`; HU-45 y HU-46) | Asinc. |
+| `FechaDeRevisionModificada` | `RevisionDeSuspension.PosponerRevision`: actualiza la fecha de revisión de la suspensión (alerta de HU-46; emitido desde el endpoint de HU-46 en `Ascenso.Seguimiento`) | Asinc. |
+| `BecaReactivada` | `ReanudarDetenidos`; `RevisionDeSuspension.Resolver` (espera `becaId`, `periodoVigente`, `versionDeEstado`, `instante`; emitido desde el endpoint de HU-47 en `Ascenso.Seguimiento`) | Asinc. |
+| `BecaRevocada` | `CancelarPendientesPorFinDeBeca`; `RevisionDeSuspension.Resolver` (espera `becaId`, `causa`, `versionDeEstado`, `instante`) | Asinc. |
+| `BecaConcluida` | `CancelarPendientesPorFinDeBeca` (espera `becaId`, `causa`, `versionDeEstado`, `instante`) | Asinc. |
+| `BecaRenovada` | Habilita la programación del nuevo periodo con `becaId`, `periodo`, `montoAprobadoDelPeriodo`, `versionDeEstado` (aviso a finanzas) | Asinc. |
 
 ## Reglas
 

@@ -12,7 +12,7 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/06-agregado-calend
 - [ ] 2.1 Definir los puertos `IConsultaEstadoBeca` (con `EstadoParaPagos`), `IConciliacionDePagosRepository` y `IDatosDePagoDelConvenioPort`; verificar con `dotnet build`
 - [ ] 2.2 Escribir las pruebas de `SolicitarConfirmacionDeDesembolsoHandler` (valida antes de enviar el código, FA-1 y FA-2) e implementarlo; verificar que pasan
 - [ ] 2.3 Escribir las pruebas de `ConfirmarDesembolsoHandler` con NSubstitute: orden OTP → consulta a Seguimiento → transacción, CA-43.3, Seguimiento caído (`EstadoDeBecaNoVerificable`), CA-43.4, FA-5, FA-6, CA-41.6 (datos vigentes al confirmar); implementar y verificar que pasan
-- [ ] 2.4 Escribir las pruebas e implementar el manejador de conciliación (`PagoPosteriorAlCambioDeEstado`) que se activa con los eventos de cambio de estado; verificar que pasan
+- [ ] 2.4 Escribir las pruebas e implementar el servicio de conciliación (`PagoPosteriorAlCambioDeEstado`) listo para invocarse desde los manejadores de eventos de cambio de estado (`hu45`/`hu48`); verificar que pasan
 - [ ] 2.5 Implementar la consulta `ObtenerDesembolsosProgramados` (filtro por fecha y programa); verificar con pruebas de aplicación
 
 ## 3. Infraestructura
@@ -31,9 +31,9 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/06-agregado-calend
 ## 5. Verificación de la HU
 
 - [ ] 5.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno está cubierto por al menos una prueba; verificar con `dotnet test` en verde
-- [ ] 5.2 Ejecutar `openspec validate 2026-11-24-hu43-confirmacion-de-desembolso --strict` y verificar que pasa
+- [ ] 5.2 Ejecutar `openspec validate hu43-confirmacion-de-desembolso --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu43-confirmacion-de-desembolso`.
-- `openspec archive 2026-11-24-hu43-confirmacion-de-desembolso`.
+- `openspec archive hu43-confirmacion-de-desembolso`.

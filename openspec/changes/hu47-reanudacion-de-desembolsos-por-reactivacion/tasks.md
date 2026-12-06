@@ -1,6 +1,6 @@
-# Tasks: HU-47 (lado financiero) Reanudar los desembolsos de una beca reactivada
+# Tasks: HU-47 Reactivar una beca y reanudar sus desembolsos
 
-Referencias: `design.md` (decisiones 1 a 3), `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`. Pruebas **antes** que el código (TDD).
+Referencias: `design.md` (decisiones 1 a 4), `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `docs/ddd/area-5/06-agregado-beca.md`. Pruebas **antes** que el código (TDD).
 
 ## 1. Dominio
 
@@ -16,12 +16,17 @@ Referencias: `design.md` (decisiones 1 a 3), `docs/ddd/area-4/06-agregado-calend
 - [ ] 3.2 Verificar con pruebas de integración (Testcontainers) que reanuda y cancela según el periodo, que entregado dos veces se procesa una sola vez, que deja su bitácora y que, si la bitácora falla, no se aplica ningún cambio
 - [ ] 3.3 Verificar con una prueba de integración que `DesembolsoCancelado` llega al outbox y que la notificación a finanzas solo se publica si el cambio se confirmó
 
-## 4. Verificación de la HU
+## 4. Lado de `Beca` en `Ascenso.Seguimiento` (acuerdo A2)
 
-- [ ] 4.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno está cubierto por al menos una prueba; verificar con `dotnet test` en verde
-- [ ] 4.2 Ejecutar `openspec validate 2026-11-24-hu47-reanudacion-de-desembolsos-por-reactivacion --strict` y verificar que pasa
+- [ ] 4.1 Escribir pruebas unitarias e implementar `VerificacionDeMatricula` y `Beca.Reactivar` (INV-BEC-05, RD-16, CA-47.2, CA-47.3: solo desde `Suspendida`, matrícula vigente, justificación, resuelve suspensión y publica `BecaReactivada`)
+- [ ] 4.2 Implementar el handler `ReactivarBeca` (`IConflictoDeInteresPort`, verificación de matrícula vía `IProveedorEstatusAcademico` o constancia, bloqueo de `Beca`, bitácora y outbox) y exponer `POST /api/seguimiento/becas/{becaId}/reactivar` con `Coordinador` + 2FA y alcance por programa
+
+## 5. Verificación de la HU
+
+- [ ] 5.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno está cubierto por al menos una prueba; verificar con `dotnet test` en verde
+- [ ] 5.2 Ejecutar `openspec validate hu47-reanudacion-de-desembolsos-por-reactivacion --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu47-reanudacion-de-desembolsos-por-reactivacion`.
-- `openspec archive 2026-11-24-hu47-reanudacion-de-desembolsos-por-reactivacion`.
+- `openspec archive hu47-reanudacion-de-desembolsos-por-reactivacion`.

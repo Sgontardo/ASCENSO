@@ -2,9 +2,11 @@
 
 Inmutables, con igualdad por atributos y validación en el constructor. En EF Core se mapean con `OwnsOne` / conversores de valor.
 
-## Shared Kernel (definidos en `area-4/08-value-objects.md`)
+## Shared Kernel (alineado a `Ascenso.Desembolsos.Domain.Comun` y `area-4/08-value-objects.md`)
 
-`Dinero`, `PeriodoAcademico`, `ContextoDeDecision`, `ComprobanteOtp`. Aquí `ComprobanteOtp` se usa en `Beca.Revocar`.
+- `Dinero`, `PeriodoAcademico`: idénticos a `Ascenso.Desembolsos.Domain.Comun`.
+- `ComprobanteOtp`: en `Ascenso.Desembolsos` tiene `Operacion`, `ActorId`, `Huella`, `ValidadoEn` y `Exigir(operacion, actorId, huella)`; se usa aquí con esa misma firma en `Beca.Revocar`.
+- `ContextoDeDecision`: `ActorId`, `Rol`, `Instante`, `Justificacion` (propio de este dominio hasta que Área 4 lo incorpore si lo requiere).
 
 ## Propios del Área 5
 
@@ -33,3 +35,4 @@ Inmutables, con igualdad por atributos y validación en el constructor. En EF Co
 | `VerificacionDeMatricula` | Origen (constancia o API), periodo, vigente sí/no. |
 | `EstatusAcademicoNormalizado` | Promedio en escala común, materias aprobadas y reprobadas, estado de matrícula. Es lo que devuelve el adaptador de cada universidad. |
 | `ReferenciaDeArchivo` | Identificador y ruta en Firebase, asociada a beca y periodo. |
+| `NivelDeDetalle` | `Becario` \| `Fundacion` (agrupa `Coordinador`, `Financiero` y `Direccion`; HU-61 filtra los campos visibles de la línea de tiempo según el rol, sin exponer datos de cuenta completos). |

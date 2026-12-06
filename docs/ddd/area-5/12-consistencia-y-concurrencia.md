@@ -10,9 +10,10 @@ Cada área es un microservicio con su propia base de datos. No hay transacciones
 |---|---|
 | Cambiar el estado de la beca (suspender, reactivar, revocar, renovar, concluir) | `ObtenerPorIdConBloqueo` (`SELECT … FOR UPDATE`) serializa los comandos de este servicio sobre la misma beca. La operación guarda la beca y el evento (outbox) en una sola transacción local. El Área 4 y el Área 3 reaccionan de forma asíncrona. |
 | Suspender o revocar frente a confirmar un pago (RD-13, CA-45.6, CA-48.5) | El Área 4 consulta `EstadoParaPagos` antes de confirmar y concilia los pagos posteriores al cambio de estado. Este servicio solo garantiza que el evento sale con `versionDeEstado`. |
-| Aprobar una renovación a la vez que se suspende o revoca la beca | La beca bloqueada: la segunda operación encuentra el estado ya cambiado y falla por INV-BEC-01. |
+| Aprobar una renovación a la vez que se suspende o revoca la beca (HU-55, HU-60 o Área 4) | La beca bloqueada (`ObtenerPorIdConBloqueo`): la segunda operación encuentra el estado ya cambiado y falla por INV-BEC-01. |
 | Reserva de la renovación | `RenovacionSolicitada` → el Área 3 responde. El manejador de la respuesta es idempotente y solo cambia `ReservaSolicitada` → `Reservado` / `SinReserva`. |
-| `CompromisoAprobado` llega antes que `OfertaAceptada` | El manejador se reintenta (con espera) hasta que exista la beca; tras el máximo de intentos, alerta. |
+| `OfertaAceptada` llega sin `universidadId` (antes de `OfertaEmitida`) o sin código de periodo | El manejador reintenta sin marcar el evento como procesado (misma estrategia transitoria); tras el máximo de intentos, alerta. |
+| `CompromisoAprobado` llega antes que `OfertaAceptada` | El manejador se reintenta (con espera) sin marcar procesado hasta que exista la beca; tras el máximo de intentos, alerta. |
 | Evento `OfertaAceptada` repetido | `OfertaId` único: no se crea otra beca. `Activar` es idempotente. |
 | Reportes y evaluaciones simultáneas | Concurrencia optimista por `Version` en `SeguimientoAcademico`. |
 | Solicitud de renovación en el cierre de la ventana | La ventana (guardada de [#20] o de configuración) se verifica con `IReloj` dentro de la operación. |

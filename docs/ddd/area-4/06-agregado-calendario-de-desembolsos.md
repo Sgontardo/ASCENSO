@@ -19,7 +19,7 @@
 | Programado | Detenido | HU-45 |
 | Detenido | Programado | HU-47 |
 | Programado / Detenido | Cancelado | HU-48, HU-44, HU-47 (periodo cerrado), HU-58 |
-| Fallido / Devuelto | — (ninguna) | RD-14 |
+| Fallido / Devuelto | Cancelado *(solo al cerrar sin reprogramar o por fin de beca; nunca Programado ni Pagado)* | RD-14, HU-44, HU-48 |
 
 ## Comportamiento
 
@@ -51,7 +51,7 @@
 | INV-CAL-09 | Al reprogramar, el estado del nuevo depende de la beca: `Activa`/`Renovada` → `Programado`; `Suspendida` → `Detenido`; `Revocada`/`Concluida` → no se crea y el pendiente se cancela. | HU-44 FA-3, FA-4 |
 | INV-CAL-10 | Detener afecta a todos los `Programado`; los `Pagado` nunca se tocan. | HU-45 |
 | INV-CAL-11 | Reanudar: los `Detenido` del periodo vigente pasan a `Programado` (si su fecha ya pasó, la fecha es hoy); los de periodos cerrados pasan a `Cancelado`. | HU-47 FA-3, FA-4 |
-| INV-CAL-12 | Al revocar o concluir, `Programado` y `Detenido` pasan a `Cancelado`; los `Pagado` se conservan. | HU-48, HU-58 |
+| INV-CAL-12 | Al revocar o concluir, `Programado`, `Detenido` y `Fallido`/`Devuelto` sin resolver pasan a `Cancelado`; los `Pagado` se conservan. | HU-48, HU-58 |
 | INV-CAL-13 | Un `Fallido`/`Devuelto` sin resolver no cuenta como pagado en ningún reporte. | HU-44 FA-5, CA-44.6 |
 
 ## Efecto de la beca sobre los pagos (HU-45, HU-47, HU-48)

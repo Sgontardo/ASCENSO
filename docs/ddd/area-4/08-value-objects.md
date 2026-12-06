@@ -8,8 +8,8 @@ Inmutables, con igualdad por atributos y validación en el constructor. En EF Co
 |---|---|
 | `Dinero` | `Monto: decimal`, `Moneda`. No negativo; suma, resta y comparación solo entre la misma moneda. Nunca `double`/`float`. |
 | `PeriodoAcademico` | Código (`"2026-1"`); comparable y ordenable. |
-| `ContextoDeDecision` | `ActorId`, `Rol`, `Instante`, `Justificacion`. Acompaña a todo comando que cambia el estado (RN-03). |
-| `ComprobanteOtp` | `Operacion`, `ActorId`, `InstanteDeValidacion`, `CodigoId`. Solo lo construye `IServicioOtp` tras validar; de un solo uso; `Exigir(operacion, actorId)` falla si no corresponde. |
+| `ContextoDeDecision` | `ActorId`, `Rol`, `Instante`, `Justificacion`. Acompaña a todo comando que cambia el estado (RN-03). *(Nota: en la implementación actual de `Ascenso.Desembolsos` estos datos se registran vía `IUsuarioActual`/bitácora y no existe este VO como clase en `Domain/Comun`.)* |
+| `ComprobanteOtp` | `Operacion`, `ActorId`, `Huella`, `ValidadoEn`. Solo lo construye `IServicioOtp` tras validar; `Exigir(operacionEsperada, actorEsperado, huellaEsperada)` falla si no corresponde. |
 
 ## Propios del Área 4
 

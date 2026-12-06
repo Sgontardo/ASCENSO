@@ -33,12 +33,17 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/06-agregado-calend
 - [ ] 4.2 Verificar con pruebas de API (Testcontainers) el panel con dos programas a cargo y alertas de tres (solo ve las suyas) y que una alerta resuelta desaparece
 - [ ] 4.3 Agregar a `.env.example` las claves nuevas sin valores (`AVISOS_HORA`, `FUNDACION_ZONA_HORARIA`, `ENLACE_BECA_PLANTILLA`) y la sección `AvisosDeSuspension` de configuración; documentar el endpoint con Swagger
 
-## 5. Verificación de la HU
+## 5. Lado de `Beca` en `Ascenso.Seguimiento` (acuerdo A2)
 
-- [ ] 5.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno (CA-46.1 a CA-46.5, FA-1 a FA-5, atraso, desorden y bitácora) está cubierto por al menos una prueba; verificar con `dotnet test src/Desembolsos/Ascenso.Desembolsos.sln` en verde
-- [ ] 5.2 Ejecutar `openspec validate 2026-11-24-hu46-alerta-de-revision-de-suspension --strict` y verificar que pasa
+- [ ] 5.1 Implementar `Beca.PosponerRevisionDeSuspension` (fecha futura, actualización de `Suspension` vigente, publicación de `FechaDeRevisionModificada`) y sus pruebas unitarias en `Ascenso.Seguimiento.Domain`
+- [ ] 5.2 Implementar el handler `PosponerRevisionDeSuspension` y el endpoint `POST /api/seguimiento/becas/{becaId}/suspension/posponer-revision` (`Coordinador` + 2FA, alcance por programa)
+
+## 6. Verificación de la HU
+
+- [ ] 6.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno (CA-46.1 a CA-46.5, FA-1 a FA-5, atraso, desorden y bitácora) está cubierto por al menos una prueba; verificar con `dotnet test` en verde
+- [ ] 6.2 Ejecutar `openspec validate hu46-alerta-de-revision-de-suspension --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu46-alerta-de-revision-de-suspension`.
-- `openspec archive 2026-11-24-hu46-alerta-de-revision-de-suspension`.
+- `openspec archive hu46-alerta-de-revision-de-suspension`.

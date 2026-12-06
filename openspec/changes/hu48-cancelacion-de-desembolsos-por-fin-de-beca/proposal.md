@@ -1,12 +1,13 @@
-# Proposal: HU-48 (lado financiero) Cancelar los desembolsos de una beca revocada o concluida
+# Proposal: HU-48 Revocar una beca y cancelar los desembolsos por fin de beca
 
 ## Why
 
-Cuando una beca se revoca (HU-48) o concluye (HU-58), ambas en el microservicio Seguimiento, sus desembolsos pendientes deben cancelarse y el presupuesto no desembolsado debe volver al programa (RF-22), conservando lo ya pagado, que no se reclama automáticamente. Además, un pago confirmado justo antes del cambio debe quedar detectado para su conciliación.
+Cuando el Coordinador revoca directamente una beca (RF-22, acuerdo A1/A2 en `Ascenso.Seguimiento`, con causa, motivo y verificación OTP) o cuando una beca concluye (HU-58), sus desembolsos pendientes deben cancelarse en `Ascenso.Desembolsos` y el presupuesto no desembolsado debe volver al programa, conservando lo ya pagado (no se reclama automáticamente). Además, un pago confirmado justo antes del cambio debe quedar detectado para su conciliación.
 
 ## What Changes
 
-- Al recibir `BecaRevocada` o `BecaConcluida`, el sistema cambia a Cancelado todos los desembolsos Programados y Detenidos de la beca; los Pagados se conservan.
+- En `Ascenso.Seguimiento` (acuerdo A2): se implementa el handler `RevocarBeca` (reutilizando `Beca.Revocar` de `hu55`, con `IConflictoDeInteresPort`, `IServicioOtp` con `Huella`, `CausaDeRevocacion`, motivo y `ContextoDeDecision`) y el endpoint `POST /api/seguimiento/becas/{becaId}/revocar`, publicando `BecaRevocada` por outbox.
+- En `Ascenso.Desembolsos`: al recibir `BecaRevocada` o `BecaConcluida`, el sistema cambia a Cancelado todos los desembolsos Programados, Detenidos y Fallidos/Devueltos sin resolver de la beca; los Pagados se conservan.
 - Se publica `DesembolsoCancelado` por cada uno, para que el Área 3 libere el comprometido (y el cupo, por la revocación).
 - Una beca Otorgada que se revoca no tiene desembolsos: no hay nada que cancelar.
 - Si un desembolso fue confirmado como Pagado después del instante del cambio de estado, se registra `PagoPosteriorAlCambioDeEstado` para conciliación.
@@ -25,10 +26,10 @@ Cuando una beca se revoca (HU-48) o concluye (HU-58), ambas en el microservicio 
 
 ## Impact
 
-- **Trazabilidad:** RF-22 · HU-48 CA-48.1, CA-48.7 y FA-4 (lado financiero), HU-58 (conclusión) · reglas RN-19, RD-13, RN-03 · invariantes INV-CAL-12 · RNF de consistencia bajo concurrencia.
+- **Trazabilidad:** RF-22 · HU-48 CA-48.1 a CA-48.7 y FA-4, HU-58 (conclusión) · reglas RN-11, RN-19, RD-13, RD-15, RN-03 · invariantes INV-CAL-12, INV-BEC-02, INV-BEC-04, INV-BEC-06, INV-BEC-12 · RNF de consistencia bajo concurrencia.
 - **Microservicios:**
+  - `Ascenso.Seguimiento`: handler `RevocarBeca` y endpoint `POST /api/seguimiento/becas/{becaId}/revocar` reutilizando `Beca.Revocar` de `hu55` (acuerdo A2); publica `BecaRevocada` por outbox. (La conclusión la publica `hu58`.)
   - `Ascenso.Desembolsos`: método `CancelarPendientesPorFinDeBeca`, manejadores de `BecaRevocada` y `BecaConcluida`.
-  - Seguimiento (Área 5): **publica** `BecaRevocada` y `BecaConcluida`.
-  - Programas y presupuesto (Área 3): **consume** `DesembolsoCancelado`.
-  - Comunicaciones (Área 6): notifica a finanzas (el catálogo del Área 6 ya contempla `BecaRevocada` para finanzas, pero aún no `PagoPosteriorAlCambioDeEstado` ni `DesembolsoCancelado`; por acordar).
-- **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `10-eventos-de-dominio.md`, `12-consistencia-y-concurrencia.md`.
+  - Programas y presupuesto (Área 3): **consume** `DesembolsoCancelado`, `BecaRevocada` y `BecaConcluida`.
+  - Comunicaciones (Área 6): notifica a becario, finanzas y Dirección (el catálogo del Área 6 ya contempla `BecaRevocada` para finanzas, pero aún no `PagoPosteriorAlCambioDeEstado` ni `DesembolsoCancelado`; por acordar).
+- **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `docs/ddd/area-5/06-agregado-beca.md`, `10-eventos-de-dominio.md`, `12-consistencia-y-concurrencia.md`.

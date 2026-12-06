@@ -12,7 +12,7 @@
 |---|---|---|
 | `ReporteAcademico` | `Origen`, `Promedio`, materias aprobadas y reprobadas, `EstadoDeMatricula`, valores de condiciones del programa, constancias (`ReferenciaDeArchivo`), `EntregaTardia`, versión | `Recibido`, `Evaluado`, `Reemplazado` |
 | `EvaluacionPermanencia` | `Resultado` (`Cumple` \| `NoCumple`), `ResultadoDeCondicion[]`, consecuencia más severa | — (historial por reporte) |
-| `ConsecuenciaPropuesta` | `Consecuencia` propuesta, elegida, justificación | `Pendiente`, `Confirmada`, `Ajustada`, `Descartada`, `NoAplicable` |
+| `ConsecuenciaPropuesta` | `Origen` (`Evaluacion` \| `ReporteNoEntregado`), `Consecuencia` propuesta, elegida, justificación | `Pendiente`, `Confirmada`, `Ajustada`, `Descartada`, `NoAplicable` |
 
 ## Comportamiento
 
@@ -21,7 +21,7 @@
 | `Abrir` (fábrica estática) [#20] | `becaId`, `periodo`, `fechaLimite` | evento `PeriodoDeReporteAbierto` | HU-51 |
 | `RecibirReporteDelBecario` | datos del reporte, constancias, `condiciones`, `hoy` | `ReporteAcademicoRecibido` (y `ReporteAcademicoTardio`) | HU-51 |
 | `CorregirReporte` | reporte nuevo | `ReporteAcademicoRecibido` | HU-51 FA-4 |
-| `RecibirReporteCertificado` | `EstatusAcademicoNormalizado` | `ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada` | HU-52 |
+| `RecibirReporteCertificado` | `EstatusAcademicoNormalizado` | `ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada` *(espera condiciones propias del programa antes de evaluar **[CONFIRMAR D9]**)* | HU-52 |
 | `RegistrarRetiroInformado` | origen universidad | `ReporteAcademicoCertificadoPorUniversidad` | HU-52 FA-5 |
 | `Evaluar` | `condiciones` (del programa), `EvaluadorDePermanencia` | `PermanenciaCumplida` / `PermanenciaIncumplida` / `LlamadoDeAtencionRegistrado` | HU-54 |
 | `ConfirmarConsecuencia` | `justificacion`, `ContextoDeDecision` | `ConsecuenciaConfirmada` | HU-55 |
@@ -51,3 +51,4 @@
 - **Constancias:** se guardan en Firebase (`IAlmacenDeArchivos`) asociadas a la beca y al periodo (CA-51.5); el agregado solo guarda la `ReferenciaDeArchivo`.
 - **Discrepancia:** si el caso tiene discrepancia, la evaluación usa el reporte de la universidad y advierte al coordinador (HU-54 FA-4).
 - **[#20] Apertura por evento:** el manejador de `PeriodoDeReporteAbierto` abre un seguimiento por cada beca `Activa`, `Renovada` o `Suspendida` que cubre el periodo; es idempotente (uno por beca y periodo).
+- **Condiciones propias en reporte certificado ([CONFIRMAR D9]):** `RecibirReporteCertificado` espera las condiciones propias del programa antes de disparar `Evaluar` si la universidad solo certifica promedio, matrícula y materias.
