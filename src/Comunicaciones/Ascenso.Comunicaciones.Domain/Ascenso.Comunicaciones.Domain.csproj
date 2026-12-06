@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Dominio puro: sin referencias a EF Core, MediatR, ASP.NET ni librerías externas. -->
+
+  <ItemGroup>
+    <!-- Las pruebas usan fábricas internas (p. ej. Comunicaciones.Restaurar) para preparar estados. -->
+    <InternalsVisibleTo Include="Ascenso.Comunicaciones.Domain.Tests" />
+    <InternalsVisibleTo Include="Ascenso.Comunicaciones.Application.Tests" />
+    <InternalsVisibleTo Include="Ascenso.Comunicaciones.Integration.Tests" />
+  </ItemGroup>
+
+</Project>

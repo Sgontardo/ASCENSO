@@ -126,31 +126,65 @@ services:
   #   ports: ["5005:8080"]
   #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
 
-  # comunicaciones:       # Área 6 · :5006 · /api/comunicaciones
-  #   build: ./src/Comunicaciones
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_comunicaciones
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5006:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  comunicaciones:         # Área 6 · :5006 · /api/comunicaciones
+    build: ./src/Comunicaciones
+    container_name: ascenso-comunicaciones
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Comunicaciones__AplicarMigracionesAlIniciar: "true"   # solo desarrollo local
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_comunicaciones
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCIA: comunicaciones-api
+      Hangfire__Habilitado: "true"
+    ports: ["${COMUNICACIONES_PORT:-5006}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
 
-  # identidad:            # Área 7 · :5007 · /api/identidad
-  #   build: ./src/Identidad
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_identidad
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5007:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  reporteria:             # Área 6 · :5008 · /api/reporteria (Reportería e Indicadores + Auditoría y Cumplimiento)
+    build: ./src/Reporteria
+    container_name: ascenso-reporteria
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Reporteria__AplicarMigracionesAlIniciar: "true"       # solo desarrollo local; crea la base si no existe
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_reporteria
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCIA: reporteria-api
+      Hangfire__Habilitado: "true"
+    ports: ["${REPORTERIA_PORT:-5008}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
+
+  administracion:         # Área 7 · :5007 · /api/calendario, /api/identidad (Identidad y Acceso + Calendario Académico)
+    build: ./src/Administracion
+    container_name: ascenso-administracion
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Administracion__AplicarMigracionesAlIniciar: "true"   # solo desarrollo local
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_identidad        # base ya creada por init.sql para el Área 7
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCIA: administracion-api
+      Hangfire__Habilitado: "true"
+    ports: ["${ADMINISTRACION_PORT:-5007}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
 
   # gateway:              # API Gateway (YARP) · :5000 · fase 5
   #   build: ./src/Gateway
   #   env_file: .env
   #   ports: ["5000:8080"]
-  #   depends_on: [postulacion, evaluacion, programas, desembolsos, seguimiento, comunicaciones, identidad]
+  #   depends_on: [postulacion, evaluacion, programas, desembolsos, seguimiento, comunicaciones, reporteria, administracion]
 
 volumes:
   postgres-datos:
