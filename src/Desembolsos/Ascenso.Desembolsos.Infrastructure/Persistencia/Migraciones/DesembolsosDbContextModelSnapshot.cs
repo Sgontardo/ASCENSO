@@ -439,6 +439,15 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("calendario_id");
 
+                    b.Property<DateTimeOffset?>("CanceladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelado_en");
+
+                    b.Property<string>("CausaDeCancelacion")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("causa_de_cancelacion");
+
                     b.Property<DateTimeOffset?>("ConfirmadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmado_en");
@@ -457,11 +466,52 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(30)")
                         .HasColumnName("destinatario_tipo");
 
+                    b.Property<DateOnly?>("DevolucionFecha")
+                        .HasColumnType("date")
+                        .HasColumnName("devolucion_fecha");
+
+                    b.Property<string>("DevolucionMoneda")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("devolucion_moneda");
+
+                    b.Property<decimal?>("DevolucionMonto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("devolucion_monto");
+
+                    b.Property<string>("DevolucionMotivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("devolucion_motivo");
+
+                    b.Property<string>("DevolucionReferencia")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("devolucion_referencia");
+
+                    b.Property<DateTimeOffset?>("DevueltoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("devuelto_en");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
+
+                    b.Property<DateOnly?>("FallaFecha")
+                        .HasColumnType("date")
+                        .HasColumnName("falla_fecha");
+
+                    b.Property<string>("FallaMotivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("falla_motivo");
+
+                    b.Property<DateTimeOffset?>("FallidoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fallido_en");
 
                     b.Property<DateOnly>("FechaProgramada")
                         .HasColumnType("date")

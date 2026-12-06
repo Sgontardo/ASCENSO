@@ -9,7 +9,7 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia;
 
 /// <summary>Lado de lectura: proyecta directo a DTOs, sin cargar agregados.</summary>
 public sealed class CalendarioDeDesembolsosQueries
-    : ICalendarioDeDesembolsosQueries, IDesembolsosProgramadosQueries
+    : ICalendarioDeDesembolsosQueries, IDesembolsosProgramadosQueries, IDesembolsosPorResolverQueries
 {
     private readonly DesembolsosDbContext _db;
 
@@ -91,5 +91,102 @@ public sealed class CalendarioDeDesembolsosQueries
                 x.DestinatarioTipo,
                 x.DestinatarioId))
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<DesembolsoPorResolverDto>> ObtenerPorResolverAsync(
+        Guid? programaId, CancellationToken ct)
+    {
+        var fallido = EstadoDesembolso.Fallido.ToString();
+        var devuelto = EstadoDesembolso.Devuelto.ToString();
+
+        var consulta =
+            from d in _db.Desembolsos.AsNoTracking()
+            join c in _db.Calendarios.AsNoTracking() on d.CalendarioId equals c.CalendarioId
+            join b in _db.BecasParaPagos.AsNoTracking() on c.BecaId equals b.BecaId into becas
+            from b in becas.DefaultIfEmpty()
+            where (d.Estado == fallido || d.Estado == devuelto)
+                  && !_db.Desembolsos.Any(h => h.DesembolsoOrigenId == d.DesembolsoId)
+            select new
+            {
+                d.DesembolsoId,
+                c.BecaId,
+                c.BecarioId,
+                ProgramaId = b != null ? (Guid?)b.ProgramaId : null,
+                d.Estado,
+                MontoPorResolver = d.Estado == devuelto ? (d.DevolucionMonto ?? d.Monto) : d.Monto,
+                Moneda = d.Estado == devuelto ? (d.DevolucionMoneda ?? c.Moneda) : c.Moneda,
+                d.FechaProgramada,
+                FechaDelEvento = d.Estado == fallido
+                    ? (d.FallaFecha ?? d.FechaProgramada)
+                    : (d.DevolucionFecha ?? d.FechaProgramada),
+                Motivo = (d.Estado == fallido ? d.FallaMotivo : d.DevolucionMotivo) ?? string.Empty,
+                d.DevolucionReferencia,
+                d.DestinatarioTipo,
+                d.DestinatarioId
+            };
+
+        if (programaId is { } programaFiltro)
+            consulta = consulta.Where(x => x.ProgramaId == programaFiltro);
+
+        return await consulta
+            .OrderBy(x => x.FechaDelEvento)
+            .ThenBy(x => x.DesembolsoId)
+            .Select(x => new DesembolsoPorResolverDto(
+                x.DesembolsoId,
+                x.BecaId,
+                x.BecarioId,
+                x.ProgramaId,
+                x.Estado,
+                x.MontoPorResolver,
+                x.Moneda,
+                x.FechaProgramada,
+                x.FechaDelEvento,
+                x.Motivo,
+                x.DevolucionReferencia,
+                x.DestinatarioTipo,
+                x.DestinatarioId))
+            .ToListAsync(ct);
+    }
+
+    public async Task<MontoDesembolsadoDto> ObtenerTotalDesembolsadoAsync(
+        Guid? programaId, BecaId? becaId, CancellationToken ct)
+    {
+        var pagado = EstadoDesembolso.Pagado.ToString();
+        var devuelto = EstadoDesembolso.Devuelto.ToString();
+        var cancelado = EstadoDesembolso.Cancelado.ToString();
+
+        var consulta =
+            from d in _db.Desembolsos.AsNoTracking()
+            join c in _db.Calendarios.AsNoTracking() on d.CalendarioId equals c.CalendarioId
+            join b in _db.BecasParaPagos.AsNoTracking() on c.BecaId equals b.BecaId into becas
+            from b in becas.DefaultIfEmpty()
+            select new
+            {
+                c.BecaId,
+                ProgramaId = b != null ? (Guid?)b.ProgramaId : null,
+                c.Moneda,
+                d.Estado,
+                d.Monto,
+                d.PagoMonto,
+                d.DevolucionMonto
+            };
+
+        if (becaId is { } becaFiltro)
+            consulta = consulta.Where(x => x.BecaId == becaFiltro.Valor);
+        if (programaId is { } programaFiltro)
+            consulta = consulta.Where(x => x.ProgramaId == programaFiltro);
+
+        var filas = await consulta.ToListAsync(ct);
+        if (filas.Count == 0)
+            return new MontoDesembolsadoDto(0m, "USD");
+
+        var moneda = filas[0].Moneda;
+        var neto = filas.Sum(f => f.Estado == pagado
+            ? (f.PagoMonto ?? f.Monto)
+            : (f.Estado == devuelto || f.Estado == cancelado) && f.DevolucionMonto is { } dev
+                ? (f.PagoMonto ?? f.Monto) - dev
+                : 0m);
+
+        return new MontoDesembolsadoDto(neto, moneda);
     }
 }

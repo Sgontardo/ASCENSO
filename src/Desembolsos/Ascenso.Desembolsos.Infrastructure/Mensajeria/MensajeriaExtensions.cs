@@ -16,13 +16,24 @@ public static class MensajeriaExtensions
     {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
+        services.AddScoped<INotificadorDeIncidenciasAlBecario, NotificadorDeIncidenciasEnLog>();
+        services.AddScoped<IManejadorDeOutbox, ManejadorOutboxDeIncidenciaDePago>();
 
-        var destino = configuracion[ClaveDestinoDeEventos];
-        if (string.IsNullOrWhiteSpace(destino))
+        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(
+            configuracion[PublicadorDeIntegracionHttp.ClaveDestinos],
+            configuracion[ClaveDestinoDeEventos]);
+        if (destinos.Count == 0)
+        {
             services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
+        }
         else
-            services.AddHttpClient<IPublicadorDeIntegracion, PublicadorDeIntegracionHttp>(
-                http => http.BaseAddress = new Uri(destino));
+        {
+            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+            services.AddScoped<IPublicadorDeIntegracion>(sp =>
+                new PublicadorDeIntegracionHttp(
+                    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)),
+                    destinos));
+        }
 
         if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))
             return services;

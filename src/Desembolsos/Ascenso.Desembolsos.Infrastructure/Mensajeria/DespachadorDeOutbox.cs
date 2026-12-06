@@ -66,6 +66,12 @@ public sealed class DespachadorDeOutbox
 
             await sp.GetRequiredService<IPublicadorDeIntegracion>().Publicar(mensaje, ct);
 
+            foreach (var manejador in sp.GetServices<IManejadorDeOutbox>())
+            {
+                if (manejador.PuedeManejar(mensaje.TipoEvento))
+                    await manejador.ManejarAsync(mensaje, ct);
+            }
+
             var ahora = sp.GetRequiredService<IReloj>().Ahora;
             mensaje.ProcesadoEn = ahora;
             db.EventosProcesados.Add(new EventoProcesadoFila
