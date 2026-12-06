@@ -43,4 +43,37 @@ public static class CalendarioErrors
     public static readonly Error YaProgramado =
         new("Calendario.YaProgramado",
             "La beca ya tiene un calendario en este periodo; agregue desembolsos al existente.");
+
+    // ---- HU-43: confirmación de pagos ----
+
+    public static readonly Error DatosDePagoIncompletos =
+        new("Desembolso.DatosDePagoIncompletos",
+            "Complete fecha de pago, monto mayor que cero, método, referencia y destinatario.");
+
+    public static readonly Error YaProcesado =
+        new("Desembolso.YaProcesado", "El desembolso ya no está Programado; otra operación lo procesó.");
+
+    public static readonly Error FechaDePagoFutura =
+        new("Desembolso.FechaDePagoFutura", "La fecha de pago no puede ser posterior al día de hoy.");
+
+    public static Error MontoSuperaLoProgramado(Dinero programado) =>
+        new("Desembolso.MontoSuperaLoProgramado",
+            $"El monto pagado supera el monto programado ({programado}).");
+
+    public static Error PagoParcialSinConfirmar(Dinero diferencia) =>
+        new("Desembolso.PagoParcialSinConfirmar",
+            $"El monto pagado es menor al programado; confirme que la diferencia ({diferencia}) quedará como un desembolso nuevo Programado.");
+
+    public static Error BecaNoHabilitada(EstadoDeBecaParaCalendario estado, string? motivo) =>
+        new("Calendario.BecaNoHabilitada",
+            $"No se puede confirmar el pago: la beca está {estado}" +
+            (string.IsNullOrWhiteSpace(motivo) ? "." : $" ({motivo})."));
+
+    /// <summary>Fail-closed: si Seguimiento no responde, no se confirma ningún pago (RD-13).</summary>
+    public static readonly Error EstadoDeBecaNoVerificable =
+        new("Calendario.EstadoDeBecaNoVerificable",
+            "No se pudo verificar el estado de la beca en Seguimiento; el pago no se confirmó y el desembolso sigue Programado.");
+
+    public static readonly Error DesembolsoNoEncontrado =
+        new("Calendario.DesembolsoNoEncontrado", "El desembolso no pertenece a este calendario.");
 }

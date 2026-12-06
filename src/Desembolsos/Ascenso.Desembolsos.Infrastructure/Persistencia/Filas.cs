@@ -92,6 +92,30 @@ public sealed class DesembolsoFila
     public Guid DestinatarioId { get; set; }
     public string Estado { get; set; } = "";
     public Guid? DesembolsoOrigenId { get; set; }
+    public DateTimeOffset? ConfirmadoEn { get; set; }
+    public DateOnly? PagoFecha { get; set; }
+    public decimal? PagoMonto { get; set; }
+    public string? PagoMoneda { get; set; }
+    public string? PagoMetodo { get; set; }
+    public string? PagoReferencia { get; set; }
+    public string? PagoDestinatarioTipo { get; set; }
+    public Guid? PagoDestinatarioId { get; set; }
+    public string? PagoCuentaDestinoEnmascarada { get; set; }
+}
+
+public sealed class ConciliacionDePagoFila
+{
+    public Guid Id { get; set; }
+    public Guid BecaId { get; set; }
+    public Guid BecarioId { get; set; }
+    public Guid DesembolsoId { get; set; }
+    public decimal Monto { get; set; }
+    public string Moneda { get; set; } = "";
+    public string EstadoDeLaBeca { get; set; } = "";
+    public DateTimeOffset InstanteDelCambio { get; set; }
+    public DateTimeOffset ConfirmadoEn { get; set; }
+    public DateTimeOffset DetectadaEn { get; set; }
+    public bool Pendiente { get; set; }
 }
 
 public sealed class BecaParaPagosFila

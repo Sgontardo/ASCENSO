@@ -1,4 +1,5 @@
 using Ascenso.Desembolsos.Application.DatosDePago;
+using Ascenso.Desembolsos.Domain.Calendario;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Domain.DatosDePago;
 
@@ -71,6 +72,14 @@ public sealed record InformacionDeBeca(BecarioId BecarioId, EstadoDeLaBeca Estad
 public interface IConsultaEstadoBeca
 {
     Task<InformacionDeBeca?> ObtenerAsync(BecaId becaId, CancellationToken ct);
+
+    /// <summary>
+    /// HU-43: lectura síncrona del estado de la beca justo antes de confirmar un pago (RD-13). Con tiempo de espera
+    /// corto y sin reintentos; si no se puede verificar devuelve fallo (fail-closed), nunca un estado supuesto.
+    /// La implementación por defecto falla cerrado; los adaptadores de Seguimiento la sustituyen (tarea 3.3).
+    /// </summary>
+    Task<Result<EstadoBecaParaPagos>> EstadoParaPagosAsync(BecaId becaId, CancellationToken ct) =>
+        Task.FromResult(Result.Fallo<EstadoBecaParaPagos>(CalendarioErrors.EstadoDeBecaNoVerificable));
 }
 
 public interface IReglasDeCuentaPorBanco

@@ -1,4 +1,6 @@
+using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Application.Comportamientos;
+using Ascenso.Desembolsos.Application.Desembolsos;
 using Ascenso.Desembolsos.Domain.Calendario;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +28,7 @@ public static class DependencyInjection
         services.AddSingleton<IEstrategiaDeCalendario, EstrategiaPorSemestre>();
         services.AddSingleton<IEstrategiaDeCalendario, EstrategiaPagoDirectoALaUniversidad>();
         services.AddSingleton<PlanificadorDeCalendario>();
+        services.AddScoped<IConciliadorDePagos, ConciliadorDePagos>();
         return services;
     }
 }

@@ -8,6 +8,8 @@ public static class SeguimientoExtensions
 {
     public const string ClaveUrl = "SEGUIMIENTO_URL";
     public const string ClaveSimulado = "SEGUIMIENTO_SIMULADO";
+    public const string ClaveTimeoutMs = "SEGUIMIENTO_TIMEOUT_MS";
+    public const int TimeoutPorDefectoMs = 5000;
 
     /// <summary>Registra IConsultaEstadoBeca. Fuera de Development, el simulado o la falta de URL impiden arrancar (D-A2-08).</summary>
     public static IServiceCollection AgregarConsultaEstadoBeca(
@@ -38,10 +40,14 @@ public static class SeguimientoExtensions
             || (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
             throw new InvalidOperationException($"{ClaveUrl} no es una URL http(s) válida.");
 
+        var timeoutMs = configuracion.GetValue<int?>(ClaveTimeoutMs) ?? TimeoutPorDefectoMs;
+        if (timeoutMs <= 0)
+            throw new InvalidOperationException($"{ClaveTimeoutMs} debe ser un número positivo en milisegundos.");
+
         services.AddHttpClient<IConsultaEstadoBeca, ConsultaEstadoBecaSeguimiento>(http =>
         {
             http.BaseAddress = baseUri;
-            http.Timeout = TimeSpan.FromSeconds(5); // consulta de lectura con espera corta
+            http.Timeout = TimeSpan.FromMilliseconds(timeoutMs); // consulta de lectura con espera corta y sin reintentos
         });
         return services;
     }

@@ -1,4 +1,5 @@
 using Ascenso.Desembolsos.Domain.Comun;
+using Ascenso.Desembolsos.Domain.DatosDePago;
 
 namespace Ascenso.Desembolsos.Domain.Calendario;
 
@@ -106,6 +107,95 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         return Result.Exito();
     }
 
+    /// <summary>
+    /// HU-43 FA-1 a FA-3: validaciones de los datos del pago que se hacen antes de enviar el código
+    /// (el desembolso sigue Programado, fecha no futura, monto no mayor al programado, diferencia aceptada).
+    /// No evalúa la beca ni el OTP, y no cambia nada.
+    /// </summary>
+    public Result ValidarConfirmacion(
+        DesembolsoId desembolsoId, DatosDelPago pago, bool confirmaPagoParcial, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(pago);
+        var evaluacion = EvaluarPago(desembolsoId, pago, confirmaPagoParcial, ahora);
+        return evaluacion.EsFallo ? evaluacion.Error : Result.Exito();
+    }
+
+    /// <summary>
+    /// HU-43: confirma que un desembolso Programado se pagó (INV-CAL-04 a 06). Exige la beca Activa o Renovada (RD-13)
+    /// y un comprobante OTP ligado a estos datos exactos (RN-11). Si el monto pagado es menor, la diferencia queda como
+    /// un Programado nuevo con la misma fecha, en la misma operación. Si falla, el calendario no cambia ni registra eventos.
+    /// No toca el presupuesto: lo hace el Área 3 al consumir <see cref="DesembolsoPagado"/>.
+    /// </summary>
+    public Result<ResultadoDeConfirmacion> ConfirmarPago(
+        DesembolsoId desembolsoId,
+        DatosDelPago pago,
+        EstadoBecaParaPagos beca,
+        ComprobanteOtp? comprobante,
+        bool confirmaPagoParcial,
+        UsuarioId actor,
+        DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(pago);
+        ArgumentNullException.ThrowIfNull(beca);
+
+        var evaluacion = EvaluarPago(desembolsoId, pago, confirmaPagoParcial, ahora, beca);
+        if (evaluacion.EsFallo)
+            return evaluacion.Error;
+        var (desembolso, diferencia) = evaluacion.Valor;
+
+        var otp = comprobante is null
+            ? Result.Fallo(DatosDePagoErrors.OtpRequerido())
+            : comprobante.Exigir(
+                OperacionesSensibles.ConfirmarDesembolso, actor.Valor,
+                HuellaDeConfirmacionDePago.Calcular(desembolsoId, pago, confirmaPagoParcial));
+        if (otp.EsFallo)
+            return otp.Error;
+
+        Desembolso? restante = null;
+        if (diferencia.EsPositivo)
+        {
+            restante = Desembolso.Programar(diferencia, desembolso.FechaProgramada, desembolso.Destinatario, desembolso.Id);
+            _desembolsos.Add(restante);
+        }
+
+        desembolso.MarcarPagado(pago, ahora);
+
+        Registrar(new DesembolsoPagado(
+            BecaId, BecarioId, desembolso.Id, pago.Monto.Monto, pago.Monto.Moneda, pago.Referencia,
+            pago.Destinatario.Tipo.ToString(), pago.Destinatario.Id, pago.CuentaDestinoEnmascarada, actor, ahora));
+        if (restante is not null)
+            RegistrarDesembolsoProgramado(restante, ahora);
+
+        return new ResultadoDeConfirmacion(desembolso, restante);
+    }
+
+    /// <summary>Reglas comunes de validar y confirmar. Si se pasa la beca, también exige que esté habilitada.</summary>
+    private Result<(Desembolso Desembolso, Dinero Diferencia)> EvaluarPago(
+        DesembolsoId desembolsoId, DatosDelPago pago, bool confirmaPagoParcial, DateTimeOffset ahora,
+        EstadoBecaParaPagos? beca = null)
+    {
+        var desembolso = _desembolsos.FirstOrDefault(d => d.Id == desembolsoId);
+        if (desembolso is null)
+            return CalendarioErrors.DesembolsoNoEncontrado;
+        if (desembolso.Estado != EstadoDesembolso.Programado)
+            return CalendarioErrors.YaProcesado;
+        if (beca is not null && beca.BecaId != BecaId)
+            return CalendarioErrors.BecaInconsistente;
+        if (beca is { EstaHabilitada: false })
+            return CalendarioErrors.BecaNoHabilitada(beca.Estado, beca.Motivo);
+        if (pago.Monto.Moneda != desembolso.Monto.Moneda)
+            return CalendarioErrors.MonedaDistinta;
+        if (pago.FechaDePago > DateOnly.FromDateTime(ahora.Date))
+            return CalendarioErrors.FechaDePagoFutura;
+        if (pago.Monto > desembolso.Monto)
+            return CalendarioErrors.MontoSuperaLoProgramado(desembolso.Monto);
+
+        var diferencia = desembolso.Monto.Restar(pago.Monto).Valor;
+        if (diferencia.EsPositivo && !confirmaPagoParcial)
+            return CalendarioErrors.PagoParcialSinConfirmar(diferencia);
+
+        return (desembolso, diferencia);
+    }
     /// <summary>Solo para repositorios y pruebas: recompone un calendario existente, sin eventos ni validaciones.</summary>
     internal static CalendarioDeDesembolsos Reconstituir(
         CalendarioId id, BecaId becaId, BecarioId becarioId, PeriodoAcademico periodo,

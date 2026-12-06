@@ -1,0 +1,72 @@
+using Ascenso.Desembolsos.Api.Http;
+using Ascenso.Desembolsos.Api.Seguridad;
+using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Application.Desembolsos;
+using Ascenso.Desembolsos.Domain.Comun;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Ascenso.Desembolsos.Api.Controllers;
+
+/// <summary>Consulta y confirmación de desembolsos Programados con código de un solo uso (HU-43). Solo Administrador financiero con 2FA.</summary>
+[ApiController]
+[Route("api/desembolsos")]
+[Produces("application/json")]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
+public sealed class DesembolsosController : ControllerBase
+{
+    private readonly ISender _sender;
+
+    public DesembolsosController(ISender sender) => _sender = sender;
+
+    /// <summary>Lista los desembolsos en estado Programado, con filtro opcional por fecha programada y programa.</summary>
+    [HttpGet("programados")]
+    [ProducesResponseType(typeof(IReadOnlyList<DesembolsoProgramadoDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Programados(
+        [FromQuery] DateOnly? fecha, [FromQuery] Guid? programa, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return ResultadoHttp.Problema(Error.Validacion("Los filtros de consulta no son válidos."));
+
+        return (await _sender.Send(new ObtenerDesembolsosProgramados(fecha, programa), ct)).ARespuesta();
+    }
+
+    /// <summary>Valida los datos del pago y envía un código de verificación de un solo uso ligado a su huella (HU-43, paso 1).</summary>
+    [HttpPost("{desembolsoId:guid}/confirmacion/solicitud")]
+    [ProducesResponseType(typeof(EmisionDeOtp), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> SolicitarConfirmacion(
+        Guid desembolsoId, [FromBody] SolicitudDeConfirmacionDeDesembolsoHttp? cuerpo, CancellationToken ct)
+    {
+        if (cuerpo is null || !ModelState.IsValid)
+            return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
+
+        return (await _sender.Send(cuerpo.AComando(desembolsoId), ct)).ARespuestaAceptada();
+    }
+
+    /// <summary>Valida el código, verifica en Seguimiento que la beca esté Activa o Renovada y confirma el desembolso como Pagado (HU-43, paso 2).</summary>
+    [HttpPost("{desembolsoId:guid}/confirmacion")]
+    [ProducesResponseType(typeof(ConfirmacionDeDesembolsoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Confirmar(
+        Guid desembolsoId, [FromBody] ConfirmacionDeDesembolsoHttp? cuerpo, CancellationToken ct)
+    {
+        if (cuerpo is null || !ModelState.IsValid)
+            return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
+
+        return (await _sender.Send(cuerpo.AComando(desembolsoId), ct)).ARespuesta();
+    }
+}

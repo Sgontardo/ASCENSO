@@ -10,7 +10,8 @@ public sealed class Desembolso
 {
     private Desembolso(
         DesembolsoId id, Dinero monto, DateOnly fechaProgramada, Destinatario destinatario,
-        EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId)
+        EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId,
+        DatosDelPago? pago = null, DateTimeOffset? confirmadoEn = null)
     {
         Id = id;
         Monto = monto;
@@ -18,14 +19,19 @@ public sealed class Desembolso
         Destinatario = destinatario;
         Estado = estado;
         DesembolsoOrigenId = desembolsoOrigenId;
+        Pago = pago;
+        ConfirmadoEn = confirmadoEn;
     }
 
     public DesembolsoId Id { get; }
-    public Dinero Monto { get; }
+    /// <summary>Monto programado; al confirmar un pago parcial pasa a ser el monto efectivamente pagado.</summary>
+    public Dinero Monto { get; private set; }
     public DateOnly FechaProgramada { get; }
     public Destinatario Destinatario { get; }
     public EstadoDesembolso Estado { get; private set; }
     public DesembolsoId? DesembolsoOrigenId { get; }
+    public DatosDelPago? Pago { get; private set; }
+    public DateTimeOffset? ConfirmadoEn { get; private set; }
 
     internal static Desembolso Programar(
         Dinero monto, DateOnly fecha, Destinatario destinatario, DesembolsoId? origen = null) =>
@@ -34,6 +40,16 @@ public sealed class Desembolso
     /// <summary>Solo para repositorios y pruebas: recompone una entidad ya existente, sin eventos ni validaciones.</summary>
     internal static Desembolso Reconstituir(
         DesembolsoId id, Dinero monto, DateOnly fechaProgramada, Destinatario destinatario,
-        EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId) =>
-        new(id, monto, fechaProgramada, destinatario, estado, desembolsoOrigenId);
+        EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId,
+        DatosDelPago? pago = null, DateTimeOffset? confirmadoEn = null) =>
+        new(id, monto, fechaProgramada, destinatario, estado, desembolsoOrigenId, pago, confirmadoEn);
+
+    /// <summary>Programado → Pagado (HU-43). Solo la raíz lo invoca, tras validar las invariantes.</summary>
+    internal void MarcarPagado(DatosDelPago pago, DateTimeOffset ahora)
+    {
+        Monto = pago.Monto;
+        Pago = pago;
+        ConfirmadoEn = ahora;
+        Estado = EstadoDesembolso.Pagado;
+    }
 }

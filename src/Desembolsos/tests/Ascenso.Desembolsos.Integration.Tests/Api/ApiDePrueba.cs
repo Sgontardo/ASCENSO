@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Domain.Calendario;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Ascenso.Desembolsos.Integration.Tests.Infraestructura;
@@ -32,6 +33,17 @@ public sealed class SeguimientoFalso : IConsultaEstadoBeca
     {
         if (Falla is not null) throw Falla;
         return Task.FromResult(_becas.TryGetValue(becaId, out var info) ? info : null);
+    }
+
+    public Task<Result<EstadoBecaParaPagos>> EstadoParaPagosAsync(BecaId becaId, CancellationToken ct)
+    {
+        if (Falla is not null)
+            return Task.FromResult(Result.Fallo<EstadoBecaParaPagos>(CalendarioErrors.EstadoDeBecaNoVerificable));
+        if (!_becas.TryGetValue(becaId, out var info))
+            return Task.FromResult(Result.Fallo<EstadoBecaParaPagos>(CalendarioErrors.EstadoDeBecaNoVerificable));
+
+        var estado = Enum.Parse<EstadoDeBecaParaCalendario>(info.Estado.ToString());
+        return Task.FromResult(Result.Exito(new EstadoBecaParaPagos(becaId, estado)));
     }
 }
 

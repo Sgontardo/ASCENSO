@@ -28,6 +28,13 @@ public class ResultadoHttpTests
     [InlineData("Otp.YaUsado", 422)]
     [InlineData("Otp.NoSolicitado", 422)]
     [InlineData("Otp.ServicioNoDisponible", 503)]
+    [InlineData("Desembolso.YaProcesado", 409)]
+    [InlineData("Calendario.EstadoDeBecaNoVerificable", 503)]
+    [InlineData("Convenio.ServicioNoDisponible", 503)]
+    [InlineData("Calendario.BecaNoHabilitada", 422)]
+    [InlineData("Desembolso.MontoSuperaLoProgramado", 422)]
+    [InlineData("Desembolso.FechaDePagoFutura", 422)]
+    [InlineData("Desembolso.PagoParcialSinConfirmar", 422)]
     public void Traduce_el_codigo_del_error_al_estado_http(string codigo, int esperado) =>
         ResultadoHttp.EstadoPara(new Error(codigo, "m")).Should().Be(esperado);
 }
