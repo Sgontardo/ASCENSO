@@ -15,6 +15,7 @@ Modelo de referencia:
 - Política `PoliticaVentanaSinSuperposicion` respaldada por una restricción de exclusión en PostgreSQL.
 - Trabajo de Hangfire que abre y cierra ciclos a su hora.
 - Endpoint interno `GET /ciclos/{id}` para el Área 2.
+- Pantalla de publicación para el Coordinador responsable, con elegibilidad aprobada de solo lectura.
 
 **Non-Goals:**
 - Pasar las postulaciones a En verificación al cerrar (HU-07) y la completitud al vencer la subsanación (HU-10): esta HU cambia el estado del ciclo y deja el cierre en bitácora. HU-07 publica `CicloDePostulacionCerrado` con los totales.
@@ -45,6 +46,7 @@ Modelo de referencia:
 
 - `IProgramasParaCiclos` consulta `GET /api/programas/{id}/condiciones-para-ciclo` con el token de servicio. Programas devuelve el estado, el coordinador responsable, la configuración aprobada y el desglose del cupo.
 - `IPeriodosParaCiclos` consulta `GET /api/calendario/periodos/{id}` para obtener el identificador y el código del periodo (Área 7, HU-78).
+- La pantalla carga el catálogo con `GET /api/calendario/periodos` a través de Postulaciones. El adaptador espera una lista JSON de objetos con `id` y `codigo`; la publicación vuelve a validar el periodo elegido por identificador.
 - `GestionDeCiclos` comprueba que el `sub` del token coincide con el coordinador responsable que devuelve Programas (CA-03.7).
 
 ### 3. Sin superposición (RD-110)
@@ -63,6 +65,7 @@ Modelo de referencia:
 | Método y ruta | Política | Respuestas |
 |---|---|---|
 | `GET /programas/{programaId}/nuevo-ciclo` | `CoordinadorDelPrograma` | 200 datos heredados y cupo disponible precargado; 422 programa no vigente |
+| `GET /programas/{programaId}/nuevo-ciclo/periodos` | `CoordinadorDelPrograma` | 200 catálogo de periodos registrados, 503 Calendario no disponible |
 | `POST /programas/{programaId}/ciclos` | `CoordinadorDelPrograma` | 201, 400, 403, 409, 422, 503 |
 | `PUT /ciclos/{cicloId}` | `CoordinadorDelPrograma` | 200, 400, 403, 409 concurrencia (`xmin`), 422 |
 | `GET /ciclos/{cicloId}` | `ServicioInterno` o `CoordinadorDelPrograma` | 200 `{ Id, ProgramaId, Periodo, Apertura, Cierre, LimiteSubsanacion, Estado }`, 404 |

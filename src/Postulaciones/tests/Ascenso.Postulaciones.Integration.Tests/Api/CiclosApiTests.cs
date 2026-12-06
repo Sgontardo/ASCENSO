@@ -32,6 +32,12 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
         var datos = Datos();
 
         var precarga = await coordinador.GetFromJsonAsync<ProgramaParaCiclo>($"programas/{_programa}/nuevo-ciclo");
+        var rutaPeriodos = $"programas/{_programa}/nuevo-ciclo/periodos";
+        var periodos = await coordinador.GetFromJsonAsync<PeriodoParaCiclo[]>(rutaPeriodos);
+        Assert.Equal(new PeriodoParaCiclo(_periodo, "2026-2"), Assert.Single(periodos!));
+        using var anonimo = api.CreateClient();
+        using var denegado = await anonimo.GetAsync(rutaPeriodos);
+        Assert.Equal(HttpStatusCode.Unauthorized, denegado.StatusCode);
         Assert.Equal(6, precarga!.CupoDisponible);
         var creado = await coordinador.PostAsJsonAsync($"programas/{_programa}/ciclos", datos);
         Assert.Equal(HttpStatusCode.Created, creado.StatusCode);
@@ -287,6 +293,9 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
 
     private sealed class CalendarioDePrueba(Guid periodo) : IPeriodosParaCiclos
     {
+        public Task<IReadOnlyList<PeriodoParaCiclo>> ListarAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PeriodoParaCiclo>>([new(periodo, "2026-2")]);
+
         public Task<PeriodoParaCiclo?> ObtenerAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(id == periodo ? new PeriodoParaCiclo(id, "2026-2") : null);
     }

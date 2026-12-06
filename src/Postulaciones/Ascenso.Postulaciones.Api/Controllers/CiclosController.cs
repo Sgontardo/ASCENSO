@@ -16,6 +16,11 @@ public sealed class CiclosController(ISender sender) : ControllerBase
     public async Task<IActionResult> DatosParaNuevoCiclo(Guid programaId, CancellationToken ct) =>
         ResultadoHttp.AActionResult(await sender.Send(new DatosParaNuevoCicloQuery(programaId), ct));
 
+    [HttpGet("programas/{programaId:guid}/nuevo-ciclo/periodos")]
+    [Authorize(Policy = PoliticasDeAutorizacion.CoordinadorDelPrograma)]
+    public async Task<IActionResult> PeriodosParaNuevoCiclo(Guid programaId, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new PeriodosParaNuevoCicloQuery(programaId), ct));
+
     [HttpPost("programas/{programaId:guid}/ciclos")]
     [Authorize(Policy = PoliticasDeAutorizacion.CoordinadorDelPrograma)]
     public async Task<IActionResult> Publicar(Guid programaId, DatosDeCiclo datos, CancellationToken ct) =>

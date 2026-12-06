@@ -23,6 +23,12 @@ El sistema MUST permitir publicar un ciclo solo al Coordinador responsable del p
 - **WHEN** intenta publicar un ciclo
 - **THEN** se le niega el acceso
 
+#### Scenario: Formulario en el portal
+
+- **GIVEN** el Coordinador responsable con verificación en dos pasos en un programa Vigente
+- **WHEN** abre Nuevo ciclo de postulación
+- **THEN** ve los periodos registrados, el cupo disponible precargado y la configuración de elegibilidad aprobada en solo lectura
+
 ### Requirement: Fechas coherentes del ciclo
 
 El sistema MUST rechazar la publicación si la apertura está en el pasado o si no se cumple apertura < cierre < fecha límite de subsanación, indicando la fecha que viola el orden. Si el Coordinador elige abrir de inmediato, la apertura MUST ser la hora del servidor al publicar (RF-02, HU-03 FA-1, RD-109).

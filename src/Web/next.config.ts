@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   async rewrites() {
     const rutas = [
+      "/programas/:id/nuevo-ciclo", "/programas/:id/nuevo-ciclo/periodos", "/programas/:id/ciclos",
       "/convocatorias", "/convocatorias/:id", "/ciclos/:id/verificacion-doble-beneficio",
       "/ciclos/:id/postulaciones", "/mis-postulaciones", "/mis-postulaciones/:id", "/postulaciones/:id/envio",
       "/mis-postulaciones/:id/retiro",

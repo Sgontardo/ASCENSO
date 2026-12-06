@@ -23,16 +23,26 @@ internal sealed class ProgramasParaCiclosHttp(HttpClient http) : IProgramasParaC
 
 internal sealed class PeriodosParaCiclosHttp(HttpClient http) : IPeriodosParaCiclos
 {
+    public async Task<IReadOnlyList<PeriodoParaCiclo>> ListarAsync(CancellationToken ct)
+    {
+        var periodos = await ConsultaParaCiclos.ObtenerAsync<PeriodoParaCiclo[]>(http, "api/calendario/periodos", ct);
+        if (periodos is null || periodos.Any(p => p is null || p.Id == Guid.Empty || !CodigoValido(p.Codigo))
+            || periodos.Select(p => p.Id).Distinct().Count() != periodos.Length)
+            throw new HttpRequestException("Calendario devolvió un catálogo de periodos inválido.");
+        return periodos;
+    }
+
     public async Task<PeriodoParaCiclo?> ObtenerAsync(Guid id, CancellationToken ct)
     {
         var periodo = await ConsultaParaCiclos.ObtenerAsync<PeriodoParaCiclo>(http, $"api/calendario/periodos/{id}", ct);
-        if (periodo is not null && (periodo.Id != id || string.IsNullOrWhiteSpace(periodo.Codigo)
-            || periodo.Codigo.Length > 32))
+        if (periodo is not null && (periodo.Id != id || !CodigoValido(periodo.Codigo)))
         {
             throw new HttpRequestException("Calendario devolvió un periodo inválido.");
         }
         return periodo;
     }
+
+    private static bool CodigoValido(string codigo) => !string.IsNullOrWhiteSpace(codigo) && codigo.Length <= 32;
 }
 
 internal static class ConsultaParaCiclos
@@ -76,6 +86,9 @@ public sealed class ProgramasParaCiclosSimulado : IProgramasParaCiclos
 public sealed class PeriodosParaCiclosSimulado : IPeriodosParaCiclos
 {
     public static readonly Guid PeriodoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+
+    public Task<IReadOnlyList<PeriodoParaCiclo>> ListarAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PeriodoParaCiclo>>([new(PeriodoId, "2026-1")]);
 
     public Task<PeriodoParaCiclo?> ObtenerAsync(Guid id, CancellationToken ct) =>
         Task.FromResult<PeriodoParaCiclo?>(id == PeriodoId ? new(id, "2026-1") : null);
