@@ -23,6 +23,29 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Calendario.CalendarioAcademico", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AvisoDePeriodoFaltanteEnviadoPara")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("aviso_de_periodo_faltante_enviado_para");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_calendario_academico");
+
+                    b.ToTable("calendario_academico", "administracion");
+                });
+
             modelBuilder.Entity("Ascenso.Administracion.Infrastructure.Persistencia.EventoRecibido", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -186,6 +209,76 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_bitacora_ocurrido_en");
 
                     b.ToTable("bitacora", "administracion");
+                });
+
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Calendario.CalendarioAcademico", b =>
+                {
+                    b.OwnsMany("Ascenso.Administracion.Domain.Calendario.PeriodoAcademico", "Periodos", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid>("CalendarioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("calendario_id");
+
+                            b1.Property<string>("Codigo")
+                                .IsRequired()
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("codigo");
+
+                            b1.Property<string>("Estado")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("estado");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_periodo_academico");
+
+                            b1.HasIndex("CalendarioId")
+                                .HasDatabaseName("ix_periodo_academico_calendario_id");
+
+                            b1.HasIndex("Codigo")
+                                .IsUnique()
+                                .HasDatabaseName("ix_periodo_academico_codigo");
+
+                            b1.ToTable("periodo_academico", "administracion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CalendarioId")
+                                .HasConstraintName("fk_periodo_academico_calendario_academico_calendario_id");
+
+                            b1.OwnsOne("Ascenso.Administracion.Domain.Calendario.RangoDeFechas", "Rango", b2 =>
+                                {
+                                    b2.Property<Guid>("PeriodoAcademicoId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("id");
+
+                                    b2.Property<DateOnly>("Fin")
+                                        .HasColumnType("date")
+                                        .HasColumnName("fecha_fin");
+
+                                    b2.Property<DateOnly>("Inicio")
+                                        .HasColumnType("date")
+                                        .HasColumnName("fecha_inicio");
+
+                                    b2.HasKey("PeriodoAcademicoId");
+
+                                    b2.ToTable("periodo_academico", "administracion");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PeriodoAcademicoId")
+                                        .HasConstraintName("fk_periodo_academico_periodo_academico_id");
+                                });
+
+                            b1.Navigation("Rango")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Periodos");
                 });
 #pragma warning restore 612, 618
         }

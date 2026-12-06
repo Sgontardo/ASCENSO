@@ -9,3 +9,9 @@ public readonly record struct UsuarioId(Guid Valor)
     public override string ToString() => Valor.ToString();
 }
 
+/// <summary>Periodo académico. Otras áreas lo referencian por este id o por su código AAAA-N.</summary>
+public readonly record struct PeriodoId(Guid Valor)
+{
+    public static PeriodoId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}
