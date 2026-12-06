@@ -1,5 +1,7 @@
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
+using Ascenso.Administracion.Domain.Conflictos;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Administracion.Infrastructure.Persistencia;
@@ -18,6 +20,8 @@ public sealed class AdministracionDbContext : DbContext
     public AdministracionDbContext(DbContextOptions<AdministracionDbContext> options) : base(options) { }
 
     public DbSet<CalendarioAcademico> Calendarios => Set<CalendarioAcademico>();
+    public DbSet<ConflictoDeInteres> ConflictosDeInteres => Set<ConflictoDeInteres>();
+    public DbSet<ResponsableAlterno> ResponsablesAlternos => Set<ResponsableAlterno>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -26,6 +30,9 @@ public sealed class AdministracionDbContext : DbContext
     {
         configuracion.Properties<UsuarioId>().HaveConversion<UsuarioIdConverter>();
         configuracion.Properties<PeriodoId>().HaveConversion<PeriodoIdConverter>();
+        configuracion.Properties<ConflictoId>().HaveConversion<ConflictoIdConverter>();
+        configuracion.Properties<PersonaId>().HaveConversion<PersonaIdConverter>();
+        configuracion.Properties<ResponsableAlternoId>().HaveConversion<ResponsableAlternoIdConverter>();
         configuracion.Properties<CodigoDePeriodo>().HaveConversion<CodigoDePeriodoConverter>().HaveMaxLength(10);
     }
 
@@ -35,6 +42,8 @@ public sealed class AdministracionDbContext : DbContext
         modelo.Ignore<IEventoDeDominio>();
 
         modelo.Entity<CalendarioAcademico>(MapearCalendario);
+        modelo.Entity<ConflictoDeInteres>(MapearConflicto);
+        modelo.Entity<ResponsableAlterno>(MapearResponsableAlterno);
         MapearInfraestructuraComun(modelo);
     }
 
@@ -42,7 +51,7 @@ public sealed class AdministracionDbContext : DbContext
     /// Calendario académico (HU-78): una fila raíz con su versión (xmin) y los periodos en su propia tabla.
     /// El código del periodo es único (I-CA2).
     /// </summary>
-    private static void MapearCalendario(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<CalendarioAcademico> calendario)
+    private static void MapearCalendario(EntityTypeBuilder<CalendarioAcademico> calendario)
     {
         calendario.ToTable("calendario_academico");
         calendario.HasKey(c => c.Id);
@@ -69,6 +78,39 @@ public sealed class AdministracionDbContext : DbContext
             periodo.Navigation(p => p.Rango).IsRequired();
         });
         calendario.Navigation(c => c.Periodos).HasField("_periodos").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    /// <summary>
+    /// Conflictos de interés (HU-79): uno por (declarante, postulante), garantizado por un índice único (I-CI2).
+    /// Sin versión de concurrencia porque nunca se modifican (I-CI1).
+    /// </summary>
+    private static void MapearConflicto(EntityTypeBuilder<ConflictoDeInteres> conflicto)
+    {
+        conflicto.ToTable("conflicto_de_interes");
+        conflicto.HasKey(c => c.Id);
+        conflicto.Property(c => c.Id).ValueGeneratedNever();
+        conflicto.HasIndex(c => new { c.DeclaranteId, c.PostulanteId }).IsUnique();
+        conflicto.HasIndex(c => c.PostulanteId);
+        conflicto.Property(c => c.RolDelDeclarante).HasConversion<string>().HasMaxLength(30);
+        conflicto.Property(c => c.Causa).HasConversion<string>().HasMaxLength(30);
+        conflicto.Property(c => c.Explicacion).HasMaxLength(ConflictoDeInteres.LongitudMaximaDeExplicacion).IsRequired();
+        conflicto.Ignore(c => c.EventosPendientes);
+        conflicto.Ignore(c => c.RequiereResponsableAlterno);
+    }
+
+    /// <summary>Reasignaciones de responsable (HU-79): una por conflicto, con versión (xmin) para la asignación.</summary>
+    private static void MapearResponsableAlterno(EntityTypeBuilder<ResponsableAlterno> reasignacion)
+    {
+        reasignacion.ToTable("responsable_alterno");
+        reasignacion.HasKey(r => r.Id);
+        reasignacion.Property(r => r.Id).ValueGeneratedNever();
+        reasignacion.HasIndex(r => r.ConflictoId).IsUnique();
+        reasignacion.HasOne<ConflictoDeInteres>().WithMany().HasForeignKey(r => r.ConflictoId).OnDelete(DeleteBehavior.Restrict);
+        reasignacion.HasIndex(r => new { r.Estado, r.CreadoEn });
+        reasignacion.Property(r => r.RolDelOriginal).HasConversion<string>().HasMaxLength(30);
+        reasignacion.Property(r => r.Estado).HasConversion<string>().HasMaxLength(30);
+        reasignacion.Property<uint>(Version).IsRowVersion();
+        reasignacion.Ignore(r => r.EventosPendientes);
     }
 
     /// <summary>Bitácora local, outbox e inbox: las tres tablas técnicas que tienen todos los servicios.</summary>

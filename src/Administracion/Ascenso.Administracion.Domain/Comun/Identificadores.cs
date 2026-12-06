@@ -15,3 +15,26 @@ public readonly record struct PeriodoId(Guid Valor)
     public static PeriodoId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+/// <summary>Conflicto de interés declarado (HU-79).</summary>
+public readonly record struct ConflictoId(Guid Valor)
+{
+    public static ConflictoId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}
+
+/// <summary>
+/// Persona postulante (Área 1). El conflicto se liga a la persona, no a una postulación, para que siga vigente en
+/// los ciclos siguientes (CA-79.5).
+/// </summary>
+public readonly record struct PersonaId(Guid Valor)
+{
+    public override string ToString() => Valor.ToString();
+}
+
+/// <summary>Reasignación de las decisiones sobre un postulante a un responsable alterno (HU-79).</summary>
+public readonly record struct ResponsableAlternoId(Guid Valor)
+{
+    public static ResponsableAlternoId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}
