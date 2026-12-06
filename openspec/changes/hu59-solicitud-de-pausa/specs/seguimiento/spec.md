@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: Solicitud de pausa de una beca activa
+### Requirement: Solicitud de pausa de una beca Activa o Renovada
 El sistema MUST aceptar la solicitud de pausa solo de una beca Activa o Renovada, con motivo, fecha de inicio, fecha de fin y un justificante guardado en el almacenamiento de la Fundación; MUST registrarla Pendiente y registrar PausaSolicitada, sin cambiar la beca ni sus desembolsos programados. (RF-27, RN-21, INV-BEC-11)
 
 #### Scenario: CA-59.1 Solicitud válida
@@ -52,7 +52,7 @@ El sistema MUST rechazar la solicitud sin justificante o con un archivo inválid
 ### Requirement: Estado de la beca y una sola solicitud pendiente
 El sistema MUST rechazar la solicitud de una beca Suspendida, Otorgada, Concluida o Revocada, informando el estado, y MUST NOT permitir una segunda solicitud mientras haya una Pendiente. (FA-3, INV-BEC-11)
 
-#### Scenario: Beca no activa
+#### Scenario: Beca que no está Activa ni Renovada
 - **GIVEN** una beca Suspendida
 - **WHEN** el Becario solicita una pausa
 - **THEN** el sistema la rechaza e informa el estado

@@ -161,7 +161,7 @@ El sistema MUST permitir entregar y consultar el reporte solo al Becario titular
 - **THEN** el sistema le niega el acceso
 
 ### Requirement: Bitácora y notificación de la entrega
-Cada entrega MUST quedar en la bitácora con el actor, la beca, el periodo, la fecha y la hora mediante ReporteAcademicoRecibido (y ReporteAcademicoTardio si aplica), guardada junto con el cambio: si no puede registrarse, la entrega MUST NOT confirmarse. Los registros MUST NOT poder editarse ni eliminarse. El sistema MUST confirmar la entrega al Becario y MUST notificar al Coordinador si fue tardía; una falla al notificar MUST NOT revertir la entrega. Después de guardar el reporte, el sistema MUST dejarlo disponible para su evaluación de permanencia. (RN-03)
+Cada entrega MUST registrarse en la bitácora inmutable junto con el cambio mediante ReporteAcademicoRecibido (y ReporteAcademicoTardio si aplica); si la bitácora falla, la entrega MUST NOT confirmarse. El sistema MUST confirmar al Becario, notificar al Coordinador si fue tardía (sin revertir la entrega si falla el aviso) y dejar el reporte disponible para evaluación. (RN-03)
 
 #### Scenario: Registro en bitácora
 - **GIVEN** un Becario que entrega su reporte

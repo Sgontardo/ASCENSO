@@ -28,12 +28,12 @@ Un proyector asigna a cada evento un `NivelDeDetalle` (`Becario` o `Fundacion`).
 ### 4. API
 | Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
 |---|---|---|
-| `GET /mi-beca/linea-de-tiempo?tipo=&periodo=` | línea de tiempo del Becario | `Becario` |
+| `GET /mi-beca/linea-de-tiempo?becaId=&tipo=&periodo=` | línea de tiempo del Becario (`becaId` opcional; si tiene varias becas permite elegir cuál consultar validando que pertenezca al `becarioId` del token) | `Becario` |
 | `GET /becas/{becaId}/linea-de-tiempo?tipo=&periodo=` | línea de tiempo para la Fundación | `Coordinador`, `Financiero`, `Direccion` |
 | `GET /mi-beca` | lista de becas de la persona | `Becario` |
 
-### 5. Beca recién otorgada
-Si solo hay hitos de otorgamiento, la respuesta incluye `proximoPaso` (compromiso o datos de pago) según el estado y `compromisoExigido`.
+### 5. Beca recién otorgada y documentos asociados
+Si solo hay hitos de otorgamiento, la respuesta incluye `proximoPaso` (compromiso o datos de pago) según el estado y `compromisoExigido`. Si un hito referencia un documento (`ReferenciaDeArchivo` en Firebase), el detalle expone su enlace de acceso temporal resuelto por `IAlmacenDeArchivos` previa validación de autorización.
 
 ## Risks / Trade-offs
 
@@ -47,4 +47,3 @@ Sin cambios de esquema (índice por `beca_id` e instante en `bitacora`). Rollbac
 ## Open Questions
 
 - Contrato de consulta de Auditoría (Área 6) por `becaId`.
-- Qué roles de la Fundación ven los hitos de desembolsos.

@@ -63,8 +63,8 @@ Si el reporte se reemplaza antes de aplicarse la consecuencia, el sistema MUST r
 
 #### Scenario: Reporte corregido
 - **GIVEN** una evaluación No cumple con propuesta pendiente
-- **WHEN** el Becario reemplaza su reporte antes de que se decida
-- **THEN** se repite la evaluación, la anterior se conserva y la propuesta anterior se cierra
+- **WHEN** llega un reporte certificado de la universidad (HU-52) o el Coordinador corrige el reporte antes de que se decida
+- **THEN** se repite la evaluación, la anterior se conserva y la propuesta anterior se cierra como no aplicable
 
 ### Requirement: Claridad para el becario
 El Becario MUST poder consultar, para un No cumple, cada condición incumplida con el valor esperado, el obtenido y el siguiente paso. El acceso MUST limitarse a su propia beca. (CA-54.6, RD-23)

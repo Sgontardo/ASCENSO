@@ -7,7 +7,7 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Reutiliza `Beca.Suspender` (HU-
 ## Goals / Non-Goals
 
 **Goals:** `AprobarPausa`, `RechazarPausa`, `AplicarPausa`, proceso diario de inicio de pausas y bandeja.
-**Non-Goals:** reactivar la beca al terminar la pausa y ampliar o alertar la revisión (HU-46 y HU-47, no incluidas); la detención de pagos (Área 4). CA-60.5 queda como dependencia: se probará cuando exista la reactivación.
+**Non-Goals:** reactivar la beca al terminar la pausa y ampliar o alertar la revisión (implementadas en los changes `hu46` y `hu47` del Área 4 por acuerdo A1/A2); la detención de pagos (Área 4). CA-60.5 queda como dependencia: se probará cuando exista la reactivación (`hu47`).
 
 ## Decisions
 
@@ -27,10 +27,10 @@ Hangfire; busca solicitudes `Aprobada` con inicio ≤ hoy aún sin aplicar (`IRe
 | `POST /pausas/{id}/aprobar` | `AprobarPausa` | `Coordinador` + 2FA |
 | `POST /pausas/{id}/rechazar` `{ motivo }` | `RechazarPausa` | `Coordinador` + 2FA |
 
-Alcance por programa y sin conflicto de interés.
+Alcance por programa y sin conflicto de interés. La bandeja (`GET /pausas`) consulta `IConsultaDeDesembolsosPendientes` (puerto de lectura hacia Área 4 definido en HU-58) para mostrar los desembolsos programados que quedarían detenidos; si Área 4 no responde, devuelve la bandeja indicando que el detalle financiero no está disponible temporalmente.
 
 ### 5. Eventos
-`PausaAprobada` / `PausaRechazada`: `solicitudId`, `becaId`, `becarioId`, `personaId`, `programaId`, `inicio`, `fin`, `motivo`, `instante`. La suspensión publica `BecaSuspendida` con `tipo = PausaSolicitada`, `suspensionId`, `accionEsperada`, `fechaDeRevision = fin`, `versionDeEstado` e `instante` (el Área 4 detiene pagos y registra la revisión).
+`PausaAprobada` / `PausaRechazada`: `solicitudId`, `becaId`, `becarioId`, `personaId`, `programaId`, `inicio`, `fin`, `motivo`, `instante`. La suspensión publica `BecaSuspendida` con `becaId`, `suspensionId`, `becarioId`, `personaId`, `programaId`, `tipo = PausaSolicitada`, `motivo`, `accionEsperada`, `fechaDeRevision = fin`, `revisionIndefinida = false`, `versionDeEstado` e `instante` (el Área 4 detiene pagos, registra la revisión y notifica al Administrador financiero).
 
 ## Risks / Trade-offs
 
@@ -43,5 +43,4 @@ Migración con el campo "aplicada" de `solicitudes_de_pausa`. Rollback: revertir
 
 ## Open Questions
 
-- Quién y cuándo implementa HU-46 y HU-47.
 - Si la aprobación con inicio hoy debe reportar éxito aunque la suspensión falle (se asume que no: falla toda la operación).

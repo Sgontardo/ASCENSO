@@ -11,8 +11,8 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Procesos programados de `Applic
 
 ## Decisions
 
-### 1. `Beca.Concluir(causa)`
-Solo desde `Activa`/`Renovada`, sin solicitud de renovación `Pendiente` y sin excepción autorizada (INV-BEC-10). Causas: `SinSolicitudDeRenovacion`, `RenovacionRechazada`, `DuracionCumplida`. Publica `BecaConcluida`.
+### 1. `Beca.Concluir(causa, contexto)`
+Solo desde `Activa`/`Renovada`, sin solicitud de renovación `Pendiente` y sin excepción autorizada (INV-BEC-10, INV-BEC-12). Causas: `SinSolicitudDeRenovacion`, `RenovacionRechazada`, `DuracionCumplida`. Publica `BecaConcluida`.
 
 ### 2. Procesos
 - **Cierre de ventana:** usa la ventana guardada (HU-56). Marca "sin solicitud" y publica `RenovacionNoSolicitada`.
@@ -20,10 +20,10 @@ Solo desde `Activa`/`Renovada`, sin solicitud de renovación `Pendiente` y sin e
 Idempotentes por `(beca, periodo, día)`: al reanudarse procesan solo becas sin concluir, sin repetir liberaciones ni notificaciones (FA-5).
 
 ### 3. Excepción del programa
-Si `IConfiguracionDelPrograma` define excepción, el Coordinador puede ejecutar `AutorizarSolicitudTardia(plazo, justificacion)`; retira la marca y habilita HU-56 dentro del plazo.
+Si `IConfiguracionDelPrograma` define excepción, el Coordinador puede ejecutar `AutorizarSolicitudTardia(plazo, justificacion, contexto)`; retira la marca y habilita `Beca.SolicitarRenovacion` (HU-56) dentro del plazo autorizado.
 
 ### 4. Plazo de gracia
-Política de `Application` (decisión 7 del DDD), parametrizable (5 días por defecto). Seguimiento no conoce los desembolsos: consulta un puerto `IConsultaDeDesembolsosPendientes` (Área 4). Si hay programados, avisa al Administrador financiero y difiere la conclusión hasta vencer el plazo; si el puerto no está disponible, no hay gracia. El adaptador real queda por acordar con el Área 4.
+Política de `Application` (decisión 7 del DDD), parametrizable (5 días por defecto). Seguimiento no conoce los desembolsos: consulta un puerto `IConsultaDeDesembolsosPendientes` (Área 4). Si hay programados, avisa al Administrador financiero y difiere la conclusión hasta vencer el plazo; si el puerto no está disponible, **falla cerrado** (no concluye esa beca en esta corrida y se reintenta en la siguiente ejecución, protegiendo el estado final irreversible `Concluida`). El adaptador real queda por acordar con el Área 4.
 
 ### 5. API
 | Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
@@ -34,7 +34,7 @@ Los procesos no tienen endpoint (Hangfire).
 
 ### 6. Eventos
 - `RenovacionNoSolicitada`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoAcademicoId`, `periodo`, `instante`.
-- `BecaConcluida`: `becaId`, `becarioId`, `personaId`, `programaId`, `causa`, `versionDeEstado`, `instante`. El Área 4 cancela pendientes; el Área 3 libera presupuesto y cupo.
+- `BecaConcluida`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `instante`. El Área 4 cancela pendientes; el Área 3 libera presupuesto y cupo.
 - `SolicitudTardiaAutorizada`: `becaId`, `plazo`, `justificacion`, `instante`.
 
 ## Risks / Trade-offs

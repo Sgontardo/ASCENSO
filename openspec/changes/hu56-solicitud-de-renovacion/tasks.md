@@ -17,7 +17,7 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `08`, `10`, `11`, `12`, `13`. P
 ## 3. Infraestructura
 
 - [ ] 3.1 Crear la migración (`renovaciones`, `ventanas_de_renovacion`) y los mapeos; verificar con pruebas de integración que una solicitud y su bitácora se guardan en la misma transacción y que dos solicitudes simultáneas dejan una
-- [ ] 3.2 Extender `ConfiguracionDelProgramaHttp` (mínimo de renovación, duración, costo del periodo siguiente)
+- [ ] 3.2 Extender `ConfiguracionDelProgramaHttp` (mínimo de renovación y costo del periodo siguiente; `DuracionEnPeriodos` ya proviene de `OfertaAceptada` y vive en `Beca`)
 
 ## 4. API y autorización
 
@@ -26,9 +26,9 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `08`, `10`, `11`, `12`, `13`. P
 ## 5. Verificación de la HU
 
 - [ ] 5.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
-- [ ] 5.2 Ejecutar `openspec validate 2026-12-04-hu56-solicitud-de-renovacion --strict` y verificar que pasa
+- [ ] 5.2 Ejecutar `openspec validate hu56-solicitud-de-renovacion --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu56-solicitud-de-renovacion`.
-- `openspec archive 2026-12-04-hu56-solicitud-de-renovacion`.
+- `openspec archive hu56-solicitud-de-renovacion`.

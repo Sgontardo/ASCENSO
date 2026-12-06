@@ -6,6 +6,7 @@ appsettings.*.local.json
 *.pfx
 firebase-adminsdk*.json
 serviceAccountKey*.json
+.antigravityignore
 
 # .NET
 bin/

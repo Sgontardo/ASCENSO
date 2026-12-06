@@ -22,7 +22,7 @@ Manejador síncrono de `ReporteAcademicoRecibido` y de `ReporteAcademicoCertific
 - `NoCumple`: `PermanenciaIncumplida`. Si la consecuencia es `LlamadoDeAtencion`, se registra `LlamadoDeAtencionRegistrado` y se notifica al becario la condición y el objetivo del próximo periodo. Si es suspensión o revocación, se crea `ConsecuenciaPropuesta` `Pendiente` y la beca no cambia (INV-SEG-06).
 
 ### 4. Reevaluación
-Si el reporte se reemplaza antes de aplicar la consecuencia (HU-51 FA-4), se repite la evaluación y la anterior se conserva en el historial; la propuesta pendiente se cierra como reemplazada (INV-SEG-07).
+Si el reporte vigente es reemplazado antes de aplicar la consecuencia (por llegada posterior del reporte certificado de la universidad en HU-52 o por corrección autorizada por el Coordinador, ya que el Becario no puede reemplazar un reporte `Evaluado` según INV-SEG-04), se repite la evaluación y la anterior se conserva en el historial; la propuesta pendiente se cierra como `NoAplicable` (INV-SEG-07).
 
 ### 5. API
 | Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |

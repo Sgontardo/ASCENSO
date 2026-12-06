@@ -59,13 +59,13 @@ El evento trae `ofertaId`, `programaId`, `cicloId`, `postulacionId`, `postulante
 - Si `exigeCompromiso` es falso, el mismo manejador llama a `Activar`.
 
 ### 4. Consumo de `CompromisoAprobado`
-Trae `becaId`, `compromisoId`, `becarioId`, `programaId`, `coordinadorId` (no solo `ofertaId` como dice el DDD). El manejador localiza la beca por `becaId` y la activa. Si la beca aún no existe (llegó antes que `OfertaAceptada`), responde con fallo transitorio **sin marcar el evento como procesado**, para que se reintente (mismo patrón 409 del Área 4).
+Trae `becaId`, `compromisoId`, `becarioId`, `programaId`, `coordinadorId` (alineado con `docs/ddd/area-5/10-eventos-de-dominio.md`). El manejador localiza la beca por `becaId` y la activa. Si la beca aún no existe (llegó antes que `OfertaAceptada`), responde con fallo transitorio **sin marcar el evento como procesado**, para que se reintente (mismo patrón 409 del Área 4).
 
 ### 5. Apertura del seguimiento por `PeriodoDeReporteAbierto`
 El manejador abre un `SeguimientoAcademico` por cada beca `Activa`, `Renovada` o `Suspendida` que cubre el periodo (`IBecasQueries`); es idempotente (clave `BecaId` + `PeriodoAcademico`). El evento trae la fecha límite de entrega. El emisor (Área 3 o Área 7) queda por confirmar: el manejador no depende de quién lo emita.
 
 ### 6. Reporte del becario
-`SeguimientoAcademico.RecibirReporteDelBecario(datos, constancias, condiciones, hoy)` valida el reporte completo (INV-SEG-01), marca `EntregaTardia` si `hoy` supera la fecha límite sin rechazarlo (INV-SEG-02) y publica `ReporteAcademicoRecibido` (y `ReporteAcademicoTardio`). `CorregirReporte` reemplaza el reporte solo mientras no esté `Evaluado` y conserva la versión anterior (INV-SEG-04). `Promedio` valida el rango según la escala de la universidad.
+`SeguimientoAcademico.RecibirReporteDelBecario(datos, constancias, condiciones, hoy)` valida el reporte completo (INV-SEG-01), marca `EntregaTardia` si `hoy` supera la fecha límite sin rechazarlo (INV-SEG-02) y publica `ReporteAcademicoRecibido` (y `ReporteAcademicoTardio`). Si la universidad ya certificó los datos académicos (FA-3), el agregado acepta solo las condiciones propias del programa faltantes sin sobrescribir el reporte certificado. `CorregirReporte` reemplaza el reporte solo mientras no esté `Evaluado` y conserva la versión anterior (INV-SEG-04). `Promedio` valida el rango según la escala de la universidad.
 Las condiciones del programa salen de `IConfiguracionDelPrograma` (adaptador HTTP hacia el Área 3). Las constancias se guardan con `IAlmacenDeArchivos` (Firebase) y el agregado solo guarda la `ReferenciaDeArchivo`.
 
 ### 7. Consulta de estado para pagos
@@ -90,7 +90,7 @@ JWT de Keycloak (`AddJwtBearer`); política `Becario` con el claim `becarioId`, 
 ### 9. Eventos hacia otros servicios
 Todos usan el sobre común e incluyen ids y datos mínimos. Los campos exactos:
 - `BecaOtorgada`: `becaId`, `ofertaId`, `becarioId`, `personaId`, `programaId`, `universidadId`, `periodo` (código), `periodoAcademicoId`, `montoAprobadoDelPeriodo`, `duracionEnPeriodos`, `compromisoExigido`, `versionDeEstado`, `instante`.
-- `BecaActivada`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `montoAprobadoDelPeriodo`, `versionDeEstado`, `instante`.
+- `BecaActivada`: `becaId`, `becarioId`, `personaId`, `programaId`, `universidadId`, `periodo`, `periodoAcademicoId`, `montoAprobadoDelPeriodo`, `compromisoExigido`, `versionDeEstado`, `instante`.
 - `ReporteAcademicoRecibido` / `ReporteAcademicoTardio`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoAcademicoId`, `periodo`, `origen`, `instante`.
 El Área 3 lee `becaId` y `periodoAcademicoId` en los eventos de reporte; el Área 4 lee `periodo` en los de beca.
 
@@ -103,7 +103,6 @@ El Área 3 lee `becaId` y `periodoAcademicoId` en los eventos de reporte; el Ár
 ## Risks / Trade-offs
 
 - [Faltan `universidadId` y código de periodo en `OfertaAceptada`] → fallo transitorio con reintento y alerta; el adaptador que los resuelve aísla la decisión.
-- [El DDD describe `CompromisoAprobado` con solo `ofertaId`] → se sigue el evento real; hay que corregir el DDD (ver documento de cambios).
 - [Este change es grande] → solo contiene lo que HU-52 a HU-61 reutilizan.
 - [Sin HU-45 a HU-48 en esta área, `Beca.Suspender` y `Beca.Revocar` aparecen recién en HU-55] → quedan documentados en Non-Goals y en los changes que los usan.
 

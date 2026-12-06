@@ -5,7 +5,7 @@
 Ver `proposal.md` y `specs/desembolsos/spec.md`. Extiende `Ascenso.Desembolsos` y reutiliza lo ya construido: el patrón de consumo idempotente de eventos de estado de la beca (HU-45, lado financiero), la réplica `becas_para_pagos`, la bitácora, el outbox, los behaviors y Hangfire.
 
 Restricciones:
-- **Cada área es un microservicio.** La suspensión y sus operaciones (suspender, posponer la revisión, reactivar, revocar) son de Seguimiento (Área 5); este servicio solo reacciona a sus eventos.
+- **Cada área es un microservicio.** `Ascenso.Seguimiento` es el dueño de la suspensión (este change agrega allí `Beca.PosponerRevisionDeSuspension` y su endpoint por acuerdo A2); `Ascenso.Desembolsos` solo reacciona a sus eventos sin transacciones compartidas.
 - El Coordinador responsable del programa y los nombres del becario y del programa se consultan por `IContextoDeBecaPort` (origen y contrato por acordar: el Área 3 conoce el responsable por `programaId`, pero la beca es del Área 5 y el perfil del becario nace en el Área 1).
 - Los correos los envía Comunicaciones (Área 6); los roles y la verificación en dos pasos, Keycloak (Área 7).
 - Es un proceso en segundo plano: no hay un usuario actor, el actor de la bitácora es el sistema.
@@ -49,13 +49,13 @@ Identidad `SuspensionId` (viene del evento). Estado: `BecaId`, `ProgramaId`, `Ti
 Todos con `becaId`, `versionDeEstado` e `instante`.
 | Evento | Datos | Efecto |
 |---|---|---|
-| `BecaSuspendida` | `suspensionId`, `programaId`, `tipo`, `motivo`, `accionEsperada`, `fechaDeRevision?` | `Registrar` (ignora si ya existe) |
-| `FechaDeRevisionModificada` | `suspensionId`, `nuevaFecha` | `PosponerRevision` |
+| `BecaSuspendida` | `suspensionId`, `programaId`, `tipo`, `motivo`, `accionEsperada`, `fechaDeRevision?`, `revisionIndefinida` | `Registrar` (ignora si ya existe) |
+| `FechaDeRevisionModificada` | `suspensionId`, `programaId`, `nuevaFecha` | `PosponerRevision` |
 | `BecaReactivada` | — | `Resolver` la suspensión Vigente de la beca |
 | `BecaRevocada` | — | `Resolver` la suspensión Vigente de la beca |
 
-`suspensionId` y `programaId` en `BecaSuspendida` y el evento `FechaDeRevisionModificada` son **ampliaciones** del contrato de la HU-45 (lado financiero) que hay que acordar con el Área 5.
-La tabla `eventos_procesados` usa la clave `(manejador, evento_id)`, porque `BecaSuspendida` lo consumen dos manejadores (réplica de la HU-45 y esta HU).
+Los contratos de `BecaSuspendida` y `FechaDeRevisionModificada` están alineados con `docs/ddd/area-4/10-eventos-de-dominio.md` y `docs/ddd/area-5/10-eventos-de-dominio.md`.
+La tabla `eventos_procesados` usa la clave `(manejador, evento_id)` (creada así desde HU-45), porque `BecaSuspendida` lo consumen dos manejadores (réplica de la HU-45 y esta HU).
 Defensa contra el desorden: el aviso solo se genera si `becas_para_pagos.estado = Suspendida` (HU-45), así un `BecaSuspendida` tardío de una beca ya reactivada no produce alertas.
 
 ### 4. Proceso diario
@@ -82,6 +82,10 @@ Consulta de solo lectura: `ObtenerAlertasDeRevisionDeSuspension`, con `IRequiere
 | `GET /alertas/revision-de-suspension` | consulta `ObtenerAlertasDeRevisionDeSuspension` | `Coordinador` (rol `Coordinador` + `amr` con `otp` y alcance por programa, provisional hasta alinear con Área 7 / `Ascenso.Seguridad`) |
 El trabajo diario y los consumidores de eventos no se exponen por HTTP.
 
+### 8. Lado de `Beca` en `Ascenso.Seguimiento` (acuerdo A2)
+- Endpoint: `POST /api/seguimiento/becas/{becaId}/suspension/posponer-revision` (`Coordinador` + 2FA + alcance por programa). Payload: `{ nuevaFecha, justificacion }`.
+- Handler `PosponerRevisionDeSuspension`: verifica conflicto de interés (`IConflictoDeInteresPort`), bloquea `Beca`, valida `nuevaFecha` futura (acepta pasar de indefinida a fecha futura) y `ContextoDeDecision` (INV-BEC-12), invoca `Beca.PosponerRevisionDeSuspension` y publica `FechaDeRevisionModificada(becaId, suspensionId, programaId, nuevaFecha, versionDeEstado, instante)` por outbox.
+
 ## Risks / Trade-offs
 
 - [Duplicamos el estado de la suspensión (Seguimiento lo posee)] → está limitado a lo necesario para avisar y se alimenta solo de eventos; la fuente de verdad sigue siendo Seguimiento.
@@ -99,7 +103,6 @@ Migración que agrega `revisiones_de_suspension` (`suspension_id` PK, `beca_id`,
 
 - Quién es el "Coordinador responsable" cuando un programa tiene varios coordinadores o ninguno asignado, y cómo se resuelve `IContextoDeBecaPort` por `becaId` (hoy el Área 3 no expone ese contrato; además, en el Área 7 el alcance del Coordinador no viaja en claims del JWT sino en `GET /autorizacion/contexto/{usuarioId}`, D-A7-06).
 - Incorporación de `RevisionDeSuspensionVencida` en el catálogo de Comunicaciones (`docs/ddd/area-6/15-eventos-de-dominio.md`) y política de retención de las alertas con el Área 6.
-- Contrato de `BecaSuspendida` (con `suspensionId` y `programaId`) y de `FechaDeRevisionModificada` con el Área 5.
 - Ruta del enlace a la beca (la define el frontend).
 - Hora del día y zona horaria del proceso.
 - Si al posponer la revisión debe reiniciarse la cuenta de avisos y si una suspensión indefinida puede recibir una fecha.

@@ -35,4 +35,4 @@ Inmutables, con igualdad por atributos y validación en el constructor. En EF Co
 | `VerificacionDeMatricula` | Origen (constancia o API), periodo, vigente sí/no. |
 | `EstatusAcademicoNormalizado` | Promedio en escala común, materias aprobadas y reprobadas, estado de matrícula. Es lo que devuelve el adaptador de cada universidad. |
 | `ReferenciaDeArchivo` | Identificador y ruta en Firebase, asociada a beca y periodo. |
-| `NivelDeDetalle` | `Becario` \| `Coordinador` \| `Direccion` (HU-61: filtra los campos visibles de la línea de tiempo según el rol). |
+| `NivelDeDetalle` | `Becario` \| `Fundacion` (agrupa `Coordinador`, `Financiero` y `Direccion`; HU-61 filtra los campos visibles de la línea de tiempo según el rol, sin exponer datos de cuenta completos). |

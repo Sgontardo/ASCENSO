@@ -1,6 +1,6 @@
-# Tasks: HU-45 (lado financiero) Detener los desembolsos de una beca suspendida
+# Tasks: HU-45 Suspender una beca y detener sus desembolsos
 
-Referencias: `design.md` (decisiones 1 a 4), `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`. Pruebas **antes** que el código (TDD).
+Referencias: `design.md` (decisiones 1 a 5), `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `docs/ddd/area-5/06-agregado-beca.md`. Pruebas **antes** que el código (TDD).
 
 ## 1. Dominio
 

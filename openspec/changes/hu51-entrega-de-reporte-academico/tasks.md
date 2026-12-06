@@ -25,7 +25,7 @@ Referencias: `design.md` (decisiones 1 a 10), `docs/ddd/area-5/06`, `07`, `08`, 
 
 - [ ] 4.1 Definir los puertos `IBecaRepository`, `ISeguimientoAcademicoRepository`, `IConfiguracionDelPrograma`, `IConsultaDePeriodos`, `IAlmacenDeArchivos`, `IBecasQueries`, `INotificador`, `IUnidadDeTrabajo`, `IUsuarioActual`, `IReloj`, `IBitacoraDeAuditoria` y los marcadores `IComando`/`IConsulta`; verificar con `dotnet build`
 - [ ] 4.2 Escribir las pruebas e implementar los behaviors `RegistroTecnicoBehavior`, `ValidacionBehavior` y `TransaccionBehavior`; verificar
-- [ ] 4.3 Escribir las pruebas e implementar el manejador de `OfertaAceptada` (idempotente por `OfertaId`; reintento si faltan universidad o periodo) y el de `CompromisoAprobado` (fallo transitorio si la beca no existe); verificar
+- [ ] 4.3 Escribir las pruebas e implementar los manejadores de `OfertaEmitida` (proyección auxiliar de `universidadId`), `OfertaAceptada` (idempotente por `OfertaId`; reintento si faltan universidad o periodo) y `CompromisoAprobado` (fallo transitorio si la beca no existe); verificar
 - [ ] 4.4 Escribir las pruebas e implementar el manejador de `PeriodoDeReporteAbierto` (idempotente por beca y periodo) y la consulta de estado para pagos; verificar
 - [ ] 4.5 Escribir las pruebas e implementar `EntregarReporteAcademico`, `CorregirReporte` y la consulta del formulario con NSubstitute (beca ajena, periodo no cubierto, constancias, notificación al Coordinador si es tardío); verificar
 
@@ -45,9 +45,9 @@ Referencias: `design.md` (decisiones 1 a 10), `docs/ddd/area-5/06`, `07`, `08`, 
 ## 7. Verificación de la HU
 
 - [ ] 7.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno está cubierto por al menos una prueba; `dotnet test src/Seguimiento/Ascenso.Seguimiento.sln` en verde
-- [ ] 7.2 Ejecutar `openspec validate 2026-12-04-hu51-entrega-de-reporte-academico --strict` y verificar que pasa
+- [ ] 7.2 Ejecutar `openspec validate hu51-entrega-de-reporte-academico --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu51-entrega-de-reporte-academico`.
-- `openspec archive 2026-12-04-hu51-entrega-de-reporte-academico` para fusionar la capability `seguimiento` en `openspec/specs/` (agregar su `## Purpose`).
+- `openspec archive hu51-entrega-de-reporte-academico` para fusionar la capability `seguimiento` en `openspec/specs/` (agregar su `## Purpose`).

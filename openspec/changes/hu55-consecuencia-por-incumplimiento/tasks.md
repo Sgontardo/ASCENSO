@@ -14,7 +14,7 @@ Referencias: `design.md` y `docs/ddd/area-5/05`, `06`, `07`, `10`, `11`, `12`, `
 ## 3. Aplicación
 
 - [ ] 3.1 Definir los puertos `IServicioOtp` e `IConflictoDeInteresPort`; verificar con `dotnet build`
-- [ ] 3.2 Escribir las pruebas e implementar los handlers `ConfirmarConsecuencia`, `AjustarConsecuencia` y `DescartarConsecuencia` con la orquestación de la decisión 3 (OTP primero, conflicto de interés, bloqueo `Beca` → `Seguimiento`, una sola unidad de trabajo); verificar con NSubstitute CA-55.1 a CA-55.5 y FA-4
+- [ ] 3.2 Escribir las pruebas e implementar los handlers `ConfirmarConsecuencia`, `AjustarConsecuencia` y `DescartarConsecuencia` con la orquestación de la decisión 3 (conflicto de interés primero, luego OTP con `huella` si aplica revocación, bloqueo `Beca` → `Seguimiento`, una sola unidad de trabajo; cubrir ajuste a llamado y ajuste a revocación con OTP); verificar con NSubstitute CA-55.1 a CA-55.5 y FA-4
 - [ ] 3.3 Escribir las pruebas e implementar la consulta de la bandeja `IncumplimientosPorDecidir` (alcance por programa, sin conflicto de interés)
 
 ## 4. Infraestructura
@@ -30,9 +30,9 @@ Referencias: `design.md` y `docs/ddd/area-5/05`, `06`, `07`, `10`, `11`, `12`, `
 ## 6. Verificación de la HU
 
 - [ ] 6.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
-- [ ] 6.2 Ejecutar `openspec validate 2026-12-04-hu55-consecuencia-por-incumplimiento --strict` y verificar que pasa
+- [ ] 6.2 Ejecutar `openspec validate hu55-consecuencia-por-incumplimiento --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu55-consecuencia-por-incumplimiento`.
-- `openspec archive 2026-12-04-hu55-consecuencia-por-incumplimiento`.
+- `openspec archive hu55-consecuencia-por-incumplimiento`.

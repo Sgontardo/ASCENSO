@@ -5,7 +5,7 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`, `15`. P
 ## 1. Dominio
 
 - [ ] 1.1 Escribir las pruebas de `CausaDeConclusion` y de `Beca.Concluir` (Activa, Renovada, con solicitud Pendiente, Suspendida, con excepción autorizada, finales); implementar y verificar
-- [ ] 1.2 Escribir las pruebas de la marca "sin solicitud" y de `AutorizarSolicitudTardia`; implementar y verificar
+- [ ] 1.2 Escribir las pruebas de la marca "sin solicitud", de `AutorizarSolicitudTardia` y de la actualización de `Beca.SolicitarRenovacion` (HU-56) para aceptar solicitudes dentro de un plazo tardío autorizado; implementar y verificar
 
 ## 2. Aplicación
 
@@ -22,9 +22,9 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`, `15`. P
 ## 4. Verificación de la HU
 
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
-- [ ] 4.2 Ejecutar `openspec validate 2026-12-04-hu58-conclusion-de-becas --strict` y verificar que pasa
+- [ ] 4.2 Ejecutar `openspec validate hu58-conclusion-de-becas --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu58-conclusion-de-becas`.
-- `openspec archive 2026-12-04-hu58-conclusion-de-becas`.
+- `openspec archive hu58-conclusion-de-becas`.

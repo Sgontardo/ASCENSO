@@ -11,7 +11,7 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`. Pruebas
 
 - [ ] 2.1 Escribir las pruebas e implementar `AprobarPausa` (aplica de inmediato si el inicio es hoy) y `RechazarPausa` con NSubstitute (conflicto de interés, `IReloj`)
 - [ ] 2.2 Escribir las pruebas e implementar el proceso diario de inicio de pausas (idempotente por `(solicitud, día)`)
-- [ ] 2.3 Implementar la consulta de la bandeja y las notificaciones al Becario y al Administrador financiero
+- [ ] 2.3 Implementar la consulta de la bandeja (integrando `IConsultaDeDesembolsosPendientes` con degradación si Área 4 no responde) y la notificación al Becario
 
 ## 3. Infraestructura y API
 
@@ -21,10 +21,10 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`. Pruebas
 ## 4. Verificación de la HU
 
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
-- [ ] 4.2 Ejecutar `openspec validate 2026-12-04-hu60-evaluacion-de-pausa --strict` y verificar que pasa
+- [ ] 4.2 Ejecutar `openspec validate hu60-evaluacion-de-pausa --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu60-evaluacion-de-pausa`.
-- `openspec archive 2026-12-04-hu60-evaluacion-de-pausa`.
+- `openspec archive hu60-evaluacion-de-pausa`.
 - Pendiente fuera de este change: CA-60.5 (regreso de la pausa) cuando exista la reactivación (HU-47).

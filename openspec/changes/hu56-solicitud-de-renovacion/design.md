@@ -29,7 +29,7 @@ El manejador de `VentanaDeRenovacionAbierta` guarda `VentanaDeRenovacion` (progr
 El `becarioId` sale del token. 409 si la solicitud ya existe devuelve la existente.
 
 ### 5. Eventos
-`RenovacionSolicitada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodoSiguiente`, `periodoAcademicoId`, `montoEstimado`, `instante`. Se reutiliza para el reintento de reserva (HU-57 FA-2).
+`RenovacionSolicitada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodo` (código del periodo siguiente), `periodoAcademicoId`, `montoSolicitado`, `instante` (alineado con `docs/ddd/area-5/10-eventos-de-dominio.md`). Se reutiliza para el reintento de reserva (HU-57 FA-2).
 
 ## Risks / Trade-offs
 
@@ -44,4 +44,4 @@ Migración con `renovaciones` y `ventanas_de_renovacion`. Rollback: revertirla.
 
 - Origen del monto estimado y del costo de matrícula de referencia (Área 3).
 - Emisor de `VentanaDeRenovacionAbierta` (Área 3 o Área 7) y su payload.
-- Confirmar con el Área 3 los nombres y el payload de `PresupuestoReservado` y `ReservaDePresupuestoRechazada`.
+- Acordar con el Área 3 (D6) si consumirá `RenovacionSolicitada` de forma asíncrona (usando `renovacionId` como `origenId`) o si Área 5 invocará `POST /api/programas/{id}/reservas`.

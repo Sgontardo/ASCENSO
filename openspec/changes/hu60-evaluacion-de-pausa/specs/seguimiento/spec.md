@@ -83,7 +83,7 @@ El sistema MUST permitir decidir solo al Coordinador responsable del programa co
 - **THEN** el sistema le niega el acceso
 
 ### Requirement: Bitácora y notificación
-Cada decisión y cada aplicación MUST quedar en la bitácora con el actor, la beca, las fechas, la fecha y la hora mediante PausaAprobada, PausaRechazada o BecaSuspendida (tipo pausa), guardadas junto con el cambio. Los registros MUST NOT poder editarse ni eliminarse. El sistema MUST notificar al Becario lo que debe presentar al regresar y al Administrador financiero los desembolsos que se detendrán; una falla al notificar MUST NOT revertir la decisión. (RN-03)
+Cada decisión y aplicación MUST registrarse en la bitácora inmutable junto con el cambio mediante PausaAprobada, PausaRechazada o BecaSuspendida (tipo pausa). El sistema MUST notificar al Becario lo que debe presentar al regresar (el aviso a finanzas ocurre por reacción a `BecaSuspendida` en Área 4/Comunicaciones); una falla al notificar MUST NOT revertir la decisión. (RN-03)
 
 #### Scenario: Registro en bitácora
 - **GIVEN** una pausa aprobada

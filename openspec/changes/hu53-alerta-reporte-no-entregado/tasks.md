@@ -20,9 +20,9 @@ Referencias: `design.md` y `docs/ddd/area-5/07`, `10`, `11`, `12`. Pruebas antes
 ## 4. Verificación de la HU
 
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
-- [ ] 4.2 Ejecutar `openspec validate 2026-12-04-hu53-alerta-reporte-no-entregado --strict` y verificar que pasa
+- [ ] 4.2 Ejecutar `openspec validate hu53-alerta-reporte-no-entregado --strict` y verificar que pasa
 
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu53-alerta-reporte-no-entregado`.
-- `openspec archive 2026-12-04-hu53-alerta-reporte-no-entregado`.
+- `openspec archive hu53-alerta-reporte-no-entregado`.
