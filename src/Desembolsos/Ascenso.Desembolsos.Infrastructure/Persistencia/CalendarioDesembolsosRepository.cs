@@ -155,6 +155,7 @@ public sealed class CalendarioDesembolsosRepository
                 existente.Estado = d.Estado.ToString();
                 existente.ConfirmadoEn = d.ConfirmadoEn;
                 CopiarPago(existente, d.Pago);
+                CopiarResolucion(existente, d);
             }
         }
 
@@ -177,6 +178,7 @@ public sealed class CalendarioDesembolsosRepository
             ConfirmadoEn = d.ConfirmadoEn
         };
         CopiarPago(fila, d.Pago);
+        CopiarResolucion(fila, d);
         return fila;
     }
 
@@ -190,6 +192,23 @@ public sealed class CalendarioDesembolsosRepository
         fila.PagoDestinatarioTipo = pago?.Destinatario.Tipo.ToString();
         fila.PagoDestinatarioId = pago?.Destinatario.Id;
         fila.PagoCuentaDestinoEnmascarada = pago?.CuentaDestinoEnmascarada;
+    }
+
+    private static void CopiarResolucion(DesembolsoFila fila, Desembolso d)
+    {
+        fila.FallaFecha = d.Falla?.Fecha;
+        fila.FallaMotivo = d.Falla?.Motivo.Valor;
+        fila.FallidoEn = d.Falla?.RegistradaEn;
+
+        fila.DevolucionFecha = d.Devolucion?.Fecha;
+        fila.DevolucionMonto = d.Devolucion?.MontoDevuelto.Monto;
+        fila.DevolucionMoneda = d.Devolucion?.MontoDevuelto.Moneda;
+        fila.DevolucionMotivo = d.Devolucion?.Motivo.Valor;
+        fila.DevolucionReferencia = d.Devolucion?.Referencia;
+        fila.DevueltoEn = d.Devolucion?.RegistradaEn;
+
+        fila.CausaDeCancelacion = d.CausaDeCancelacion?.ToString();
+        fila.CanceladoEn = d.CanceladoEn;
     }
 
     private static Destinatario ReconstituirDestinatario(string tipo, Guid id) =>
@@ -217,6 +236,25 @@ public sealed class CalendarioDesembolsosRepository
         return d.PagoCuentaDestinoEnmascarada is { } cuenta ? basePago.ConCuentaDestino(cuenta) : basePago;
     }
 
+    private static FallaRegistrada? ReconstituirFalla(DesembolsoFila d) =>
+        d.FallaFecha is { } fecha && d.FallaMotivo is not null && d.FallidoEn is { } registradaEn
+            ? new FallaRegistrada(fecha, MotivoDeFalla.Crear(d.FallaMotivo).Valor, registradaEn)
+            : null;
+
+    private static DevolucionRegistrada? ReconstituirDevolucion(DesembolsoFila d, string monedaPorDefecto) =>
+        d.DevolucionFecha is { } fecha
+        && d.DevolucionMonto is { } monto
+        && d.DevolucionMotivo is not null
+        && d.DevolucionReferencia is not null
+        && d.DevueltoEn is { } registradaEn
+            ? new DevolucionRegistrada(
+                fecha,
+                Dinero.Crear(monto, d.DevolucionMoneda ?? monedaPorDefecto).Valor,
+                MotivoDeDevolucion.Crear(d.DevolucionMotivo).Valor,
+                d.DevolucionReferencia,
+                registradaEn)
+            : null;
+
     private static CalendarioDeDesembolsos Reconstituir(CalendarioFila fila, IEnumerable<DesembolsoFila> desembolsos)
     {
         var moneda = fila.Moneda;
@@ -235,6 +273,10 @@ public sealed class CalendarioDesembolsosRepository
                 Enum.Parse<EstadoDesembolso>(d.Estado),
                 d.DesembolsoOrigenId is { } origen ? new DesembolsoId(origen) : null,
                 ReconstituirPago(d, moneda),
-                d.ConfirmadoEn)).ToList());
+                d.ConfirmadoEn,
+                ReconstituirFalla(d),
+                ReconstituirDevolucion(d, moneda),
+                d.CausaDeCancelacion is { } causa ? Enum.Parse<CausaDeCancelacion>(causa) : null,
+                d.CanceladoEn)).ToList());
     }
 }

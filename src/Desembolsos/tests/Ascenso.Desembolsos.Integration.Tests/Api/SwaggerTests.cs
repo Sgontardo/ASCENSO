@@ -37,8 +37,12 @@ public sealed class SwaggerTests : IDisposable
             "/api/desembolsos/becas/{becaId}/calendario",
             "/api/desembolsos/becas/{becaId}/calendario/desembolsos",
             "/api/desembolsos/programados",
+            "/api/desembolsos/por-resolver",
             "/api/desembolsos/{desembolsoId}/confirmacion/solicitud",
-            "/api/desembolsos/{desembolsoId}/confirmacion"
+            "/api/desembolsos/{desembolsoId}/confirmacion",
+            "/api/desembolsos/{desembolsoId}/falla",
+            "/api/desembolsos/{desembolsoId}/devolucion",
+            "/api/desembolsos/{desembolsoId}/reprogramacion"
         });
 
         var baseMiBeca = rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago");
@@ -70,6 +74,14 @@ public sealed class SwaggerTests : IDisposable
         rutas.GetProperty("/api/desembolsos/{desembolsoId}/confirmacion/solicitud")
             .GetProperty("post").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
         rutas.GetProperty("/api/desembolsos/{desembolsoId}/confirmacion")
+            .GetProperty("post").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
+        rutas.GetProperty("/api/desembolsos/por-resolver")
+            .GetProperty("get").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
+        rutas.GetProperty("/api/desembolsos/{desembolsoId}/falla")
+            .GetProperty("post").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
+        rutas.GetProperty("/api/desembolsos/{desembolsoId}/devolucion")
+            .GetProperty("post").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
+        rutas.GetProperty("/api/desembolsos/{desembolsoId}/reprogramacion")
             .GetProperty("post").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
 
         var bearer = raiz.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer");

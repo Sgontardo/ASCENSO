@@ -76,4 +76,29 @@ public static class CalendarioErrors
 
     public static readonly Error DesembolsoNoEncontrado =
         new("Calendario.DesembolsoNoEncontrado", "El desembolso no pertenece a este calendario.");
+
+    // ---- HU-44: fallidos, devueltos y reprogramación ----
+
+    public static Error TransicionNoPermitida(EstadoDesembolso actual, EstadoDesembolso destino) =>
+        new("Desembolso.TransicionNoPermitida",
+            $"El desembolso está {actual} y no puede pasar a {destino}.");
+
+    public static readonly Error MotivoObligatorio =
+        new("Desembolso.MotivoObligatorio", "El motivo es obligatorio.");
+
+    public static readonly Error FechaObligatoria =
+        new("Desembolso.FechaObligatoria", "La fecha es obligatoria.");
+
+    public static readonly Error ReferenciaObligatoria =
+        new("Desembolso.ReferenciaObligatoria", "La referencia bancaria de la devolución es obligatoria.");
+
+    public static readonly Error MontoDeDevolucionNoPositivo =
+        new("Desembolso.MontoDeDevolucionNoPositivo", "El monto devuelto debe ser mayor que cero.");
+
+    public static Error DevolucionSuperaLoPagado(Dinero pagado) =>
+        new("Desembolso.DevolucionSuperaLoPagado",
+            $"El monto devuelto supera el monto pagado ({pagado}).");
+
+    public static readonly Error YaResuelto =
+        new("Desembolso.YaResuelto", "El desembolso ya fue reprogramado o cancelado.");
 }

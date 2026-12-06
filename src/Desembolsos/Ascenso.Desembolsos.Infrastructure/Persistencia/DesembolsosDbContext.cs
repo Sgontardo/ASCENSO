@@ -112,6 +112,12 @@ public sealed class DesembolsosDbContext : DbContext
             e.Property(x => x.PagoReferencia).HasMaxLength(120);
             e.Property(x => x.PagoDestinatarioTipo).HasMaxLength(30);
             e.Property(x => x.PagoCuentaDestinoEnmascarada).HasMaxLength(60);
+            e.Property(x => x.FallaMotivo).HasMaxLength(500);
+            e.Property(x => x.DevolucionMonto).HasPrecision(18, 2);
+            e.Property(x => x.DevolucionMoneda).HasMaxLength(3);
+            e.Property(x => x.DevolucionMotivo).HasMaxLength(500);
+            e.Property(x => x.DevolucionReferencia).HasMaxLength(120);
+            e.Property(x => x.CausaDeCancelacion).HasMaxLength(30);
             e.HasOne<CalendarioFila>().WithMany().HasForeignKey(x => x.CalendarioId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DesembolsoFila>().WithMany().HasForeignKey(x => x.DesembolsoOrigenId)

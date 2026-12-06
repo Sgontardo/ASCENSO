@@ -101,6 +101,17 @@ public sealed class DesembolsoFila
     public string? PagoDestinatarioTipo { get; set; }
     public Guid? PagoDestinatarioId { get; set; }
     public string? PagoCuentaDestinoEnmascarada { get; set; }
+    public DateOnly? FallaFecha { get; set; }
+    public string? FallaMotivo { get; set; }
+    public DateTimeOffset? FallidoEn { get; set; }
+    public DateOnly? DevolucionFecha { get; set; }
+    public decimal? DevolucionMonto { get; set; }
+    public string? DevolucionMoneda { get; set; }
+    public string? DevolucionMotivo { get; set; }
+    public string? DevolucionReferencia { get; set; }
+    public DateTimeOffset? DevueltoEn { get; set; }
+    public string? CausaDeCancelacion { get; set; }
+    public DateTimeOffset? CanceladoEn { get; set; }
 }
 
 public sealed class ConciliacionDePagoFila

@@ -169,6 +169,156 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         return new ResultadoDeConfirmacion(desembolso, restante);
     }
 
+    /// <summary>
+    /// HU-44 FA-1: marca como Fallido un desembolso Programado cuya transferencia no llegó a salir (INV-CAL-07).
+    /// No altera el monto desembolsado ni mueve el presupuesto del programa; registra <see cref="DesembolsoFallido"/>.
+    /// </summary>
+    public Result<Desembolso> RegistrarFalla(
+        DesembolsoId desembolsoId, MotivoDeFalla? motivo, DateOnly fecha, DateTimeOffset ahora)
+    {
+        var desembolso = _desembolsos.FirstOrDefault(d => d.Id == desembolsoId);
+        if (desembolso is null)
+            return CalendarioErrors.DesembolsoNoEncontrado;
+        if (!desembolso.Estado.PuedePasarA(EstadoDesembolso.Fallido))
+            return CalendarioErrors.TransicionNoPermitida(desembolso.Estado, EstadoDesembolso.Fallido);
+        if (motivo is null)
+            return CalendarioErrors.MotivoObligatorio;
+        if (fecha == default)
+            return CalendarioErrors.FechaObligatoria;
+
+        desembolso.MarcarFallido(new FallaRegistrada(fecha, motivo, ahora));
+        Registrar(new DesembolsoFallido(
+            BecaId, BecarioId, desembolso.Id, desembolso.Monto.Monto, desembolso.Monto.Moneda,
+            fecha, motivo.Valor, AccionesDeNotificacion.VerificarDatosDePago, ahora));
+        return desembolso;
+    }
+
+    /// <summary>
+    /// HU-44: marca como Devuelto un desembolso Pagado cuyo monto regresó total o parcialmente (INV-CAL-07).
+    /// Si la devolución es parcial, el remanente sigue contando como pagado y contra el tope del periodo.
+    /// </summary>
+    public Result<Desembolso> RegistrarDevolucion(
+        DesembolsoId desembolsoId,
+        Dinero montoDevuelto,
+        MotivoDeDevolucion? motivo,
+        string? referencia,
+        DateOnly fecha,
+        DateTimeOffset ahora)
+    {
+        var desembolso = _desembolsos.FirstOrDefault(d => d.Id == desembolsoId);
+        if (desembolso is null)
+            return CalendarioErrors.DesembolsoNoEncontrado;
+        if (!desembolso.Estado.PuedePasarA(EstadoDesembolso.Devuelto))
+            return CalendarioErrors.TransicionNoPermitida(desembolso.Estado, EstadoDesembolso.Devuelto);
+        if (motivo is null)
+            return CalendarioErrors.MotivoObligatorio;
+        if (string.IsNullOrWhiteSpace(referencia))
+            return CalendarioErrors.ReferenciaObligatoria;
+        if (fecha == default)
+            return CalendarioErrors.FechaObligatoria;
+
+        var pagado = desembolso.Pago?.Monto ?? desembolso.Monto;
+        if (montoDevuelto.Moneda != pagado.Moneda)
+            return CalendarioErrors.MonedaDistinta;
+        if (!montoDevuelto.EsPositivo)
+            return CalendarioErrors.MontoDeDevolucionNoPositivo;
+        if (montoDevuelto > pagado)
+            return CalendarioErrors.DevolucionSuperaLoPagado(pagado);
+
+        var devolucion = new DevolucionRegistrada(fecha, montoDevuelto, motivo, referencia.Trim(), ahora);
+        desembolso.MarcarDevuelto(devolucion);
+
+        Registrar(new DesembolsoDevuelto(
+            BecaId, BecarioId, desembolso.Id, montoDevuelto.Monto, montoDevuelto.Moneda,
+            fecha, motivo.Valor, devolucion.Referencia, AccionesDeNotificacion.VerificarDatosDePago, ahora));
+        return desembolso;
+    }
+
+    /// <summary>
+    /// HU-44: resuelve un desembolso Fallido o Devuelto sin resolver (RD-14, INV-CAL-08 e INV-CAL-09).
+    /// Si la beca está Activa o Renovada crea uno Programado; si está Suspendida lo crea Detenido; si está Revocada o
+    /// Concluida no reprograma, cancela el pendiente y registra <see cref="DesembolsoCancelado"/>.
+    /// </summary>
+    public Result<ResultadoDeReprogramacion> Reprogramar(
+        DesembolsoId desembolsoOrigenId,
+        DateOnly nuevaFecha,
+        Destinatario? destinatario,
+        EstadoBecaParaPagos beca,
+        DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(beca);
+
+        if (beca.BecaId != BecaId)
+            return CalendarioErrors.BecaInconsistente;
+
+        var origen = _desembolsos.FirstOrDefault(d => d.Id == desembolsoOrigenId);
+        if (origen is null)
+            return CalendarioErrors.DesembolsoNoEncontrado;
+
+        if (origen.Estado == EstadoDesembolso.Cancelado && (origen.Falla is not null || origen.Devolucion is not null))
+            return CalendarioErrors.YaResuelto;
+        if (origen.Estado is not (EstadoDesembolso.Fallido or EstadoDesembolso.Devuelto))
+            return CalendarioErrors.TransicionNoPermitida(origen.Estado, EstadoDesembolso.Programado);
+        if (EstaResuelto(origen.Id))
+            return CalendarioErrors.YaResuelto;
+
+        var montoPendiente = origen.MontoPendienteDeResolver();
+
+        if (beca.Estado is EstadoDeBecaParaCalendario.Revocada or EstadoDeBecaParaCalendario.Concluida)
+        {
+            var causa = beca.Estado == EstadoDeBecaParaCalendario.Revocada
+                ? CausaDeCancelacion.Revocacion
+                : CausaDeCancelacion.Conclusion;
+            origen.MarcarCancelado(causa, ahora);
+            Registrar(new DesembolsoCancelado(
+                BecaId, BecarioId, origen.Id, montoPendiente.Monto, montoPendiente.Moneda, causa.ToString(), ahora));
+            return new ResultadoDeReprogramacion(origen, null);
+        }
+
+        if (beca.Estado is not (EstadoDeBecaParaCalendario.Activa
+            or EstadoDeBecaParaCalendario.Renovada
+            or EstadoDeBecaParaCalendario.Suspendida))
+        {
+            return CalendarioErrors.BecaNoActiva(beca.Estado);
+        }
+
+        if (nuevaFecha == default)
+            return CalendarioErrors.FechaObligatoria;
+
+        var comprometido = Comprometido();
+        if (comprometido + montoPendiente > MontoAprobadoDelPeriodo)
+        {
+            var restar = MontoAprobadoDelPeriodo.Restar(comprometido);
+            return CalendarioErrors.TopeExcedido(
+                restar.EsExito ? restar.Valor : Dinero.Cero(MontoAprobadoDelPeriodo.Moneda));
+        }
+
+        var destinatarioFinal = destinatario ?? origen.Destinatario;
+        var nuevo = beca.Estado == EstadoDeBecaParaCalendario.Suspendida
+            ? Desembolso.Detener(montoPendiente, nuevaFecha, destinatarioFinal, origen.Id)
+            : Desembolso.Programar(montoPendiente, nuevaFecha, destinatarioFinal, origen.Id);
+
+        _desembolsos.Add(nuevo);
+        Registrar(new DesembolsoReprogramado(
+            BecaId, BecarioId, nuevo.Id, origen.Id, nuevo.Monto.Monto, nuevo.Monto.Moneda,
+            nuevo.FechaProgramada, nuevo.Estado.ToString(),
+            nuevo.Destinatario.Tipo.ToString(), nuevo.Destinatario.Id, ahora));
+
+        return new ResultadoDeReprogramacion(origen, nuevo);
+    }
+
+    /// <summary>HU-44 FA-5: Fallidos y Devueltos que aún no tienen reprogramación ni fueron cancelados.</summary>
+    public IReadOnlyList<Desembolso> PendientesDeResolver() =>
+        _desembolsos
+            .Where(d => d.Estado is EstadoDesembolso.Fallido or EstadoDesembolso.Devuelto && !EstaResuelto(d.Id))
+            .ToList();
+
+    /// <summary>Total efectivamente pagado y no devuelto del calendario (CA-44.6, INV-CAL-13).</summary>
+    public Dinero Desembolsado() =>
+        _desembolsos.Aggregate(
+            Dinero.Cero(MontoAprobadoDelPeriodo.Moneda),
+            (acc, d) => acc + d.MontoEfectivamentePagado());
+
     /// <summary>Reglas comunes de validar y confirmar. Si se pasa la beca, también exige que esté habilitada.</summary>
     private Result<(Desembolso Desembolso, Dinero Diferencia)> EvaluarPago(
         DesembolsoId desembolsoId, DatosDelPago pago, bool confirmaPagoParcial, DateTimeOffset ahora,
@@ -206,11 +356,14 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         return calendario;
     }
 
-    /// <summary>Suma de lo que cuenta contra el tope: Programado + Detenido + Pagado (decisión 3).</summary>
+    /// <summary>Suma de lo que cuenta contra el tope: Programado + Detenido + Pagado neto (decisión 3 y devolución parcial).</summary>
     private Dinero Comprometido() =>
-        _desembolsos
-            .Where(d => d.Estado.CuentaEnElTope())
-            .Aggregate(Dinero.Cero(MontoAprobadoDelPeriodo.Moneda), (acc, d) => acc + d.Monto);
+        _desembolsos.Aggregate(
+            Dinero.Cero(MontoAprobadoDelPeriodo.Moneda),
+            (acc, d) => acc + d.MontoQueCuentaEnElTope());
+
+    private bool EstaResuelto(DesembolsoId origenId) =>
+        _desembolsos.Any(d => d.DesembolsoOrigenId == origenId);
 
     private void RegistrarDesembolsoProgramado(Desembolso d, DateTimeOffset ahora) =>
         Registrar(new DesembolsoProgramado(

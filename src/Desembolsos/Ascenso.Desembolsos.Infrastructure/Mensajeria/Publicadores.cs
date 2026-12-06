@@ -12,22 +12,55 @@ public interface IPublicadorDeIntegracion
 
 public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
 {
-    private readonly HttpClient _http;
+    public const string ClaveDestinos = "EVENTOS_DESTINOS";
 
-    public PublicadorDeIntegracionHttp(HttpClient http) => _http = http;
+    private readonly HttpClient _http;
+    private readonly IReadOnlyList<Uri> _destinos;
+
+    public PublicadorDeIntegracionHttp(HttpClient http) : this(http, Array.Empty<Uri>()) { }
+
+    public PublicadorDeIntegracionHttp(HttpClient http, IReadOnlyList<Uri> destinos)
+    {
+        _http = http;
+        _destinos = destinos;
+    }
+
+    public static IReadOnlyList<Uri> DestinosDesde(string? valorPrimario, string? valorRespaldo = null)
+    {
+        var destinos = Dividir(valorPrimario);
+        return destinos.Count > 0 ? destinos : Dividir(valorRespaldo);
+    }
+
+    private static List<Uri> Dividir(string? valor) =>
+        (valor ?? string.Empty)
+            .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(u => new Uri(u, UriKind.Absolute))
+            .ToList();
 
     public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
     {
         using var contenido = JsonDocument.Parse(mensaje.PayloadJson);
-        var respuesta = await _http.PostAsJsonAsync(string.Empty, new
+        var sobre = new
         {
             eventoId = mensaje.Id,
             tipo = mensaje.TipoEvento,
             origen = "Ascenso.Desembolsos",
             ocurridoEn = mensaje.CreadoEn,
             contenido = contenido.RootElement
-        }, ct);
-        respuesta.EnsureSuccessStatusCode();
+        };
+
+        if (_destinos.Count == 0)
+        {
+            var respuesta = await _http.PostAsJsonAsync(string.Empty, sobre, ct);
+            respuesta.EnsureSuccessStatusCode();
+            return;
+        }
+
+        foreach (var destino in _destinos)
+        {
+            using var respuesta = await _http.PostAsJsonAsync(destino, sobre, ct);
+            respuesta.EnsureSuccessStatusCode();
+        }
     }
 }
 
