@@ -514,6 +514,43 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.False(await db.Postulaciones.AnyAsync(p => p.CicloId == ciclo.Id));
     }
 
+    [Theory]
+    [InlineData(EstadoBeca.Concluida, HttpStatusCode.Created)]
+    [InlineData(EstadoBeca.Revocada, HttpStatusCode.Created)]
+    [InlineData(EstadoBeca.Activa, HttpStatusCode.UnprocessableEntity)]
+    public async Task InicioConCoberturaCompletaSoloBloqueaSiLaBecaCompletaAnteriorSigueVigente(
+        EstadoBeca estadoAnterior, HttpStatusCode estadoEsperado)
+    {
+        var anterior = new BecaExistente(_beca, Guid.NewGuid(), "Beca anterior", "2025-2",
+            TipoCobertura.Completa, estadoAnterior, Guid.NewGuid());
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true, cobertura: TipoCobertura.Completa, becaAnterior: anterior);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+
+        using var respuesta = await titular.PostAsync($"/ciclos/{ciclo.Id}/postulaciones", null);
+
+        Assert.Equal(estadoEsperado, respuesta.StatusCode);
+        if (estadoEsperado == HttpStatusCode.Created)
+        {
+            var borrador = (await respuesta.Content.ReadFromJsonAsync<PostulacionDto>())!;
+            Assert.False(borrador.ConAcumulacion);
+            Assert.Null(borrador.BecaAcumuladaId);
+        }
+        else
+        {
+            var bloqueo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("DobleBeneficio.Bloqueado", bloqueo.GetProperty("codigo").GetString());
+            Assert.Equal("B", bloqueo.GetProperty("errores").GetProperty("regla")[0].GetString());
+        }
+
+        await using var alcance = servidor.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        Assert.Equal(estadoEsperado == HttpStatusCode.Created ? 1 : 0,
+            await db.Postulaciones.CountAsync(p => p.CicloId == ciclo.Id));
+    }
+
     [Fact]
     public async Task SeguimientoListaSoloLoPropioYOcultaContinuarAlVencerElCiclo()
     {
@@ -755,7 +792,8 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.Equal(HttpStatusCode.OK, (await titular.PostAsync($"/postulaciones/{id}/envio", null)).StatusCode);
     }
 
-    private WebApplicationFactory<Program> Preparar(ApiDePrueba api, bool acumula, IAlmacenDeArchivos? almacen = null) =>
+    private WebApplicationFactory<Program> Preparar(ApiDePrueba api, bool acumula, IAlmacenDeArchivos? almacen = null,
+        TipoCobertura cobertura = TipoCobertura.Parcial, BecaExistente? becaAnterior = null) =>
         api.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("POSTULACIONES_EVALUACION_CLIENT_ID", "ascenso-evaluacion-prueba");
@@ -763,9 +801,10 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
             builder.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IReloj>(_reloj);
-                s.AddSingleton<IProgramasParaCiclos>(new ProgramaDeCiclo(_programa, _coordinador));
-                s.AddSingleton<IProgramas>(new ProgramaDobleBeneficio(acumula));
-                s.AddSingleton<IHistorialDeBecas>(new Historial(_beca));
+                s.AddSingleton<IProgramasParaCiclos>(new ProgramaDeCiclo(_programa, _coordinador, cobertura));
+                s.AddSingleton<IProgramas>(new ProgramaDobleBeneficio(acumula, cobertura));
+                s.AddSingleton<IHistorialDeBecas>(new Historial(becaAnterior ?? new BecaExistente(_beca, Guid.NewGuid(),
+                    "Otra beca", "2026-1", TipoCobertura.Parcial, EstadoBeca.Activa, PeriodosParaCiclosSimulado.PeriodoId)));
                 if (almacen is not null) s.AddSingleton(almacen);
             });
         });
@@ -805,24 +844,24 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         public DateTimeOffset AhoraUtc { get; set; } = new(2038, 4, 1, 12, 0, 0, TimeSpan.Zero);
     }
 
-    private sealed class ProgramaDeCiclo(Guid programa, Guid coordinador) : IProgramasParaCiclos
+    private sealed class ProgramaDeCiclo(Guid programa, Guid coordinador, TipoCobertura cobertura) : IProgramasParaCiclos
     {
         public Task<ProgramaParaCiclo?> ObtenerAsync(Guid id, CancellationToken ct) => Task.FromResult<ProgramaParaCiclo?>(
             id == programa ? new(id, coordinador, "Vigente", 6, 6, 0, 0,
-                new([Universidad], [Carrera], "Parcial", "4 periodos", [new(Universidad, [Carrera])], NombrePrograma: "Beca HU-05")) : null);
+                new([Universidad], [Carrera], cobertura.ToString(), "4 periodos", [new(Universidad, [Carrera])], NombrePrograma: "Beca HU-05")) : null);
     }
 
-    private sealed class ProgramaDobleBeneficio(bool acumula) : IProgramas
+    private sealed class ProgramaDobleBeneficio(bool acumula, TipoCobertura cobertura) : IProgramas
     {
         public Task<ProgramaResumenDto?> ObtenerProgramaAsync(Guid programaId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ProgramaResumenDto?>(new(programaId, "Beca HU-05", TipoCobertura.Parcial, acumula, "Vigente"));
+            Task.FromResult<ProgramaResumenDto?>(new(programaId, "Beca HU-05", cobertura, acumula, "Vigente"));
     }
 
-    private sealed class Historial(Guid beca) : IHistorialDeBecas
+    private sealed class Historial(BecaExistente beca) : IHistorialDeBecas
     {
         public Task<IReadOnlyList<BecaExistente>> BecasPorIdentificacionAsync(Identificacion identificacion,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<BecaExistente>>(
-            [new(beca, Guid.NewGuid(), "Otra beca", "2026-1", TipoCobertura.Parcial, EstadoBeca.Activa, PeriodosParaCiclosSimulado.PeriodoId)]);
+            [beca]);
     }
 
     private sealed class AlmacenControlado(IReloj reloj) : IAlmacenDeArchivos
