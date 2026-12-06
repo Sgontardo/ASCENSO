@@ -238,6 +238,11 @@ export function DetalleDelPrograma({ programaId }: { programaId: string }) {
                 Emitir ofertas
               </EnlaceBoton>
             )}
+            {esCoordinador && usuario?.id === cifras.coordinadorId && usuario.conSegundoFactor && cifras.estado === "Vigente" && (
+              <EnlaceBoton href={`/programas/${programaId}/nuevo-ciclo`} variante="secundario">
+                Nuevo ciclo de postulación
+              </EnlaceBoton>
+            )}
             {esResponsable && (
               <EnlaceBoton href={`/programas/${programaId}/configuracion`}>
                 {cifras.estado === "EnConfiguracion" ? "Configurar programa" : "Ver configuración"}

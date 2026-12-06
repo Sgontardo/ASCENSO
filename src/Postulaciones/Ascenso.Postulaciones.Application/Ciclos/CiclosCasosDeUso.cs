@@ -27,6 +27,7 @@ public interface IProgramasParaCiclos
 public interface IPeriodosParaCiclos
 {
     Task<PeriodoParaCiclo?> ObtenerAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<PeriodoParaCiclo>> ListarAsync(CancellationToken ct);
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -52,6 +53,7 @@ public sealed record CicloDetalleDto(Guid Id, Guid ProgramaId, Guid PeriodoAcade
 public sealed record PublicarCicloCommand(Guid ProgramaId, DatosDeCiclo Datos) : IComando<CicloDetalleDto>;
 public sealed record ModificarCicloCommand(Guid CicloId, DatosDeCiclo Datos) : IComando<CicloDetalleDto>;
 public sealed record DatosParaNuevoCicloQuery(Guid ProgramaId) : IConsulta<ProgramaParaCiclo>;
+public sealed record PeriodosParaNuevoCicloQuery(Guid ProgramaId) : IConsulta<IReadOnlyList<PeriodoParaCiclo>>;
 public sealed record ObtenerCicloQuery(Guid CicloId, bool ServicioInterno) : IConsulta<CicloDetalleDto>;
 public sealed record SincronizarEstadoCicloCommand(Guid CicloId) : IComando<bool>;
 
@@ -61,6 +63,7 @@ public sealed class GestionDeCiclos(
     : IRequestHandler<PublicarCicloCommand, Result<CicloDetalleDto>>,
       IRequestHandler<ModificarCicloCommand, Result<CicloDetalleDto>>,
       IRequestHandler<DatosParaNuevoCicloQuery, Result<ProgramaParaCiclo>>,
+      IRequestHandler<PeriodosParaNuevoCicloQuery, Result<IReadOnlyList<PeriodoParaCiclo>>>,
       IRequestHandler<ObtenerCicloQuery, Result<CicloDetalleDto>>
 {
     private static readonly Error CicloNoEncontrado =
@@ -68,6 +71,22 @@ public sealed class GestionDeCiclos(
 
     public Task<Result<ProgramaParaCiclo>> Handle(DatosParaNuevoCicloQuery consulta, CancellationToken ct) =>
         ObtenerProgramaAutorizadoAsync(consulta.ProgramaId, requiereVigente: true, ct);
+
+    public async Task<Result<IReadOnlyList<PeriodoParaCiclo>>> Handle(PeriodosParaNuevoCicloQuery consulta, CancellationToken ct)
+    {
+        var programa = await ObtenerProgramaAutorizadoAsync(consulta.ProgramaId, requiereVigente: true, ct);
+        if (programa.EsFallido)
+            return programa.Error;
+
+        try
+        {
+            return Result.Exito(await periodos.ListarAsync(ct));
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && (ex is HttpRequestException or TimeoutException or TaskCanceledException))
+        {
+            return Error.ServicioNoDisponible("Area7.NoDisponible", "Calendario académico no está disponible en este momento.");
+        }
+    }
 
     public async Task<Result<CicloDetalleDto>> Handle(ObtenerCicloQuery consulta, CancellationToken ct)
     {
