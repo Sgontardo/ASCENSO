@@ -2,9 +2,9 @@
 
 Inmutables, con igualdad por atributos y validación en el constructor. En EF Core se mapean con `OwnsOne` / conversores de valor.
 
-## Shared Kernel (alineado a `Ascenso.Desembolsos.Domain.Comun` y `area-4/08-value-objects.md`)
+## Contratos de valores entre servicios
 
-- `Dinero`, `PeriodoAcademico`: idénticos a `Ascenso.Desembolsos.Domain.Comun`.
+- `Dinero`, `PeriodoAcademico`: compatibles con las definiciones del contrato de Desembolsos.
 - `ComprobanteOtp`: en `Ascenso.Desembolsos` tiene `Operacion`, `ActorId`, `Huella`, `ValidadoEn` y `Exigir(operacion, actorId, huella)`; se usa aquí con esa misma firma en `Beca.Revocar`.
 - `ContextoDeDecision`: `ActorId`, `Rol`, `Instante`, `Justificacion` (propio de este dominio hasta que Área 4 lo incorpore si lo requiere).
 
@@ -36,3 +36,7 @@ Inmutables, con igualdad por atributos y validación en el constructor. En EF Co
 | `EstatusAcademicoNormalizado` | Promedio en escala común, materias aprobadas y reprobadas, estado de matrícula. Es lo que devuelve el adaptador de cada universidad. |
 | `ReferenciaDeArchivo` | Identificador y ruta en Firebase, asociada a beca y periodo. |
 | `NivelDeDetalle` | `Becario` \| `Fundacion` (agrupa `Coordinador`, `Financiero` y `Direccion`; HU-61 filtra los campos visibles de la línea de tiempo según el rol, sin exponer datos de cuenta completos). |
+
+## Valores del otorgamiento
+
+`DatosDeOferta` reúne las referencias de postulación, ciclo, programa, universidad, carrera y periodo. La oferta conserva cobertura, costo, monto, duración, condiciones y exigencia de compromiso aplicados al emitir. Carta y compromiso usan referencias a archivos de la Fundación. El identificador del calendario y el código `AAAA-N` son datos distintos. Los adaptadores traducen los contratos y el dominio conserva sus tipos propios.

@@ -24,6 +24,10 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`, `15`. P
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu58-conclusion-de-becas --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar los consumidores de `BecaConcluida` para cancelación y liberación, y el aplazamiento de la conclusión cuando no se pueda consultar el detalle financiero.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu58-conclusion-de-becas`.

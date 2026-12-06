@@ -25,7 +25,9 @@ El becario y el equipo de la Fundación deben poder ver una línea de tiempo com
 
 ## Impact
 
+La bitácora local aporta carta, compromiso y ciclo de vida. Los hitos financieros pueden provenir de Desembolsos o de la consulta consolidada de Reportería (D8). Correlacionar por `becaId`, deduplicar y preservar la vista parcial.
+
 - **Trazabilidad:** RF-28 · HU-61 (CA-61.1 a CA-61.4, FA-1 a FA-4) · RN-03 y confidencialidad (RNF).
-- **Microservicios:** `Ascenso.Seguimiento` (consulta de solo lectura); Auditoría (Área 6) consolida la bitácora de las demás áreas; Desembolsos (Área 4) y Programas (Área 3) aportan sus hitos.
+- **Microservicios:** `Ascenso.GestionDeBecas` (consulta de solo lectura); Reportería (Área 6B) consolida la auditoría. Gestión de la Beca aporta carta y compromiso locales y Desembolsos aporta los hitos financieros.
 - **Depende de:** HU-51 (bitácora). Los hitos de las demás HU aparecen a medida que se implementan.
 - **Documentación de referencia:** `docs/ddd/area-5/10`, `11`, `13`, `15`; `docs/ddd/area-6/15-eventos-de-dominio.md`.

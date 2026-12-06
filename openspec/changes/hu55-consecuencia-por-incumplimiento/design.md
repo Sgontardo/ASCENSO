@@ -10,9 +10,11 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa `Beca` (HU-51), `Seguimient
 **Non-Goals:**
 - **Endpoints directos de HU-45 y HU-48** (suspender o revocar por decisión propia del Coordinador): fuera de esta área. `Suspender` y `Revocar` no se exponen como API aquí.
 - **HU-46** (posponer la revisión, `FechaDeRevisionModificada`) y **HU-47** (reactivar, `BecaReactivada`): no se implementan. Si se hacen luego, reutilizan `Suspension` y `EstadoBeca`.
-- La alerta diaria de revisión y los efectos sobre pagos (Área 4).
+- La alerta diaria de revisión (D11) y los efectos sobre pagos en Desembolsos.
 
 ## Decisions
+
+Las consecuencias y los comandos directos de HU-45 y HU-48 comparten la misma máquina de estados. La decisión, la bitácora y el outbox se confirman localmente. Desembolsos, Programas y Evaluación reaccionan según el evento y el estado de sus propios procesos.
 
 ### 1. `Beca.Suspender` (solo lo que necesita esta HU)
 Parámetros: `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision` (futura o `Indefinida`), `ContextoDeDecision`. Solo desde `Activa`/`Renovada` (INV-BEC-01, 03); crea una `Suspension` `Vigente` y no admite otra (INV-BEC-04). Publica `BecaSuspendida`. La fecha de revisión de una suspensión por incumplimiento la elige el Coordinador al confirmar; por defecto, indefinida.
@@ -29,10 +31,10 @@ Orden de bloqueo `Beca` → `SeguimientoAcademico` (`12`):
 `Ajustar` ejecuta la consecuencia elegida (llamado —publicando `LlamadoDeAtencionRegistrado`—, suspensión o revocación —exigiendo OTP si sube a revocación—) y registra la original y la elegida. `Descartar` solo notifica al becario.
 
 ### 4. OTP
-`IServicioOtp.Validar(actorId, Operacion.RevocarBeca, huella, codigo)` → `ComprobanteOtp` (Shared Kernel con `Huella` alineado con Área 4). Los eventos `CodigoDeVerificacionEnviado` y `VerificacionFallida` se registran aunque la revocación se rechace.
+`IServicioOtp.Validar(actorId, Operacion.RevocarBeca, huella, codigo)` → `ComprobanteOtp` (contrato OTP con `Huella` compatible con Desembolsos). Los eventos `CodigoDeVerificacionEnviado` y `VerificacionFallida` se registran aunque la revocación se rechace.
 
 ### 5. API
-| Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
+| Método y ruta (prefijo objetivo `/api/becas`, sujeto a D13) | Caso de uso | Autorización |
 |---|---|---|
 | `GET /incumplimientos` | bandeja de propuestas del Coordinador | `Coordinador` + 2FA |
 | `POST /consecuencias/{id}/confirmar` `{ justificacion, motivo?, accionEsperada?, fechaDeRevision?, revisionIndefinida?, codigo? }` | `ConfirmarConsecuencia` | `Coordinador` + 2FA |

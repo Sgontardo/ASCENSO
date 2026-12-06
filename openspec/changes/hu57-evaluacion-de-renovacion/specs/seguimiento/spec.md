@@ -37,7 +37,7 @@ El sistema MUST aprobar una renovación solo si la evaluación de permanencia de
 - **THEN** el sistema lo rechaza e indica que primero debe decidirse la consecuencia
 
 ### Requirement: Reserva de presupuesto pendiente
-Si el monto del siguiente periodo no está reservado, el sistema MUST volver a pedir la reserva y MUST informar que la reserva está en curso; MUST NOT aprobar hasta que se confirme. Si no hay presupuesto, MUST informar el disponible. (FA-2, INV-BEC-15)
+El sistema MUST reutilizar la reserva confirmada de la misma solicitud. Si falta, MUST reintentar cuando exista monto para reservar. Mientras el resultado esté pendiente, MUST informar que la reserva está en curso y MUST NOT aprobar hasta que se confirme. Si no hay presupuesto, MUST informar el disponible. (FA-2, INV-BEC-15)
 
 #### Scenario: CA-57.4 Presupuesto
 - **GIVEN** una solicitud sin reserva y un disponible menor al monto
@@ -51,7 +51,7 @@ Si el monto del siguiente periodo no está reservado, el sistema MUST volver a p
 - **AND** al confirmarse la reserva el Coordinador puede aprobar
 
 ### Requirement: Rechazar con motivo
-El sistema MUST exigir motivo para rechazar una solicitud; al rechazarla MUST cambiarla a Rechazada, MUST registrar RenovacionRechazada, MUST liberar la reserva y MUST notificar el motivo al Becario. La beca MUST conservar su estado y quedar encaminada a Concluida al terminar el periodo en curso (o, si ya terminó, en la siguiente ejecución de la conclusión de becas). (FA-1, FA-5, INV-BEC-09)
+El sistema MUST exigir motivo para rechazar una solicitud; al rechazarla MUST cambiarla a Rechazada, MUST registrar RenovacionRechazada, MUST coordinar la liberación de la reserva que exista y recuperarla ante un fallo transitorio, y MUST notificar el motivo al Becario. La beca MUST conservar su estado y quedar encaminada a Concluida al terminar el periodo en curso (o, si ya terminó, en la siguiente ejecución de la conclusión de becas). (FA-1, FA-5, INV-BEC-09)
 
 #### Scenario: CA-57.2 Rechazo académico
 - **GIVEN** una solicitud con promedio 13 frente a un mínimo de 15 y 675 reservados

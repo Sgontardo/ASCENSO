@@ -25,6 +25,10 @@ Referencias: `design.md` y `docs/ddd/area-5/03`, `07`, `08`, `09`, `10`, `12`. P
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu52-reporte-desde-universidad --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar que la certificación y su proyección en el historial local funcionan con los datos de universidad y periodo y que los avisos salen por outbox.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu52-reporte-desde-universidad`.

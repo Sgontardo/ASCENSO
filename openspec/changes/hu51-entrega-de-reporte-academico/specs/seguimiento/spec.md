@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Otorgamiento de la beca al aceptarse la oferta
-El sistema MUST crear una beca en estado Otorgada por cada oferta aceptada, con el identificador de beca asignado en la oferta, y MUST dejarla disponible para los demás servicios con su universidad y su periodo. Si el programa no exige compromiso, la beca MUST pasar de inmediato a Activa. Repetir la aceptación de una misma oferta MUST NOT crear otra beca. (INV-BEC-13, INV-BEC-14, RN-03)
+El sistema MUST crear una beca en estado Otorgada por cada oferta aceptada en Gestión de la Beca, con el identificador de beca asignado en la oferta, y MUST dejarla disponible para los demás servicios con su universidad y su periodo. Si el programa no exige compromiso, la beca MUST pasar de inmediato a Activa. Repetir la aceptación de una misma oferta MUST NOT crear otra beca. (INV-BEC-13, INV-BEC-14, RN-03)
 
 #### Scenario: Oferta de un programa con compromiso
 - **GIVEN** una oferta aceptada de un programa que exige compromiso
@@ -17,7 +17,7 @@ El sistema MUST crear una beca en estado Otorgada por cada oferta aceptada, con 
 
 #### Scenario: Aceptación repetida
 - **GIVEN** una beca ya creada para una oferta
-- **WHEN** el sistema recibe de nuevo la aceptación de esa oferta
+- **WHEN** se reintenta la aceptación de esa oferta
 - **THEN** no se crea otra beca y no se repite ningún evento
 
 #### Scenario: Universidad o periodo sin resolver
@@ -26,7 +26,7 @@ El sistema MUST crear una beca en estado Otorgada por cada oferta aceptada, con 
 - **THEN** no la da por procesada, la reintenta y, agotados los reintentos, alerta
 
 ### Requirement: Activación de la beca con el compromiso aprobado
-El sistema MUST activar una beca Otorgada cuando el compromiso del becario queda aprobado, y la activación inicial MUST contarse como el primer periodo cubierto de la duración de la beca. Activar una beca ya Activa MUST NOT cambiar nada ni repetir el evento. Si el compromiso aprobado llega antes de que exista la beca, el sistema MUST NOT descartarlo: MUST reintentarlo hasta que la beca exista. (INV-BEC-14)
+El sistema MUST activar una beca Otorgada cuando el compromiso del becario queda aprobado, y la activación inicial MUST contarse como el primer periodo cubierto de la duración de la beca. Activar una beca ya Activa MUST NOT cambiar nada ni repetir el evento. Si al procesar una aprobación local todavía no está disponible la beca, el sistema MUST conservar la activación pendiente y reintentarla cuando exista la beca. (INV-BEC-14)
 
 #### Scenario: Compromiso aprobado
 - **GIVEN** una beca Otorgada de un programa con compromiso
@@ -40,7 +40,7 @@ El sistema MUST activar una beca Otorgada cuando el compromiso del becario queda
 
 #### Scenario: Activación repetida
 - **GIVEN** una beca Activa
-- **WHEN** llega otra vez la aprobación del compromiso
+- **WHEN** se vuelve a procesar la aprobación del compromiso
 - **THEN** no cambia nada y no se registra otro evento
 
 #### Scenario: Compromiso antes que la beca

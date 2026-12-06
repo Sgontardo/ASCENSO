@@ -25,7 +25,9 @@ Cuando hay convenio de intercambio de datos (RF-24), el seguimiento no debe depe
 
 ## Impact
 
+Programas conserva la configuración de universidades y convenios. Gestión de la Beca ejecuta la consulta y la certificación académica. Comunicaciones entrega los avisos.
+
 - **Trazabilidad:** RF-24 · HU-52 (CA-52.1 a CA-52.6, FA-1 a FA-6) · RD-17, RN-14, RN-03 · INV-SEG-03, INV-SEG-10.
-- **Microservicios:** `Ascenso.Seguimiento` (puerto `IProveedorEstatusAcademico` y un adaptador por universidad); API simulada de universidad (Postman); Comunicaciones (Área 6) consume los eventos.
-- **Depende de:** HU-51 (esqueleto, seguimiento abierto y reporte del becario).
+- **Microservicios:** `Ascenso.GestionDeBecas` (puerto `IProveedorEstatusAcademico` y un adaptador por universidad); API simulada de universidad (Postman); Comunicaciones (Área 6A) consume los eventos.
+- **Depende de:** HU-51 (seguimiento abierto y reporte del becario).
 - **Documentación de referencia:** `docs/ddd/area-5/03`, `07`, `08`, `09`, `10`, `12`.

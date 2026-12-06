@@ -2,7 +2,7 @@
 
 ## Context
 
-Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa el esqueleto y los agregados de HU-51. Patrón ACL: el dominio define el puerto y cada universidad tiene un adaptador (`docs/ddd/area-5/03`, `09`).
+Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa los agregados de HU-51 en Gestión de la Beca. Patrón ACL: el dominio define el puerto y cada universidad tiene un adaptador (`docs/ddd/area-5/03`, `09`).
 
 ## Goals / Non-Goals
 
@@ -10,6 +10,8 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa el esqueleto y los agregado
 **Non-Goals:** integración real en tiempo real con sistemas académicos; la evaluación de permanencia (HU-54); la reactivación que usa la consulta puntual de matrícula (HU-47, fuera de esta área, que reutilizará `ObtenerMatriculaVigente`).
 
 ## Decisions
+
+Programas conserva la configuración de universidades y convenios. Gestión de la Beca ejecuta la consulta y la certificación académica. Comunicaciones entrega los avisos.
 
 ### 1. Puerto y adaptadores
 `IProveedorEstatusAcademico.ObtenerReporte(universidadId, identificacion, periodo)` y `ObtenerMatriculaVigente(...)` devuelven `EstatusAcademicoNormalizado` (promedio en escala común, aprobadas, reprobadas, matrícula). Un adaptador por universidad en `Infrastructure`; `FabricaDeProveedoresAcademicos` elige según la universidad de la beca. La conversión de escala vive en `Promedio.NormalizarA20()`, no en el adaptador. Credenciales y URL por universidad desde variables de entorno (CA-52.5). El dominio no referencia adaptadores (prueba de arquitectura).
@@ -24,7 +26,7 @@ Hangfire. Por cada seguimiento abierto sin reporte certificado de una universida
 Si el programa tiene condiciones que la universidad no informa, el reporte certificado queda a la espera de que el becario las complete (HU-51 FA-3) antes de evaluar. Se notifica al becario.
 
 ### 5. Eventos
-`ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada`, `ConsultaAUniversidadFallida`: `becaId`, `becarioId`, `personaId`, `programaId`, `universidadId`, `periodoAcademicoId`, `periodo`, `instante`. El Área 3 lee `becaId` y `periodoAcademicoId` del primero.
+`ReporteAcademicoCertificadoPorUniversidad`, `DiscrepanciaDeReporteDetectada`, `ConsultaAUniversidadFallida`: `becaId`, `becarioId`, `personaId`, `programaId`, `universidadId`, `periodoAcademicoId`, `periodo`, `instante`. Gestión de la Beca proyecta la certificación por `becaId` y `periodoAcademicoId` en el historial local.
 
 ## Risks / Trade-offs
 

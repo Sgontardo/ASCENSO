@@ -2,14 +2,14 @@
 
 | Agregado | Raíz | Entidades internas | Clave | Invariantes protegidas |
 |---|---|---|---|---|
+| Oferta de Beca | `OfertaDeBeca` | — | `OfertaId` | Carta y reserva al emitir, respuesta única y vencimiento |
+| Compromiso del Becario | `CompromisoDelBecario` | Versiones | `CompromisoId` | Carga del titular, revisión autorizada y aprobación definitiva |
 | Beca | `Beca` | `Suspension`, `Renovacion`, `SolicitudDePausa` | `BecaId` | Otorgamiento único por oferta, activación con compromiso, transiciones de estado, finales irreversibles, suspensión con revisión, reactivación con matrícula, revocación con OTP, renovación y conclusión, pausa. |
-
-> **Nota sobre alcance:** las operaciones de `Beca` sin HU propia dentro de los 11 changes del Área 5 (`PosponerRevisionDeSuspension`, `Reactivar` y la invocación directa de `Suspender`/`Revocar` de HU-45 y HU-48) permanecen en el modelo de dominio para quien implemente el lado de `Beca` de HU-45 a HU-48 (Área 4 según la Decisión 1 de [15](15-decisiones-y-supuestos.md)).
 | Seguimiento académico | `SeguimientoAcademico` | `ReporteAcademico`, `EvaluacionPermanencia`, `ConsecuenciaPropuesta` | `BecaId` + `PeriodoAcademico` | Reporte completo, universidad prevalece, evaluación de todas las condiciones, consecuencia más severa, decisiones con justificación. |
 
 ## Por qué estos límites
 
-`Beca` nace en este contexto. Se crea con `OfertaAceptada` y se activa con `CompromisoAprobado`; por eso el otorgamiento y la activación son métodos de la raíz y no una operación del Área 3.
+`Beca` nace en este contexto. Se crea con `OfertaAceptada` y se activa con `CompromisoAprobado`; la aplicación coordina ambos cambios dentro de Gestión de la Beca.
 
 **`Beca` incluye `Suspension`, `Renovacion` y `SolicitudDePausa`.** Aprobar una renovación cambia a la vez la solicitud y el estado de la beca (HU-57 paso 5); aplicar una pausa es una suspensión (HU-60). Si estuvieran en agregados separados, esas operaciones no serían atómicas.
 
@@ -29,3 +29,5 @@ Solo por identidad: `SeguimientoAcademico` guarda `BecaId`; `Beca` guarda `Becar
 | `Renovacion` como agregado propio | Aprobar la renovación y cambiar la beca dejarían de ser atómicos. |
 | `Suspension` como agregado propio | Suspender cambia el estado de la beca y debe ser una sola operación. |
 | `EvaluacionPermanencia` dentro de `Beca` | Haría que cada reporte bloquee la beca y mezcla seguimiento con estado legal. |
+
+`Becario` es una entidad raíz referenciada por `BecarioId`. Historial y línea de tiempo son modelos de lectura. Los agregados se referencian por identificadores. Consultar [Oferta](16-agregado-oferta-de-beca.md), [Compromiso](17-agregado-compromiso-del-becario.md), [Becario](18-entidad-becario.md) e [Historial](19-historial-y-linea-de-tiempo.md).

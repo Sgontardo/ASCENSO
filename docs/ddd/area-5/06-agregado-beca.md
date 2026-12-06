@@ -28,12 +28,12 @@
 
 | Método | Parámetros clave | Evento(s) | HU |
 |---|---|---|---|
-| `Otorgar` (fábrica estática) | datos de `OfertaAceptada`, `ContextoDeDecision` | `BecaOtorgada` | evento del Área 3 |
+| `Otorgar` (fábrica estática) | datos de `OfertaAceptada`, `ContextoDeDecision` | `BecaOtorgada` | aceptación coordinada dentro del contexto |
 | `Activar` | `ContextoDeDecision` | `BecaActivada` | evento `CompromisoAprobado` |
-| `Suspender` | `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision`, `ContextoDeDecision` | `BecaSuspendida` | Área 4 (HU-45); también HU-55 y HU-60 |
-| `PosponerRevisionDeSuspension` | `nuevaFecha`, `ContextoDeDecision` | `FechaDeRevisionModificada` | Área 4 (HU-46) |
-| `Reactivar` | `VerificacionDeMatricula`, `ContextoDeDecision` | `BecaReactivada` | Área 4 (HU-47) |
-| `Revocar` | `CausaDeRevocacion`, `motivo`, `ComprobanteOtp`, `ContextoDeDecision` | `BecaRevocada` | Área 4 (HU-48); también HU-55 |
+| `Suspender` | `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision`, `ContextoDeDecision` | `BecaSuspendida` | comando de Gestión de la Beca (HU-45); también HU-55 y HU-60 |
+| `PosponerRevisionDeSuspension` | `nuevaFecha`, `ContextoDeDecision` | `FechaDeRevisionModificada` | comando de Gestión de la Beca (HU-46) |
+| `Reactivar` | `VerificacionDeMatricula`, `ContextoDeDecision` | `BecaReactivada` | comando de Gestión de la Beca (HU-47) |
+| `Revocar` | `CausaDeRevocacion`, `motivo`, `ComprobanteOtp`, `ContextoDeDecision` | `BecaRevocada` | comando de Gestión de la Beca (HU-48); también HU-55 |
 | `SolicitarRenovacion` | `PeriodoSiguiente`, `ventana`, `ContextoDeDecision` | `RenovacionSolicitada` | HU-56 |
 | `RegistrarResultadoDeReserva` | `renovacionId`, `ResultadoDeReserva` | `PresupuestoReservado` o `ReservaDePresupuestoRechazada` | HU-56 FA-4 |
 | `AprobarRenovacion` | `DictamenDeRenovacion`, `ContextoDeDecision` | `RenovacionAprobada`, `BecaRenovada` | HU-57 |
@@ -62,15 +62,15 @@
 | INV-BEC-12 | Todo cambio de estado exige un `ContextoDeDecision` (actor, instante, justificación) y publica el evento correspondiente. | RN-03, RF-35 |
 | INV-BEC-13 | `Otorgar` crea una sola beca por `OfertaId`; repetir el evento no crea otra. | #14, #16 |
 | INV-BEC-14 | `Activar` solo desde `Otorgada` y, si el programa exige compromiso, solo con `CompromisoAprobado`; si ya está `Activa`, no hace nada ni publica evento. Al activar, `PeriodosCubiertos = 1` (propuesta D-c). | #14, #16 |
-| INV-BEC-15 | La reserva de la renovación nace `ReservaSolicitada` y solo cambia a `Reservado` o `SinReserva` cuando llega la respuesta del Área 3. | #17 |
+| INV-BEC-15 | La reserva de la renovación nace `ReservaSolicitada` y solo cambia a `Reservado` o `SinReserva` al confirmar la respuesta HTTP de Programas. | #17 |
 
-**Aprobar con reserva pendiente:** Si la reserva sigue `SinReserva`, el handler vuelve a publicar `RenovacionSolicitada` (reintento) y responde "reserva en curso"; el Coordinador aprueba cuando llega `PresupuestoReservado` (HU-57 FA-2).
+**Aprobar con reserva pendiente.** Se reintenta por HTTP si procede y se conserva la indicación de reserva en curso mientras el resultado sea desconocido. Se aprueba con reserva efectiva (HU-57 FA-2).
 
 ## Reglas que se verifican fuera del agregado
 
 El agregado recibe estos datos ya resueltos como parámetros (VO), porque vienen de otros contextos:
 
-- **Conflicto de interés del coordinador** con el becario (precondición de HU-55, 57, 60 y de HU-45, 47, 48 en Área 4): `IConflictoDeInteresPort`, verificado en `Application`.
+- **Conflicto de interés del coordinador** con el becario (precondición de HU-55, 57, 60 y de HU-45, HU-47 y HU-48): `IConflictoDeInteresPort`, verificado en `Application`.
 - **Dictamen de renovación**: lo calcula `PoliticaDeRenovacion` con el reporte vigente, la evaluación y la reserva ([09](09-servicios-fabricas-y-repositorios.md)).
 - **Matrícula vigente**: `VerificacionDeMatricula`, desde la constancia o la API de la universidad.
 
@@ -104,3 +104,5 @@ public sealed class Beca : AggregateRoot
     }
 }
 ```
+
+La beca reutiliza el `becaId` asignado al aceptar la oferta. La universidad proviene de la oferta local y el código de periodo del contrato de calendario. La vinculación de la reserva queda en D12. Los comandos directos y las consecuencias académicas comparten transiciones y control de versión.

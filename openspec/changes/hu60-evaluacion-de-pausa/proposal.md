@@ -24,8 +24,10 @@ El Coordinador debe poder aprobar o rechazar una pausa para detener los desembol
 
 ## Impact
 
+Gestión de la Beca suspende al aplicar la pausa, cambia la fecha de revisión en HU-46 y reactiva en HU-47. Desembolsos aplica los efectos financieros. D11 cubre la alerta y D14 la lectura de programados con degradación.
+
 - **Trazabilidad:** RF-27 · HU-60 (CA-60.1 a CA-60.4, FA-1 a FA-3) · RN-02, RN-03, RN-19, RN-21 · INV-BEC-03, INV-BEC-04, INV-BEC-11.
-- **Microservicios:** `Ascenso.Seguimiento`; Desembolsos (Área 4) detiene los pagos al recibir `BecaSuspendida`; Comunicaciones (Área 6); Conflictos (Área 7).
+- **Microservicios:** `Ascenso.GestionDeBecas`; Desembolsos (Área 4) detiene los pagos al recibir `BecaSuspendida`; Comunicaciones (Área 6A); Conflictos (Área 7).
 - **Depende de:** HU-55 (`Beca.Suspender`) y HU-59 (solicitud).
 - **Fuera de este change:** el regreso de la pausa (CA-60.5, paso 7 y FA-5) depende de posponer la revisión (HU-46) y reactivar la beca (HU-47), que no se especifican en esta área.
 - **Documentación de referencia:** `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`.
