@@ -21,6 +21,16 @@ public sealed record RecordarPlazo(Guid PlazoId) : IRequest<Result<bool>>, IComa
 public sealed record CambiarAntelacionesDelPrograma(Guid ProgramaId, IReadOnlyList<int>? Dias)
     : IRequest<Result<PoliticaDeComunicacionDto>>, IComando;
 
+/// <summary>HU-64 CA-64.1: si el lote de asignaciones del evaluador ya se cerró, le envía un solo aviso con la cantidad.</summary>
+public sealed record AvisarAsignacionesAlComite(Guid PlazoId) : IRequest<Result<bool>>, IComando;
+
+/// <summary>HU-64 CA-64.2 a CA-64.4: recuerda al evaluador sus pendientes; el último recordatorio es urgente.</summary>
+public sealed record RecordarAlComite(Guid PlazoId) : IRequest<Result<bool>>, IComando;
+
+/// <summary>HU-64 FA-4: el Coordinador del programa o la Dirección cambian las horas de antelación del comité.</summary>
+public sealed record CambiarAntelacionesDelComite(Guid ProgramaId, IReadOnlyList<int>? Horas)
+    : IRequest<Result<PoliticaDeComunicacionDto>>, IComando;
+
 internal sealed class ValidadorDeCambioDeAntelaciones : AbstractValidator<CambiarAntelacionesDelPrograma>
 {
     public ValidadorDeCambioDeAntelaciones()
@@ -33,8 +43,14 @@ internal sealed class ValidadorDeCambioDeAntelaciones : AbstractValidator<Cambia
 internal sealed class ManejadoresDeRecordatorios :
     IRequestHandler<AplicarEventoDePlazos, Result<int>>,
     IRequestHandler<RecordarPlazo, Result<bool>>,
-    IRequestHandler<CambiarAntelacionesDelPrograma, Result<PoliticaDeComunicacionDto>>
+    IRequestHandler<CambiarAntelacionesDelPrograma, Result<PoliticaDeComunicacionDto>>,
+    IRequestHandler<AvisarAsignacionesAlComite, Result<bool>>,
+    IRequestHandler<RecordarAlComite, Result<bool>>,
+    IRequestHandler<CambiarAntelacionesDelComite, Result<PoliticaDeComunicacionDto>>
 {
+    /// <summary>Las asignaciones de un evaluador que llegan con menos de un minuto entre sí forman un solo lote.</summary>
+    public static readonly TimeSpan VentanaDelLote = TimeSpan.FromMinutes(1);
+
     private const string RolDireccion = "Direccion";
     private const string RolCoordinador = "Coordinador";
 
@@ -78,9 +94,30 @@ internal sealed class ManejadoresDeRecordatorios :
         var tocados = 0;
         foreach (var accion in acciones)
         {
+            if (accion.Operacion == OperacionSobrePlazo.QuitarEvaluacion)
+            {
+                foreach (var plazo in await _plazos.PendientesConEvaluacionAsync(accion.EvaluacionId, ct))
+                    plazo.QuitarEvaluacion(accion.EvaluacionId, ahora);
+                tocados++;
+                continue;
+            }
+
             var pendientes = await _plazos.PendientesDeAsync(accion.Tipo, accion.ReferenciaId, ct);
             switch (accion.Operacion)
             {
+                case OperacionSobrePlazo.AgregarEvaluacion:
+                    var delComite = pendientes.FirstOrDefault();
+                    if (delComite is null)
+                    {
+                        var abierto = Plazo.Abrir(accion.Tipo, accion.TipoDeResponsable, accion.ResponsableId, accion.ReferenciaId,
+                            accion.ProgramaId, accion.FechaLimite, ahora);
+                        if (abierto.EsFallo)
+                            return abierto.Error;
+                        delComite = abierto.Valor;
+                        _plazos.Agregar(delComite);
+                    }
+                    delComite.AgregarEvaluacion(accion.EvaluacionId, accion.FechaLimite, accion.Avisar, ahora);
+                    break;
                 case OperacionSobrePlazo.Abrir when pendientes.Count > 0:
                     foreach (var plazo in pendientes)
                         plazo.Reprogramar(accion.FechaLimite, ahora);
@@ -110,6 +147,8 @@ internal sealed class ManejadoresDeRecordatorios :
     {
         if (await _plazos.ObtenerAsync(new PlazoId(comando.PlazoId), ct) is not { } plazo)
             return RecordatoriosErrors.PlazoNoEncontrado;
+        if (plazo.Tipo == TipoDePlazo.RevisionDelComite)
+            return false; // el comité se recuerda por horas (RecordarAlComite)
 
         var ahora = _reloj.Ahora;
         var hoy = _horario.Hoy;
@@ -148,6 +187,73 @@ internal sealed class ManejadoresDeRecordatorios :
         return cambio.EsFallo ? cambio.Error : Dto(politica, _horario.Hoy);
     }
 
+    public async Task<Result<bool>> Handle(AvisarAsignacionesAlComite comando, CancellationToken ct)
+    {
+        if (await _plazos.ObtenerAsync(new PlazoId(comando.PlazoId), ct) is not { } plazo)
+            return RecordatoriosErrors.PlazoNoEncontrado;
+
+        var ahora = _reloj.Ahora;
+        if (plazo.AvisoPendiente(ahora, VentanaDelLote) is not { } cantidad)
+            return false;
+
+        var evento = new ReferenciaDeEvento(IdFijo($"{plazo.Id.Valor:N}|aviso|{plazo.AvisosEnviados + 1}"), "AsignacionesAlComite", ahora);
+        var creada = await _creador.CrearAsync(
+            ContenidoDeRecordatorios.AvisoDeAsignaciones(plazo, cantidad, _horario.ALaHoraLocal(plazo.FechaLimite)),
+            evento, new HashSet<(UsuarioId, string)>(), ct);
+        if (creada.EsFallo)
+            return creada.Error;
+
+        plazo.RegistrarAviso(ahora);
+        return true;
+    }
+
+    public async Task<Result<bool>> Handle(RecordarAlComite comando, CancellationToken ct)
+    {
+        if (await _plazos.ObtenerAsync(new PlazoId(comando.PlazoId), ct) is not { } plazo)
+            return RecordatoriosErrors.PlazoNoEncontrado;
+
+        var ahora = _reloj.Ahora;
+        var politica = await _politicas.ObtenerAsync(plazo.ProgramaId, ct) ?? PoliticaDeComunicacion.PorDefecto(plazo.ProgramaId, ahora);
+        var antelaciones = politica.AntelacionesDelComite;
+        if (plazo.DebeRecordarseAlComite(ahora, antelaciones) is not { } recordatorio)
+            return false;
+
+        var fechaLocal = _horario.ALaHoraLocal(plazo.FechaLimite);
+        var evento = new ReferenciaDeEvento(IdFijo($"{plazo.Id.Valor:N}|{plazo.FechaLimite.UtcTicks}|comite|{recordatorio.Horas}"),
+            "RecordatorioAlComite", ahora);
+        var creadas = new HashSet<(UsuarioId, string)>();
+        var creada = await _creador.CrearAsync(ContenidoDeRecordatorios.RecordatorioAlComite(plazo, recordatorio, fechaLocal), evento, creadas, ct);
+        if (creada.EsFallo)
+            return creada.Error;
+        if (recordatorio.Urgente)
+        {
+            var copia = await _creador.CrearAsync(ContenidoDeRecordatorios.CopiaAlCoordinador(plazo, recordatorio, fechaLocal), evento, creadas, ct);
+            if (copia.EsFallo)
+                return copia.Error;
+        }
+
+        plazo.RegistrarRecordatorioAlComite(recordatorio, antelaciones, ahora);
+        return true;
+    }
+
+    public async Task<Result<PoliticaDeComunicacionDto>> Handle(CambiarAntelacionesDelComite comando, CancellationToken ct)
+    {
+        var permiso = await PuedeConfigurar(comando.ProgramaId, ct);
+        if (permiso.EsFallo)
+            return permiso.Error;
+
+        var ahora = _reloj.Ahora;
+        var politica = await _politicas.ObtenerAsync(comando.ProgramaId, ct);
+        if (politica is null)
+        {
+            politica = PoliticaDeComunicacion.PorDefecto(comando.ProgramaId, ahora);
+            _politicas.Agregar(politica);
+        }
+
+        var cambio = politica.CambiarAntelacionesDelComite(comando.Horas, ahora);
+        return cambio.EsFallo ? cambio.Error : Dto(politica, _horario.Hoy);
+    }
+
     /// <summary>La Dirección siempre; un Coordinador solo si es el responsable de ese programa.</summary>
     private async Task<Result> PuedeConfigurar(Guid programaId, CancellationToken ct)
     {
@@ -164,11 +270,10 @@ internal sealed class ManejadoresDeRecordatorios :
 
     internal static PoliticaDeComunicacionDto Dto(PoliticaDeComunicacion politica, DateOnly hoy) => new(
         politica.ProgramaId, politica.AntelacionesPara(hoy).Dias, politica.Antelaciones.Dias,
-        politica.VigenteDesde > hoy ? politica.VigenteDesde : null);
+        politica.VigenteDesde > hoy ? politica.VigenteDesde : null, politica.AntelacionesDelComite.Horas);
 
-    private static Guid IdDelRecordatorio(Plazo plazo, int antelacion)
-    {
-        var clave = Encoding.UTF8.GetBytes($"{plazo.Id.Valor:N}|{plazo.FechaLimite.UtcTicks}|{antelacion}");
-        return new Guid(SHA256.HashData(clave).AsSpan(0, 16));
-    }
+    private static Guid IdDelRecordatorio(Plazo plazo, int antelacion) =>
+        IdFijo($"{plazo.Id.Valor:N}|{plazo.FechaLimite.UtcTicks}|{antelacion}");
+
+    private static Guid IdFijo(string clave) => new(SHA256.HashData(Encoding.UTF8.GetBytes(clave)).AsSpan(0, 16));
 }

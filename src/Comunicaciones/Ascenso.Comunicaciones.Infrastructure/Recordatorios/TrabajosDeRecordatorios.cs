@@ -61,7 +61,7 @@ public sealed class TrabajoEnviarRecordatoriosDelDia
         await using (var alcance = _alcances.CreateAsyncScope())
         {
             var ahora = alcance.ServiceProvider.GetRequiredService<IReloj>().Ahora;
-            pendientes = await alcance.ServiceProvider.GetRequiredService<ILecturaDePlazos>().PendientesAsync(ahora, ct);
+            pendientes = await alcance.ServiceProvider.GetRequiredService<ILecturaDePlazos>().PendientesAsync(ahora, delComite: false, ct);
         }
 
         var enviados = 0;
@@ -76,5 +76,59 @@ public sealed class TrabajoEnviarRecordatoriosDelDia
                 enviados++;
         }
         return enviados;
+    }
+}
+
+/// <summary>
+/// Comité (HU-64): cada minuto envía los avisos agrupados de los lotes de asignación ya cerrados y recuerda los
+/// pendientes según las horas de antelación del programa (72 y 24 por defecto; la última es urgente).
+/// </summary>
+public sealed class TrabajoAvisosYRecordatoriosDelComite
+{
+    public const string Id = "comunicaciones-avisos-y-recordatorios-del-comite";
+
+    private readonly IServiceScopeFactory _alcances;
+    private readonly ILogger<TrabajoAvisosYRecordatoriosDelComite> _logger;
+
+    public TrabajoAvisosYRecordatoriosDelComite(IServiceScopeFactory alcances, ILogger<TrabajoAvisosYRecordatoriosDelComite> logger)
+    {
+        _alcances = alcances;
+        _logger = logger;
+    }
+
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    public Task Ejecutar() => Procesar();
+
+    /// <summary>Devuelve cuántos avisos y recordatorios creó.</summary>
+    public async Task<(int Avisos, int Recordatorios)> Procesar(CancellationToken ct = default)
+    {
+        IReadOnlyList<PlazoId> conAviso, pendientes;
+        await using (var alcance = _alcances.CreateAsyncScope())
+        {
+            var lectura = alcance.ServiceProvider.GetRequiredService<ILecturaDePlazos>();
+            var ahora = alcance.ServiceProvider.GetRequiredService<IReloj>().Ahora;
+            conAviso = await lectura.ConAvisoPendienteAsync(ct);
+            pendientes = await lectura.PendientesAsync(ahora, delComite: true, ct);
+        }
+
+        var avisos = 0;
+        foreach (var id in conAviso)
+            if (await Enviar(new AvisarAsignacionesAlComite(id.Valor), id, ct))
+                avisos++;
+        var recordatorios = 0;
+        foreach (var id in pendientes)
+            if (await Enviar(new RecordarAlComite(id.Valor), id, ct))
+                recordatorios++;
+        return (avisos, recordatorios);
+    }
+
+    private async Task<bool> Enviar(IRequest<Result<bool>> comando, PlazoId id, CancellationToken ct)
+    {
+        await using var alcance = _alcances.CreateAsyncScope();
+        alcance.ServiceProvider.GetRequiredService<ContextoDeEjecucion>().EstablecerSistema();
+        var resultado = await alcance.ServiceProvider.GetRequiredService<ISender>().Send(comando, ct);
+        if (resultado.EsFallo)
+            _logger.LogWarning("No se pudo avisar o recordar al comité el plazo {PlazoId}: {Error}", id, resultado.Error);
+        return resultado.EsExito && resultado.Valor;
     }
 }

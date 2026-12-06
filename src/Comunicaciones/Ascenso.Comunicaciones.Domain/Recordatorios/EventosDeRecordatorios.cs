@@ -20,3 +20,14 @@ public sealed record RecordatorioEnviado(PlazoId PlazoId, TipoDePlazo Tipo, Guid
 
 public sealed record AntelacionesDelProgramaCambiadas(Guid ProgramaId, IReadOnlyList<int> Dias, DateOnly VigenteDesde,
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>HU-64: aviso agrupado de asignaciones enviado a un evaluador.</summary>
+public sealed record AsignacionesAvisadasAlComite(PlazoId PlazoId, Guid EvaluadorId, int Cantidad, DateTimeOffset FechaLimite,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>Registro técnico de la HU-64: recordatorio a un evaluador con evaluaciones pendientes.</summary>
+public sealed record RecordatorioAlComiteEnviado(PlazoId PlazoId, Guid EvaluadorId, int AntelacionEnHoras, int Pendientes,
+    bool Urgente, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+public sealed record AntelacionesDelComiteCambiadas(Guid ProgramaId, IReadOnlyList<int> Horas, DateTimeOffset OcurridoEn)
+    : EventoDeDominio(OcurridoEn);
