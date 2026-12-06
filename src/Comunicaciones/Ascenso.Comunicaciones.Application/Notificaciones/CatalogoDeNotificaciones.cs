@@ -190,7 +190,9 @@ public sealed class CatalogoDeNotificaciones
 
     public bool Conoce(string tipo) => _entradas.ContainsKey(tipo) && tipo != TipoDestinatarioSinCorreo;
 
-    public string TituloDe(string tipo) => _entradas.TryGetValue(tipo, out var entrada) ? entrada.Titulo : "Aviso de ASCENSO";
+    public string TituloDe(string tipo) =>
+        _entradas.TryGetValue(tipo, out var entrada) ? entrada.Titulo
+        : Recordatorios.ContenidoDeRecordatorios.TituloDe(tipo) ?? "Aviso de ASCENSO";
 
     public IReadOnlyCollection<string> Tipos => _entradas.Keys.Where(t => t != TipoDestinatarioSinCorreo).ToList();
 
@@ -211,7 +213,7 @@ public sealed class CatalogoDeNotificaciones
         new(e.Tipo, destinatario, queOcurrio, accion, fechaLimite, enlace, e.IdOpcional("programaId"));
 
     /// <summary>Lee los campos del evento en camelCase; los ids tipados pueden venir como uuid o como { valor }.</summary>
-    private sealed class Lector
+    internal sealed class Lector
     {
         private static readonly CultureInfo Venezuela = CultureInfo.GetCultureInfo("es-VE");
         private readonly JsonElement _json;
@@ -247,6 +249,10 @@ public sealed class CatalogoDeNotificaciones
 
         public string Monto(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetDecimal().ToString("N2", Venezuela) : throw Falta(campo);
+
+        public DateTimeOffset Fecha(string campo) => FechaOpcional(campo) ?? throw Falta(campo);
+
+        public bool Booleano(string campo) => Campo(campo) is { ValueKind: JsonValueKind.True };
 
         public DateTimeOffset? FechaOpcional(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.String } valor && valor.TryGetDateTimeOffset(out var fecha) ? fecha : null;

@@ -137,6 +137,115 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                     b.ToTable("notificacion", "comunicaciones");
                 });
 
+            modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Recordatorios.Plazo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CerradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cerrado_en");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset>("FechaLimite")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_limite");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid>("ReferenciaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("referencia_id");
+
+                    b.Property<Guid>("ResponsableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsable_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("TipoDeResponsable")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_de_responsable");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<List<int>>("_recordatoriosEnviados")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("recordatorios_enviados");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plazo");
+
+                    b.HasIndex("Estado", "FechaLimite")
+                        .HasDatabaseName("ix_plazo_estado_fecha_limite");
+
+                    b.HasIndex("Tipo", "ReferenciaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plazo_tipo_referencia_id")
+                        .HasFilter("estado = 'Pendiente'");
+
+                    b.ToTable("plazo", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Recordatorios.PoliticaDeComunicacion", b =>
+                {
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("ModificadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificada_en");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("VigenteDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("vigente_desde");
+
+                    b.Property<List<int>>("_dias")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("antelaciones");
+
+                    b.Property<List<int>>("_diasAnteriores")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("antelaciones_anteriores");
+
+                    b.HasKey("ProgramaId")
+                        .HasName("pk_politica_de_comunicacion");
+
+                    b.ToTable("politica_de_comunicacion", "comunicaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Persistencia.EventoRecibido", b =>
                 {
                     b.Property<Guid>("EventoId")

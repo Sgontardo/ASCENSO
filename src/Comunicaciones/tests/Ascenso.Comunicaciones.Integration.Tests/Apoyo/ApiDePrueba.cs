@@ -29,6 +29,10 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Postulante del directorio simulado con correo (su cuenta es la misma id).</summary>
     public static readonly Guid PostulanteConCorreo = Guid.NewGuid();
 
+    /// <summary>Programa del directorio simulado con su Coordinador responsable.</summary>
+    public static readonly Guid ProgramaConCoordinador = Guid.NewGuid();
+    public static readonly Guid CoordinadorDelPrograma = Guid.NewGuid();
+
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
     private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder()
@@ -62,6 +66,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("DirectorioSimulado:Contactos:0:Id", PostulanteConCorreo.ToString());
         builder.UseSetting("DirectorioSimulado:Contactos:0:Nombre", "Postulante de prueba");
         builder.UseSetting("DirectorioSimulado:Contactos:0:Correo", "postulante@prueba.test");
+        builder.UseSetting($"DirectorioSimulado:Coordinadores:{ProgramaConCoordinador}", CoordinadorDelPrograma.ToString());
 
         builder.ConfigureTestServices(services =>
         {

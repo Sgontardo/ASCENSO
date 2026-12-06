@@ -31,7 +31,31 @@ de contactos de las Áreas 1, 3 y 7, en desarrollo se usa el directorio simulado
 y la sección `DirectorioSimulado` de appsettings); fuera de desarrollo el evento queda en la bandeja y se reintenta.
 Un destinatario sin correo recibe la notificación en el portal y el coordinador del programa recibe un aviso.
 
+## HU-63 · Recordatorios antes de un vencimiento
+
+Los plazos se abren, se cumplen y se anulan con eventos de otras áreas (`CatalogoDePlazos`), que llegan por la misma
+bandeja que los hitos:
+
+| Plazo | Se abre con | Se cumple con | Se anula con |
+|---|---|---|---|
+| Cierre del ciclo (postulante) | `PostulacionIniciada` (`cierre`) | `PostulacionRecibida` | `PostulacionRetirada` |
+| Subsanación (postulante) | `DocumentoRechazado` (`fechaLimiteSubsanacion`) | `DocumentoReemplazado` | |
+| Respuesta a la oferta (postulante) | `OfertaEmitida` (`fechaLimiteDeRespuesta`) | `OfertaAceptada`, `OfertaRechazada` | `OfertaExpirada` |
+| Compromiso (becario) | `CompromisoRequerido`, `CompromisoRechazado` (`fechaLimiteDeEntrega`) | `CompromisoCargado` | `CompromisoNoEntregadoATiempo` |
+
+Cada día a las 07:00 de la Fundación (`Recordatorios__Cron`, `Fundacion__ZonaHoraria`) se recuerda cada plazo
+Pendiente al que le faltan exactamente los días de antelación de su programa (7 y 2 por defecto). Cada antelación se
+recuerda una sola vez y el recordatorio sale como notificación de la HU-62 (centro, correo y tiempo real).
+
+| | |
+|---|---|
+| Ver la antelación | `GET /api/comunicaciones/programas/{programaId}/politica-de-comunicacion` |
+| Cambiarla | `PUT .../politica-de-comunicacion/antelaciones` `{ "dias": [10, 3] }`: Dirección o el Coordinador del programa; aplica desde mañana |
+
+Falta: reporte académico y ventana de renovación (el Área 5 todavía no publica sus eventos) y anular por revocación
+de la beca.
+
 ## Estado
 
-- Hecho: HU-62.
-- Falta: HU-63/64 recordatorios (`Plazo`, `PoliticaDeComunicacion`), HU-65/66 consultas (`Consulta`).
+- Hecho: HU-62 y HU-63.
+- Falta: HU-64 avisos al comité, HU-65/66 consultas (`Consulta`).

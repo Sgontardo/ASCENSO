@@ -1,9 +1,11 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Notificaciones;
+using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Infrastructure.Contexto;
-using Ascenso.Comunicaciones.Infrastructure.Notificaciones;
 using Ascenso.Comunicaciones.Infrastructure.Mensajeria;
+using Ascenso.Comunicaciones.Infrastructure.Notificaciones;
 using Ascenso.Comunicaciones.Infrastructure.Persistencia;
+using Ascenso.Comunicaciones.Infrastructure.Recordatorios;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<SerializadorDeEventos>();
 
         AgregarNotificaciones(services, configuracion);
+        AgregarRecordatorios(services);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -65,6 +68,17 @@ public static class DependencyInjection
             services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosSimulado>();
         else
             services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosNoDisponible>();
+    }
+
+    /// <summary>Recordatorios antes del vencimiento (HU-63): plazos, política por programa y proceso diario.</summary>
+    private static void AgregarRecordatorios(IServiceCollection services)
+    {
+        services.AddScoped<IPlazosRepository, PlazosRepository>();
+        services.AddScoped<IPoliticasDeComunicacionRepository, PoliticasDeComunicacionRepository>();
+        services.AddScoped<ILecturaDePlazos, LecturaDePlazos>();
+        services.AddSingleton<IHorarioDeLaFundacion, HorarioDeLaFundacion>();
+        services.AddScoped<IManejadorDeEventoRecibido, AplicarPlazosAlRecibirEvento>();
+        services.AddSingleton<TrabajoEnviarRecordatoriosDelDia>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
@@ -100,12 +114,20 @@ public static class DependencyInjection
     }
 }
 
-/// <summary>Al arrancar, programa los trabajos recurrentes del servicio (outbox, bandeja de entrada y envío de notificaciones, cada minuto).</summary>
+/// <summary>
+/// Al arrancar, programa los trabajos recurrentes del servicio: outbox, bandeja de entrada y envío de notificaciones
+/// cada minuto, y los recordatorios del día.
+/// </summary>
 internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 {
     private readonly IRecurringJobManager _trabajos;
+    private readonly IConfiguration _configuracion;
 
-    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos) => _trabajos = trabajos;
+    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos, IConfiguration configuracion)
+    {
+        _trabajos = trabajos;
+        _configuracion = configuracion;
+    }
 
     public Task StartAsync(CancellationToken ct)
     {
@@ -114,6 +136,11 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
             TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoEnviarNotificaciones>(
             TrabajoEnviarNotificaciones.Id, TrabajoEnviarNotificaciones.Cola, t => t.Ejecutar(), Cron.Minutely());
+
+        // HU-63: los días de antelación se cuentan en la fecha de la Fundación, no en la del servidor.
+        _trabajos.AddOrUpdate<TrabajoEnviarRecordatoriosDelDia>(TrabajoEnviarRecordatoriosDelDia.Id, t => t.Ejecutar(),
+            _configuracion[TrabajoEnviarRecordatoriosDelDia.ClaveCron] is { Length: > 0 } cron ? cron : TrabajoEnviarRecordatoriosDelDia.CronPorDefecto,
+            new RecurringJobOptions { TimeZone = HorarioDeLaFundacion.ZonaDesde(_configuracion) });
         return Task.CompletedTask;
     }
 
