@@ -67,6 +67,12 @@ El sistema MUST bloquear el inicio de la postulación cuando el postulante tiene
 - **WHEN** postula a un ciclo del periodo 2026-1 de un programa de cobertura completa
 - **THEN** no se crea la postulación por la Regla B
 
+#### Scenario: RD-106 Cobertura completa anterior sin vigencia concurrente
+
+- **GIVEN** que la única beca del postulante es de cobertura completa, corresponde a un periodo anterior y está Concluida o Revocada
+- **WHEN** el postulante inicia una postulación a otro programa de cobertura completa en un ciclo Abierto
+- **THEN** se crea un borrador sin marca de acumulación
+
 #### Scenario: RD-106 Completa vigente y destino parcial con acumulación
 
 - **GIVEN** un postulante con una beca de cobertura completa Activa en 2026-1
