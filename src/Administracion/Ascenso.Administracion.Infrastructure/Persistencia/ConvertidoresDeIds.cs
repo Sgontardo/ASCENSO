@@ -12,5 +12,7 @@ internal sealed class ConflictoIdConverter() : ValueConverter<ConflictoId, Guid>
 internal sealed class PersonaIdConverter() : ValueConverter<PersonaId, Guid>(id => id.Valor, valor => new PersonaId(valor));
 internal sealed class ResponsableAlternoIdConverter() : ValueConverter<ResponsableAlternoId, Guid>(
     id => id.Valor, valor => new ResponsableAlternoId(valor));
+internal sealed class CodigoDeVerificacionIdConverter() : ValueConverter<CodigoDeVerificacionId, Guid>(
+    id => id.Valor, valor => new CodigoDeVerificacionId(valor));
 internal sealed class CodigoDePeriodoConverter() : ValueConverter<CodigoDePeriodo, string>(
     codigo => codigo.Valor, valor => CodigoDePeriodo.Crear(valor).Valor);

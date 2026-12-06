@@ -160,6 +160,78 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                     b.ToTable("responsable_alterno", "administracion");
                 });
 
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Verificacion.CodigoDeVerificacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("EmitidoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("emitido_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<byte[]>("Hash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("hash");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("huella");
+
+                    b.Property<int>("IntentosFallidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_fallidos");
+
+                    b.Property<string>("Operacion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("operacion");
+
+                    b.Property<byte[]>("Sal")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sal");
+
+                    b.Property<DateTimeOffset?>("UsadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usado_en");
+
+                    b.Property<DateTimeOffset>("VenceEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vence_en");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_codigo_de_verificacion");
+
+                    b.HasIndex("ActorId", "EmitidoEn")
+                        .HasDatabaseName("ix_codigo_de_verificacion_actor_id_emitido_en");
+
+                    b.HasIndex("ActorId", "Operacion", "Huella", "EmitidoEn")
+                        .HasDatabaseName("ix_codigo_de_verificacion_actor_id_operacion_huella_emitido_en");
+
+                    b.ToTable("codigo_de_verificacion", "administracion");
+                });
+
             modelBuilder.Entity("Ascenso.Administracion.Infrastructure.Persistencia.EventoRecibido", b =>
                 {
                     b.Property<Guid>("EventoId")

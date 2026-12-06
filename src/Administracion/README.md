@@ -37,13 +37,27 @@ outbox despachado por Hangfire con el sobre común de eventos.
     (sin la explicación) y `ResponsableReasignado`. Los conflictos del comité que publica Evaluación (HU-17) entran
     por `/internos/eventos` y un trabajo de Hangfire los consolida cada minuto.
 
+- **Código de verificación de operaciones sensibles** (lo pide Desembolsos para HU-41 y HU-43): agregado
+  `CodigoDeVerificacion` de 6 dígitos, atado a la persona, la operación y la huella de los datos; vence en 5 minutos,
+  admite 3 intentos y sirve una sola vez. Solo se guarda su hash con sal y nunca aparece en eventos ni en la bitácora.
+  - Contrato de `ServicioOtpIdentidad` (sin token, solo red interna; en Desembolsos `IDENTIDAD_URL=http://administracion:8080/`):
+    `POST /api/identidad/otp/emitir` `{ actorId, operacion, huella }` → `{ venceEn }` y
+    `POST /api/identidad/otp/validar` `{ actorId, operacion, huella, codigo }` → `{ validadoEn }`.
+  - Errores `{ codigo, mensaje, intentosRestantes }`: 422 `Otp.Incorrecto`, `Otp.Vencido`, `Otp.IntentosAgotados`,
+    `Otp.YaUsado`, `Otp.NoSolicitado`; 429 `Otp.DemasiadasSolicitudes` (más de 5 códigos en 15 minutos); 400 datos
+    incompletos; 503 si no se puede consultar la cuenta o enviar el correo.
+  - El correo sale de la cuenta en Keycloak (`KEYCLOAK_ADMIN_CLIENTE_ID`/`_SECRETO`, cliente con cuenta de servicio y
+    rol `view-users`) y se envía por SMTP (`SMTP_*`). En desarrollo: `DirectorioDeCuentas:UsarSimulado` y, sin
+    `SMTP_HOST`, el código se escribe en el log.
+  - Eventos `CodigoDeVerificacionEmitido`, `CodigoDeVerificacionUsado` y `CodigoDeVerificacionBloqueado`.
+
 ## Pendiente
 
 - Directorio del personal para validar al alterno: hasta HU-75 (Keycloak) solo hay uno simulado en desarrollo
   (`DirectorioDePersonal:UsarSimulado`); fuera de desarrollo la asignación responde 503.
 - Búsqueda del postulante (nombre, cédula, programa) para la pantalla de declaración: la da el Área 1.
-- HU-73 a HU-77 cuentas, 2FA, usuarios internos, tipos de usuario y control de acceso (Keycloak), y el OTP de
-  operaciones sensibles que pide Desembolsos (`IDENTIDAD_URL`).
+- HU-73 a HU-77 cuentas, 2FA, usuarios internos, tipos de usuario y control de acceso (Keycloak).
+- Autenticar a Desembolsos al pedir códigos de verificación (hoy la ruta es anónima y debe quedar en la red interna).
 - Consulta de uso de un periodo en las Áreas 1, 3 y 5 (CA-78.6): mientras no exista, fuera de desarrollo no se
   elimina ningún periodo.
 

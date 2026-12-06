@@ -38,3 +38,9 @@ public readonly record struct ResponsableAlternoId(Guid Valor)
     public static ResponsableAlternoId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+public readonly record struct CodigoDeVerificacionId(Guid Valor)
+{
+    public static CodigoDeVerificacionId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}

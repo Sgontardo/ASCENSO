@@ -2,8 +2,10 @@
 using System.Text.Json.Serialization;
 using Ascenso.Administracion.Api.Seguridad;
 using Ascenso.Administracion.Application;
+using Ascenso.Administracion.Application.Verificacion;
 using Ascenso.Administracion.Infrastructure;
 using Ascenso.Administracion.Infrastructure.Persistencia;
+using Ascenso.Administracion.Infrastructure.Verificacion;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -31,7 +33,7 @@ builder.Services.AddCors(opciones =>
 });
 
 // Los adaptadores simulados solo se admiten en desarrollo (misma regla que el Área 2). Cada HU agrega aquí su clave.
-string[] clavesSimuladas = ["UsoDePeriodo:UsarSimulado", "DirectorioDePersonal:UsarSimulado"];
+string[] clavesSimuladas = ["UsoDePeriodo:UsarSimulado", "DirectorioDePersonal:UsarSimulado", "DirectorioDeCuentas:UsarSimulado"];
 foreach (var claveSimulada in clavesSimuladas)
     if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(claveSimulada))
         throw new InvalidOperationException($"{claveSimulada} solo puede usarse en el entorno Development.");
@@ -43,6 +45,10 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration);
+
+// Sin SMTP en desarrollo, el código de verificación se escribe en el log para poder probar a mano. Nunca fuera de él.
+if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Configuration["SMTP_HOST"]))
+    builder.Services.AddSingleton<IEnvioDeCodigo, EnvioDeCodigoEnLog>();
 builder.Services.AgregarSeguridad(builder.Configuration);
 
 builder.Services.AddEndpointsApiExplorer();
