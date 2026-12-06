@@ -37,5 +37,5 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu04-consultar-convocatorias-abiertas` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu04-consultar-convocatorias-abiertas --yes`.
+- [x] Abrir el PR de `feature/hu04-consultar-convocatorias-abiertas` hacia `develop`; el merge lo hace Sergio.
+- [x] Tras el merge, archivar con `openspec archive hu04-consultar-convocatorias-abiertas --yes`.
