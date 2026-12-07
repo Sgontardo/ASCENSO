@@ -5,7 +5,7 @@ namespace Ascenso.Reporteria.Api.Http;
 
 /// <summary>
 /// Traduce un <see cref="Result"/> a una respuesta HTTP, con la misma convención del Área 2:
-/// *.AccesoDenegado → 403 · *NoEncontrado → 404 · Concurrencia.* → 409 · Validacion.* → 400 · Integracion.* → 503 · resto → 422.
+/// *.AccesoDenegado → 403 · *NoEncontrado → 404 · *Vencido → 410 · Concurrencia.* → 409 · Validacion.* → 400 · Integracion.* → 503 · resto → 422.
 /// Los errores viajan como ProblemDetails, con el código estable en "title" y el mensaje en "detail".
 /// </summary>
 public static class ResultadoHttp
@@ -20,6 +20,7 @@ public static class ResultadoHttp
     {
         var c when c.EndsWith("AccesoDenegado", StringComparison.Ordinal) => StatusCodes.Status403Forbidden,
         var c when c.EndsWith("NoEncontrado", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
+        var c when c.EndsWith("Vencido", StringComparison.Ordinal) => StatusCodes.Status410Gone,
         var c when c.StartsWith("Concurrencia.", StringComparison.Ordinal) => StatusCodes.Status409Conflict,
         var c when c.StartsWith("Validacion.", StringComparison.Ordinal) => StatusCodes.Status400BadRequest,
         var c when c.StartsWith("Integracion.", StringComparison.Ordinal) => StatusCodes.Status503ServiceUnavailable,

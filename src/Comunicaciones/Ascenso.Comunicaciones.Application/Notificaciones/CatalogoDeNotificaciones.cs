@@ -163,6 +163,29 @@ public sealed class CatalogoDeNotificaciones
                 "Si usted no hizo este cambio, comuníquese con la Fundación", null, "/becas/datos-de-pago")
         });
 
+        // ── Área 6 · Auditoría (Reportería) ────────────────────────────────────────────────────────────────────
+        // HU-72: aviso al solicitante cuando su paquete para auditoría externa terminó (CA-72.2, FA-1, FA-2).
+        Agregar("ExportacionParaAuditoriaGenerada", "Paquete de auditoría listo", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("solicitanteId")),
+                e.EnteroOpcional("documentosFaltantes") is > 0 and var faltantes
+                    ? $"Su paquete de auditoría está listo, pero {faltantes} documento(s) no se pudieron incluir: están en faltantes.csv."
+                    : "Su paquete de auditoría está listo.",
+                "Descárguelo antes de que venza el enlace", e.FechaOpcional("venceEn"),
+                $"/reporteria/auditoria/exportaciones/{e.Id("exportacionParaAuditoriaId")}")
+        });
+        Agregar("ExportacionParaAuditoriaSinDatos", "Paquete de auditoría sin datos", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("solicitanteId")),
+                "No existen registros para los filtros seleccionados: no se generó el paquete de auditoría.", null, null,
+                "/reporteria/auditoria/exportaciones")
+        });
+        Agregar("ExportacionParaAuditoriaFallida", "Paquete de auditoría no generado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("solicitanteId")), $"No se pudo generar su paquete de auditoría: {e.Texto("motivo")}",
+                "Regenere la exportación", null, $"/reporteria/auditoria/exportaciones/{e.Id("exportacionParaAuditoriaId")}")
+        });
+
         // ── Área 7 · Identidad y Acceso + Calendario ───────────────────────────────────────────────────────────
         // Solo el del Área 7 (trae declaranteId); el del comité (evaluadorId) lo maneja Evaluación con EvaluacionAnulada.
         Agregar("ConflictoDeInteresDeclarado", "Conflicto de interés declarado", e => e.Tiene("declaranteId")
@@ -243,6 +266,9 @@ public sealed class CatalogoDeNotificaciones
         public string? TextoOpcional(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.String } valor && !string.IsNullOrWhiteSpace(valor.GetString())
                 ? valor.GetString()!.Trim() : null;
+
+        public int? EnteroOpcional(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.Number } valor && valor.TryGetInt32(out var n) ? n : null;
 
         public int Entero(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetInt32() : throw Falta(campo);

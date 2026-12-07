@@ -93,8 +93,37 @@ guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
 - En desarrollo, `Autorizacion__UsarSimulado=true` simula el Área 7 con los permisos base: la Dirección ve todo y los demás roles nada.
   Al Coordinador se le asignan programas en las pruebas. El servicio no arranca con esta clave fuera de Development.
 
+## HU-72 · Exportación para auditoría externa
+
+| Ruta | Para qué |
+| --- | --- |
+| `POST api/reporteria/auditoria/exportaciones/vista-previa` | Secciones y cantidades estimadas, sin generar nada (paso 2). Sin movimientos: `sinDatos` y el aviso. |
+| `POST api/reporteria/auditoria/exportaciones` | Confirma: 202 y la exportación queda `Solicitada`; un trabajo de Hangfire la genera en el minuto siguiente. |
+| `GET api/reporteria/auditoria/exportaciones[/{id}]` | Mis exportaciones y su estado (`Solicitada`, `Generada`, `SinDatos`, `Fallida`), faltantes y vencimiento. |
+| `GET api/reporteria/auditoria/exportaciones/{id}/paquete` | El ZIP mientras el enlace esté vigente (7 días, `Exportacion__DiasDeVigencia`); vencido: 410. |
+| `POST api/reporteria/auditoria/exportaciones/{id}/regeneracion` | Una exportación nueva con los mismos filtros (FA-4). |
+
+- El cuerpo es `{ programaId?, periodo? | desde + hasta }`: programa vacío = todos; periodo (`2026-2`) o rango, no ambos.
+  El periodo se traduce a fechas con el calendario del Área 7 (`AREA7_CALENDARIO_URL`).
+- Contenido del ZIP: `LEEME.txt`, `resumen-financiero.csv` y `.pdf`, `desembolsos.csv`, `aportes.csv`,
+  `documentos/<tipo>/…` y `faltantes.csv`. Los destinatarios van enmascarados y las cuentas solo con sus últimos 4
+  dígitos; no hay datos socioeconómicos (CA-72.4).
+- Los datos salen de proyecciones de eventos que ya publican los demás servicios (no se leen sus tablas):
+  `OfertaAceptada` (beca → programa y carta), `DesembolsoPagado` y `DesembolsoDevuelto`, `AporteRegistrado` y
+  `AporteAjustado`, `PresupuestoDelProgramaActualizado`, `UniversidadAliadaRegistrada` y `ConvenioRenovado`
+  (convenios vigentes en el rango), `RankingEmitido` (acta) y `CasoLimiteResuelto`. Basta con incluir
+  `http://reporteria:8080/internos/eventos` en `EVENTOS_DESTINOS`.
+- **Documentos:** mientras las Áreas 2, 3 y 4 no acuerden cómo entregar sus archivos, cada documento queda en
+  `faltantes.csv` y el paquete se genera igual (FA-2). En desarrollo, `DocumentosDeAuditoria__UsarSimulado=true` pone
+  un texto por documento.
+- El paquete se guarda en la base del servicio hasta un día después de vencer. Cuando el equipo habilite Firebase Storage
+  para el Área 6, se cambia el adaptador `IAlmacenDePaquetes` por uno con URL firmada.
+- Bitácora: `ExportacionParaAuditoriaSolicitada` (con el usuario) y `ExportacionParaAuditoriaGenerada` (con el
+  solicitante y los filtros en los datos), CA-72.5. Comunicaciones avisa al solicitante al terminar (CA-72.2).
+- Acceso: permiso `ExportarParaAuditoria` del Área 7 (Administrador financiero y Dirección) con verificación en dos pasos.
+  Un Coordinador recibe 403, y una exportación ajena responde 404.
+
 ## Estado
 
-- Hecho: HU-70 bitácora de auditoría consolidada e inmutable y HU-71 consulta de la bitácora.
-- Falta: HU-72 exportación para auditoría externa.
+- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora y HU-72 exportación para auditoría externa.
 - Falta también: HU-67 consentimiento de presentación, HU-68 reporte de impacto, HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).
