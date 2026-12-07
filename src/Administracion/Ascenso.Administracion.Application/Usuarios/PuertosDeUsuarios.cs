@@ -17,11 +17,50 @@ public interface IUsuariosRepository
     Task<int> BloquearYContarDireccionesActivasAsync(CancellationToken ct = default);
 }
 
-/// <summary>Tipos de usuario disponibles (por ahora los cuatro base; la HU-76 los hará editables).</summary>
+/// <summary>Tipos de usuario vigentes (no eliminados) para asignarlos o leer sus permisos (HU-76).</summary>
 public interface ICatalogoDeTipos
 {
-    Task<TipoDeUsuario?> ObtenerAsync(string codigo, CancellationToken ct = default);
+    /// <summary>Para leer: sin candado.</summary>
+    Task<TipoDeUsuario?> ObtenerVigenteAsync(string codigo, CancellationToken ct = default);
+
+    /// <summary>
+    /// Para asignarlo a un usuario dentro de la transacción en curso: toma el candado compartido del catálogo, así no se
+    /// elimina el tipo mientras alguien lo asigna (CA-76.3).
+    /// </summary>
+    Task<TipoDeUsuario?> ObtenerParaAsignarAsync(string codigo, CancellationToken ct = default);
 }
+
+/// <summary>Tipos de usuario (escritura, HU-76).</summary>
+public interface ITiposDeUsuarioRepository
+{
+    /// <summary>Con los eliminados.</summary>
+    Task<TipoDeUsuario?> ObtenerAsync(string codigo, CancellationToken ct = default);
+    Task<bool> ExisteAsync(string codigo, CancellationToken ct = default);
+    void Agregar(TipoDeUsuario tipo);
+
+    /// <summary>Toma el candado exclusivo del catálogo (dentro de la transacción) y cuenta los usuarios activos del tipo.</summary>
+    Task<int> BloquearYContarUsuariosActivosAsync(string codigo, CancellationToken ct = default);
+}
+
+/// <summary>Lado de lectura de los tipos (CQRS).</summary>
+public interface ILecturaDeTipos
+{
+    Task<IReadOnlyList<TipoDeUsuarioDto>> ListarAsync(CancellationToken ct = default);
+    Task<TipoDeUsuarioDto?> ObtenerAsync(string codigo, CancellationToken ct = default);
+    Task<int> ContarUsuariosActivosAsync(string codigo, CancellationToken ct = default);
+}
+
+public sealed record TipoDeUsuarioDto(
+    string Codigo, string Nombre, bool EsBase, bool RequiereSegundoFactor, IReadOnlyList<string> Permisos, int UsuariosActivos);
+
+/// <summary>Lo que pasará si se confirma el cambio de permisos (HU-76 paso 4).</summary>
+public sealed record VistaPreviaDePermisosDto(
+    string Codigo, int UsuariosAfectados, IReadOnlyList<string> Agregados, IReadOnlyList<string> Quitados);
+
+/// <summary>Lista fija de operaciones y pares incompatibles, para armar la pantalla de Tipos de usuario.</summary>
+public sealed record CatalogoDePermisosDto(IReadOnlyList<string> Permisos, IReadOnlyList<ParIncompatibleDto> Incompatibles);
+
+public sealed record ParIncompatibleDto(string A, string B);
 
 /// <summary>Cuenta que ya existe en el proveedor de identidad.</summary>
 public sealed record CuentaExistente(UsuarioId Id, IReadOnlyCollection<string> Roles);

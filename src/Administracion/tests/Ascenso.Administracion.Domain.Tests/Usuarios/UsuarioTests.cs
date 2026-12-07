@@ -29,17 +29,6 @@ public class UsuarioTests
     }
 
     [Fact]
-    public void RD_24_UnTipoConPermisosIncompatiblesSeRechaza()
-    {
-        var mal = new TipoDeUsuario("Mixto", "Mixto", new HashSet<string> { Permisos.EvaluarPostulaciones, Permisos.EmitirRanking });
-
-        var resultado = Usuario.CrearInterno(UsuarioId.Nuevo(), Correo_(), "Ana", mal, Alcance.Todos, Ahora);
-
-        resultado.Error.Codigo.Should().Be("Usuarios.PermisosIncompatibles");
-        resultado.Error.Descripcion.Should().Contain(Permisos.EvaluarPostulaciones).And.Contain(Permisos.EmitirRanking);
-    }
-
-    [Fact]
     public void LosTiposBaseNoTienenPermisosIncompatibles() =>
         TipoDeUsuario.Base.Should().OnlyContain(t => CatalogoDeIncompatibilidades.PrimerChoque(t.Permisos) == null);
 
@@ -97,6 +86,20 @@ public class UsuarioTests
         usuario.Estado.Should().Be(EstadoDeUsuario.Activo);
         usuario.Tipo.Should().Be(TipoDeUsuario.Coordinador);
         usuario.EventosPendientes.OfType<UsuarioReactivado>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void HU_76_FA_3_ReactivarConOtroTipoCuandoElSuyoFueEliminado()
+    {
+        var usuario = Interno();
+        usuario.Desactivar("licencia", Ahora);
+        var asistente = TipoDeUsuario.Crear("Asistente de programa", new[] { Permisos.VerificarPostulaciones }, Ahora).Valor;
+
+        usuario.Reactivar(Ahora, asistente).EsExito.Should().BeTrue();
+
+        usuario.Tipo.Should().Be("AsistenteDePrograma");
+        usuario.EventosPendientes.OfType<PermisosDeUsuarioCambiados>().Single().TipoAnterior.Should().Be(TipoDeUsuario.Coordinador);
+        usuario.EventosPendientes.OfType<UsuarioReactivado>().Single().Tipo.Should().Be("AsistenteDePrograma");
     }
 
     [Fact]

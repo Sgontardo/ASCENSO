@@ -18,7 +18,8 @@ public class ManejadoresDeUsuariosTests
         var reloj = Substitute.For<IReloj>();
         reloj.Ahora.Returns(DateTimeOffset.UtcNow);
         var tipos = Substitute.For<ICatalogoDeTipos>();
-        tipos.ObtenerAsync(default!).ReturnsForAnyArgs(c => TipoDeUsuario.Base.FirstOrDefault(t => t.Codigo == c.Arg<string>()));
+        tipos.ObtenerParaAsignarAsync(default!).ReturnsForAnyArgs(c => TipoDeUsuario.Base.FirstOrDefault(t => t.Codigo == c.Arg<string>()));
+        tipos.ObtenerVigenteAsync(default!).ReturnsForAnyArgs(c => TipoDeUsuario.Base.FirstOrDefault(t => t.Codigo == c.Arg<string>()));
         _actual.Rol.Returns(TipoDeUsuario.Direccion);
         _identidad.BuscarPorCorreoAsync(default!).ReturnsForAnyArgs(Result.Exito<CuentaExistente?>(null));
         _identidad.CrearCuentaEInvitarAsync(default!, default!, default!).ReturnsForAnyArgs(Result.Exito(UsuarioId.Nuevo()));

@@ -87,12 +87,14 @@ public static class DependencyInjection
     /// Código de verificación de operaciones sensibles (Desembolsos, HU-41 y HU-43). El correo de la cuenta sale de
     /// Keycloak; sin SMTP el envío no está disponible (la API usa el log solo en Development).
     /// </summary>
-    /// <summary>Usuarios internos (HU-75): repositorio, lectura, tipos base y proveedor de identidad.</summary>
+    /// <summary>Usuarios internos (HU-75), tipos de usuario (HU-76) y proveedor de identidad.</summary>
     private static void AgregarUsuarios(IServiceCollection services, IConfiguration configuracion)
     {
         services.AddScoped<IUsuariosRepository, UsuariosRepository>();
         services.AddScoped<ILecturaDeUsuarios, LecturaDeUsuarios>();
-        services.AddSingleton<ICatalogoDeTipos, CatalogoDeTiposBase>();
+        services.AddScoped<ICatalogoDeTipos, CatalogoDeTiposEnBase>();
+        services.AddScoped<ITiposDeUsuarioRepository, TiposDeUsuarioRepository>();
+        services.AddScoped<ILecturaDeTipos, LecturaDeTipos>();
 
         if (configuracion.GetValue<bool>(ProveedorDeIdentidadSimulado.ClaveUsar))
             services.AddSingleton<ProveedorDeIdentidadSimulado>()

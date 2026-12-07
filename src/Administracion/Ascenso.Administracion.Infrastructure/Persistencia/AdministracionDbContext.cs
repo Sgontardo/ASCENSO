@@ -26,6 +26,7 @@ public sealed class AdministracionDbContext : DbContext
     public DbSet<ResponsableAlterno> ResponsablesAlternos => Set<ResponsableAlterno>();
     public DbSet<CodigoDeVerificacion> CodigosDeVerificacion => Set<CodigoDeVerificacion>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<TipoDeUsuario> TiposDeUsuario => Set<TipoDeUsuario>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -50,6 +51,7 @@ public sealed class AdministracionDbContext : DbContext
         modelo.Entity<ConflictoDeInteres>(MapearConflicto);
         modelo.Entity<ResponsableAlterno>(MapearResponsableAlterno);
         modelo.Entity<CodigoDeVerificacion>(MapearCodigoDeVerificacion);
+        modelo.Entity<TipoDeUsuario>(MapearTipoDeUsuario);
         modelo.Entity<Usuario>(MapearUsuario);
         MapearInfraestructuraComun(modelo);
     }
@@ -192,6 +194,7 @@ public sealed class AdministracionDbContext : DbContext
         usuario.Property(u => u.Clase).HasConversion<string>().HasMaxLength(20);
         usuario.Property(u => u.Tipo).HasMaxLength(60).IsRequired();
         usuario.HasIndex(u => new { u.Tipo, u.Estado });
+        usuario.HasOne<TipoDeUsuario>().WithMany().HasForeignKey(u => u.Tipo).OnDelete(DeleteBehavior.Restrict);
         usuario.Property(u => u.AlcanceTipo).HasConversion<string>().HasMaxLength(20).HasColumnName("alcance");
         usuario.Property<List<Guid>>("_programas").HasColumnName("programas").HasColumnType("uuid[]");
         usuario.Property(u => u.Institucion).HasMaxLength(200);
@@ -201,5 +204,26 @@ public sealed class AdministracionDbContext : DbContext
         usuario.Ignore(u => u.Alcance);
         usuario.Ignore(u => u.EventosPendientes);
         usuario.Ignore(u => u.EsDireccionActiva);
+    }
+
+    /// <summary>
+    /// Tipos de usuario (HU-76): el código es la llave y lo guarda cada usuario. Los permisos van como text[]. Un tipo
+    /// eliminado queda archivado porque los usuarios desactivados siguen apuntando a él. Los cuatro base los siembra la
+    /// migración Hu76TiposDeUsuario (no HasData: cada migración nueva volvería a pisar los permisos que editó la Dirección).
+    /// </summary>
+    private static void MapearTipoDeUsuario(EntityTypeBuilder<TipoDeUsuario> tipo)
+    {
+        tipo.ToTable("tipo_de_usuario");
+        tipo.HasKey(t => t.Codigo);
+        tipo.Property(t => t.Codigo).HasMaxLength(60).ValueGeneratedNever();
+        tipo.Property(t => t.Nombre).HasMaxLength(TipoDeUsuario.LongitudMaximaDelNombre).IsRequired();
+        tipo.Property<List<string>>("_permisos").HasColumnName("permisos").HasColumnType("text[]");
+        tipo.Property<uint>(Version).IsRowVersion();
+        tipo.Ignore(t => t.Permisos);
+        tipo.Ignore(t => t.RequiereSegundoFactor);
+        tipo.Ignore(t => t.EsDireccion);
+        tipo.Ignore(t => t.EsDeComite);
+        tipo.Ignore(t => t.RolDelRealm);
+        tipo.Ignore(t => t.EventosPendientes);
     }
 }

@@ -56,11 +56,89 @@ internal sealed class LecturaDeUsuarios : ILecturaDeUsuarios
         u.Alcance.Programas, u.Institucion, u.Estado, u.CreadoEn, u.DesactivadoEn, u.MotivoDeDesactivacion);
 }
 
-/// <summary>Los cuatro tipos base. La HU-76 los guardará en la base para que la Dirección los edite.</summary>
-internal sealed class CatalogoDeTiposBase : ICatalogoDeTipos
+/// <summary>
+/// Candado del catálogo de tipos (número fijo, único en la base del servicio): compartido para asignar un tipo,
+/// exclusivo para eliminarlo (CA-76.3).
+/// </summary>
+internal static class CandadoDeTipos
 {
+    public const long Llave = 76_076_076;
+
+    public static async Task TomarAsync(AdministracionDbContext db, bool exclusivo, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("El catálogo de tipos se bloquea dentro de la transacción del caso de uso.");
+        var funcion = exclusivo ? "pg_advisory_xact_lock" : "pg_advisory_xact_lock_shared";
+        await db.Database.ExecuteSqlRawAsync($"SELECT {funcion}({Llave})", ct);
+    }
+}
+
+/// <summary>Tipos vigentes guardados en la base (HU-76): la Dirección los edita y rigen desde la siguiente operación.</summary>
+internal sealed class CatalogoDeTiposEnBase : ICatalogoDeTipos
+{
+    private readonly AdministracionDbContext _db;
+
+    public CatalogoDeTiposEnBase(AdministracionDbContext db) => _db = db;
+
+    public Task<TipoDeUsuario?> ObtenerVigenteAsync(string codigo, CancellationToken ct = default) =>
+        _db.TiposDeUsuario.AsNoTracking().SingleOrDefaultAsync(t => t.Codigo == codigo && !t.Eliminado, ct);
+
+    public async Task<TipoDeUsuario?> ObtenerParaAsignarAsync(string codigo, CancellationToken ct = default)
+    {
+        await CandadoDeTipos.TomarAsync(_db, exclusivo: false, ct);
+        return await ObtenerVigenteAsync(codigo, ct);
+    }
+}
+
+internal sealed class TiposDeUsuarioRepository : ITiposDeUsuarioRepository
+{
+    private readonly AdministracionDbContext _db;
+
+    public TiposDeUsuarioRepository(AdministracionDbContext db) => _db = db;
+
     public Task<TipoDeUsuario?> ObtenerAsync(string codigo, CancellationToken ct = default) =>
-        Task.FromResult(TipoDeUsuario.Base.FirstOrDefault(t => string.Equals(t.Codigo, codigo, StringComparison.OrdinalIgnoreCase)));
+        _db.TiposDeUsuario.SingleOrDefaultAsync(t => t.Codigo == codigo, ct);
+
+    public Task<bool> ExisteAsync(string codigo, CancellationToken ct = default) =>
+        _db.TiposDeUsuario.AnyAsync(t => t.Codigo.ToLower() == codigo.ToLower(), ct);
+
+    public void Agregar(TipoDeUsuario tipo) => _db.TiposDeUsuario.Add(tipo);
+
+    public async Task<int> BloquearYContarUsuariosActivosAsync(string codigo, CancellationToken ct = default)
+    {
+        await CandadoDeTipos.TomarAsync(_db, exclusivo: true, ct);
+        return await _db.Usuarios.CountAsync(u => u.Tipo == codigo && u.Estado == EstadoDeUsuario.Activo, ct);
+    }
+}
+
+internal sealed class LecturaDeTipos : ILecturaDeTipos
+{
+    private readonly AdministracionDbContext _db;
+
+    public LecturaDeTipos(AdministracionDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<TipoDeUsuarioDto>> ListarAsync(CancellationToken ct = default)
+    {
+        var tipos = await _db.TiposDeUsuario.AsNoTracking().Where(t => !t.Eliminado).ToListAsync(ct);
+        var activos = await _db.Usuarios.AsNoTracking()
+            .Where(u => u.Estado == EstadoDeUsuario.Activo)
+            .GroupBy(u => u.Tipo)
+            .Select(g => new { Tipo = g.Key, Cuantos = g.Count() })
+            .ToDictionaryAsync(g => g.Tipo, g => g.Cuantos, ct);
+        return tipos.OrderByDescending(t => t.EsBase).ThenBy(t => t.Nombre)
+            .Select(t => ADto(t, activos.GetValueOrDefault(t.Codigo))).ToList();
+    }
+
+    public async Task<TipoDeUsuarioDto?> ObtenerAsync(string codigo, CancellationToken ct = default) =>
+        await _db.TiposDeUsuario.AsNoTracking().SingleOrDefaultAsync(t => t.Codigo == codigo && !t.Eliminado, ct) is { } tipo
+            ? ADto(tipo, await ContarUsuariosActivosAsync(codigo, ct))
+            : null;
+
+    public Task<int> ContarUsuariosActivosAsync(string codigo, CancellationToken ct = default) =>
+        _db.Usuarios.CountAsync(u => u.Tipo == codigo && u.Estado == EstadoDeUsuario.Activo, ct);
+
+    private static TipoDeUsuarioDto ADto(TipoDeUsuario t, int activos) => new(
+        t.Codigo, t.Nombre, t.EsBase, t.RequiereSegundoFactor, t.Permisos.Order(StringComparer.Ordinal).ToList(), activos);
 }
 
 /// <summary>

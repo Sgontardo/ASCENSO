@@ -76,6 +76,27 @@ outbox despachado por Hangfire con el sobre común de eventos.
   - El directorio del personal de la HU-79 ya lee estos usuarios: fuera de desarrollo, la asignación del alterno
     funciona con los Coordinadores y Direcciones dados de alta aquí.
   - En desarrollo, `ProveedorDeIdentidad:UsarSimulado` guarda las cuentas en memoria.
+- **HU-76 Gestionar tipos de usuario y permisos**: los tipos viven en la tabla `tipo_de_usuario` (sembrada con los
+  cuatro base) y cada uno toma sus permisos de la lista fija de operaciones.
+  - Dirección con 2FA: `GET api/identidad/permisos` (lista fija y pares incompatibles), `GET api/identidad/tipos-de-usuario`
+    (con usuarios activos de cada uno), `GET .../{codigo}`, `POST` `{ nombre, permisos }`,
+    `POST .../{codigo}/permisos/vista-previa` `{ permisos }` → `{ usuariosAfectados, agregados, quitados }` para confirmar,
+    `PUT .../{codigo}/permisos` `{ permisos }` y `DELETE .../{codigo}`.
+  - El código del tipo sale del nombre ("Asistente de programa" → `AsistenteDePrograma`) y es el que se usa al asignarlo.
+  - 422 si combina permisos incompatibles, indicando todos los choques (`TiposDeUsuario.PermisosIncompatibles`), si el
+    nombre ya existe, si se quitan a la Dirección gestionar usuarios o gestionar tipos, si se intenta editar Postulante
+    o Becario, si se elimina un tipo base o uno con usuarios activos (`TiposDeUsuario.TipoEnUso`, con candado contra
+    una asignación simultánea).
+  - Un tipo eliminado queda archivado para el historial; para reactivar a un usuario desactivado de ese tipo,
+    `POST api/identidad/usuarios/{id}/reactivar` lleva `{ tipo }`.
+  - Todo tipo exige segundo factor y no hay forma de desactivarlo (RN-12).
+  - El cambio rige desde la siguiente operación: `/internos/usuarios/{id}/permisos` lee los permisos del tipo en cada
+    consulta (CA-76.1).
+  - Rol de Keycloak: los base conservan el suyo; los creados por la Dirección comparten `PersonalInterno` (debe existir
+    en el realm), porque crear roles exigiría también `manage-realm`. Los demás servicios deben autorizar por permiso
+    (HU-77), no por el nombre del rol.
+  - Eventos: `TipoDeUsuarioCreado`, `PermisosDeTipoCambiados` (lista anterior y nueva) y `TipoDeUsuarioEliminado`;
+    quién lo hizo queda en la bitácora.
 
 ## Pendiente
 
@@ -84,7 +105,8 @@ outbox despachado por Hangfire con el sobre común de eventos.
 - Un token ya emitido sigue valiendo hasta que vence (minutos) aunque el usuario se desactive o cambie de tipo; el
   rechazo inmediato llega con la autorización por operación de la HU-77.
 - Búsqueda del postulante (nombre, cédula, programa) para la pantalla de declaración: la da el Área 1.
-- HU-73, HU-74, HU-76 y HU-77: cuentas de postulantes, 2FA, tipos de usuario editables y control de acceso.
+- HU-73, HU-74 y HU-77: cuentas de postulantes, 2FA y control de acceso.
+- Lista definitiva de permisos de las Áreas 1 a 5 (hoy es la propuesta del modelo, D-A7-08).
 - Autenticar a Desembolsos al pedir códigos de verificación (hoy la ruta es anónima y debe quedar en la red interna).
 - Consulta de uso de un periodo en las Áreas 1, 3 y 5 (CA-78.6): mientras no exista, fuera de desarrollo no se
   elimina ningún periodo.

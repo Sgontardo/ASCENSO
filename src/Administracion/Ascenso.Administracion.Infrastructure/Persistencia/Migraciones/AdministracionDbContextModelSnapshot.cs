@@ -161,6 +161,49 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                     b.ToTable("responsable_alterno", "administracion");
                 });
 
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Usuarios.TipoDeUsuario", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("codigo");
+
+                    b.Property<bool>("Eliminado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("eliminado");
+
+                    b.Property<DateTimeOffset?>("EliminadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eliminado_en");
+
+                    b.Property<bool>("EsBase")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_base");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nombre");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<List<string>>("_permisos")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("permisos");
+
+                    b.HasKey("Codigo")
+                        .HasName("pk_tipo_de_usuario");
+
+                    b.ToTable("tipo_de_usuario", "administracion");
+
+                });
+
             modelBuilder.Entity("Ascenso.Administracion.Domain.Usuarios.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -560,6 +603,16 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_responsable_alterno_conflicto_de_interes_conflicto_id");
+                });
+
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Usuarios.Usuario", b =>
+                {
+                    b.HasOne("Ascenso.Administracion.Domain.Usuarios.TipoDeUsuario", null)
+                        .WithMany()
+                        .HasForeignKey("Tipo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_usuario_tipo_de_usuario_tipo");
                 });
 #pragma warning restore 612, 618
         }
