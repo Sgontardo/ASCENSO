@@ -258,6 +258,14 @@ public sealed class CatalogoDeNotificaciones
                 "Si no fue usted, recupere su contraseña al terminar el bloqueo", null, "/recuperar-contrasena")
         });
 
+        // HU-74 FA-2 (CA-74.3): códigos del segundo factor fallidos hasta bloquear el inicio de sesión del personal.
+        Agregar("VerificacionEnDosPasosFallida", "Se bloqueó su inicio de sesión", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("usuarioId")),
+                $"Se ingresaron {e.Entero("intentos")} códigos de verificación incorrectos y su inicio de sesión quedó bloqueado 15 minutos.",
+                "Si no fue usted, avise a la Dirección para que restablezca su segundo factor", null, "/")
+        });
+
         _entradas[TipoDestinatarioSinCorreo] = ("Destinatario sin correo", _ => Array.Empty<SolicitudDeNotificacion>());
     }
 

@@ -105,26 +105,33 @@ internal sealed class CasosDeCuentas :
 }
 
 /// <summary>
-/// Traduce los eventos de Keycloak (decisión 1 del diseño): <c>VERIFY_EMAIL</c> (o la acción pedida por correo
+/// Traduce los eventos de Keycloak a la bitácora. Cada evento se traduce una sola vez.
+/// <para>Cuentas de postulantes y becarios (HU-73): <c>VERIFY_EMAIL</c> (o la acción pedida por correo
 /// <c>CUSTOM_REQUIRED_ACTION</c> con <c>VERIFY_EMAIL</c>) → <see cref="CorreoVerificado"/>;
 /// <c>USER_DISABLED_BY_TEMPORARY_LOCKOUT</c> tras los intentos configurados → <see cref="CuentaBloqueada"/>;
 /// <c>UPDATE_PASSWORD</c> → <see cref="ContrasenaRestablecida"/> (Keycloak emite además <c>UPDATE_CREDENTIAL</c>, que se
-/// ignora para no duplicarlo). Cada evento se traduce una sola vez.
+/// ignora para no duplicarlo).</para>
+/// <para>Personal (HU-74): el realm exige el código de la aplicación autenticadora a todo rol interno, así que su
+/// <c>LOGIN</c> → <see cref="SesionIniciadaConDosPasos"/>; <c>UPDATE_CREDENTIAL</c> de tipo <c>otp</c> →
+/// <see cref="SegundoFactorConfigurado"/>; y un bloqueo cuyo último intento fallido fue en el formulario del código
+/// (Keycloak marca ese error con <c>selected_credential_id</c>) → <see cref="VerificacionEnDosPasosFallida"/>.</para>
 /// </summary>
 internal sealed class TraductorDeEventosDeIdentidad : IRequestHandler<TraducirEventosDeIdentidad, Result<int>>
 {
     private readonly IFuenteDeEventosDeIdentidad _fuente;
     private readonly IRegistroDeEventosDeIdentidad _registro;
     private readonly ICuentasRepository _cuentas;
+    private readonly IUsuariosRepository _usuarios;
     private readonly IReloj _reloj;
     private readonly int _intentos;
 
     public TraductorDeEventosDeIdentidad(IFuenteDeEventosDeIdentidad fuente, IRegistroDeEventosDeIdentidad registro, ICuentasRepository cuentas,
-        IReloj reloj, PoliticaDeBloqueo politica)
+        IUsuariosRepository usuarios, IReloj reloj, PoliticaDeBloqueo politica)
     {
         _fuente = fuente;
         _registro = registro;
         _cuentas = cuentas;
+        _usuarios = usuarios;
         _reloj = reloj;
         _intentos = politica.Intentos;
     }
@@ -137,18 +144,32 @@ internal sealed class TraductorDeEventosDeIdentidad : IRequestHandler<TraducirEv
         if (eventos.EsFallo) return eventos.Error;
         var procesados = await _registro.ProcesadosDesdeAsync(desde, ct);
 
+        // Los ya procesados también cuentan para saber en qué paso falló cada usuario antes de un bloqueo.
+        var ultimoFalloFueElCodigo = new Dictionary<UsuarioId, bool>();
         var traducidos = 0;
-        foreach (var evento in eventos.Valor.Where(e => !procesados.Contains(e.Clave)))
+        foreach (var evento in eventos.Valor)
         {
-            if (await Traducir(evento, ct)) traducidos++;
+            var anterior = ultimoFalloFueElCodigo.GetValueOrDefault(evento.UsuarioId);
+            if (evento.Tipo == EventosDeKeycloak.ErrorDeInicio)
+                ultimoFalloFueElCodigo[evento.UsuarioId] = evento.Detalle("selected_credential_id") is not null;
+            if (procesados.Contains(evento.Clave)) continue;
+            if (await Traducir(evento, anterior, ct)) traducidos++;
             _registro.MarcarProcesado(evento);
         }
         return traducidos;
     }
 
-    private async Task<bool> Traducir(EventoDeIdentidad evento, CancellationToken ct)
+    private async Task<bool> Traducir(EventoDeIdentidad evento, bool ultimoFalloFueElCodigo, CancellationToken ct)
     {
-        if (await _cuentas.ObtenerAsync(evento.UsuarioId, ct) is not { } cuenta) return false;
+        if (await _cuentas.ObtenerAsync(evento.UsuarioId, ct) is { } cuenta)
+            return TraducirDeCuenta(cuenta, evento);
+        if (await _usuarios.ObtenerAsync(evento.UsuarioId, ct) is { } usuario)
+            return TraducirDelPersonal(usuario, evento, ultimoFalloFueElCodigo);
+        return false;
+    }
+
+    private bool TraducirDeCuenta(Cuenta cuenta, EventoDeIdentidad evento)
+    {
         switch (evento.Tipo)
         {
             case EventosDeKeycloak.CorreoVerificado:
@@ -161,6 +182,24 @@ internal sealed class TraductorDeEventosDeIdentidad : IRequestHandler<TraducirEv
                 return true;
             case EventosDeKeycloak.BloqueoTemporal when Fallos(evento) >= _intentos:
                 return cuenta.Bloquear(FinDelBloqueo(evento), evento.Instante);
+            default:
+                return false;
+        }
+    }
+
+    private bool TraducirDelPersonal(Usuario usuario, EventoDeIdentidad evento, bool ultimoFalloFueElCodigo)
+    {
+        switch (evento.Tipo)
+        {
+            case EventosDeKeycloak.Inicio:
+                usuario.RegistrarSesionConDosPasos(evento.Instante);
+                return true;
+            case EventosDeKeycloak.CredencialActualizada when evento.Detalle("credential_type") == "otp":
+                usuario.RegistrarSegundoFactorConfigurado(evento.Instante);
+                return true;
+            case EventosDeKeycloak.BloqueoTemporal when Fallos(evento) >= _intentos && ultimoFalloFueElCodigo:
+                usuario.RegistrarVerificacionEnDosPasosFallida(Math.Min(Fallos(evento), 1000), FinDelBloqueo(evento), evento.Instante);
+                return true;
             default:
                 return false;
         }

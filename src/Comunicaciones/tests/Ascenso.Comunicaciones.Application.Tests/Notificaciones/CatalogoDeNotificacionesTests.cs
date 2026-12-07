@@ -37,6 +37,19 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
+    public void HU_74_VerificacionEnDosPasosFallida_AvisaAlUsuarioDelPersonal()
+    {
+        var usuario = Guid.NewGuid();
+        var solicitud = _catalogo.Traducir("VerificacionEnDosPasosFallida", Json(new
+        {
+            usuarioId = usuario, intentos = 5, bloqueadaHasta = DateTimeOffset.UtcNow.AddMinutes(15), ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(usuario));
+        solicitud.QueOcurrio.Should().Contain("5 códigos").And.Contain("bloqueado");
+    }
+
+    [Fact]
     public void OfertaEmitida_AlPostulanteConAccionYFechaLimite()
     {
         var postulante = Guid.NewGuid();

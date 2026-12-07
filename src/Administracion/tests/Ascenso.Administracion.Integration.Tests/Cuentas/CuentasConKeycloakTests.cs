@@ -15,7 +15,8 @@ namespace Ascenso.Administracion.Integration.Tests.Cuentas;
 /// HU-73 contra Keycloak 26 con el realm del repositorio: verificación obligatoria del correo (CA-73.1, CA-73.2),
 /// enlace de 24 horas (FA-3), bloqueo tras 5 intentos (CA-73.3), recuperación (FA-5) y rol Becario en el token (CA-73.5).
 /// </summary>
-public sealed class CuentasConKeycloakTests : IClassFixture<KeycloakDePrueba>
+[Collection(ColeccionKeycloak.Nombre)]
+public sealed class CuentasConKeycloakTests
 {
     private const string Ruta = "api/identidad/cuentas";
     private const string Contrasena = "clave12345a";

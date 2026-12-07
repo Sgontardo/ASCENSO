@@ -30,6 +30,19 @@ public sealed record UsuarioReactivado(UsuarioId UsuarioId, string Tipo, DateTim
 /// <summary>El usuario debe vincular de nuevo su aplicación autenticadora (FA-6).</summary>
 public sealed record SegundoFactorRestablecido(UsuarioId UsuarioId, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
 
+/// <summary>El usuario abrió una sesión con contraseña y código de su aplicación autenticadora (HU-74, RN-12).</summary>
+public sealed record SesionIniciadaConDosPasos(UsuarioId UsuarioId, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>El usuario vinculó su aplicación autenticadora en su primer ingreso o tras un restablecimiento (HU-74 FA-1).</summary>
+public sealed record SegundoFactorConfigurado(UsuarioId UsuarioId, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>
+/// Códigos del segundo factor fallidos hasta bloquear el inicio de sesión (HU-74 FA-2, CA-74.3). Comunicaciones avisa
+/// al usuario.
+/// </summary>
+public sealed record VerificacionEnDosPasosFallida(UsuarioId UsuarioId, int Intentos, DateTimeOffset BloqueadaHasta, DateTimeOffset OcurridoEn)
+    : EventoDeDominio(OcurridoEn);
+
 /// <summary>La Dirección creó un tipo de usuario (HU-76 FA-2).</summary>
 public sealed record TipoDeUsuarioCreado(string Codigo, string Nombre, IReadOnlyList<string> Permisos, DateTimeOffset OcurridoEn)
     : EventoDeDominio(OcurridoEn);

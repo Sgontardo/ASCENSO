@@ -134,6 +134,16 @@ outbox despachado por Hangfire con el sobre común de eventos.
   - Configuración: `Cuentas__ClienteDelPortal`, `Cuentas__UrlDelPortal`, `Cuentas__IntentosAntesDelBloqueo` y
     `KC_SMTP_*` para Keycloak. En desarrollo, `ProveedorDeIdentidad:UsarSimulado` usa cuentas en memoria.
 
+- **HU-74 Inicio de sesión con dos pasos**: el realm exige el código de la aplicación autenticadora a todo rol del
+  personal (marca compuesta `RequiereSegundoFactor`; postulantes y becarios no lo ven), pide vincularla en el primer
+  ingreso o tras un restablecimiento (HU-75) y bloquea 15 minutos tras 5 intentos. El token lleva `amr` con `otp`.
+  - En Administración, Comunicaciones y Reportería toda ruta protegida responde 401 con
+    `WWW-Authenticate: Bearer error="insufficient_user_authentication"` (`Sesion.SegundoFactorRequerido`) si el token
+    es del personal y no trae `otp`; el portal debe llevar a la persona a la verificación.
+  - El traductor de eventos de Keycloak registra `SesionIniciadaConDosPasos` (cada `LOGIN` del personal dado de alta),
+    `SegundoFactorConfigurado` (`UPDATE_CREDENTIAL` de tipo `otp`) y `VerificacionEnDosPasosFallida` (bloqueo cuyo
+    último error fue en el formulario del código); Comunicaciones avisa al usuario.
+
 ## Pendiente
 
 - Personal que ya existe en Keycloak antes de la HU-75: hay que darlo de alta aquí para que cuente (por ejemplo, para
@@ -144,7 +154,11 @@ outbox despachado por Hangfire con el sobre común de eventos.
 - Proyección de campos sensibles en Postulaciones (CA-77.3), solo la propia evaluación en Evaluación (CA-77.7) y
   rúbricas en Evaluación (CA-77.8): las aplican esas áreas con `verDatosSensibles` y el permiso de la operación.
 - Búsqueda del postulante (nombre, cédula, programa) para la pantalla de declaración: la da el Área 1.
-- HU-74: segundo factor del personal.
+- HU-74 en las demás áreas: Postulaciones, Evaluación, Programas, Desembolsos y Seguimiento deben responder igual
+  (401 con `insufficient_user_authentication`) a un token del personal sin `otp`; el middleware de este servicio se
+  puede copiar tal cual.
+- Personal que no está dado de alta en Administración (transición de la HU-77): sus inicios de sesión no quedan en la
+  bitácora.
 - Pantallas del portal para crear la cuenta y recuperar la contraseña (Área de frontend), con los textos de la HU-73.
 - Lista definitiva de permisos de las Áreas 1 a 5 (hoy es la propuesta del modelo, D-A7-08).
 - Autenticar a Desembolsos al pedir códigos de verificación (hoy la ruta es anónima y debe quedar en la red interna).

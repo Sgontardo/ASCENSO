@@ -11,6 +11,9 @@ Aquí va el realm `ascenso` del Área 7 (`realm-ascenso.json`). Hoy trae:
   cuentas se crean desde Administración), política de contraseñas (10 caracteres con letras y números), bloqueo de
   15 minutos tras 5 intentos, enlaces de 24 horas, idioma español y eventos guardados para que Administración los
   traduzca a su bitácora.
+- Segundo factor (HU-74): los roles del personal incluyen `RequiereSegundoFactor`; los flujos `navegador con dos pasos`
+  y `concesion directa con dos pasos` piden el código de la aplicación autenticadora solo con ese rol, y `ascenso-web`
+  pone `amr` (`pwd`, `otp`) en el token.
 - Correo: `smtpServer` lee `KC_SMTP_*` del entorno (ver `.env.example`); el compose se las pasa al contenedor.
 
 Las pruebas de integración de Administración (`CuentasConKeycloakTests`) levantan Keycloak con este archivo, así que

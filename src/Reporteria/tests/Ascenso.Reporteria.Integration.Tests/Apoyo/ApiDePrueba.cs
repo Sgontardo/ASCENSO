@@ -62,7 +62,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles y amr.</summary>
-    public static string Token(IEnumerable<string> roles, Guid sujeto) =>
+    public static string Token(IEnumerable<string> roles, Guid sujeto, bool conSegundoFactor = true) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Emisor,
@@ -73,14 +73,14 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
             {
                 ["sub"] = sujeto.ToString(),
                 ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
-                ["amr"] = new[] { "pwd", "otp" }
+                ["amr"] = conSegundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" }
             }
         });
 
-    public HttpClient ClienteDe(string rol, Guid sujeto)
+    public HttpClient ClienteDe(string rol, Guid sujeto, bool conSegundoFactor = true)
     {
         var cliente = CreateClient();
-        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, sujeto));
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, sujeto, conSegundoFactor));
         return cliente;
     }
 }

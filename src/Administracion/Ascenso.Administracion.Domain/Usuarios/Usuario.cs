@@ -166,6 +166,18 @@ public sealed class Usuario : RaizDeAgregado
         return Result.Exito();
     }
 
+    // HU-74: el segundo factor vive en Keycloak; estos métodos solo dejan constancia de lo que pasó allá (bitácora).
+
+    /// <summary>Abrió una sesión verificada en dos pasos.</summary>
+    public void RegistrarSesionConDosPasos(DateTimeOffset ahora) => Registrar(new SesionIniciadaConDosPasos(Id, ahora));
+
+    /// <summary>Vinculó su aplicación autenticadora (FA-1, y FA-4 después de un restablecimiento).</summary>
+    public void RegistrarSegundoFactorConfigurado(DateTimeOffset ahora) => Registrar(new SegundoFactorConfigurado(Id, ahora));
+
+    /// <summary>Falló <paramref name="intentos"/> códigos y el inicio de sesión quedó bloqueado hasta <paramref name="hasta"/>.</summary>
+    public void RegistrarVerificacionEnDosPasosFallida(int intentos, DateTimeOffset hasta, DateTimeOffset ahora) =>
+        Registrar(new VerificacionEnDosPasosFallida(Id, intentos, hasta, ahora));
+
     private static Error? ChoqueDe(TipoDeUsuario tipo) =>
         CatalogoDeIncompatibilidades.PrimerChoque(tipo.Permisos) is { } par ? UsuariosErrors.PermisosIncompatibles(par.A, par.B) : null;
 }
