@@ -39,6 +39,12 @@ builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration);
 builder.Services.AgregarSeguridad(builder.Configuration);
 
+// Los adaptadores simulados solo existen para desarrollo y pruebas.
+string[] clavesSimuladas = ["Autorizacion:UsarSimulado"];
+foreach (var claveSimulada in clavesSimuladas)
+    if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(claveSimulada))
+        throw new InvalidOperationException($"{claveSimulada} solo puede usarse en el entorno Development.");
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(swagger =>
 {

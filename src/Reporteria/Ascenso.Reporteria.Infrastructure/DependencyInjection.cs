@@ -1,5 +1,6 @@
 using Ascenso.Reporteria.Application.Abstracciones;
 using Ascenso.Reporteria.Application.Bitacora;
+using Ascenso.Reporteria.Infrastructure.Autorizacion;
 using Ascenso.Reporteria.Infrastructure.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Contexto;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
@@ -39,10 +40,29 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        AgregarAutorizacion(services, configuracion);
         AgregarBitacora(services);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
+    }
+
+    /// <summary>Permisos y alcance desde el servicio de autorización del Área 7 (HU-77).</summary>
+    private static void AgregarAutorizacion(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(AutorizacionSimulada.ClaveUsar))
+        {
+            services.AddSingleton<AutorizacionSimulada>();
+            services.AddSingleton<IAutorizacion>(sp => sp.GetRequiredService<AutorizacionSimulada>());
+        }
+        else if (configuracion[AutorizacionHttp.ClaveUrl] is { Length: > 0 } url)
+            services.AddHttpClient<IAutorizacion, AutorizacionHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(5);
+            });
+        else
+            services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
     }
 
     /// <summary>Bitácora de auditoría consolidada (HU-70): cadena sellada, consolidación y verificación diaria.</summary>
@@ -54,6 +74,10 @@ public static class DependencyInjection
         services.AddScoped<IAvisosDeIntegracion, AvisosDeIntegracionPorOutbox>();
         services.AddScoped<IManejadorDeEventoRecibido, ConsolidarAlRecibirRegistroDeBitacora>();
         services.AddSingleton<TrabajoVerificarIntegridadDeLaBitacora>();
+
+        // Consulta y exportación (HU-71).
+        services.AddScoped<ILecturaDeBitacora, LecturaDeBitacora>();
+        services.AddSingleton<IExportadorDeBitacora, ExportadorDeBitacora>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)

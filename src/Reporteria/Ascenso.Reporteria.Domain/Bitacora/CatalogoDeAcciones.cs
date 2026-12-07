@@ -8,6 +8,7 @@ public static class CatalogoDeAcciones
 {
     public const string IntentoDeAlteracion = "IntentoDeAlteracionDeBitacora";
     public const string IntegridadComprometida = "IntegridadDeBitacoraComprometida";
+    public const string BitacoraExportada = nameof(BitacoraExportada);
 
     private static readonly HashSet<string> ConJustificacion = new(StringComparer.Ordinal)
     {

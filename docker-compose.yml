@@ -157,6 +157,7 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: reporteria-api
+      AREA7_AUTORIZACION_URL: http://administracion:8080   # alcance de la consulta de la bitácora (HU-71)
       Hangfire__Habilitado: "true"
     ports: ["${REPORTERIA_PORT:-5008}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
