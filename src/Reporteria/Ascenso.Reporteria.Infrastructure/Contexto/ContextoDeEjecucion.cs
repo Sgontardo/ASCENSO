@@ -19,6 +19,9 @@ public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion
     public string Rol { get; private set; } = "Anonimo";
     public bool Tiene2FA { get; private set; }
 
+    /// <summary>Nombre del proceso programado cuando actúa el sistema (CA-70.2).</summary>
+    public string? Proceso { get; private set; }
+
     string ICorrelacion.Id => Correlacion;
     public string Correlacion { get; private set; } = Guid.NewGuid().ToString("N");
 
@@ -31,8 +34,11 @@ public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion
             Correlacion = correlacion;
     }
 
-    public void EstablecerSistema(string? correlacion = null) =>
+    public void EstablecerSistema(string? correlacion = null, string? proceso = null)
+    {
         EstablecerUsuario(IdDelSistema, RolDelSistema, tiene2FA: false, correlacion);
+        Proceso = proceso;
+    }
 }
 
 /// <summary>

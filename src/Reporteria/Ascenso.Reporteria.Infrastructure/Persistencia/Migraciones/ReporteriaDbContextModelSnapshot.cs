@@ -23,6 +23,150 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Reporteria.Domain.Bitacora.RegistroDeBitacora", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("ActorNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("actor_nombre");
+
+                    b.Property<string>("ActorRol")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("actor_rol");
+
+                    b.Property<string>("ActorTipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("actor_tipo");
+
+                    b.Property<Guid?>("ActorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_usuario_id");
+
+                    b.Property<Guid>("ClaveDeIdempotencia")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave_de_idempotencia");
+
+                    b.Property<string>("Correlacion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("correlacion");
+
+                    b.Property<string>("Datos")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("datos");
+
+                    b.Property<string>("EntidadId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("entidad_id");
+
+                    b.Property<string>("EntidadTipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("entidad_tipo");
+
+                    b.Property<string>("EstadoAnterior")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("estado_anterior");
+
+                    b.Property<string>("EstadoNuevo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("estado_nuevo");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("hash")
+                        .IsFixedLength();
+
+                    b.Property<string>("HashAnterior")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("hash_anterior")
+                        .IsFixedLength();
+
+                    b.Property<string>("Justificacion")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("justificacion");
+
+                    b.Property<DateTimeOffset>("OcurridoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocurrido_en");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("origen");
+
+                    b.Property<Guid?>("PersonaAfectadaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("persona_afectada_id");
+
+                    b.Property<Guid?>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<long>("Secuencia")
+                        .HasColumnType("bigint")
+                        .HasColumnName("secuencia");
+
+                    b.HasKey("Id")
+                        .HasName("pk_registro_de_bitacora");
+
+                    b.HasIndex("Accion")
+                        .HasDatabaseName("ix_registro_de_bitacora_accion");
+
+                    b.HasIndex("ActorUsuarioId")
+                        .HasDatabaseName("ix_registro_de_bitacora_actor_usuario_id");
+
+                    b.HasIndex("ClaveDeIdempotencia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_registro_de_bitacora_clave_de_idempotencia");
+
+                    b.HasIndex("PersonaAfectadaId")
+                        .HasDatabaseName("ix_registro_de_bitacora_persona_afectada_id");
+
+                    b.HasIndex("Secuencia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_registro_de_bitacora_secuencia");
+
+                    b.HasIndex("EntidadTipo", "EntidadId")
+                        .HasDatabaseName("ix_registro_de_bitacora_entidad_tipo_entidad_id");
+
+                    b.HasIndex("ProgramaId", "OcurridoEn")
+                        .HasDatabaseName("ix_registro_de_bitacora_programa_id_ocurrido_en");
+
+                    b.ToTable("registro_de_bitacora", "reporteria");
+                });
+
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.EventoRecibido", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -119,73 +263,6 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_outbox_procesado_en_ocurrido_en");
 
                     b.ToTable("outbox", "reporteria");
-                });
-
-            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.RegistroDeBitacora", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
-
-                    b.Property<Guid>("ActorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("actor_id");
-
-                    b.Property<string>("ActorRol")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("actor_rol");
-
-                    b.Property<string>("Agregado")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("agregado");
-
-                    b.Property<string>("Correlacion")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("correlacion");
-
-                    b.Property<string>("Datos")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("datos");
-
-                    b.Property<string>("Evento")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("evento");
-
-                    b.Property<Guid>("EventoId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("evento_id");
-
-                    b.Property<DateTimeOffset>("OcurridoEn")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ocurrido_en");
-
-                    b.Property<DateTimeOffset>("RegistradoEn")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("registrado_en");
-
-                    b.HasKey("Id")
-                        .HasName("pk_bitacora");
-
-                    b.HasIndex("EventoId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_bitacora_evento_id");
-
-                    b.HasIndex("OcurridoEn")
-                        .HasDatabaseName("ix_bitacora_ocurrido_en");
-
-                    b.ToTable("bitacora", "reporteria");
                 });
 #pragma warning restore 612, 618
         }
