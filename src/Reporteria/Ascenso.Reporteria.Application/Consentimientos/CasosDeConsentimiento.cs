@@ -11,6 +11,10 @@ public interface IConsentimientosRepository
 {
     void Agregar(ConsentimientoDePresentacion consentimiento);
     Task<ConsentimientoDePresentacion?> ObtenerAsync(Guid becaId, CancellationToken ct = default);
+
+    /// <summary>Los consentimientos de esas becas (HU-68), por beca.</summary>
+    Task<IReadOnlyDictionary<Guid, ConsentimientoDePresentacion>> DeBecasAsync(IReadOnlyCollection<Guid> becas,
+        CancellationToken ct = default);
 }
 
 /// <summary>Becas, becarios y donantes proyectados de los eventos de Programas y del Área 5.</summary>

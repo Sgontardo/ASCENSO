@@ -28,7 +28,13 @@ internal sealed class CreadorDeNotificaciones
     public async Task<Result<IReadOnlyList<(Guid ProgramaId, string Nombre)>>> CrearAsync(
         SolicitudDeNotificacion solicitud, ReferenciaDeEvento evento, HashSet<(UsuarioId, string)> creadas, CancellationToken ct)
     {
-        var resueltos = await _directorio.ResolverAsync(solicitud.Destinatario, ct);
+        var resueltos = solicitud.Destinatario.Clase == ClaseDeDestinatario.Externo
+            ? Result.Exito<IReadOnlyList<DestinatarioResuelto>>(new[]
+            {
+                new DestinatarioResuelto(new UsuarioId(solicitud.Destinatario.Id!.Value), TipoDeDestinatario.Donante,
+                    solicitud.Destinatario.Nombre ?? "Donante", solicitud.Destinatario.Correo)
+            })
+            : await _directorio.ResolverAsync(solicitud.Destinatario, ct);
         if (resueltos.EsFallo)
             return resueltos.Error;
 

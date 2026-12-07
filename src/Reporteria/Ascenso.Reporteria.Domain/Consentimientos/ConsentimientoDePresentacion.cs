@@ -93,11 +93,15 @@ public sealed class ConsentimientoDePresentacion : RaizDeAgregado
     /// a la fecha de corte debe ser Otorgado (CA-67.3), y si la beca terminó, solo en periodos que empezaron antes de
     /// su fin (FA-3). Sin consentimiento, nada (I-CO1).
     /// </summary>
-    public IReadOnlyList<DatoAutorizado>? AplicaA(DateTimeOffset fechaDeCorte, DateOnly inicioDelPeriodo, DateOnly? finDeLaBeca)
+    public IReadOnlyList<DatoAutorizado>? AplicaA(DateTimeOffset fechaDeCorte, DateOnly inicioDelPeriodo, DateOnly? finDeLaBeca) =>
+        PresentacionA(fechaDeCorte, inicioDelPeriodo, finDeLaBeca)?.Datos;
+
+    /// <summary>El otorgamiento que rige a la fecha de corte (con su testimonio), o nada si no aplica.</summary>
+    public CambioDeConsentimiento? PresentacionA(DateTimeOffset fechaDeCorte, DateOnly inicioDelPeriodo, DateOnly? finDeLaBeca)
     {
         if (finDeLaBeca is { } fin && fin < inicioDelPeriodo) return null;
         var vigente = _historial.LastOrDefault(c => c.Fecha <= fechaDeCorte);
-        return vigente is { Estado: EstadoDeConsentimiento.Otorgado } ? vigente.Datos : null;
+        return vigente is { Estado: EstadoDeConsentimiento.Otorgado } ? vigente : null;
     }
 
     private static Result<IReadOnlyList<DatoAutorizado>> Validar(IEnumerable<string> datos, ref string? testimonio)

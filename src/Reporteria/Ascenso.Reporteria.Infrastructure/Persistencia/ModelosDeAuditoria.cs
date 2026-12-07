@@ -17,6 +17,9 @@ public sealed class BecaProyectada
 
     /// <summary>Día de la Fundación en que quedó Revocada o Concluida (HU-67 FA-3).</summary>
     public DateOnly? FinalizadaEl { get; set; }
+
+    /// <summary>Última renovación (BecaRenovada), para la tasa de renovación del reporte de impacto (HU-68).</summary>
+    public DateTimeOffset? RenovadaEn { get; set; }
 }
 
 /// <summary>Becario y su usuario de Keycloak (BecarioHabilitado de Programas).</summary>
@@ -25,6 +28,9 @@ public sealed class BecarioProyectado
     public Guid BecarioId { get; set; }
     public Guid UsuarioId { get; set; }
     public Guid PostulanteId { get; set; }
+
+    /// <summary>Solo si el evento lo trae; se muestra únicamente a donantes y con consentimiento (HU-67/68).</summary>
+    public string? Nombre { get; set; }
 }
 
 /// <summary>Donante (DonanteRegistrado); el nombre solo si el evento lo trae.</summary>
@@ -63,6 +69,9 @@ public sealed class AporteProyectado
     public Guid? DonanteId { get; set; }
     public decimal Monto { get; set; }
     public DateTimeOffset RegistradoEn { get; set; }
+
+    /// <summary>Periodo académico del aporte (id del calendario del Área 7, tal como lo envía Programas).</summary>
+    public Guid? PeriodoAcademicoId { get; set; }
     public Guid? AjusteDe { get; set; }
     public string? Justificacion { get; set; }
 }

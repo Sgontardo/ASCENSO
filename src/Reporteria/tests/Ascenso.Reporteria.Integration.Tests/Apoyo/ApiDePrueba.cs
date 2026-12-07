@@ -50,6 +50,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Autorizacion:UsarSimulado", "true");
         builder.UseSetting("Calendario:UsarSimulado", "true");
         builder.UseSetting("DocumentosDeAuditoria:UsarSimulado", "true");
+        builder.UseSetting("Donantes:UsarSimulado", "true");
 
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>

@@ -103,7 +103,8 @@ internal sealed class ProyeccionesDeAuditoria : IManejadorDeEventoRecibido
         if (Id(c, "aporteId") is not { } id || Id(c, "programaId") is not { } programa || Monto(c, "monto") is not { } monto) return false;
         var fila = await _db.Aportes.FindAsync(new object[] { id }, ct);
         if (fila is null) _db.Aportes.Add(fila = new AporteProyectado { AporteId = id });
-        (fila.ProgramaId, fila.DonanteId, fila.Monto, fila.RegistradoEn) = (programa, Id(c, "donanteId"), monto, cuando);
+        (fila.ProgramaId, fila.DonanteId, fila.Monto, fila.RegistradoEn, fila.PeriodoAcademicoId) =
+            (programa, Id(c, "donanteId"), monto, cuando, Id(c, "periodoAcademicoId"));
         return true;
     }
 
@@ -114,8 +115,9 @@ internal sealed class ProyeccionesDeAuditoria : IManejadorDeEventoRecibido
         var donante = original is { } o ? (await _db.Aportes.FindAsync(new object[] { o }, ct))?.DonanteId : null;
         var fila = await _db.Aportes.FindAsync(new object[] { id }, ct);
         if (fila is null) _db.Aportes.Add(fila = new AporteProyectado { AporteId = id });
-        (fila.ProgramaId, fila.DonanteId, fila.Monto, fila.RegistradoEn, fila.AjusteDe, fila.Justificacion) =
-            (programa, donante, monto, cuando, original, Texto(c, "justificacion"));
+        var periodo = original is { } p ? (await _db.Aportes.FindAsync(new object[] { p }, ct))?.PeriodoAcademicoId : null;
+        (fila.ProgramaId, fila.DonanteId, fila.Monto, fila.RegistradoEn, fila.AjusteDe, fila.Justificacion, fila.PeriodoAcademicoId) =
+            (programa, donante, monto, cuando, original, Texto(c, "justificacion"), periodo);
         return true;
     }
 

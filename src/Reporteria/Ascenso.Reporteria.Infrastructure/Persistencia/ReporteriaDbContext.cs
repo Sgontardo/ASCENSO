@@ -3,6 +3,8 @@ using System.Text.Json;
 using Ascenso.Reporteria.Domain.Comun;
 using Ascenso.Reporteria.Domain.Consentimientos;
 using Ascenso.Reporteria.Domain.Exportaciones;
+using Ascenso.Reporteria.Domain.Impacto;
+using Ascenso.Reporteria.Infrastructure.Impacto;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +36,8 @@ public sealed class ReporteriaDbContext : DbContext
     public DbSet<BecarioProyectado> Becarios => Set<BecarioProyectado>();
     public DbSet<DonanteProyectado> Donantes => Set<DonanteProyectado>();
     public DbSet<ConsentimientoDePresentacion> Consentimientos => Set<ConsentimientoDePresentacion>();
+    public DbSet<ReporteDeImpacto> ReportesDeImpacto => Set<ReporteDeImpacto>();
+    public DbSet<ProgramacionDeReporteDeImpacto> ProgramacionesDeImpacto => Set<ProgramacionDeReporteDeImpacto>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
@@ -45,6 +49,109 @@ public sealed class ReporteriaDbContext : DbContext
         MapearExportaciones(modelo);
         MapearProyeccionesDeAuditoria(modelo);
         MapearConsentimientos(modelo);
+        MapearImpacto(modelo);
+    }
+
+    /// <summary>Reporte de impacto (HU-68), su PDF, los enlaces del donante, las programaciones y sus proyecciones.</summary>
+    private static void MapearImpacto(ModelBuilder modelo)
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        ValueComparer<T> Comparador<T>() where T : class => new(
+            (a, b) => JsonSerializer.Serialize(a, json) == JsonSerializer.Serialize(b, json),
+            v => JsonSerializer.Serialize(v, json).GetHashCode(),
+            v => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(v, json), json)!);
+
+        modelo.Entity<ReporteDeImpacto>(reporte =>
+        {
+            reporte.ToTable("reporte_de_impacto");
+            reporte.HasKey(r => r.Id);
+            reporte.Property(r => r.Id).ValueGeneratedNever();
+            reporte.Property(r => r.NombreDelDonante).HasMaxLength(200);
+            reporte.Property(r => r.Periodo).HasMaxLength(20);
+            reporte.Property(r => r.Estado).HasConversion<string>().HasMaxLength(20);
+            reporte.Property(r => r.EnviadoA).HasMaxLength(320);
+            reporte.Property(r => r.Aviso).HasMaxLength(500);
+            reporte.Property(r => r.Contenido)
+                .HasColumnType("jsonb")
+                .HasConversion(c => JsonSerializer.Serialize(c, json), t => JsonSerializer.Deserialize<ContenidoDelReporte>(t, json)!,
+                    Comparador<ContenidoDelReporte>());
+            reporte.Property<List<Guid>>("_programas")
+                .HasColumnName("programas")
+                .HasColumnType("jsonb")
+                .HasConversion(l => JsonSerializer.Serialize(l, json), t => JsonSerializer.Deserialize<List<Guid>>(t, json) ?? new List<Guid>(),
+                    Comparador<List<Guid>>());
+            reporte.Ignore(r => r.Programas);
+            reporte.Ignore(r => r.GeneradoPor);
+            reporte.HasIndex(r => new { r.DonanteId, r.FechaDeCorte });
+            reporte.Property<uint>(Version).IsRowVersion();
+        });
+
+        modelo.Entity<ProgramacionDeReporteDeImpacto>(programacion =>
+        {
+            programacion.ToTable("programacion_de_reporte_de_impacto");
+            programacion.HasKey(p => p.Id);
+            programacion.Property(p => p.Id).ValueGeneratedNever();
+            programacion.Property(p => p.CreadaPor).HasConversion(id => id.Valor, valor => new UsuarioId(valor));
+            programacion.Property(p => p.NombreDelDonante).HasMaxLength(200);
+            programacion.Property(p => p.Correo).HasMaxLength(320);
+            programacion.Property<List<Guid>>("_programas")
+                .HasColumnName("programas")
+                .HasColumnType("jsonb")
+                .HasConversion(l => JsonSerializer.Serialize(l, json), t => JsonSerializer.Deserialize<List<Guid>>(t, json) ?? new List<Guid>(),
+                    Comparador<List<Guid>>());
+            programacion.Ignore(p => p.Programas);
+            programacion.Ignore(p => p.ClaveDeProgramas);
+            programacion.HasIndex(p => new { p.DonanteId, p.Activa });
+            programacion.Property<uint>(Version).IsRowVersion();
+        });
+
+        modelo.Entity<PdfDeReporte>(pdf =>
+        {
+            pdf.ToTable("pdf_de_reporte_de_impacto");
+            pdf.HasKey(p => p.ReporteId);
+            pdf.Property(p => p.ReporteId).ValueGeneratedNever();
+        });
+
+        modelo.Entity<EnlaceDeReporte>(enlace =>
+        {
+            enlace.ToTable("enlace_de_reporte_de_impacto");
+            enlace.HasKey(e => e.HashDelToken);
+            enlace.Property(e => e.HashDelToken).HasMaxLength(64);
+            enlace.HasIndex(e => e.ReporteId);
+        });
+
+        modelo.Entity<EjecucionProgramada>(ejecucion =>
+        {
+            ejecucion.ToTable("ejecucion_programada");
+            ejecucion.HasKey(e => new { e.ProgramacionId, e.Periodo });
+            ejecucion.Property(e => e.Periodo).HasMaxLength(20);
+            ejecucion.Property(e => e.Estado).HasMaxLength(20);
+            ejecucion.Property(e => e.Error).HasMaxLength(500);
+            ejecucion.HasIndex(e => e.Estado);
+        });
+
+        modelo.Entity<OfertaProyectada>(oferta =>
+        {
+            oferta.ToTable("oferta_proyectada");
+            oferta.HasKey(o => o.OfertaId);
+            oferta.Property(o => o.OfertaId).ValueGeneratedNever();
+        });
+
+        modelo.Entity<NombreProyectado>(nombre =>
+        {
+            nombre.ToTable("nombre_proyectado");
+            nombre.HasKey(n => new { n.Tipo, n.Id });
+            nombre.Property(n => n.Tipo).HasMaxLength(20);
+            nombre.Property(n => n.Nombre).HasMaxLength(200);
+        });
+
+        modelo.Entity<PromedioProyectado>(promedio =>
+        {
+            promedio.ToTable("promedio_proyectado");
+            promedio.HasKey(p => new { p.BecaId, p.Periodo });
+            promedio.Property(p => p.Periodo).HasMaxLength(20);
+            promedio.Property(p => p.Promedio).HasPrecision(6, 2);
+        });
     }
 
     /// <summary>Consentimiento de presentación (HU-67): uno por beca, con su historial completo.</summary>
@@ -80,6 +187,7 @@ public sealed class ReporteriaDbContext : DbContext
             becario.HasKey(b => b.BecarioId);
             becario.Property(b => b.BecarioId).ValueGeneratedNever();
             becario.HasIndex(b => b.UsuarioId);
+            becario.Property(b => b.Nombre).HasMaxLength(200);
         });
 
         modelo.Entity<DonanteProyectado>(donante =>
@@ -165,6 +273,7 @@ public sealed class ReporteriaDbContext : DbContext
             aporte.Property(a => a.Monto).HasPrecision(18, 2);
             aporte.Property(a => a.Justificacion).HasMaxLength(2000);
             aporte.HasIndex(a => new { a.ProgramaId, a.RegistradoEn });
+            aporte.HasIndex(a => a.DonanteId);
         });
 
         modelo.Entity<PresupuestoProyectado>(presupuesto =>

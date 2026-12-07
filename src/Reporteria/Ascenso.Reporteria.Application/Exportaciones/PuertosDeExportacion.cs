@@ -17,7 +17,8 @@ public interface ICalendarioAcademico
     Task<Result<RangoDelPeriodo>> PeriodoAsync(string codigo, CancellationToken ct = default);
 }
 
-public sealed record RangoDelPeriodo(string Codigo, DateOnly Inicio, DateOnly Fin);
+/// <summary>Con el id del periodo en el calendario del Área 7, si lo trae (los aportes lo referencian).</summary>
+public sealed record RangoDelPeriodo(string Codigo, DateOnly Inicio, DateOnly Fin, Guid? Id = null);
 
 /// <summary>
 /// Datos financieros y documentales que Reportería proyecta de los eventos de Programas, Desembolsos y Evaluación

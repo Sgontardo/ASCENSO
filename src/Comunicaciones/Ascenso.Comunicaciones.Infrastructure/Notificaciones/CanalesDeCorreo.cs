@@ -24,8 +24,11 @@ internal static class CorreoDeNotificacion
             .Append("Acción esperada: ").Append(contenido.Accion.Descripcion);
         if (contenido.Accion.FechaLimite is { } limite)
             cuerpo.Append($" (antes del {limite.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)})");
-        cuerpo.AppendLine().AppendLine()
-            .AppendLine($"Véalo en la plataforma: {(urlDelPortal ?? string.Empty).TrimEnd('/')}{contenido.Enlace}").AppendLine()
+        cuerpo.AppendLine().AppendLine();
+        // El donante no tiene cuenta: su enlace va en el texto, no hay pantalla de la plataforma que abrir.
+        if (notificacion.Destinatario.Tipo != TipoDeDestinatario.Donante)
+            cuerpo.AppendLine($"Véalo en la plataforma: {(urlDelPortal ?? string.Empty).TrimEnd('/')}{contenido.Enlace}").AppendLine();
+        cuerpo
             .AppendLine("Fundación ASCENSO · Este es un mensaje automático, no lo responda.");
         return ($"ASCENSO · {titulo}", cuerpo.ToString());
     }

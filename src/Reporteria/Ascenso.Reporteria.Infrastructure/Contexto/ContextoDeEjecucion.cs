@@ -24,6 +24,14 @@ public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion, IBecario
 
     public void EstablecerBecario(Guid? becarioId) => BecarioId = becarioId;
 
+    /// <summary>
+    /// Cabecera Authorization de la solicitud, solo para reenviarla a otro servicio en nombre de la misma persona
+    /// (contacto del donante en Programas, HU-68). La aplicación no la ve.
+    /// </summary>
+    public string? AutorizacionDeLaSolicitud { get; private set; }
+
+    public void EstablecerAutorizacion(string? cabecera) => AutorizacionDeLaSolicitud = cabecera;
+
     /// <summary>Nombre del proceso programado cuando actúa el sistema (CA-70.2).</summary>
     public string? Proceso { get; private set; }
 

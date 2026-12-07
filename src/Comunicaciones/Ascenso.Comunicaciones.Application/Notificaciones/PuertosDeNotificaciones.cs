@@ -28,16 +28,25 @@ public enum ClaseDeDestinatario
     Rol,
 
     /// <summary>Coordinador responsable del programa (Área 3).</summary>
-    CoordinadorDelPrograma
+    CoordinadorDelPrograma,
+
+    /// <summary>
+    /// Alguien sin cuenta en la plataforma (el donante, HU-68) con el nombre y el correo que trae el evento; no pasa por
+    /// el directorio.
+    /// </summary>
+    Externo
 }
 
-public sealed record DestinatarioSolicitado(ClaseDeDestinatario Clase, Guid? Id = null, string? Rol = null)
+public sealed record DestinatarioSolicitado(
+    ClaseDeDestinatario Clase, Guid? Id = null, string? Rol = null, string? Nombre = null, string? Correo = null)
 {
     public static DestinatarioSolicitado Postulante(Guid id) => new(ClaseDeDestinatario.Postulante, id);
     public static DestinatarioSolicitado Becario(Guid id) => new(ClaseDeDestinatario.Becario, id);
     public static DestinatarioSolicitado Usuario(Guid id) => new(ClaseDeDestinatario.Usuario, id);
     public static DestinatarioSolicitado ConRol(string rol) => new(ClaseDeDestinatario.Rol, Rol: rol);
     public static DestinatarioSolicitado CoordinadorDe(Guid programaId) => new(ClaseDeDestinatario.CoordinadorDelPrograma, programaId);
+    public static DestinatarioSolicitado Donante(Guid id, string? nombre, string correo) =>
+        new(ClaseDeDestinatario.Externo, id, Nombre: nombre, Correo: correo);
 }
 
 /// <summary>Destinatario con su cuenta, nombre y correo (puede faltar).</summary>
