@@ -29,3 +29,18 @@ public sealed record UsuarioReactivado(UsuarioId UsuarioId, string Tipo, DateTim
 
 /// <summary>El usuario debe vincular de nuevo su aplicación autenticadora (FA-6).</summary>
 public sealed record SegundoFactorRestablecido(UsuarioId UsuarioId, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+
+/// <summary>La Dirección creó un tipo de usuario (HU-76 FA-2).</summary>
+public sealed record TipoDeUsuarioCreado(string Codigo, string Nombre, IReadOnlyList<string> Permisos, DateTimeOffset OcurridoEn)
+    : EventoDeDominio(OcurridoEn);
+
+/// <summary>
+/// Cambiaron los permisos de un tipo, con la lista anterior y la nueva (CA-76.5). Afecta a todos sus usuarios desde
+/// su siguiente operación: el servicio de autorización (HU-77) olvida lo que tenía guardado de ellos.
+/// </summary>
+public sealed record PermisosDeTipoCambiados(
+    string Codigo, IReadOnlyList<string> PermisosAnteriores, IReadOnlyList<string> PermisosNuevos, DateTimeOffset OcurridoEn)
+    : EventoDeDominio(OcurridoEn);
+
+/// <summary>La Dirección eliminó un tipo sin usuarios activos (HU-76 FA-3).</summary>
+public sealed record TipoDeUsuarioEliminado(string Codigo, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);

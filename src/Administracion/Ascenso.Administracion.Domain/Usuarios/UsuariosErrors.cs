@@ -40,6 +40,9 @@ public static class UsuariosErrors
     public static readonly Error UltimaDireccion = new("Usuarios.UltimaDireccion",
         "Es el único usuario activo de Dirección: no se puede desactivar ni cambiar de tipo.");
 
+    public static readonly Error TipoEliminadoAlReactivar = new("Usuarios.TipoDelUsuarioEliminado",
+        "El tipo de este usuario fue eliminado: indique otro tipo para reactivarlo.");
+
     public static readonly Error SoloDesactivar = new("Usuarios.SoloDesactivar",
         "Un usuario nunca se borra porque conserva su historial; solo se puede desactivar.");
 }

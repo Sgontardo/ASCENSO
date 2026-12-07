@@ -50,7 +50,7 @@ internal sealed class ConsultasDeUsuarios :
         if (await _lectura.ObtenerAsync(new UsuarioId(consulta.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
         var activo = usuario.Estado == EstadoDeUsuario.Activo;
-        var permisos = activo && await _tipos.ObtenerAsync(usuario.Tipo, ct) is { } tipo
+        var permisos = activo && await _tipos.ObtenerVigenteAsync(usuario.Tipo, ct) is { } tipo
             ? tipo.Permisos.Order().ToList() : new List<string>();
         return new PermisosDelUsuarioDto(usuario.Id, activo, usuario.Clase, usuario.Tipo, permisos, usuario.Alcance, usuario.Programas);
     }

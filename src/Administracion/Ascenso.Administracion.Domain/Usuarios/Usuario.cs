@@ -126,14 +126,33 @@ public sealed class Usuario : RaizDeAgregado
         return Result.Exito();
     }
 
-    /// <summary>Vuelve a Activo conservando todo su historial (FA-7).</summary>
-    public Result Reactivar(DateTimeOffset ahora)
+    /// <summary>
+    /// Vuelve a Activo conservando todo su historial (FA-7). Con <paramref name="nuevoTipo"/> cambia también de tipo,
+    /// lo que hace falta si el suyo fue eliminado mientras estaba desactivado (HU-76 FA-3).
+    /// </summary>
+    public Result Reactivar(DateTimeOffset ahora, TipoDeUsuario? nuevoTipo = null)
     {
         if (Estado == EstadoDeUsuario.Activo)
             return UsuariosErrors.YaActivo;
+        var cambiaDeTipo = nuevoTipo is not null && nuevoTipo.Codigo != Tipo;
+        if (cambiaDeTipo)
+        {
+            if (ChoqueDe(nuevoTipo!) is { } choque)
+                return choque;
+            if (Clase == ClaseDeUsuario.EvaluadorExterno && !nuevoTipo!.EsDeComite)
+                return UsuariosErrors.ExternoSoloDeComite;
+        }
+
         Estado = EstadoDeUsuario.Activo;
         DesactivadoEn = null;
         MotivoDeDesactivacion = null;
+        if (cambiaDeTipo)
+        {
+            var anterior = Tipo;
+            Tipo = nuevoTipo!.Codigo;
+            Registrar(new PermisosDeUsuarioCambiados(Id, anterior, Tipo, Alcance.Tipo, Alcance.Programas,
+                Alcance.Tipo, Alcance.Programas, ahora));
+        }
         Registrar(new UsuarioReactivado(Id, Tipo, ahora));
         return Result.Exito();
     }

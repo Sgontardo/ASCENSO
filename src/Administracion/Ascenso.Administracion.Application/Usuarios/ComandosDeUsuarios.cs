@@ -21,8 +21,8 @@ public sealed record CambiarTipoYAlcanceDeUsuario(Guid UsuarioId, string? Tipo, 
 /// <summary>Desactivación con motivo (FA-4).</summary>
 public sealed record DesactivarUsuario(Guid UsuarioId, string? Motivo) : IRequest<Result>, IComando;
 
-/// <summary>Reactivación (FA-7).</summary>
-public sealed record ReactivarUsuario(Guid UsuarioId) : IRequest<Result>, IComando;
+/// <summary>Reactivación (FA-7). <c>Tipo</c> solo hace falta si el tipo del usuario fue eliminado (HU-76 FA-3).</summary>
+public sealed record ReactivarUsuario(Guid UsuarioId, string? Tipo = null) : IRequest<Result>, IComando;
 
 /// <summary>Restablecer el segundo factor de quien perdió su dispositivo (FA-6).</summary>
 public sealed record RestablecerSegundoFactorDeUsuario(Guid UsuarioId) : IRequest<Result>, IComando;
@@ -77,7 +77,7 @@ internal sealed class ManejadoresDeUsuarios :
 
         var correo = Correo.Crear(comando.Correo);
         if (correo.EsFallo) return correo.Error;
-        if (await _tipos.ObtenerAsync(comando.Tipo ?? string.Empty, ct) is not { } tipo)
+        if (await _tipos.ObtenerParaAsignarAsync(comando.Tipo ?? string.Empty, ct) is not { } tipo)
             return UsuariosErrors.TipoNoEncontrado;
         var alcance = Alcance.Crear(comando.Alcance, comando.Programas);
         if (alcance.EsFallo) return alcance.Error;
@@ -96,7 +96,7 @@ internal sealed class ManejadoresDeUsuarios :
         var prueba = Fabricar(comando, UsuarioId.Nuevo(), correo.Valor, tipo, alcance.Valor, ahora);
         if (prueba.EsFallo) return prueba.Error;
 
-        var id = await _identidad.CrearCuentaEInvitarAsync(correo.Valor, comando.Nombre!.Trim(), tipo.Codigo, ct);
+        var id = await _identidad.CrearCuentaEInvitarAsync(correo.Valor, comando.Nombre!.Trim(), tipo.RolDelRealm, ct);
         if (id.EsFallo) return id.Error;
 
         var usuario = Fabricar(comando, id.Valor, correo.Valor, tipo, alcance.Valor, ahora).Valor;
@@ -109,7 +109,7 @@ internal sealed class ManejadoresDeUsuarios :
         if (!EsDireccion) return Error.AccesoDenegado;
         if (await _usuarios.ObtenerAsync(new UsuarioId(comando.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
-        if (await _tipos.ObtenerAsync(comando.Tipo ?? string.Empty, ct) is not { } tipo)
+        if (await _tipos.ObtenerParaAsignarAsync(comando.Tipo ?? string.Empty, ct) is not { } tipo)
             return UsuariosErrors.TipoNoEncontrado;
         var alcance = Alcance.Crear(comando.Alcance, comando.Programas);
         if (alcance.EsFallo) return alcance.Error;
@@ -119,8 +119,8 @@ internal sealed class ManejadoresDeUsuarios :
             return UsuariosErrors.UltimaDireccion;
 
         var cambio = usuario.CambiarTipoYAlcance(tipo, alcance.Valor, _reloj.Ahora);
-        if (cambio.EsFallo || tipoAnterior == tipo.Codigo) return cambio;
-        return await _identidad.CambiarRolAsync(usuario.Id, tipoAnterior, tipo.Codigo, ct);
+        if (cambio.EsFallo) return cambio;
+        return await CambiarRolSiHaceFalta(usuario.Id, tipoAnterior, tipo, ct);
     }
 
     public async Task<Result> Handle(DesactivarUsuario comando, CancellationToken ct)
@@ -142,8 +142,18 @@ internal sealed class ManejadoresDeUsuarios :
         if (await _usuarios.ObtenerAsync(new UsuarioId(comando.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
 
-        var reactivacion = usuario.Reactivar(_reloj.Ahora);
+        if (usuario.Estado == EstadoDeUsuario.Activo) return UsuariosErrors.YaActivo;
+
+        // Su tipo pudo eliminarse mientras estaba desactivado: entonces la Dirección indica otro (HU-76 FA-3).
+        var codigo = string.IsNullOrWhiteSpace(comando.Tipo) ? usuario.Tipo : comando.Tipo;
+        if (await _tipos.ObtenerParaAsignarAsync(codigo, ct) is not { } tipo)
+            return string.IsNullOrWhiteSpace(comando.Tipo) ? UsuariosErrors.TipoEliminadoAlReactivar : UsuariosErrors.TipoNoEncontrado;
+
+        var tipoAnterior = usuario.Tipo;
+        var reactivacion = usuario.Reactivar(_reloj.Ahora, tipo);
         if (reactivacion.EsFallo) return reactivacion;
+        var rol = await CambiarRolSiHaceFalta(usuario.Id, tipoAnterior, tipo, ct);
+        if (rol.EsFallo) return rol;
         return await _identidad.HabilitarAsync(usuario.Id, ct);
     }
 
@@ -159,6 +169,13 @@ internal sealed class ManejadoresDeUsuarios :
     }
 
     private bool EsDireccion => _actual.Rol == TipoDeUsuario.Direccion;
+
+    /// <summary>Los tipos creados por la Dirección comparten el rol <c>PersonalInterno</c>: entre ellos no cambia el rol.</summary>
+    private async Task<Result> CambiarRolSiHaceFalta(UsuarioId id, string tipoAnterior, TipoDeUsuario nuevo, CancellationToken ct)
+    {
+        var rolAnterior = TipoDeUsuario.RolDelRealmPara(tipoAnterior);
+        return rolAnterior == nuevo.RolDelRealm ? Result.Exito() : await _identidad.CambiarRolAsync(id, rolAnterior, nuevo.RolDelRealm, ct);
+    }
 
     private async Task<bool> EsUltimaDireccion(CancellationToken ct) =>
         await _usuarios.BloquearYContarDireccionesActivasAsync(ct) <= 1;

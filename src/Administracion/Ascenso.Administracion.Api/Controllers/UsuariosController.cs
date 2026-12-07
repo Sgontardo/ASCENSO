@@ -62,10 +62,17 @@ public sealed class UsuariosController : ControllerBase
     public async Task<IActionResult> Desactivar(Guid id, [FromBody] DesactivacionSolicitud s, CancellationToken ct) =>
         (await _sender.Send(new DesactivarUsuario(id, s.Motivo), ct)).ARespuesta();
 
+    /// <summary>
+    /// Reactivar (FA-7). Si su tipo fue eliminado mientras estaba desactivado, el cuerpo indica otro <c>tipo</c>; sin él
+    /// responde 422 <c>Usuarios.TipoDelUsuarioEliminado</c> (HU-76 FA-3).
+    /// </summary>
     [HttpPost("{id:guid}/reactivar")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Reactivar(Guid id, CancellationToken ct) =>
-        (await _sender.Send(new ReactivarUsuario(id), ct)).ARespuesta();
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Reactivar(
+        Guid id, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] ReactivacionSolicitud? s,
+        CancellationToken ct) =>
+        (await _sender.Send(new ReactivarUsuario(id, s?.Tipo), ct)).ARespuesta();
 
     [HttpPost("{id:guid}/restablecer-segundo-factor")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -118,3 +125,5 @@ public sealed record AltaDeUsuarioSolicitud(
 public sealed record TipoYAlcanceSolicitud(string? Tipo, TipoDeAlcance Alcance, IReadOnlyList<Guid>? Programas);
 
 public sealed record DesactivacionSolicitud(string? Motivo);
+
+public sealed record ReactivacionSolicitud(string? Tipo);
