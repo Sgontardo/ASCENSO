@@ -31,7 +31,7 @@ builder.Services.AddCors(opciones =>
 });
 
 // Los adaptadores simulados solo se admiten en desarrollo (misma regla que el Área 2). Cada HU agrega aquí su clave.
-string[] clavesSimuladas = ["UsoDePeriodo:UsarSimulado"];
+string[] clavesSimuladas = ["UsoDePeriodo:UsarSimulado", "DirectorioDePersonal:UsarSimulado"];
 foreach (var claveSimulada in clavesSimuladas)
     if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(claveSimulada))
         throw new InvalidOperationException($"{claveSimulada} solo puede usarse en el entorno Development.");

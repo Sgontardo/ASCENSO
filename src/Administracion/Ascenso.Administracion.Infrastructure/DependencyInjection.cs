@@ -1,6 +1,8 @@
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Application.Calendario;
+using Ascenso.Administracion.Application.Conflictos;
 using Ascenso.Administracion.Infrastructure.Calendario;
+using Ascenso.Administracion.Infrastructure.Conflictos;
 using Ascenso.Administracion.Infrastructure.Contexto;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
 using Ascenso.Administracion.Infrastructure.Persistencia;
@@ -40,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<SerializadorDeEventos>();
 
         AgregarCalendario(services, configuracion);
+        AgregarConflictos(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -60,10 +63,26 @@ public static class DependencyInjection
             services.AddSingleton<IConsultaDeUsoDePeriodo, ConsultaDeUsoDePeriodoNoDisponible>();
     }
 
+    /// <summary>Conflictos de interés (HU-79): registro único, reasignaciones y directorio del personal.</summary>
+    private static void AgregarConflictos(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<IConflictosDeInteresRepository, ConflictosDeInteresRepository>();
+        services.AddScoped<IResponsablesAlternosRepository, ResponsablesAlternosRepository>();
+        services.AddScoped<ILecturaDeConflictos, LecturaDeConflictos>();
+        services.AddScoped<IManejadorDeEventoRecibido, ManejadorDeConflictoDelComite>();
+
+        if (configuracion.GetValue<bool>(DirectorioDePersonalSimulado.ClaveUsar))
+            services.AddSingleton<IDirectorioDePersonal, DirectorioDePersonalSimulado>();
+        else
+            services.AddSingleton<IDirectorioDePersonal, DirectorioDePersonalNoDisponible>();
+    }
+
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
     {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
+        services.AddSingleton<ProcesadorDeEventosRecibidos>();
+        services.AddTransient<TrabajoProcesarEventosRecibidos>();
 
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion);
         if (destinos.Count == 0)
@@ -91,7 +110,7 @@ public static class DependencyInjection
     }
 }
 
-/// <summary>Al arrancar, programa los trabajos recurrentes del servicio (el outbox cada minuto).</summary>
+/// <summary>Al arrancar, programa los trabajos recurrentes del servicio (outbox y bandeja de entrada cada minuto).</summary>
 internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 {
     private readonly IRecurringJobManager _trabajos;
@@ -106,6 +125,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
     public Task StartAsync(CancellationToken ct)
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoProcesarEventosRecibidos>(
+            TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
 
         // HU-78: los periodos cambian a la medianoche de la Fundación, no a la del servidor.
         var enLaFundacion = new RecurringJobOptions { TimeZone = FechaDeLaFundacion.ZonaDesde(_configuracion) };

@@ -28,6 +28,10 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         .WithDatabase("administracion")
         .Build();
 
+    /// <summary>Personal del directorio simulado (HU-79): un Coordinador y un usuario de Dirección activos.</summary>
+    public static readonly Guid CoordinadorActivo = Guid.Parse("11111111-0000-0000-0000-000000000c00");
+    public static readonly Guid DireccionActiva = Guid.Parse("11111111-0000-0000-0000-000000000d00");
+
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
     public Task InitializeAsync() => _contenedor.StartAsync();
@@ -48,6 +52,11 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Administracion:AplicarMigracionesAlIniciar", "true");
         builder.UseSetting("UsoDePeriodo:UsarSimulado", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
+        builder.UseSetting("DirectorioDePersonal:UsarSimulado", "true");
+        builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:0:UsuarioId", CoordinadorActivo.ToString());
+        builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:0:Rol", "Coordinador");
+        builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:1:UsuarioId", DireccionActiva.ToString());
+        builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:1:Rol", "Direccion");
 
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
@@ -59,7 +68,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles y amr.</summary>
-    public static string Token(IEnumerable<string> roles, bool conSegundoFactor = true) =>
+    public static string Token(IEnumerable<string> roles, bool conSegundoFactor = true, Guid? sujeto = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Emisor,
@@ -68,17 +77,17 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
             SigningCredentials = new SigningCredentials(Clave, SecurityAlgorithms.HmacSha256),
             Claims = new Dictionary<string, object>
             {
-                ["sub"] = Guid.NewGuid().ToString(),
+                ["sub"] = (sujeto ?? Guid.NewGuid()).ToString(),
                 ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
                 ["amr"] = conSegundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" }
             }
         });
 
-    public HttpClient ClienteDe(string rol, bool conSegundoFactor = true)
+    public HttpClient ClienteDe(string rol, bool conSegundoFactor = true, Guid? sujeto = null)
     {
         var cliente = CreateClient();
         cliente.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, conSegundoFactor));
+            new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, conSegundoFactor, sujeto));
         return cliente;
     }
 }

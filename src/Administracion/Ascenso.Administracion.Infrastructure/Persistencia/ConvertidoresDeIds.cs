@@ -8,5 +8,9 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia;
 
 internal sealed class UsuarioIdConverter() : ValueConverter<UsuarioId, Guid>(id => id.Valor, valor => new UsuarioId(valor));
 internal sealed class PeriodoIdConverter() : ValueConverter<PeriodoId, Guid>(id => id.Valor, valor => new PeriodoId(valor));
+internal sealed class ConflictoIdConverter() : ValueConverter<ConflictoId, Guid>(id => id.Valor, valor => new ConflictoId(valor));
+internal sealed class PersonaIdConverter() : ValueConverter<PersonaId, Guid>(id => id.Valor, valor => new PersonaId(valor));
+internal sealed class ResponsableAlternoIdConverter() : ValueConverter<ResponsableAlternoId, Guid>(
+    id => id.Valor, valor => new ResponsableAlternoId(valor));
 internal sealed class CodigoDePeriodoConverter() : ValueConverter<CodigoDePeriodo, string>(
     codigo => codigo.Valor, valor => CodigoDePeriodo.Crear(valor).Valor);

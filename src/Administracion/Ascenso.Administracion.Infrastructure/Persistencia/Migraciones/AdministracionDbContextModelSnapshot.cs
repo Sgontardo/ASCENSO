@@ -46,6 +46,120 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                     b.ToTable("calendario_academico", "administracion");
                 });
 
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Conflictos.ConflictoDeInteres", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Causa")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("causa");
+
+                    b.Property<DateTimeOffset>("DeclaradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("declarado_en");
+
+                    b.Property<Guid>("DeclaranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("declarante_id");
+
+                    b.Property<string>("Explicacion")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("explicacion");
+
+                    b.Property<Guid?>("OrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origen_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<string>("RolDelDeclarante")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("rol_del_declarante");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conflicto_de_interes");
+
+                    b.HasIndex("PostulanteId")
+                        .HasDatabaseName("ix_conflicto_de_interes_postulante_id");
+
+                    b.HasIndex("DeclaranteId", "PostulanteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_conflicto_de_interes_declarante_id_postulante_id");
+
+                    b.ToTable("conflicto_de_interes", "administracion");
+                });
+
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Conflictos.ResponsableAlterno", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AlternoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("alterno_id");
+
+                    b.Property<DateTimeOffset?>("AsignadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("asignado_en");
+
+                    b.Property<Guid>("ConflictoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conflicto_id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("ResponsableOriginalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsable_original_id");
+
+                    b.Property<string>("RolDelOriginal")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("rol_del_original");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_responsable_alterno");
+
+                    b.HasIndex("ConflictoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_responsable_alterno_conflicto_id");
+
+                    b.HasIndex("Estado", "CreadoEn")
+                        .HasDatabaseName("ix_responsable_alterno_estado_creado_en");
+
+                    b.ToTable("responsable_alterno", "administracion");
+                });
+
             modelBuilder.Entity("Ascenso.Administracion.Infrastructure.Persistencia.EventoRecibido", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -279,6 +393,16 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                         });
 
                     b.Navigation("Periodos");
+                });
+
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Conflictos.ResponsableAlterno", b =>
+                {
+                    b.HasOne("Ascenso.Administracion.Domain.Conflictos.ConflictoDeInteres", null)
+                        .WithMany()
+                        .HasForeignKey("ConflictoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_responsable_alterno_conflicto_de_interes_conflicto_id");
                 });
 #pragma warning restore 612, 618
         }
