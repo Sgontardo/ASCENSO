@@ -19,6 +19,12 @@ public sealed class PoliticaDeComunicacion : RaizDeAgregado
     public Antelaciones AntelacionesAnteriores => Antelaciones.Desde(_diasAnteriores);
     public AntelacionesDelComite AntelacionesDelComite => AntelacionesDelComite.Desde(_horasDelComite);
 
+    /// <summary>HU-66 FA-1: días hábiles que una consulta puede seguir Abierta antes de resaltarla (2 por defecto).</summary>
+    public int DiasSinRespuesta { get; private set; } = DiasSinRespuestaPorDefecto;
+
+    public const int DiasSinRespuestaPorDefecto = 2;
+    public const int DiasSinRespuestaMaximo = 30;
+
     private PoliticaDeComunicacion() { }
 
     public static PoliticaDeComunicacion PorDefecto(Guid programaId, DateTimeOffset ahora) => new()
@@ -43,6 +49,17 @@ public sealed class PoliticaDeComunicacion : RaizDeAgregado
         VigenteDesde = hoy.AddDays(1);
         ModificadaEn = ahora;
         Registrar(new AntelacionesDelProgramaCambiadas(ProgramaId, nuevas.Valor.Dias, VigenteDesde, ahora));
+        return Result.Exito();
+    }
+
+    /// <summary>HU-66 FA-1: cambia los días hábiles sin respuesta de las consultas (1 a 30). Rige de inmediato.</summary>
+    public Result CambiarDiasSinRespuesta(int dias, DateTimeOffset ahora)
+    {
+        if (dias is < 1 or > DiasSinRespuestaMaximo)
+            return new Error("Validacion.DiasSinRespuesta", $"Los días sin respuesta van de 1 a {DiasSinRespuestaMaximo}.");
+        DiasSinRespuesta = dias;
+        ModificadaEn = ahora;
+        Registrar(new DiasSinRespuestaDelProgramaCambiados(ProgramaId, dias, ahora));
         return Result.Exito();
     }
 

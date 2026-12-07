@@ -39,4 +39,4 @@ public interface IHorarioDeLaFundacion
 }
 
 public sealed record PoliticaDeComunicacionDto(Guid ProgramaId, IReadOnlyList<int> AntelacionesDeHoy,
-    IReadOnlyList<int> Antelaciones, DateOnly? VigenteDesde, IReadOnlyList<int> AntelacionesDelComite);
+    IReadOnlyList<int> Antelaciones, DateOnly? VigenteDesde, IReadOnlyList<int> AntelacionesDelComite, int DiasSinRespuesta);

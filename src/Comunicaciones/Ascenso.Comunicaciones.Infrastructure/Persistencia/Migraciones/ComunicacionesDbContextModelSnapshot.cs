@@ -24,6 +24,99 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Consultas.Consulta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Asunto")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("asunto");
+
+                    b.Property<bool>("AvisoSinRespuestaEnviado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("aviso_sin_respuesta_enviado");
+
+                    b.Property<Guid?>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<DateTimeOffset?>("CerradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cerrada_en");
+
+                    b.Property<DateTimeOffset>("CreadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creada_en");
+
+                    b.Property<string>("DerivadaA")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("derivada_a");
+
+                    b.Property<DateTimeOffset>("EsperandoDesde")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("esperando_desde");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("ExpedienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expediente_id");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("persona_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid>("SolicitanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitante_id");
+
+                    b.Property<string>("TipoDeExpediente")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_de_expediente");
+
+                    b.Property<string>("TipoDeSolicitante")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_de_solicitante");
+
+                    b.Property<DateTimeOffset>("UltimoMensajeEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_mensaje_en");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consulta");
+
+                    b.HasIndex("SolicitanteId")
+                        .HasDatabaseName("ix_consulta_solicitante_id");
+
+                    b.HasIndex("ProgramaId", "Estado")
+                        .HasDatabaseName("ix_consulta_programa_id_estado");
+
+                    b.ToTable("consulta", "comunicaciones");
+                });
+
             modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Notificaciones.Notificacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -237,6 +330,10 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
 
+                    b.Property<int>("DiasSinRespuesta")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_sin_respuesta");
+
                     b.Property<DateTimeOffset>("ModificadaEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modificada_en");
@@ -270,6 +367,121 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_politica_de_comunicacion");
 
                     b.ToTable("politica_de_comunicacion", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.AdjuntoDeConsultaGuardado", b =>
+                {
+                    b.Property<Guid>("AdjuntoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("adjunto_id");
+
+                    b.Property<Guid>("ConsultaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consulta_id");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("contenido");
+
+                    b.HasKey("AdjuntoId")
+                        .HasName("pk_adjunto_de_consulta");
+
+                    b.HasIndex("ConsultaId")
+                        .HasDatabaseName("ix_adjunto_de_consulta_consulta_id");
+
+                    b.ToTable("adjunto_de_consulta", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.AlternoConocido", b =>
+                {
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("AlternoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("alterno_id");
+
+                    b.Property<Guid>("ResponsableOriginalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsable_original_id");
+
+                    b.HasKey("PostulanteId", "AlternoId")
+                        .HasName("pk_alterno_conocido");
+
+                    b.HasIndex("AlternoId")
+                        .HasDatabaseName("ix_alterno_conocido_alterno_id");
+
+                    b.ToTable("alterno_conocido", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.ConflictoConocido", b =>
+                {
+                    b.Property<Guid>("DeclaranteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("declarante_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.HasKey("DeclaranteId", "PostulanteId")
+                        .HasName("pk_conflicto_conocido");
+
+                    b.ToTable("conflicto_conocido", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.CuentaDeBecario", b =>
+                {
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("BecarioId")
+                        .HasName("pk_cuenta_de_becario");
+
+                    b.ToTable("cuenta_de_becario", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.ExpedienteConocido", b =>
+                {
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<Guid?>("CuentaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cuenta_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.HasKey("Tipo", "Id")
+                        .HasName("pk_expediente_conocido");
+
+                    b.HasIndex("BecarioId")
+                        .HasDatabaseName("ix_expediente_conocido_becario_id");
+
+                    b.ToTable("expediente_conocido", "comunicaciones");
                 });
 
             modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Persistencia.EventoRecibido", b =>
@@ -435,6 +647,74 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_bitacora_ocurrido_en");
 
                     b.ToTable("bitacora", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Consultas.Consulta", b =>
+                {
+                    b.OwnsMany("Ascenso.Comunicaciones.Domain.Consultas.MensajeDeConsulta", "Mensajes", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid?>("AdjuntoId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("adjunto_id");
+
+                            b1.Property<Guid>("AutorId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("autor_id");
+
+                            b1.Property<Guid>("ConsultaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("consulta_id");
+
+                            b1.Property<DateTimeOffset>("EnviadoEn")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("enviado_en");
+
+                            b1.Property<Guid?>("IdCliente")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id_cliente");
+
+                            b1.Property<string>("NombreDelAdjunto")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("nombre_del_adjunto");
+
+                            b1.Property<string>("RolDelAutor")
+                                .IsRequired()
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("rol_del_autor");
+
+                            b1.Property<string>("Texto")
+                                .IsRequired()
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)")
+                                .HasColumnName("texto");
+
+                            b1.Property<string>("TipoDelAdjunto")
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("tipo_del_adjunto");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_mensaje_de_consulta");
+
+                            b1.HasIndex("ConsultaId", "IdCliente")
+                                .IsUnique()
+                                .HasDatabaseName("ix_mensaje_de_consulta_consulta_id_id_cliente")
+                                .HasFilter("id_cliente IS NOT NULL");
+
+                            b1.ToTable("mensaje_de_consulta", "comunicaciones");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConsultaId")
+                                .HasConstraintName("fk_mensaje_de_consulta_consulta_consulta_id");
+                        });
+
+                    b.Navigation("Mensajes");
                 });
 
             modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Notificaciones.Notificacion", b =>
