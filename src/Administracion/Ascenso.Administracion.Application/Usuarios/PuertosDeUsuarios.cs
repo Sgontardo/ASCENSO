@@ -1,0 +1,80 @@
+using Ascenso.Administracion.Domain.Comun;
+using Ascenso.Administracion.Domain.Usuarios;
+
+namespace Ascenso.Administracion.Application.Usuarios;
+
+/// <summary>Usuarios internos (escritura).</summary>
+public interface IUsuariosRepository
+{
+    Task<Usuario?> ObtenerAsync(UsuarioId id, CancellationToken ct = default);
+    Task<bool> ExisteCorreoAsync(Correo correo, CancellationToken ct = default);
+    void Agregar(Usuario usuario);
+
+    /// <summary>
+    /// Toma el candado de las Direcciones dentro de la transacción en curso y cuenta las activas. Dos solicitudes
+    /// simultáneas no pueden dejar la plataforma sin Dirección (CA-75.7).
+    /// </summary>
+    Task<int> BloquearYContarDireccionesActivasAsync(CancellationToken ct = default);
+}
+
+/// <summary>Tipos de usuario disponibles (por ahora los cuatro base; la HU-76 los hará editables).</summary>
+public interface ICatalogoDeTipos
+{
+    Task<TipoDeUsuario?> ObtenerAsync(string codigo, CancellationToken ct = default);
+}
+
+/// <summary>Cuenta que ya existe en el proveedor de identidad.</summary>
+public sealed record CuentaExistente(UsuarioId Id, IReadOnlyCollection<string> Roles);
+
+/// <summary>
+/// Capa anticorrupción sobre Keycloak: la cuenta, la contraseña, el segundo factor y las sesiones viven allá.
+/// El rol del realm es el código del tipo de usuario, que es lo que hoy leen los demás servicios en el JWT.
+/// Un fallo de comunicación vuelve como error <c>Integracion.*</c> (503) y no se confirma nada.
+/// </summary>
+public interface IProveedorDeIdentidad
+{
+    Task<Result<CuentaExistente?>> BuscarPorCorreoAsync(Correo correo, CancellationToken ct = default);
+
+    /// <summary>Crea la cuenta habilitada con el rol del tipo y envía la invitación para fijar contraseña y segundo factor.</summary>
+    Task<Result<UsuarioId>> CrearCuentaEInvitarAsync(Correo correo, string nombre, string rol, CancellationToken ct = default);
+
+    Task<Result> CambiarRolAsync(UsuarioId id, string rolAnterior, string rolNuevo, CancellationToken ct = default);
+
+    /// <summary>Deshabilita la cuenta y cierra todas sus sesiones.</summary>
+    Task<Result> DeshabilitarAsync(UsuarioId id, CancellationToken ct = default);
+
+    Task<Result> HabilitarAsync(UsuarioId id, CancellationToken ct = default);
+
+    /// <summary>Borra la credencial del autenticador y exige configurarla en el siguiente ingreso.</summary>
+    Task<Result> RestablecerSegundoFactorAsync(UsuarioId id, CancellationToken ct = default);
+}
+
+/// <summary>Lado de lectura (CQRS).</summary>
+public interface ILecturaDeUsuarios
+{
+    Task<IReadOnlyList<UsuarioDto>> ListarAsync(EstadoDeUsuario? estado, string? tipo, CancellationToken ct = default);
+    Task<UsuarioDto?> ObtenerAsync(UsuarioId id, CancellationToken ct = default);
+}
+
+public sealed record UsuarioDto(
+    Guid Id, string Correo, string Nombre, ClaseDeUsuario Clase, string Tipo, TipoDeAlcance Alcance,
+    IReadOnlyList<Guid> Programas, string? Institucion, EstadoDeUsuario Estado, DateTimeOffset CreadoEn,
+    DateTimeOffset? DesactivadoEn, string? MotivoDeDesactivacion);
+
+/// <summary>
+/// Lo que puede hacer el usuario ahora mismo: estado, tipo, permisos y alcance. Es lo que consultará el servicio de
+/// autorización de la HU-77 en cada operación, así que un cambio rige desde la siguiente (CA-75.4).
+/// </summary>
+public sealed record PermisosDelUsuarioDto(
+    Guid UsuarioId, bool Activo, ClaseDeUsuario Clase, string Tipo, IReadOnlyCollection<string> Permisos,
+    TipoDeAlcance Alcance, IReadOnlyList<Guid> Programas);
+
+/// <summary>Contacto para los demás servicios (Comunicaciones): sin datos de permisos.</summary>
+public sealed record ContactoDelUsuarioDto(Guid UsuarioId, string Nombre, string Correo, bool Activo, string Tipo);
+
+/// <summary>Errores de integración con el proveedor de identidad.</summary>
+public static class ErroresDeIdentidad
+{
+    public static readonly Error ProveedorNoDisponible = new("Integracion.ProveedorDeIdentidadNoDisponible",
+        "No se pudo completar la operación en el proveedor de identidad; inténtelo más tarde.");
+}
