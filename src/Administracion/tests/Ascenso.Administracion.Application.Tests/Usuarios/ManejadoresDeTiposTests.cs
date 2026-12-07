@@ -11,7 +11,6 @@ public class ManejadoresDeTiposTests
     private readonly ITiposDeUsuarioRepository _tipos = Substitute.For<ITiposDeUsuarioRepository>();
     private readonly ILecturaDeTipos _lectura = Substitute.For<ILecturaDeTipos>();
     private readonly ICatalogoDeTipos _catalogo = Substitute.For<ICatalogoDeTipos>();
-    private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly ManejadoresDeTipos _manejadores;
     private readonly ConsultasDeTipos _consultas;
     private readonly TipoDeUsuario _coordinador = TipoDeUsuario.Base.Single(t => t.Codigo == TipoDeUsuario.Coordinador);
@@ -20,21 +19,10 @@ public class ManejadoresDeTiposTests
     {
         var reloj = Substitute.For<IReloj>();
         reloj.Ahora.Returns(DateTimeOffset.UtcNow);
-        _actual.Rol.Returns(TipoDeUsuario.Direccion);
         _tipos.ObtenerAsync(TipoDeUsuario.Coordinador).Returns(_coordinador);
         _catalogo.ObtenerVigenteAsync(TipoDeUsuario.Coordinador).Returns(_coordinador);
-        _manejadores = new ManejadoresDeTipos(_tipos, _actual, reloj);
-        _consultas = new ConsultasDeTipos(_lectura, _catalogo, _actual);
-    }
-
-    [Fact]
-    public async Task SoloLaDireccionGestionaTipos()
-    {
-        _actual.Rol.Returns(TipoDeUsuario.Coordinador);
-
-        (await _manejadores.Handle(new CrearTipoDeUsuario("Apoyo", new[] { Permisos.ResponderConsultas }), default))
-            .Error.Should().Be(Error.AccesoDenegado);
-        _tipos.DidNotReceiveWithAnyArgs().Agregar(default!);
+        _manejadores = new ManejadoresDeTipos(_tipos, reloj);
+        _consultas = new ConsultasDeTipos(_lectura, _catalogo);
     }
 
     [Fact]

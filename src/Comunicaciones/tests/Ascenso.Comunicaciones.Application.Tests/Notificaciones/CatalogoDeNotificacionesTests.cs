@@ -10,6 +10,19 @@ public class CatalogoDeNotificacionesTests
     private static JsonElement Json(object contenido) => JsonSerializer.SerializeToElement(contenido, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     [Fact]
+    public void HU_77_AccesosDenegadosRepetidos_AvisaALaDireccion()
+    {
+        var solicitud = _catalogo.Traducir("AccesosDenegadosRepetidos", Json(new
+        {
+            usuarioId = Guid.NewGuid(), cantidad = 10, ventanaEnMinutos = 10, ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.ConRol("Direccion"));
+        solicitud.QueOcurrio.Should().Be("Un usuario acumuló 10 accesos denegados en 10 minutos.");
+        solicitud.AccionEsperada.Should().NotBeNull();
+    }
+
+    [Fact]
     public void OfertaEmitida_AlPostulanteConAccionYFechaLimite()
     {
         var postulante = Guid.NewGuid();

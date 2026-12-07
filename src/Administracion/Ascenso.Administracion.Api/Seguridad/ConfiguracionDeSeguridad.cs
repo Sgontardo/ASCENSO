@@ -39,6 +39,10 @@ public static class ConfiguracionDeSeguridad
                 .RequireRole(ClaimsDeAscenso.RolDireccion)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
 
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaPersonal, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
+
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaServicioInterno, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion, ClaimsDeAscenso.RolServicioInterno));

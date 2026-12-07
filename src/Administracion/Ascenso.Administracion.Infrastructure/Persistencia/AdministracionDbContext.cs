@@ -1,3 +1,4 @@
+using Ascenso.Administracion.Domain.Autorizacion;
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
@@ -27,6 +28,7 @@ public sealed class AdministracionDbContext : DbContext
     public DbSet<CodigoDeVerificacion> CodigosDeVerificacion => Set<CodigoDeVerificacion>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<TipoDeUsuario> TiposDeUsuario => Set<TipoDeUsuario>();
+    public DbSet<AccesoDenegadoRegistrado> AccesosDenegados => Set<AccesoDenegadoRegistrado>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -39,6 +41,7 @@ public sealed class AdministracionDbContext : DbContext
         configuracion.Properties<PersonaId>().HaveConversion<PersonaIdConverter>();
         configuracion.Properties<ResponsableAlternoId>().HaveConversion<ResponsableAlternoIdConverter>();
         configuracion.Properties<CodigoDeVerificacionId>().HaveConversion<CodigoDeVerificacionIdConverter>();
+        configuracion.Properties<AccesoDenegadoId>().HaveConversion<AccesoDenegadoIdConverter>();
         configuracion.Properties<CodigoDePeriodo>().HaveConversion<CodigoDePeriodoConverter>().HaveMaxLength(10);
     }
 
@@ -53,6 +56,7 @@ public sealed class AdministracionDbContext : DbContext
         modelo.Entity<CodigoDeVerificacion>(MapearCodigoDeVerificacion);
         modelo.Entity<TipoDeUsuario>(MapearTipoDeUsuario);
         modelo.Entity<Usuario>(MapearUsuario);
+        modelo.Entity<AccesoDenegadoRegistrado>(MapearAccesoDenegado);
         MapearInfraestructuraComun(modelo);
     }
 
@@ -225,5 +229,18 @@ public sealed class AdministracionDbContext : DbContext
         tipo.Ignore(t => t.EsDeComite);
         tipo.Ignore(t => t.RolDelRealm);
         tipo.Ignore(t => t.EventosPendientes);
+    }
+
+    /// <summary>Accesos denegados (HU-77): se cuentan por usuario en una ventana de 10 minutos; nunca se modifican.</summary>
+    private static void MapearAccesoDenegado(EntityTypeBuilder<AccesoDenegadoRegistrado> acceso)
+    {
+        acceso.ToTable("acceso_denegado");
+        acceso.HasKey(a => a.Id);
+        acceso.Property(a => a.Id).ValueGeneratedNever();
+        acceso.Property(a => a.Operacion).HasMaxLength(AccesoDenegadoRegistrado.LongitudMaxima).IsRequired();
+        acceso.Property(a => a.Servicio).HasMaxLength(AccesoDenegadoRegistrado.LongitudMaxima).IsRequired();
+        acceso.Property(a => a.Motivo).HasConversion<string>().HasMaxLength(30);
+        acceso.HasIndex(a => new { a.UsuarioId, a.OcurridoEn });
+        acceso.Ignore(a => a.EventosPendientes);
     }
 }

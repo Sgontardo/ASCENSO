@@ -97,15 +97,36 @@ outbox despachado por Hangfire con el sobre común de eventos.
     (HU-77), no por el nombre del rol.
   - Eventos: `TipoDeUsuarioCreado`, `PermisosDeTipoCambiados` (lista anterior y nueva) y `TipoDeUsuarioEliminado`;
     quién lo hizo queda en la bitácora.
+- **HU-77 Controlar el acceso a cada operación y dato**: servicio de autorización con el algoritmo del modelo
+  (docs/ddd/area-7/09): segundo factor, usuario activo, permiso del tipo (o dato propio para Postulantes y Becarios),
+  alcance sobre el programa (o responsable alterno del postulante) y conflicto de interés declarado.
+  - Este servicio ya lo aplica: usuarios, tipos de usuario y calendario piden personal con 2FA (`PoliticaPersonal`) y
+    el permiso de la operación (`GestionarUsuarios`, `GestionarTiposDeUsuario`, `GestionarCalendario`) con el tipo
+    vigente, no el rol del token. Un cambio de tipo, de permisos o una desactivación rige desde la siguiente operación.
+  - Toda denegación responde igual: 403 "No tiene permiso para esta operación." (CA-77.4).
+  - Servicio abierto para las demás áreas (anónimo, fuera de `/api`): `GET /internos/autorizacion/contexto/{usuarioId}?roles=Becario`
+    (permisos, alcance, conflictos y alternos para decidir en su lado con una caché de segundos),
+    `POST /internos/autorizacion/decidir` `{ usuarioId, roles, segundoFactor, permiso, programaId, personaId, propietarioId, sensible, servicio }`
+    → `{ permitido, mensaje, verDatosSensibles }` y `POST /internos/autorizacion/accesos-denegados`
+    `{ usuarioId, operacion, motivo, servicio, programaId, recursoId }`.
+  - `verDatosSensibles` dice si se entregan los datos socioeconómicos y los documentos (permiso `VerDatosSocioeconomicos`, RD-25).
+  - Cada denegación sensible queda en `acceso_denegado` y en la bitácora (`AccesoDenegado`, con el motivo); a los 10 de
+    un usuario en 10 minutos se publica `AccesosDenegadosRepetidos` una vez por ventana y Comunicaciones avisa a la Dirección.
+  - Transición: quien no está dado de alta en Administración pero trae el rol de un tipo base recibe los permisos de
+    ese tipo con alcance a todos (`Autorizacion:PermitirPersonalSinAlta`, activo por defecto; sin esto nadie podría
+    dar de alta a la primera Dirección).
 
 ## Pendiente
 
 - Personal que ya existe en Keycloak antes de la HU-75: hay que darlo de alta aquí para que cuente (por ejemplo, para
   la regla de la última Dirección o como alterno).
-- Un token ya emitido sigue valiendo hasta que vence (minutos) aunque el usuario se desactive o cambie de tipo; el
-  rechazo inmediato llega con la autorización por operación de la HU-77.
+- Los demás servicios aún autorizan por rol: deben consultar el servicio de autorización (o el paquete compartido que
+  se acuerde) para que un cambio de permisos rija también allá (HU-77 tarea 5.3, con el Área 2). Un paquete en
+  `src/Compartido` exige cambiar el contexto de construcción de cada Dockerfile, por eso no se creó todavía.
+- Proyección de campos sensibles en Postulaciones (CA-77.3), solo la propia evaluación en Evaluación (CA-77.7) y
+  rúbricas en Evaluación (CA-77.8): las aplican esas áreas con `verDatosSensibles` y el permiso de la operación.
 - Búsqueda del postulante (nombre, cédula, programa) para la pantalla de declaración: la da el Área 1.
-- HU-73, HU-74 y HU-77: cuentas de postulantes, 2FA y control de acceso.
+- HU-73 y HU-74: cuentas de postulantes y 2FA.
 - Lista definitiva de permisos de las Áreas 1 a 5 (hoy es la propuesta del modelo, D-A7-08).
 - Autenticar a Desembolsos al pedir códigos de verificación (hoy la ruta es anónima y debe quedar en la red interna).
 - Consulta de uso de un periodo en las Áreas 1, 3 y 5 (CA-78.6): mientras no exista, fuera de desarrollo no se

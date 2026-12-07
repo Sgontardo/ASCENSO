@@ -53,7 +53,7 @@ public sealed class CalendarioController : ControllerBase
 
     /// <summary>Crea un periodo (CA-78.1): queda Futuro. 400 formato o fechas, 422 código repetido o solapamiento.</summary>
     [HttpPost("periodos")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(PeriodoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -62,7 +62,7 @@ public sealed class CalendarioController : ControllerBase
 
     /// <summary>Edita las fechas (FA-3): Futuro libremente, del Actual solo el fin; nunca un Anterior.</summary>
     [HttpPut("periodos/{codigo}")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(PeriodoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -72,7 +72,7 @@ public sealed class CalendarioController : ControllerBase
 
     /// <summary>Elimina un periodo Futuro sin nada ligado (FA-4, CA-78.6). 503 si no se pudo verificar el uso.</summary>
     [HttpDelete("periodos/{codigo}")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -82,7 +82,7 @@ public sealed class CalendarioController : ControllerBase
 
     /// <summary>Adelanta el periodo siguiente (FA-2) con justificación y confirmación.</summary>
     [HttpPost("periodos/{codigo}/activacion-anticipada")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(PeriodoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]

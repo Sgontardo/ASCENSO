@@ -12,7 +12,7 @@ public sealed record Error(string Codigo, string Descripcion)
 
     /// <summary>La persona no tiene permiso o alcance para la operación (se traduce a HTTP 403).</summary>
     public static readonly Error AccesoDenegado =
-        new("General.AccesoDenegado", "No tiene permiso para realizar esta operación.");
+        new("General.AccesoDenegado", "No tiene permiso para esta operación.");
 
     /// <summary>Otra persona modificó el mismo caso al mismo tiempo (se traduce a HTTP 409).</summary>
     public static readonly Error ConflictoDeConcurrencia =

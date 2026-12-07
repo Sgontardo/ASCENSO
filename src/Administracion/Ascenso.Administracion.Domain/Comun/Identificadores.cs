@@ -44,3 +44,10 @@ public readonly record struct CodigoDeVerificacionId(Guid Valor)
     public static CodigoDeVerificacionId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+/// <summary>Acceso denegado registrado (HU-77).</summary>
+public readonly record struct AccesoDenegadoId(Guid Valor)
+{
+    public static AccesoDenegadoId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}

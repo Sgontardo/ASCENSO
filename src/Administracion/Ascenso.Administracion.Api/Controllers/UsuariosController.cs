@@ -9,12 +9,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Administracion.Api.Controllers;
 
 /// <summary>
-/// Usuarios internos y evaluadores externos (HU-75), solo para la Dirección con segundo factor. Un usuario nunca se
+/// Usuarios internos y evaluadores externos (HU-75), con segundo factor y el permiso GestionarUsuarios (HU-77). Un usuario nunca se
 /// borra: <c>DELETE</c> responde 405 e indica que solo se puede desactivar (CA-75.6).
 /// </summary>
 [ApiController]
 [Route("api/identidad/usuarios")]
-[Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
 [Produces("application/json")]
 public sealed class UsuariosController : ControllerBase
 {
