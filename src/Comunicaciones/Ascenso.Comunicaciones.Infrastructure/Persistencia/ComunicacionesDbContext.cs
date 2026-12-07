@@ -1,4 +1,7 @@
 using Ascenso.Comunicaciones.Domain.Comun;
+using Ascenso.Comunicaciones.Domain.Notificaciones;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Comunicaciones.Infrastructure.Persistencia;
@@ -16,16 +19,78 @@ public sealed class ComunicacionesDbContext : DbContext
 
     public ComunicacionesDbContext(DbContextOptions<ComunicacionesDbContext> options) : base(options) { }
 
+    public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configuracion)
+    {
+        configuracion.Properties<UsuarioId>().HaveConversion<UsuarioIdConverter>();
+        configuracion.Properties<NotificacionId>().HaveConversion<NotificacionIdConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
         modelo.HasDefaultSchema(Esquema);
         modelo.Ignore<IEventoDeDominio>();
 
+        modelo.Entity<Notificacion>(MapearNotificacion);
+
         MapearInfraestructuraComun(modelo);
+    }
+
+    /// <summary>
+    /// Notificaciones (HU-62): los value objects como tipos complejos (columnas de la misma fila) y las entregas en su
+    /// tabla. El índice único (evento de origen, destinatario, tipo) garantiza I-N2 aunque dos procesos compitan.
+    /// </summary>
+    private static void MapearNotificacion(EntityTypeBuilder<Notificacion> notificacion)
+    {
+        notificacion.ToTable("notificacion");
+        notificacion.HasKey(n => n.Id);
+        notificacion.Property(n => n.Id).ValueGeneratedNever();
+        notificacion.Property(n => n.Tipo).HasMaxLength(100).IsRequired();
+        notificacion.Property<uint>(Version).IsRowVersion();
+        notificacion.Ignore(n => n.EventosPendientes);
+        notificacion.Ignore(n => n.Estado);
+
+        notificacion.ComplexProperty(n => n.EventoOrigen, evento =>
+        {
+            evento.Property(e => e.Id).HasColumnName("evento_origen_id");
+            evento.Property(e => e.Nombre).HasColumnName("evento_origen_nombre").HasMaxLength(100);
+            evento.Property(e => e.OcurridoEn).HasColumnName("evento_origen_ocurrido_en");
+        });
+        notificacion.ComplexProperty(n => n.Destinatario, destinatario =>
+        {
+            destinatario.Property(d => d.CuentaId).HasColumnName("destinatario_cuenta_id");
+            destinatario.Property(d => d.Tipo).HasColumnName("destinatario_tipo").HasConversion<string>().HasMaxLength(20);
+            destinatario.Property(d => d.Nombre).HasColumnName("destinatario_nombre").HasMaxLength(200);
+            destinatario.Property(d => d.Correo).HasColumnName("destinatario_correo").HasMaxLength(254);
+            destinatario.Ignore(d => d.TieneCorreo);
+        });
+        notificacion.ComplexProperty(n => n.Contenido, contenido =>
+        {
+            contenido.Property(c => c.QueOcurrio).HasColumnName("que_ocurrio").HasMaxLength(ContenidoDeNotificacion.LongitudMaxima);
+            contenido.Property(c => c.Enlace).HasColumnName("enlace").HasMaxLength(300);
+            contenido.ComplexProperty(c => c.Accion, accion =>
+            {
+                accion.Property(a => a.Descripcion).HasColumnName("accion_esperada").HasMaxLength(300);
+                accion.Property(a => a.FechaLimite).HasColumnName("fecha_limite");
+            });
+        });
+
+        notificacion.OwnsMany(n => n.Entregas, entrega =>
+        {
+            entrega.ToTable("entrega");
+            entrega.WithOwner().HasForeignKey("NotificacionId");
+            entrega.HasKey(e => e.Id);
+            entrega.Property(e => e.Id).ValueGeneratedNever();
+            entrega.Property(e => e.Canal).HasConversion<string>().HasMaxLength(20);
+            entrega.Property(e => e.Estado).HasConversion<string>().HasMaxLength(20);
+            entrega.Property(e => e.UltimoError).HasMaxLength(Entrega.LongitudMaximaDelError);
+            entrega.HasIndex(e => new { e.Estado, e.ProximoIntentoEn });
+        });
+        notificacion.Navigation(n => n.Entregas).HasField("_entregas").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     /// <summary>Bitácora local, outbox e inbox: las tres tablas técnicas que tienen todos los servicios.</summary>
@@ -69,3 +134,6 @@ public sealed class ComunicacionesDbContext : DbContext
         });
     }
 }
+
+internal sealed class UsuarioIdConverter() : ValueConverter<UsuarioId, Guid>(id => id.Valor, valor => new UsuarioId(valor));
+internal sealed class NotificacionIdConverter() : ValueConverter<NotificacionId, Guid>(id => id.Valor, valor => new NotificacionId(valor));

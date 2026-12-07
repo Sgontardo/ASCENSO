@@ -8,3 +8,10 @@ public readonly record struct UsuarioId(Guid Valor)
     public static UsuarioId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+/// <summary>Notificación de un hito (HU-62).</summary>
+public readonly record struct NotificacionId(Guid Valor)
+{
+    public static NotificacionId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}
