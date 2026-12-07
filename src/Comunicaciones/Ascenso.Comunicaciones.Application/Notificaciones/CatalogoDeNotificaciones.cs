@@ -163,6 +163,21 @@ public sealed class CatalogoDeNotificaciones
                 "Si usted no hizo este cambio, comuníquese con la Fundación", null, "/becas/datos-de-pago")
         });
 
+        // ── Área 6 · Reportería ─────────────────────────────────────────────────────────────────────────────────
+        // HU-67: confirmación al becario de lo que decidió sobre su presentación al donante (CA-67.2).
+        Agregar("ConsentimientoOtorgado", "Consentimiento registrado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Registramos su consentimiento: los donantes de su programa podrán ver {e.ListaEnTexto("datosAutorizados")}. Puede retirarlo cuando quiera.",
+                null, null, "/becas/privacidad")
+        });
+        Agregar("ConsentimientoRetirado", "Consentimiento retirado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                "Retiró su consentimiento: desde ahora no aparecerá de forma individual en los reportes a los donantes.",
+                null, null, "/becas/privacidad")
+        });
+
         // ── Área 6 · Auditoría (Reportería) ────────────────────────────────────────────────────────────────────
         // HU-72: aviso al solicitante cuando su paquete para auditoría externa terminó (CA-72.2, FA-1, FA-2).
         Agregar("ExportacionParaAuditoriaGenerada", "Paquete de auditoría listo", e => new[]
@@ -275,6 +290,14 @@ public sealed class CatalogoDeNotificaciones
         public string? TextoOpcional(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.String } valor && !string.IsNullOrWhiteSpace(valor.GetString())
                 ? valor.GetString()!.Trim() : null;
+
+        /// <summary>Una lista de textos unida en español ("a, b y c").</summary>
+        public string ListaEnTexto(string campo)
+        {
+            if (Campo(campo) is not { ValueKind: JsonValueKind.Array } arreglo) throw Falta(campo);
+            var partes = arreglo.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.ToLowerInvariant()).ToList();
+            return partes.Count <= 1 ? string.Concat(partes) : string.Join(", ", partes.Take(partes.Count - 1)) + " y " + partes[^1];
+        }
 
         public int? EnteroOpcional(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor && valor.TryGetInt32(out var n) ? n : null;

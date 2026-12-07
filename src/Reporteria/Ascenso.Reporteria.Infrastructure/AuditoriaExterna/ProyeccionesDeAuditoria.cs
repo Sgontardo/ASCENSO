@@ -58,7 +58,7 @@ internal sealed class ProyeccionesDeAuditoria : IManejadorDeEventoRecibido
     {
         if (Id(c, "becaId") is not { } beca || Id(c, "programaId") is not { } programa) return false;
         var fila = await _db.Becas.FindAsync(new object[] { beca }, ct);
-        if (fila is null) _db.Becas.Add(fila = new BecaProyectada { BecaId = beca });
+        if (fila is null) _db.Becas.Add(fila = new BecaProyectada { BecaId = beca, Estado = "Otorgada" });
         fila.ProgramaId = programa;
         fila.OfertaId = Id(c, "ofertaId") ?? Guid.Empty;
         fila.BecarioId = Id(c, "becarioId") ?? Guid.Empty;

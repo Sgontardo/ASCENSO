@@ -1,6 +1,7 @@
 using Ascenso.Reporteria.Domain.Bitacora;
 using System.Text.Json;
 using Ascenso.Reporteria.Domain.Comun;
+using Ascenso.Reporteria.Domain.Consentimientos;
 using Ascenso.Reporteria.Domain.Exportaciones;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,9 @@ public sealed class ReporteriaDbContext : DbContext
     public DbSet<AporteProyectado> Aportes => Set<AporteProyectado>();
     public DbSet<PresupuestoProyectado> Presupuestos => Set<PresupuestoProyectado>();
     public DbSet<DocumentoProyectado> Documentos => Set<DocumentoProyectado>();
+    public DbSet<BecarioProyectado> Becarios => Set<BecarioProyectado>();
+    public DbSet<DonanteProyectado> Donantes => Set<DonanteProyectado>();
+    public DbSet<ConsentimientoDePresentacion> Consentimientos => Set<ConsentimientoDePresentacion>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
@@ -40,6 +44,52 @@ public sealed class ReporteriaDbContext : DbContext
         MapearBitacora(modelo);
         MapearExportaciones(modelo);
         MapearProyeccionesDeAuditoria(modelo);
+        MapearConsentimientos(modelo);
+    }
+
+    /// <summary>Consentimiento de presentación (HU-67): uno por beca, con su historial completo.</summary>
+    private static void MapearConsentimientos(ModelBuilder modelo)
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+        modelo.Entity<ConsentimientoDePresentacion>(consentimiento =>
+        {
+            consentimiento.ToTable("consentimiento_de_presentacion");
+            consentimiento.HasKey(c => c.BecaId);
+            consentimiento.Property(c => c.BecaId).ValueGeneratedNever();
+            consentimiento.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+            consentimiento.HasIndex(c => new { c.ProgramaId, c.Estado });
+            consentimiento.HasIndex(c => c.BecarioId);
+            consentimiento.Property<List<CambioDeConsentimiento>>("_historial")
+                .HasColumnName("historial")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    lista => JsonSerializer.Serialize(lista, json),
+                    texto => JsonSerializer.Deserialize<List<CambioDeConsentimiento>>(texto, json) ?? new List<CambioDeConsentimiento>(),
+                    new ValueComparer<List<CambioDeConsentimiento>>(
+                        (a, b) => JsonSerializer.Serialize(a, json) == JsonSerializer.Serialize(b, json),
+                        l => JsonSerializer.Serialize(l, json).GetHashCode(),
+                        l => JsonSerializer.Deserialize<List<CambioDeConsentimiento>>(JsonSerializer.Serialize(l, json), json)!));
+            consentimiento.Ignore(c => c.Historial);
+            consentimiento.Ignore(c => c.Vigente);
+            consentimiento.Property<uint>(Version).IsRowVersion();
+        });
+
+        modelo.Entity<BecarioProyectado>(becario =>
+        {
+            becario.ToTable("becario_proyectado");
+            becario.HasKey(b => b.BecarioId);
+            becario.Property(b => b.BecarioId).ValueGeneratedNever();
+            becario.HasIndex(b => b.UsuarioId);
+        });
+
+        modelo.Entity<DonanteProyectado>(donante =>
+        {
+            donante.ToTable("donante_proyectado");
+            donante.HasKey(d => d.DonanteId);
+            donante.Property(d => d.DonanteId).ValueGeneratedNever();
+            donante.Property(d => d.Nombre).HasMaxLength(200);
+            donante.Property(d => d.Tipo).HasMaxLength(50);
+        });
     }
 
     /// <summary>Exportación para auditoría (HU-72) y su paquete.</summary>
@@ -88,6 +138,8 @@ public sealed class ReporteriaDbContext : DbContext
             beca.HasKey(b => b.BecaId);
             beca.Property(b => b.BecaId).ValueGeneratedNever();
             beca.HasIndex(b => b.ProgramaId);
+            beca.HasIndex(b => b.BecarioId);
+            beca.Property(b => b.Estado).HasMaxLength(20).HasDefaultValue("Otorgada");
         });
 
         modelo.Entity<DesembolsoProyectado>(desembolso =>

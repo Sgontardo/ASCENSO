@@ -123,7 +123,25 @@ guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
 - Acceso: permiso `ExportarParaAuditoria` del Área 7 (Administrador financiero y Dirección) con verificación en dos pasos.
   Un Coordinador recibe 403, y una exportación ajena responde 404.
 
+## HU-67 · Consentimiento de presentación al donante
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET api/reporteria/mis-becas/privacidad` | La privacidad de cada beca del becario conectado. |
+| `GET api/reporteria/becas/{becaId}/consentimiento` | Donantes del programa, qué se puede compartir, qué nunca, estado (`SinDecision`, `Otorgado`, `Retirado`) e historial. |
+| `POST api/reporteria/becas/{becaId}/consentimiento/otorgamiento` | `{ datos: ["Nombre","Universidad","Carrera","Promedio","Testimonio"], testimonio? }`. Cambiar los datos es otro otorgamiento. |
+| `POST api/reporteria/becas/{becaId}/consentimiento/retiro` | Aplica a los reportes que se generen después; los enviados no cambian (CA-67.3). |
+
+- Sin decisión no se comparte nada (CA-67.1). Ingreso familiar, composición familiar e identificación no se pueden
+  autorizar: 400 con un mensaje claro (CA-67.4). El testimonio va con su texto (máximo 1000 caracteres).
+- Solo el becario de la beca decide: se le reconoce por `BecarioHabilitado` (usuario ↔ becario) o por el claim
+  `becarioId` del token. Cualquier otra persona recibe 403. Con la beca revocada o concluida no se puede otorgar (422).
+- La beca y su estado vienen de `OfertaAceptada` y de `BecaActivada`, `BecaSuspendida`, `BecaReactivada`, `BecaRevocada`
+  y `BecaConcluida`; los donantes del programa, de `AporteRegistrado` con el nombre de `DonanteRegistrado`.
+- Cada otorgamiento y retiro queda en la bitácora con la beca como entidad, y Comunicaciones confirma al becario los
+  datos que autorizó (CA-67.2). Los reportes de HU-68 usarán `AplicaA(fechaDeCorte, periodo)` del agregado.
+
 ## Estado
 
-- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora y HU-72 exportación para auditoría externa.
-- Falta también: HU-67 consentimiento de presentación, HU-68 reporte de impacto, HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).
+- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa y HU-67 consentimiento de presentación.
+- Falta también: HU-68 reporte de impacto, HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).

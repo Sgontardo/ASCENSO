@@ -8,7 +8,7 @@ namespace Ascenso.Reporteria.Infrastructure.Contexto;
 /// llena el middleware a partir del JWT; en procesos de fondo (outbox, trabajos de Hangfire) actúa el usuario
 /// del sistema.
 /// </summary>
-public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion
+public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion, IBecarioDelToken
 {
     /// <summary>Identificador fijo con el que el sistema firma en la bitácora sus acciones automáticas.</summary>
     public static readonly UsuarioId IdDelSistema = new(Guid.Parse("00000000-0000-0000-0000-00000000a5c0"));
@@ -18,6 +18,11 @@ public sealed class ContextoDeEjecucion : IUsuarioActual, ICorrelacion
     public UsuarioId Id { get; private set; }
     public string Rol { get; private set; } = "Anonimo";
     public bool Tiene2FA { get; private set; }
+
+    /// <summary>Claim <c>becarioId</c> del JWT, si viene.</summary>
+    public Guid? BecarioId { get; private set; }
+
+    public void EstablecerBecario(Guid? becarioId) => BecarioId = becarioId;
 
     /// <summary>Nombre del proceso programado cuando actúa el sistema (CA-70.2).</summary>
     public string? Proceso { get; private set; }

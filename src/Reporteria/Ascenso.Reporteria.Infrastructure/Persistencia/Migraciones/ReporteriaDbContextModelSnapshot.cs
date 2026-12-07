@@ -167,6 +167,49 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                     b.ToTable("registro_de_bitacora", "reporteria");
                 });
 
+            modelBuilder.Entity("Ascenso.Reporteria.Domain.Consentimientos.ConsentimientoDePresentacion", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("_historial")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("historial");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_consentimiento_de_presentacion");
+
+                    b.HasIndex("BecarioId")
+                        .HasDatabaseName("ix_consentimiento_de_presentacion_becario_id");
+
+                    b.HasIndex("ProgramaId", "Estado")
+                        .HasDatabaseName("ix_consentimiento_de_presentacion_programa_id_estado");
+
+                    b.ToTable("consentimiento_de_presentacion", "reporteria");
+                });
+
             modelBuilder.Entity("Ascenso.Reporteria.Domain.Exportaciones.ExportacionParaAuditoria", b =>
                 {
                     b.Property<Guid>("Id")
@@ -317,6 +360,18 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("becario_id");
 
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Otorgada")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly?>("FinalizadaEl")
+                        .HasColumnType("date")
+                        .HasColumnName("finalizada_el");
+
                     b.Property<Guid>("OfertaId")
                         .HasColumnType("uuid")
                         .HasColumnName("oferta_id");
@@ -332,10 +387,36 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                     b.HasKey("BecaId")
                         .HasName("pk_beca_proyectada");
 
+                    b.HasIndex("BecarioId")
+                        .HasDatabaseName("ix_beca_proyectada_becario_id");
+
                     b.HasIndex("ProgramaId")
                         .HasDatabaseName("ix_beca_proyectada_programa_id");
 
                     b.ToTable("beca_proyectada", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.BecarioProyectado", b =>
+                {
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<Guid>("PostulanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("postulante_id");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("BecarioId")
+                        .HasName("pk_becario_proyectado");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_becario_proyectado_usuario_id");
+
+                    b.ToTable("becario_proyectado", "reporteria");
                 });
 
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.DesembolsoProyectado", b =>
@@ -452,6 +533,28 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_documento_de_soporte_programa_id_fecha");
 
                     b.ToTable("documento_de_soporte", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.DonanteProyectado", b =>
+                {
+                    b.Property<Guid>("DonanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("donante_id");
+
+                    b.Property<string>("Nombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("DonanteId")
+                        .HasName("pk_donante_proyectado");
+
+                    b.ToTable("donante_proyectado", "reporteria");
                 });
 
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.EventoRecibido", b =>

@@ -37,6 +37,8 @@ public sealed class ContextoDeUsuarioMiddleware
                       ?? usuario.FindFirstValue(ClaimTypes.Role) ?? "SinRol";
             contexto.EstablecerUsuario(
                 new UsuarioId(id), rol, ConfiguracionDeSeguridad.TieneSegundoFactor(usuario), correlacion);
+            if (Guid.TryParse(usuario.FindFirstValue(ClaimsDeAscenso.BecarioId), out var becario) && becario != Guid.Empty)
+                contexto.EstablecerBecario(becario);
         }
         else
         {

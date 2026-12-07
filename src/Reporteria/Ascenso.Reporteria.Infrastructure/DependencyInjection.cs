@@ -1,5 +1,7 @@
 using Ascenso.Reporteria.Application.Abstracciones;
 using Ascenso.Reporteria.Application.Bitacora;
+using Ascenso.Reporteria.Application.Consentimientos;
+using Ascenso.Reporteria.Infrastructure.Becas;
 using Ascenso.Reporteria.Application.Exportaciones;
 using Ascenso.Reporteria.Infrastructure.AuditoriaExterna;
 using Ascenso.Reporteria.Infrastructure.Autorizacion;
@@ -39,12 +41,14 @@ public static class DependencyInjection
         services.AddScoped<ContextoDeEjecucion>();
         services.AddScoped<IUsuarioActual>(sp => sp.GetRequiredService<ContextoDeEjecucion>());
         services.AddScoped<ICorrelacion>(sp => sp.GetRequiredService<ContextoDeEjecucion>());
+        services.AddScoped<IBecarioDelToken>(sp => sp.GetRequiredService<ContextoDeEjecucion>());
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
         AgregarAutorizacion(services, configuracion);
         AgregarBitacora(services);
         AgregarExportacionParaAuditoria(services, configuracion);
+        AgregarConsentimientos(services);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -115,6 +119,14 @@ public static class DependencyInjection
         }
         else
             services.AddSingleton<IRecuperadorDeDocumentos, RecuperadorDeDocumentosNoDisponible>();
+    }
+
+    /// <summary>Consentimiento de presentación al donante (HU-67) y las proyecciones de becas, becarios y donantes.</summary>
+    private static void AgregarConsentimientos(IServiceCollection services)
+    {
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeBecas>();
+        services.AddScoped<IConsentimientosRepository, ConsentimientosRepository>();
+        services.AddScoped<IBecasDeReporteria, BecasDeReporteriaEnBase>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)

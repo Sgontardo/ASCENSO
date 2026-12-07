@@ -58,3 +58,9 @@ public interface IManejadorDeEvento<in TEvento> where TEvento : IEventoDeDominio
 {
     Task<Result> Manejar(TEvento evento, CancellationToken ct = default);
 }
+
+/// <summary>El claim <c>becarioId</c> del JWT, si lo trae (así lo usa Desembolsos); si no, se ubica por el usuario.</summary>
+public interface IBecarioDelToken
+{
+    Guid? BecarioId { get; }
+}
