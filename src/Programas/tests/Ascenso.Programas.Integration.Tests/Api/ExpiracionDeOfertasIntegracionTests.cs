@@ -21,7 +21,7 @@ public class ExpiracionDeOfertasIntegracionTests : IClassFixture<ApiDePrueba>
 
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
-    private sealed record OfertaDePrueba(Guid OfertaId, Guid ProgramaId, Guid PostulanteId);
+    private sealed record OfertaDePrueba(Guid OfertaId, Guid ProgramaId, Guid PostulanteId, Guid CicloId);
 
     private async Task<OfertaDePrueba> OfertaEmitidaAsync()
     {
@@ -33,12 +33,13 @@ public class ExpiracionDeOfertasIntegracionTests : IClassFixture<ApiDePrueba>
             .GetProperty("periodoAcademicoId").GetGuid();
         var postulacion = Guid.NewGuid();
         var postulante = Guid.NewGuid();
+        var cicloId = Guid.NewGuid();
         (await _api.Cliente("Integracion", con2FA: false).PostAsJsonAsync("/internos/eventos", new
         {
             eventoId = Guid.NewGuid(), tipo = "RankingEmitido", origen = "Ascenso.Evaluacion", ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu36",
             contenido = new
             {
-                cicloId = Guid.NewGuid(), programaId = programa.Id,
+                cicloId, programaId = programa.Id,
                 seleccionadas = new[]
                 {
                     new { postulacionId = postulacion, postulanteId = postulante, nombreDelPostulante = "Ana Pérez", identificacion = "V-12345678",
@@ -48,7 +49,7 @@ public class ExpiracionDeOfertasIntegracionTests : IClassFixture<ApiDePrueba>
         })).EnsureSuccessStatusCode();
         var emision = await Json(await _api.Cliente("Coordinador", usuarioId: programa.CoordinadorId)
             .PostAsJsonAsync($"/api/programas/{programa.Id}/ofertas", new { postulacionIds = new[] { postulacion } }));
-        return new OfertaDePrueba(emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid(), programa.Id, postulante);
+        return new OfertaDePrueba(emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid(), programa.Id, postulante, cicloId);
     }
 
     /// <summary>Simula que la fecha límite ya pasó (el proceso usa la hora del servidor).</summary>
@@ -85,7 +86,10 @@ public class ExpiracionDeOfertasIntegracionTests : IClassFixture<ApiDePrueba>
         var mensajes = await db.Set<MensajeDeOutbox>().AsNoTracking().Where(m => m.Tipo == "PresupuestoLiberado" || m.Tipo == "OfertaExpirada")
             .Select(m => new { m.Tipo, m.Contenido }).ToListAsync();
         mensajes.Count(m => m.Tipo == "PresupuestoLiberado" && m.Contenido.Contains(o.OfertaId.ToString())).Should().Be(1);
-        mensajes.Count(m => m.Tipo == "OfertaExpirada" && m.Contenido.Contains(o.OfertaId.ToString())).Should().Be(1);
+        var mensaje = mensajes.Single(m => m.Tipo == "OfertaExpirada" && m.Contenido.Contains(o.OfertaId.ToString()));
+        var evento = JsonSerializer.Deserialize<JsonElement>(mensaje.Contenido);
+        evento.GetProperty("cicloId").GetGuid().Should().Be(o.CicloId);
+        evento.GetProperty("montoLiberado").GetDecimal().Should().Be(1_200m);
     }
 
     [Fact]

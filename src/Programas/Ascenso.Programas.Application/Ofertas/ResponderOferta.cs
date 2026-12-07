@@ -159,23 +159,21 @@ public sealed class RechazarOfertaHandler : IRequestHandler<RechazarOfertaComman
         var oferta = await _ofertas.ObtenerPorIdAsync(cmd.OfertaId, ct);
         if (oferta is null) return Result.Failure<RechazoDeOfertaDto>(OfertaErrors.NoEncontrada);
 
-        var rechazada = oferta.Rechazar(_actual.UsuarioId, cmd.Motivo, _reloj.Ahora);
+        var ahora = _reloj.Ahora;
+        var rechazada = oferta.Rechazar(_actual.UsuarioId, cmd.Motivo, ahora);
         if (rechazada.EsFallo) return Result.Failure<RechazoDeOfertaDto>(rechazada.Error);
 
         // HU-33 FA-4 en la misma transacción: el comprometido baja y el cupo sube (idempotente por oferta).
-        var liberado = 0m;
         var programa = await _programas.ObtenerParaReservarAsync(oferta.ProgramaId, ct);
-        if (programa is not null)
-        {
-            var liberacion = programa.Liberar(oferta.Id, oferta.Id, _reloj.Ahora);
-            if (liberacion.EsExito) liberado = liberacion.Valor;
-        }
+        var liberacion = programa?.Liberar(oferta.Id, oferta.Id, ahora);
+        var montoLiberado = liberacion is { EsExito: true } ? liberacion.Valor : 0m;
 
         var justificacion = oferta.MotivoDeRechazo ?? "Rechazo de la oferta de beca (HU-35 FA-2).";
-        await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, oferta, justificacion, ct);
+        await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, oferta, justificacion, ct,
+            evento => evento is OfertaRechazada rechazo ? rechazo with { MontoLiberado = montoLiberado } : evento);
         if (programa is not null)
             await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, programa, justificacion, ct);
-        return Result.Success(new RechazoDeOfertaDto(oferta.Id, liberado));
+        return Result.Success(new RechazoDeOfertaDto(oferta.Id, montoLiberado));
     }
 }
 

@@ -17,10 +17,12 @@ public static class PublicadorDeEventosDeDominio
         IUsuarioActual actual,
         AggregateRoot agregado,
         string justificacion,
-        CancellationToken ct)
+        CancellationToken ct,
+        Func<DomainEvent, DomainEvent>? completarEvento = null)
     {
-        foreach (var evento in agregado.EventosDominio.ToList())
+        foreach (var registrado in agregado.EventosDominio.ToList())
         {
+            var evento = completarEvento?.Invoke(registrado) ?? registrado;
             var tipoNotificacion = typeof(DomainEventNotification<>).MakeGenericType(evento.GetType());
             var notificacion = Activator.CreateInstance(tipoNotificacion, evento, actual.UsuarioId, actual.Rol, justificacion)!;
             await publisher.Publish(notificacion, ct);
