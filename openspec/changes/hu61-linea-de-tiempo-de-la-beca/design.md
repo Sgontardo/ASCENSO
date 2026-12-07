@@ -11,13 +11,13 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Es una consulta sin agregado (C
 
 ## Decisions
 
-La bitácora local aporta carta, compromiso y ciclo de vida. Los hitos financieros pueden provenir de Desembolsos o de la consulta consolidada de Reportería (D8). Correlacionar por `becaId`, deduplicar y preservar la vista parcial.
+La bitácora local aporta otorgamiento (`BecaOtorgada`/`BecaActivada`), seguimiento académico y ciclo de vida. Durante la primera etapa (mientras Otorgamiento siga en Programas), carta y compromiso provienen de la consulta consolidada de Reportería (Área 6B) junto con los hitos financieros de Desembolsos (D8); tras el traslado de Otorgamiento (segunda etapa), carta y compromiso pasan a leerse de la bitácora local. Correlacionar por `becaId`, deduplicar y preservar la vista parcial.
 
 ### 1. Fuente de la línea de tiempo
 Puerto `IFuenteDeLineaDeTiempo`:
-- Adaptador propio: lee `seguimiento.bitacora` (otorgamiento, reportes, evaluaciones, renovaciones, suspensiones, pausas, conclusión, revocación).
-- Adaptador de Reportería (Área 6B): consulta hitos consolidados externos por `becaId`, incluidos los de Desembolsos según D8. Carta y compromiso se obtienen de la bitácora local.
-La consulta combina ambos por `becaId` y ordena por instante. Si Auditoría no responde, devuelve los hitos propios e indica que la vista es parcial.
+- Adaptador propio: lee la `bitacora` local de Gestión de la Beca (otorgamiento, reportes, evaluaciones, renovaciones, suspensiones, pausas, conclusión, revocación; y carta/compromiso cuando se ejecute la segunda etapa).
+- Adaptador de Reportería (Área 6B): consulta hitos consolidados externos por `becaId` (desembolsos de Área 4 y, durante la primera etapa, carta y compromiso de Programas según D8).
+La consulta combina ambos por `becaId`, deduplica y ordena por instante. Si Reportería no responde, devuelve los hitos propios e indica que la vista es parcial.
 
 ### 2. Detalle por rol
 Un proyector asigna a cada evento un `NivelDeDetalle` (`Becario` o `Fundacion`). El Becario ve motivo y acción esperada; la Fundación ve además actor y justificación. Nunca se incluyen números de cuenta ni datos de pago completos.

@@ -24,7 +24,7 @@ Referencias: `design.md` y `docs/ddd/area-5/10`, `11`, `13`, `15`. Pruebas antes
 
 ## Verificación de la frontera del servicio
 
-- [ ] Verificar carta y compromiso con la fuente local, deduplicación de hitos y vista parcial si la consulta externa no está disponible.
+- [ ] Verificar la correlación por `becaId` con hitos de carta y compromiso (externos vía Reportería en primera etapa; locales tras la segunda etapa), deduplicación de hitos y vista parcial si la consulta externa no está disponible.
 
 ## Workflow follow-up
 
