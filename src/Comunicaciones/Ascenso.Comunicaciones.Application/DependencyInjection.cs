@@ -1,6 +1,7 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Comportamientos;
 using Ascenso.Comunicaciones.Application.Notificaciones;
+using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,9 @@ public static class DependencyInjection
         // HU-62: catálogo de notificaciones (ACL) y empuje en tiempo real al confirmarse cada notificación.
         services.AddSingleton<CatalogoDeNotificaciones>();
         services.AddScoped<IManejadorDeEvento<NotificacionCreada>, EmpujarNotificacionCreada>();
+
+        // HU-63: qué eventos abren, cumplen y anulan los plazos de los recordatorios.
+        services.AddSingleton<CatalogoDePlazos>();
 
         return services;
     }

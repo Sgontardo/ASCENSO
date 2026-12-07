@@ -32,6 +32,7 @@ internal sealed class ManejadoresDeNotificaciones :
     private readonly IPoliticaDeReintentos _reintentos;
     private readonly IUsuarioActual _usuario;
     private readonly IReloj _reloj;
+    private readonly CreadorDeNotificaciones _creador;
 
     public ManejadoresDeNotificaciones(
         CatalogoDeNotificaciones catalogo, INotificacionesRepository notificaciones, IDirectorioDeDestinatarios directorio,
@@ -46,6 +47,7 @@ internal sealed class ManejadoresDeNotificaciones :
         _reintentos = reintentos;
         _usuario = usuario;
         _reloj = reloj;
+        _creador = new CreadorDeNotificaciones(notificaciones, directorio, canalesDelPrograma, reloj);
     }
 
     public async Task<Result<int>> Handle(NotificarHito comando, CancellationToken ct)
@@ -66,7 +68,7 @@ internal sealed class ManejadoresDeNotificaciones :
 
         foreach (var solicitud in solicitudes)
         {
-            var creada = await CrearPara(solicitud, evento, creadas, ct);
+            var creada = await _creador.CrearAsync(solicitud, evento, creadas, ct);
             if (creada.EsFallo)
                 return creada.Error;
             sinCorreo.AddRange(creada.Valor);
@@ -76,7 +78,7 @@ internal sealed class ManejadoresDeNotificaciones :
         foreach (var (programaId, nombres) in sinCorreo.GroupBy(s => s.ProgramaId, s => s.Nombre)
                      .Select(g => (g.Key, string.Join(", ", g.Distinct()))))
         {
-            var aviso = await CrearPara(CatalogoDeNotificaciones.AvisoDeDestinatarioSinCorreo(programaId, nombres), evento, creadas, ct);
+            var aviso = await _creador.CrearAsync(CatalogoDeNotificaciones.AvisoDeDestinatarioSinCorreo(programaId, nombres), evento, creadas, ct);
             if (aviso.EsFallo)
                 return aviso.Error;
         }
@@ -84,43 +86,6 @@ internal sealed class ManejadoresDeNotificaciones :
         return creadas.Count;
     }
 
-    /// <summary>Crea la notificación para cada destinatario resuelto; devuelve los que no tienen correo.</summary>
-    private async Task<Result<IReadOnlyList<(Guid, string)>>> CrearPara(
-        SolicitudDeNotificacion solicitud, ReferenciaDeEvento evento, HashSet<(UsuarioId, string)> creadas, CancellationToken ct)
-    {
-        var resueltos = await _directorio.ResolverAsync(solicitud.Destinatario, ct);
-        if (resueltos.EsFallo)
-            return resueltos.Error;
-
-        var accion = AccionEsperada.Crear(solicitud.AccionEsperada, solicitud.FechaLimite);
-        if (accion.EsFallo) return accion.Error;
-        var contenido = ContenidoDeNotificacion.Crear(solicitud.QueOcurrio, accion.Valor, solicitud.Enlace);
-        if (contenido.EsFallo) return contenido.Error;
-        var canales = await _canalesDelPrograma.AdicionalesAsync(solicitud.ProgramaId, ct);
-
-        var sinCorreo = new List<(Guid, string)>();
-        foreach (var resuelto in resueltos.Valor)
-        {
-            if (creadas.Contains((resuelto.CuentaId, solicitud.Tipo))
-                || await _notificaciones.ExisteAsync(evento.Id, resuelto.CuentaId, solicitud.Tipo, ct))
-                continue; // I-N2, CA-62.5
-
-            var destinatario = Destinatario.Crear(resuelto.CuentaId, resuelto.Tipo, resuelto.Nombre, resuelto.Correo);
-            if (destinatario.EsFallo) return destinatario.Error;
-
-            var notificacion = Notificacion.Crear(solicitud.Tipo, evento, destinatario.Valor, contenido.Valor, canales,
-                solicitud.ProgramaId, _reloj.Ahora);
-            if (notificacion.EsFallo) return notificacion.Error;
-            _notificaciones.Agregar(notificacion.Valor);
-            creadas.Add((resuelto.CuentaId, solicitud.Tipo));
-
-            if (!destinatario.Valor.TieneCorreo && solicitud.ProgramaId is { } programa
-                && solicitud.Tipo != CatalogoDeNotificaciones.TipoDestinatarioSinCorreo)
-                sinCorreo.Add((programa, destinatario.Valor.Nombre));
-        }
-
-        return sinCorreo;
-    }
 
     public async Task<Result> Handle(EnviarNotificacion comando, CancellationToken ct)
     {

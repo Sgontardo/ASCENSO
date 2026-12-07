@@ -1,5 +1,6 @@
 using Ascenso.Comunicaciones.Domain.Comun;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
+using Ascenso.Comunicaciones.Domain.Recordatorios;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,8 @@ public sealed class ComunicacionesDbContext : DbContext
     public ComunicacionesDbContext(DbContextOptions<ComunicacionesDbContext> options) : base(options) { }
 
     public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
+    public DbSet<Plazo> Plazos => Set<Plazo>();
+    public DbSet<PoliticaDeComunicacion> PoliticasDeComunicacion => Set<PoliticaDeComunicacion>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -28,6 +31,7 @@ public sealed class ComunicacionesDbContext : DbContext
     {
         configuracion.Properties<UsuarioId>().HaveConversion<UsuarioIdConverter>();
         configuracion.Properties<NotificacionId>().HaveConversion<NotificacionIdConverter>();
+        configuracion.Properties<PlazoId>().HaveConversion<PlazoIdConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelo)
@@ -36,6 +40,8 @@ public sealed class ComunicacionesDbContext : DbContext
         modelo.Ignore<IEventoDeDominio>();
 
         modelo.Entity<Notificacion>(MapearNotificacion);
+        modelo.Entity<Plazo>(MapearPlazo);
+        modelo.Entity<PoliticaDeComunicacion>(MapearPoliticaDeComunicacion);
 
         MapearInfraestructuraComun(modelo);
     }
@@ -94,6 +100,39 @@ public sealed class ComunicacionesDbContext : DbContext
     }
 
     /// <summary>Bitácora local, outbox e inbox: las tres tablas técnicas que tienen todos los servicios.</summary>
+    /// <summary>
+    /// Recordatorios (HU-63): las antelaciones ya recordadas y las de la política son listas de enteros (integer[]
+    /// de PostgreSQL). Un solo plazo Pendiente por tipo y referencia.
+    /// </summary>
+    private static void MapearPlazo(EntityTypeBuilder<Plazo> plazo)
+    {
+        plazo.ToTable("plazo");
+        plazo.HasKey(p => p.Id);
+        plazo.Property(p => p.Id).ValueGeneratedNever();
+        plazo.Property(p => p.Tipo).HasConversion<string>().HasMaxLength(30);
+        plazo.Property(p => p.TipoDeResponsable).HasConversion<string>().HasMaxLength(20);
+        plazo.Property(p => p.Estado).HasConversion<string>().HasMaxLength(20);
+        plazo.Ignore(p => p.RecordatoriosEnviados);
+        plazo.Property<List<int>>("_recordatoriosEnviados").HasColumnName("recordatorios_enviados");
+        plazo.HasIndex(p => new { p.Tipo, p.ReferenciaId }).IsUnique().HasFilter("estado = 'Pendiente'");
+        plazo.HasIndex(p => new { p.Estado, p.FechaLimite });
+        plazo.Property<uint>(Version).IsRowVersion();
+        plazo.Ignore(p => p.EventosPendientes);
+    }
+
+    private static void MapearPoliticaDeComunicacion(EntityTypeBuilder<PoliticaDeComunicacion> politica)
+    {
+        politica.ToTable("politica_de_comunicacion");
+        politica.HasKey(p => p.ProgramaId);
+        politica.Property(p => p.ProgramaId).ValueGeneratedNever();
+        politica.Ignore(p => p.Antelaciones);
+        politica.Ignore(p => p.AntelacionesAnteriores);
+        politica.Property<List<int>>("_dias").HasColumnName("antelaciones");
+        politica.Property<List<int>>("_diasAnteriores").HasColumnName("antelaciones_anteriores");
+        politica.Property<uint>(Version).IsRowVersion();
+        politica.Ignore(p => p.EventosPendientes);
+    }
+
     private static void MapearInfraestructuraComun(ModelBuilder modelo)
     {
         modelo.Entity<RegistroDeBitacora>(bitacora =>
@@ -137,3 +176,4 @@ public sealed class ComunicacionesDbContext : DbContext
 
 internal sealed class UsuarioIdConverter() : ValueConverter<UsuarioId, Guid>(id => id.Valor, valor => new UsuarioId(valor));
 internal sealed class NotificacionIdConverter() : ValueConverter<NotificacionId, Guid>(id => id.Valor, valor => new NotificacionId(valor));
+internal sealed class PlazoIdConverter() : ValueConverter<PlazoId, Guid>(id => id.Valor, valor => new PlazoId(valor));

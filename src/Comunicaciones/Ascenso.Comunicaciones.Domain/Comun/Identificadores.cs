@@ -15,3 +15,9 @@ public readonly record struct NotificacionId(Guid Valor)
     public static NotificacionId Nuevo() => new(Guid.NewGuid());
     public override string ToString() => Valor.ToString();
 }
+
+public readonly record struct PlazoId(Guid Valor)
+{
+    public static PlazoId Nuevo() => new(Guid.NewGuid());
+    public override string ToString() => Valor.ToString();
+}

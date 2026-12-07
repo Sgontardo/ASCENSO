@@ -79,9 +79,10 @@ public sealed class ProcesadorDeEventosRecibidos
                 var resultado = await manejador.ManejarAsync(evento, ct);
                 if (resultado.EsFallo && resultado.Error.Codigo.StartsWith("Validacion.", StringComparison.Ordinal))
                 {
-                    _logger.LogError("El evento recibido {EventoId} ({Tipo}) no es válido y se descarta: {Error}",
-                        recibido.EventoId, recibido.Tipo, resultado.Error);
-                    break;
+                    // Ilegible para este manejador: no se reintenta, pero los demás manejadores siguen.
+                    _logger.LogError("El evento recibido {EventoId} ({Tipo}) no es válido para {Manejador} y se descarta: {Error}",
+                        recibido.EventoId, recibido.Tipo, manejador.GetType().Name, resultado.Error);
+                    continue;
                 }
                 if (resultado.EsFallo)
                 {
