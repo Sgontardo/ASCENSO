@@ -44,6 +44,9 @@ el correo le llega con el enlace de descarga del PDF (el donante no tiene cuenta
 pasa por el directorio y el correo no trae el enlace a la plataforma). `ReporteDeImpactoGeneradoSinEnvio` avisa a
 quien lo pidió, o a la Dirección si fue un envío programado, que actualice el contacto del donante.
 
+**Consolidado institucional (HU-69).** `ReporteInstitucionalExportado` avisa a quien lo pidió solo si la exportación se
+generó en segundo plano (`enSegundoPlano: true`); `ExportacionDeReporteFallida` le avisa que vuelva a solicitarla.
+
 ## HU-63 · Recordatorios antes de un vencimiento
 
 Los plazos se abren, se cumplen y se anulan con eventos de otras áreas (`CatalogoDePlazos`), que llegan por la misma

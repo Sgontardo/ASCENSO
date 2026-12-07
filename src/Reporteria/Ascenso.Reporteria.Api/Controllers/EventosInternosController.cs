@@ -30,22 +30,28 @@ public sealed class EventosInternosController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Recibir([FromBody] SobreRecibido sobre, CancellationToken ct)
     {
-        if (sobre.EventoId is null || sobre.EventoId == Guid.Empty || string.IsNullOrWhiteSpace(sobre.Tipo))
+        var tipo = string.IsNullOrWhiteSpace(sobre.Tipo) ? sobre.Nombre : sobre.Tipo;
+        if (sobre.EventoId is null || sobre.EventoId == Guid.Empty || string.IsNullOrWhiteSpace(tipo))
             return Problem(detail: "El sobre debe traer eventoId y tipo.", statusCode: StatusCodes.Status400BadRequest,
                 title: "SobreDeEventoInvalido");
 
         var nuevo = await _bandeja.Recibir(
-            sobre.EventoId.Value, sobre.Tipo, sobre.Origen, sobre.OcurridoEn, sobre.Correlacion, sobre.Contenido, ct);
+            sobre.EventoId.Value, tipo!, sobre.Origen, sobre.OcurridoEn, sobre.Correlacion, sobre.Contenido ?? sobre.Datos, ct);
 
         return Ok(new { eventoId = sobre.EventoId, recibido = true, duplicado = !nuevo });
     }
 }
 
-/// <summary>Sobre común de los eventos internos (formato del Área 2).</summary>
+/// <summary>
+/// Sobre común de los eventos internos (formato del Área 2). También acepta el del Área 1 (Postulaciones), que trae
+/// <c>nombre</c> en lugar de <c>tipo</c> y <c>datos</c> en lugar de <c>contenido</c> (HU-69).
+/// </summary>
 public sealed record SobreRecibido(
     Guid? EventoId,
     string? Tipo,
     string? Origen,
     DateTimeOffset? OcurridoEn,
     string? Correlacion,
-    JsonElement? Contenido);
+    JsonElement? Contenido,
+    string? Nombre = null,
+    JsonElement? Datos = null);
