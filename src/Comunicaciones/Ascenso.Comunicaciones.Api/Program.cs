@@ -96,6 +96,7 @@ app.UseExceptionHandler();
 if (origenesPermitidos.Length > 0)
     app.UseCors(PoliticaCorsDelPortal);
 app.UseAuthentication();
+app.UseMiddleware<SesionConDosPasosMiddleware>(); // HU-74: el personal sin segundo factor no opera
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();

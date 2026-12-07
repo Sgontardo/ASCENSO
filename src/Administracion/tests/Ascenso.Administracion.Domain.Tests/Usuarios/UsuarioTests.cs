@@ -111,6 +111,20 @@ public class UsuarioTests
     }
 
     [Fact]
+    public void HU_74_LoQueOcurreEnKeycloakQuedaEnLaBitacoraDelUsuario()
+    {
+        var usuario = Interno();
+        usuario.LimpiarEventos();
+        usuario.RegistrarSegundoFactorConfigurado(Ahora);
+        usuario.RegistrarSesionConDosPasos(Ahora);
+        usuario.RegistrarVerificacionEnDosPasosFallida(5, Ahora.AddMinutes(15), Ahora);
+
+        usuario.EventosPendientes.Select(e => e.GetType()).Should().Equal(
+            typeof(SegundoFactorConfigurado), typeof(SesionIniciadaConDosPasos), typeof(VerificacionEnDosPasosFallida));
+        usuario.EventosPendientes.OfType<VerificacionEnDosPasosFallida>().Single().BloqueadaHasta.Should().Be(Ahora.AddMinutes(15));
+    }
+
+    [Fact]
     public void CA_75_6_ElUsuarioNoTieneMetodoParaBorrarse() =>
         typeof(Usuario).GetMethods().Select(m => m.Name).Should()
             .NotContain(n => n.Contains("Borrar") || n.Contains("Eliminar"));

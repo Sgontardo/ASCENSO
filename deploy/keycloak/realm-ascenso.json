@@ -82,23 +82,57 @@
       },
       {
         "name": "Coordinador",
-        "description": "Coordinador/a de programa."
+        "description": "Coordinador/a de programa.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
       },
       {
         "name": "MiembroDelComite",
-        "description": "Miembro del comité de evaluación (interno o externo)."
+        "description": "Miembro del comité de evaluación (interno o externo).",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
       },
       {
         "name": "AdministradorFinanciero",
-        "description": "Administrador/a financiero."
+        "description": "Administrador/a financiero.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
       },
       {
         "name": "Direccion",
-        "description": "Dirección de la Fundación."
+        "description": "Dirección de la Fundación.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
       },
       {
         "name": "PersonalInterno",
-        "description": "Tipos de usuario internos creados por la Dirección (HU-76)."
+        "description": "Tipos de usuario internos creados por la Dirección (HU-76).",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
+      },
+      {
+        "name": "RequiereSegundoFactor",
+        "description": "Marca de los roles del personal: el inicio de sesión exige el segundo factor (HU-74, RN-12)."
       }
     ]
   },
@@ -221,6 +255,17 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
         }
       ],
       "defaultClientScopes": [
@@ -288,5 +333,181 @@
         ]
       }
     }
-  ]
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "navegador con dos pasos",
+      "description": "Contraseña y, para el personal, código de la aplicación autenticadora (HU-74).",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "identity-provider-redirector"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "formularios con dos pasos"
+        }
+      ]
+    },
+    {
+      "alias": "formularios con dos pasos",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-username-password-form",
+          "authenticatorConfig": "referencia pwd"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "segundo factor del personal"
+        }
+      ]
+    },
+    {
+      "alias": "segundo factor del personal",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "requiere segundo factor"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "referencia otp"
+        }
+      ]
+    },
+    {
+      "alias": "concesion directa con dos pasos",
+      "description": "Concesión directa (solo pruebas y clientes de confianza) con el mismo segundo factor.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "direct-grant-validate-username"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "direct-grant-validate-password",
+          "authenticatorConfig": "referencia pwd directa"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "segundo factor directo"
+        }
+      ]
+    },
+    {
+      "alias": "segundo factor directo",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "requiere segundo factor directo"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "direct-grant-validate-otp",
+          "authenticatorConfig": "referencia otp directa"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "requiere segundo factor",
+      "config": {
+        "condUserRole": "RequiereSegundoFactor",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "requiere segundo factor directo",
+      "config": {
+        "condUserRole": "RequiereSegundoFactor",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "referencia pwd",
+      "config": {
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "referencia pwd directa",
+      "config": {
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "referencia otp",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    },
+    {
+      "alias": "referencia otp directa",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    }
+  ],
+  "browserFlow": "navegador con dos pasos",
+  "directGrantFlow": "concesion directa con dos pasos"
 }

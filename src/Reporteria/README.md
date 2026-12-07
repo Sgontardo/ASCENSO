@@ -225,6 +225,14 @@ guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
 - Acceso: permiso `VerPanelDeIndicadores` del Área 7 (Dirección) con verificación en dos pasos, también al conectarse al
   hub; un Coordinador recibe 403 y el hub le cierra la conexión (FA-4).
 
+## HU-74 (Área 7) · Sesión con dos pasos
+
+Toda ruta protegida responde 401 con `WWW-Authenticate: Bearer error="insufficient_user_authentication"` y
+`title: Sesion.SegundoFactorRequerido` si el token es del personal (Coordinador, MiembroDelComite,
+AdministradorFinanciero, Direccion, PersonalInterno o la marca `RequiereSegundoFactor`) y su `amr` no trae `otp`
+(`Seguridad/SesionConDosPasosMiddleware.cs`). El portal debe llevar a la persona a iniciar sesión de nuevo.
+Postulantes, becarios, servicios y rutas anónimas no cambian.
+
 ## Estado
 
 - Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa, HU-67 consentimiento de presentación, HU-68 reporte de impacto, HU-69 consolidado institucional y HU-80 panel de indicadores.

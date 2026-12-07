@@ -32,7 +32,7 @@ public sealed class ConflictosApiTests : IClassFixture<ApiDePrueba>
     {
         var coordinador = Guid.NewGuid();
         var postulante = Guid.NewGuid();
-        var cliente = _api.ClienteDe("Coordinador", conSegundoFactor: false, sujeto: coordinador);
+        var cliente = _api.ClienteDe("Coordinador", sujeto: coordinador);
 
         (await TieneConflicto(coordinador, postulante)).Should().BeFalse();
 
@@ -111,7 +111,7 @@ public sealed class ConflictosApiTests : IClassFixture<ApiDePrueba>
         (await _api.ClienteDe("MiembroDelComite").PostAsJsonAsync("api/conflictos-de-interes", Declaracion(Guid.NewGuid())))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await _api.ClienteDe("Direccion", conSegundoFactor: false).GetAsync("api/conflictos-de-interes/reasignaciones"))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "sin segundo factor se lleva a la verificación (HU-74)");
     }
 
     [Fact]

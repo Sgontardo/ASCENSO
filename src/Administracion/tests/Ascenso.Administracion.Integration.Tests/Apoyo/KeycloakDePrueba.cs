@@ -14,14 +14,22 @@ using Testcontainers.PostgreSql;
 
 namespace Ascenso.Administracion.Integration.Tests.Apoyo;
 
+/// <summary>Un solo Keycloak para todas las clases de pruebas que lo usan (tarda en arrancar).</summary>
+[CollectionDefinition(Nombre)]
+public sealed class ColeccionKeycloak : ICollectionFixture<KeycloakDePrueba>
+{
+    public const string Nombre = "Keycloak";
+}
+
 /// <summary>
 /// La API real contra un Keycloak 26 de verdad, importado con <c>deploy/keycloak/realm-ascenso.json</c>, y un Mailpit
 /// como servidor de correo (con las variables <c>KC_SMTP_*</c> que usa el realm). Sirve para probar lo que solo hace
-/// Keycloak: verificación del correo, bloqueo por intentos, recuperación y eventos.
+/// Keycloak: verificación del correo, bloqueo por intentos, recuperación, segundo factor y eventos.
 /// </summary>
 public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string ClienteDePruebas = "pruebas";
+    public const string ClienteDelNavegador = "pruebas-web";
     private const int PuertoKeycloak = 8080;
     private const int PuertoMailpit = 8025;
 
@@ -69,10 +77,82 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
         var clientes = await http.GetFromJsonAsync<JsonElement>($"{admin}/clients?clientId=administracion-admin");
         var id = clientes[0].GetProperty("id").GetString();
         _secretoAdministracion = (await http.GetFromJsonAsync<JsonElement>($"{admin}/clients/{id}/client-secret")).GetProperty("value").GetString()!;
+        // Cliente de pruebas con concesión directa, el claim amr y la audiencia de Administración (como ascenso-web).
         (await http.PostAsJsonAsync($"{admin}/clients", new
         {
-            clientId = ClienteDePruebas, publicClient = true, directAccessGrantsEnabled = true, standardFlowEnabled = false
+            clientId = ClienteDePruebas, publicClient = true, directAccessGrantsEnabled = true, standardFlowEnabled = false,
+            protocolMappers = new object[]
+            {
+                new { name = "amr", protocol = "openid-connect", protocolMapper = "oidc-amr-mapper",
+                    config = new Dictionary<string, string> { ["access.token.claim"] = "true", ["id.token.claim"] = "true" } },
+                new { name = "audiencia", protocol = "openid-connect", protocolMapper = "oidc-audience-mapper",
+                    config = new Dictionary<string, string> { ["included.custom.audience"] = "administracion-api", ["access.token.claim"] = "true" } }
+            }
         })).EnsureSuccessStatusCode();
+        // Cliente del navegador (flujo con formularios) sin PKCE, para recorrer las pantallas de Keycloak.
+        (await http.PostAsJsonAsync($"{admin}/clients", new
+        {
+            clientId = ClienteDelNavegador, publicClient = true, standardFlowEnabled = true, directAccessGrantsEnabled = false,
+            redirectUris = new[] { "http://localhost/*" }
+        })).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// Usuario del personal creado directo en Keycloak, con su rol y, si se da <paramref name="secretoOtp"/>, su
+    /// aplicación autenticadora ya vinculada (la clave TOTP son los bytes UTF-8 del secreto).
+    /// </summary>
+    public async Task<Guid> CrearPersonalEnKeycloak(string correo, string contrasena, string rol, string? secretoOtp = null)
+    {
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenDeAdministrador(http));
+        var admin = $"{UrlDeKeycloak}/admin/realms/ascenso";
+        var credenciales = new List<object> { new { type = "password", value = contrasena, temporary = false } };
+        if (secretoOtp is not null)
+            credenciales.Add(new
+            {
+                type = "otp", userLabel = "pruebas",
+                secretData = JsonSerializer.Serialize(new { value = secretoOtp }),
+                credentialData = JsonSerializer.Serialize(new { subType = "totp", digits = 6, period = 30, algorithm = "HmacSHA1", counter = 0 })
+            });
+        using var creado = await http.PostAsJsonAsync($"{admin}/users", new
+        {
+            username = correo, email = correo, firstName = "Personal", enabled = true, emailVerified = true, credentials = credenciales
+        });
+        creado.EnsureSuccessStatusCode();
+        var id = creado.Headers.Location!.Segments[^1];
+        var rolKc = await http.GetFromJsonAsync<JsonElement>($"{admin}/roles/{rol}");
+        (await http.PostAsJsonAsync($"{admin}/users/{id}/role-mappings/realm", new[] { rolKc })).EnsureSuccessStatusCode();
+        return Guid.Parse(id);
+    }
+
+    /// <summary>Código TOTP de 6 dígitos (RFC 6238, HMAC-SHA1, 30 s) para el instante dado.</summary>
+    public static string CodigoTotp(string secreto, DateTimeOffset instante)
+    {
+        var contador = BitConverter.GetBytes(instante.ToUnixTimeSeconds() / 30);
+        if (BitConverter.IsLittleEndian) Array.Reverse(contador);
+        var hash = new System.Security.Cryptography.HMACSHA1(Encoding.UTF8.GetBytes(secreto)).ComputeHash(contador);
+        var desplazamiento = hash[^1] & 0x0f;
+        var valor = ((hash[desplazamiento] & 0x7f) << 24) | (hash[desplazamiento + 1] << 16) | (hash[desplazamiento + 2] << 8) | hash[desplazamiento + 3];
+        return (valor % 1_000_000).ToString("D6");
+    }
+
+    /// <summary>Abre la pantalla de inicio de sesión de Keycloak con el cliente del navegador.</summary>
+    public Task<string> AbrirInicioDeSesion(Navegador navegador) =>
+        navegador.Abrir(HttpMethod.Get, $"{UrlDeKeycloak}/realms/ascenso/protocol/openid-connect/auth?client_id={ClienteDelNavegador}" +
+            $"&response_type=code&scope=openid&redirect_uri={Uri.EscapeDataString("http://localhost/fin")}");
+
+    /// <summary>Envía el formulario de la página con los campos dados; devuelve la página siguiente ("" si volvió al portal).</summary>
+    public static Task<string> EnviarFormulario(Navegador navegador, string html, IDictionary<string, string> campos)
+    {
+        var accion = WebUtility.HtmlDecode(Regex.Match(html, "<form[^>]*action=\"([^\"]+)\"").Groups[1].Value);
+        return navegador.Abrir(HttpMethod.Post, accion, new FormUrlEncodedContent(campos));
+    }
+
+    /// <summary>Valor de un campo oculto del formulario (por ejemplo, <c>totpSecret</c> al vincular la aplicación).</summary>
+    public static string? CampoOculto(string html, string nombre)
+    {
+        var campo = Regex.Match(html, $"<input[^>]*name=\"{nombre}\"[^>]*>");
+        return campo.Success ? WebUtility.HtmlDecode(Regex.Match(campo.Value, "value=\"([^\"]*)\"").Groups[1].Value) : null;
     }
 
     public new async Task DisposeAsync()
@@ -104,14 +184,15 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
     }
 
     /// <summary>Inicio de sesión directo (contraseña) con el cliente de pruebas: estado HTTP y cuerpo.</summary>
-    public async Task<(HttpStatusCode Estado, JsonElement Cuerpo)> IniciarSesion(string correo, string contrasena)
+    public async Task<(HttpStatusCode Estado, JsonElement Cuerpo)> IniciarSesion(string correo, string contrasena, string? codigo = null)
     {
         using var http = new HttpClient();
-        using var respuesta = await http.PostAsync($"{UrlDeKeycloak}/realms/ascenso/protocol/openid-connect/token", new FormUrlEncodedContent(
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "password", ["client_id"] = ClienteDePruebas, ["username"] = correo, ["password"] = contrasena
-            }));
+        var campos = new Dictionary<string, string>
+        {
+            ["grant_type"] = "password", ["client_id"] = ClienteDePruebas, ["username"] = correo, ["password"] = contrasena
+        };
+        if (codigo is not null) campos["totp"] = codigo;
+        using var respuesta = await http.PostAsync($"{UrlDeKeycloak}/realms/ascenso/protocol/openid-connect/token", new FormUrlEncodedContent(campos));
         return (respuesta.StatusCode, await respuesta.Content.ReadFromJsonAsync<JsonElement>());
     }
 
@@ -177,7 +258,7 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
     /// Navegador mínimo: guarda las cookies a mano porque Keycloak las marca <c>Secure</c> y <see cref="CookieContainer"/>
     /// no las devuelve por http, aunque sea localhost. Sigue las redirecciones salvo las que van al portal.
     /// </summary>
-    private sealed class Navegador
+    public sealed class Navegador
     {
         private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         private readonly Dictionary<string, string> _cookies = new();

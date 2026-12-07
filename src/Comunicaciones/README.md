@@ -118,6 +118,14 @@ bandeja, responde, la deriva al Administrador financiero o la cierra. Cada cambi
 - Avisos (HU-62): `ConsultaRecibida`, `ConsultaRespondida`, `ConsultaDerivada`, `ConsultaSinRespuesta` y
   `ConsultaRecibidaSinResponsable`, con enlace a `/consultas/{id}`. El texto de los mensajes no viaja en los eventos.
 
+## HU-74 (Área 7) · Sesión con dos pasos
+
+Toda ruta protegida responde 401 con `WWW-Authenticate: Bearer error="insufficient_user_authentication"` y
+`title: Sesion.SegundoFactorRequerido` si el token es del personal (Coordinador, MiembroDelComite,
+AdministradorFinanciero, Direccion, PersonalInterno o la marca `RequiereSegundoFactor`) y su `amr` no trae `otp`
+(`Seguridad/SesionConDosPasosMiddleware.cs`). El portal debe llevar a la persona a iniciar sesión de nuevo.
+Postulantes, becarios, servicios y rutas anónimas no cambian.
+
 ## Estado
 
-- Hecho: HU-62, HU-63, HU-64, HU-65 y HU-66.
+- Hecho: HU-62, HU-63, HU-64, HU-65 y HU-66. Avisos de cuenta bloqueada (HU-73) y de verificación en dos pasos fallida (HU-74).

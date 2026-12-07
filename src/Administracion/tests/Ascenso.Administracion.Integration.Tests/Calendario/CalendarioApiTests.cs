@@ -34,7 +34,7 @@ public sealed class CalendarioApiTests : IClassFixture<ApiDePrueba>
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await _api.ClienteDe("Direccion", conSegundoFactor: false)
                 .PostAsJsonAsync("api/calendario/periodos", Periodo("2026-1", "2026-02-01", "2026-07-31")))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "sin segundo factor se lleva a la verificación (HU-74)");
         (await _api.ClienteDe("Coordinador")
                 .PostAsJsonAsync("api/calendario/periodos", Periodo("2026-1", "2026-02-01", "2026-07-31")))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
