@@ -98,6 +98,35 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
+    public void ReporteInstitucionalExportado_SoloAvisaSiFueEnSegundoPlano()
+    {
+        var solicitante = Guid.NewGuid();
+        var exportacion = Guid.NewGuid();
+        object Evento(bool enSegundoPlano) => new
+        {
+            exportacionDeReporteId = exportacion, solicitanteId = solicitante, periodo = "todos", formato = "Csv", enSegundoPlano
+        };
+
+        _catalogo.Traducir("ReporteInstitucionalExportado", Json(Evento(false))).Should().BeEmpty();
+        var solicitud = _catalogo.Traducir("ReporteInstitucionalExportado", Json(Evento(true))).Should().ContainSingle().Subject;
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(solicitante));
+        solicitud.QueOcurrio.Should().Contain("CSV");
+        solicitud.Enlace.Should().EndWith(exportacion.ToString());
+    }
+
+    [Fact]
+    public void ExportacionDeReporteFallida_AvisaAlSolicitante()
+    {
+        var solicitante = Guid.NewGuid();
+        var solicitud = _catalogo.Traducir("ExportacionDeReporteFallida", Json(new
+        {
+            exportacionDeReporteId = Guid.NewGuid(), solicitanteId = solicitante, motivo = "error"
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(solicitante));
+    }
+
+    [Fact]
     public void ExportacionParaAuditoriaGenerada_AlSolicitanteConElEnlaceYLosFaltantes()
     {
         var solicitante = Guid.NewGuid();

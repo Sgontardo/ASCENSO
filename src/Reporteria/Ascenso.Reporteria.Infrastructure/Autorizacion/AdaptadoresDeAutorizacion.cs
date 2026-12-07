@@ -48,7 +48,7 @@ internal sealed class AutorizacionHttp : IAutorizacion
 
 /// <summary>
 /// Solo Development y pruebas, con los permisos base de la HU-76: la Dirección consulta la bitácora de todo y exporta
-/// para auditoría y genera reportes de impacto; el Administrador financiero exporta para auditoría; un Coordinador consulta la bitácora de los
+/// para auditoría genera reportes de impacto y ve el consolidado institucional; el Administrador financiero exporta para auditoría; un Coordinador consulta la bitácora de los
 /// programas que se le asignen (<see cref="Asignar"/>); los demás roles, nada.
 /// </summary>
 public sealed class AutorizacionSimulada : IAutorizacion
@@ -66,7 +66,7 @@ public sealed class AutorizacionSimulada : IAutorizacion
                 new HashSet<string>
                 {
                     PermisosDeReporteria.ConsultarBitacora, PermisosDeReporteria.ExportarParaAuditoria,
-                    PermisosDeReporteria.GenerarReporteDeImpacto
+                    PermisosDeReporteria.GenerarReporteDeImpacto, PermisosDeReporteria.VerConsolidadoInstitucional
                 }, true,
                 Array.Empty<Guid>()),
             "AdministradorFinanciero" => new ContextoDeAcceso(true,

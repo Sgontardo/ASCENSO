@@ -9,6 +9,8 @@ using Ascenso.Reporteria.Infrastructure.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Contexto;
 using Ascenso.Reporteria.Application.Impacto;
 using Ascenso.Reporteria.Infrastructure.Impacto;
+using Ascenso.Reporteria.Application.Institucional;
+using Ascenso.Reporteria.Infrastructure.Institucional;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
 using Hangfire;
@@ -52,6 +54,7 @@ public static class DependencyInjection
         AgregarExportacionParaAuditoria(services, configuracion);
         AgregarConsentimientos(services);
         AgregarImpacto(services, configuracion);
+        AgregarInstitucional(services);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -159,6 +162,17 @@ public static class DependencyInjection
             services.AddScoped<IContactoDeDonantes, ContactoDeDonantesNoDisponible>();
     }
 
+    /// <summary>Consolidado institucional (HU-69): proyección de postulaciones, consulta y exportaciones.</summary>
+    private static void AgregarInstitucional(IServiceCollection services)
+    {
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesInstitucionales>();
+        services.AddScoped<IConsultaInstitucional, ConsultaInstitucionalEnBase>();
+        services.AddScoped<IExportacionesDeReporteRepository, ExportacionesDeReporteRepository>();
+        services.AddScoped<IArchivosInstitucionales, ArchivosInstitucionalesEnBase>();
+        services.AddSingleton<IGeneradorDeArchivoInstitucional, GeneradorDeArchivoInstitucional>();
+        services.AddSingleton<TrabajoExportacionesInstitucionales>();
+    }
+
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
     {
         services.AddSingleton<DespachadorDeOutbox>();
@@ -218,6 +232,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
             TrabajoGenerarPaquetesDeAuditoria.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoReportesDeImpactoProgramados>(
             TrabajoReportesDeImpactoProgramados.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoExportacionesInstitucionales>(
+            TrabajoExportacionesInstitucionales.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoVerificarIntegridadDeLaBitacora>(TrabajoVerificarIntegridadDeLaBitacora.Id,
             t => t.Ejecutar(),
             _configuracion[TrabajoVerificarIntegridadDeLaBitacora.ClaveCron] is { Length: > 0 } cron

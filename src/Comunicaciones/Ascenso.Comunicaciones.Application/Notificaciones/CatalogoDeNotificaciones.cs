@@ -217,6 +217,22 @@ public sealed class CatalogoDeNotificaciones
                 "Actualice el contacto del donante y reenvíe o descargue el reporte", null,
                 $"/reporteria/reportes-de-impacto/{e.Id("reporteDeImpactoId")}")
         });
+        // HU-69: solo se avisa la exportación grande que se generó en segundo plano (FA-1); la inmediata se descarga al momento.
+        Agregar("ReporteInstitucionalExportado", "Consolidado institucional listo", e => e.Booleano("enSegundoPlano")
+            ? new[]
+            {
+                Para(e, DestinatarioSolicitado.Usuario(e.Id("solicitanteId")),
+                    $"La exportación del consolidado institucional ({e.Texto("formato").ToUpperInvariant()}, periodo {e.Texto("periodo")}) está lista.",
+                    "Descargue el archivo", null,
+                    $"/reporteria/consolidado-institucional/exportaciones/{e.Id("exportacionDeReporteId")}")
+            }
+            : Array.Empty<SolicitudDeNotificacion>());
+        Agregar("ExportacionDeReporteFallida", "No se pudo exportar el consolidado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("solicitanteId")),
+                "No se pudo generar la exportación del consolidado institucional.",
+                "Vuelva a solicitarla; si se repite, avise a soporte", null, "/reporteria/consolidado-institucional")
+        });
 
         // ── Área 7 · Identidad y Acceso + Calendario ───────────────────────────────────────────────────────────
         // Solo el del Área 7 (trae declaranteId); el del comité (evaluadorId) lo maneja Evaluación con EvaluacionAnulada.
