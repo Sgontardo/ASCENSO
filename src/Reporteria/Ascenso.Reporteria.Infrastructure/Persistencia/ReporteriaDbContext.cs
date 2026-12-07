@@ -5,6 +5,7 @@ using Ascenso.Reporteria.Domain.Consentimientos;
 using Ascenso.Reporteria.Domain.Exportaciones;
 using Ascenso.Reporteria.Domain.Impacto;
 using Ascenso.Reporteria.Domain.Institucional;
+using Ascenso.Reporteria.Infrastructure.Indicadores;
 using Ascenso.Reporteria.Infrastructure.Institucional;
 using Ascenso.Reporteria.Infrastructure.Impacto;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -54,6 +55,12 @@ public sealed class ReporteriaDbContext : DbContext
         MapearConsentimientos(modelo);
         MapearImpacto(modelo);
         MapearInstitucional(modelo);
+        modelo.Entity<RiesgoDeBecaProyectado>(riesgo =>
+        {
+            riesgo.ToTable("riesgo_de_beca");
+            riesgo.HasKey(r => r.BecaId);
+            riesgo.Property(r => r.BecaId).ValueGeneratedNever();
+        });
     }
 
     /// <summary>Consolidado institucional (HU-69): exportaciones, sus archivos y la proyección de postulaciones.</summary>
@@ -88,6 +95,7 @@ public sealed class ReporteriaDbContext : DbContext
             postulacion.HasKey(p => p.PostulacionId);
             postulacion.Property(p => p.PostulacionId).ValueGeneratedNever();
             postulacion.Property(p => p.Estado).HasMaxLength(30);
+            postulacion.HasIndex(p => p.CicloId);
             postulacion.HasIndex(p => new { p.ProgramaId, p.Fecha });
         });
     }

@@ -200,7 +200,31 @@ guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
 - Acceso: permiso `VerConsolidadoInstitucional` del Área 7 (Dirección) con verificación en dos pasos; un Coordinador o un
   Administrador financiero reciben 403.
 
+## HU-80 · Panel de indicadores
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET api/reporteria/panel-de-indicadores` | `?periodo=AAAA-N` (vacío = el actual), `programaId`, `universidadId`. Postulantes activos por ciclo, tasa de aprobación, presupuesto por programa y becarios en riesgo, con la hora de los datos. Sin datos: todo en cero y `aviso: "Sin datos para este filtro"` (FA-3). |
+| `GET api/reporteria/panel-de-indicadores/{indicador}` | La lista de `postulantes-activos`, `tasa-de-aprobacion`, `presupuesto` o `becarios-en-riesgo` (FA-1). |
+| `/hubs/indicadores` (SignalR) | Con el JWT (`?access_token=` en WebSockets). Envía `indicadoresActualizados { actualizadoEn }` cuando las proyecciones aplican eventos nuevos; el portal vuelve a pedir el panel con sus filtros (CA-80.2). |
+
+- Fórmulas: activos = Recibida + En verificación + En evaluación, por ciclo (`cicloId` de `PostulacionRecibida`). Tasa =
+  Otorgadas ÷ (Otorgadas + Rechazadas + No elegibles); las retiradas no cuentan y sin decisiones no hay tasa.
+  Presupuesto: el último `PresupuestoDelProgramaActualizado` de Programas (total, comprometido, desembolsado),
+  disponible = total − comprometido; es del programa, así que con filtro de universidad no se muestra.
+- Becarios en riesgo: beca en estado activo (Otorgada, Activa o Suspendida; nunca Concluida ni Revocada) con
+  `PermanenciaIncumplida` (se apaga con `PermanenciaCumplida`), `CompromisoNoEntregadoATiempo` (se apaga con
+  `CompromisoCargado` o `CompromisoAprobado`) o `ReporteAcademicoNoEntregado` (se apaga con `ReporteAcademicoRecibido`),
+  todos con `becaId`.
+- El detalle nunca trae datos socioeconómicos: Reportería no los guarda (RD-25, CA-68.2).
+- Tiempo real: un servicio en segundo plano revisa cada 2 segundos (`PanelDeIndicadores__SegundosEntreRevisiones`) la
+  hora del último evento aplicado y avisa a los paneles abiertos. Si la conexión se cae, el portal muestra "Datos
+  actualizados a las HH:MM" con el último `actualizadoEn`, reintenta y al reconectar pide el panel completo (CA-80.6).
+- Todo sale del modelo de lectura; el panel nunca consulta las bases de las otras áreas (CA-80.5). Sin bitácora (son
+  consultas).
+- Acceso: permiso `VerPanelDeIndicadores` del Área 7 (Dirección) con verificación en dos pasos, también al conectarse al
+  hub; un Coordinador recibe 403 y el hub le cierra la conexión (FA-4).
+
 ## Estado
 
-- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa, HU-67 consentimiento de presentación, HU-68 reporte de impacto y HU-69 consolidado institucional.
-- Falta también: HU-80 panel de indicadores.
+- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa, HU-67 consentimiento de presentación, HU-68 reporte de impacto, HU-69 consolidado institucional y HU-80 panel de indicadores.

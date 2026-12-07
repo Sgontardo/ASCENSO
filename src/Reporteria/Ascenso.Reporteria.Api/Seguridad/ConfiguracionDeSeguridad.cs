@@ -29,7 +29,11 @@ public static class ConfiguracionDeSeguridad
                 opciones.MapInboundClaims = false; // conservar "sub" y "amr" tal como vienen
                 opciones.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sujeto;
                 opciones.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
-                opciones.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };
+                opciones.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = AgregarRolesDelRealm,
+                    OnMessageReceived = TokenDelHubDeTiempoReal
+                };
             });
 
         services.AddAuthorization(autorizacion =>
@@ -54,6 +58,18 @@ public static class ConfiguracionDeSeguridad
     public static bool TieneSegundoFactor(ClaimsPrincipal usuario) =>
         usuario.FindAll(ClaimsDeAscenso.MetodosDeAutenticacion)
             .Any(c => string.Equals(c.Value, ClaimsDeAscenso.SegundoFactor, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Los WebSockets del navegador no envían el encabezado Authorization: para el hub del panel el JWT llega en
+    /// <c>?access_token=</c> (convención de SignalR). Solo se acepta en las rutas <c>/hubs</c>.
+    /// </summary>
+    private static Task TokenDelHubDeTiempoReal(MessageReceivedContext contexto)
+    {
+        var token = contexto.Request.Query["access_token"];
+        if (!string.IsNullOrEmpty(token) && contexto.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+            contexto.Token = token;
+        return Task.CompletedTask;
+    }
 
     /// <summary>Keycloak envía los roles dentro de "realm_access.roles"; se convierten en claims de rol.</summary>
     private static Task AgregarRolesDelRealm(TokenValidatedContext contexto)

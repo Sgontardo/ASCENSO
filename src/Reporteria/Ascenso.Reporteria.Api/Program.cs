@@ -1,6 +1,7 @@
 // Raíz de composición del microservicio Ascenso.Reporteria (Área 6 — Reportería e Indicadores + Auditoría y Cumplimiento).
 using System.Text.Json.Serialization;
 using Ascenso.Reporteria.Api.Seguridad;
+using Ascenso.Reporteria.Api.TiempoReal;
 using Ascenso.Reporteria.Application;
 using Ascenso.Reporteria.Infrastructure;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
@@ -26,7 +27,8 @@ builder.Services.AddCors(opciones =>
     opciones.AddPolicy(PoliticaCorsDelPortal, politica => politica
         .WithOrigins(origenesPermitidos)
         .AllowAnyMethod()
-        .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id")
+        .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id", "X-Requested-With", "X-SignalR-User-Agent")
+        .AllowCredentials()
         .WithExposedHeaders("X-Correlation-Id"));
 });
 
@@ -38,6 +40,11 @@ builder.Services.AddProblemDetails();
 builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration);
 builder.Services.AgregarSeguridad(builder.Configuration);
+
+// HU-80 · panel de indicadores en tiempo real.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<EmisorDelPanel>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<EmisorDelPanel>());
 
 // Los adaptadores simulados solo existen para desarrollo y pruebas.
 string[] clavesSimuladas = ["Autorizacion:UsarSimulado", "Calendario:UsarSimulado", "DocumentosDeAuditoria:UsarSimulado", "Donantes:UsarSimulado"];
@@ -89,6 +96,7 @@ app.UseAuthentication();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<HubDeIndicadores>(HubDeIndicadores.Ruta);
 
 // Salud del servicio para el compose y el gateway; sin autenticación.
 app.MapGet("/salud", () => Results.Ok(new { estado = "ok", servicio = "Ascenso.Reporteria" }))
