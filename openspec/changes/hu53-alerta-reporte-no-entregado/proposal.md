@@ -23,7 +23,9 @@ Ningún seguimiento debe depender de que alguien recuerde que un reporte venció
 
 ## Impact
 
+Gestión de la Beca detecta el vencimiento y registra el aviso y la propuesta. Comunicaciones entrega los avisos. La fuente de la consecuencia por falta de reporte queda en D4.
+
 - **Trazabilidad:** RF-24 · HU-53 (CA-53.1 a CA-53.4, FA-1 a FA-4) · RN-14, RN-03 · INV-SEG (propuesta).
-- **Microservicios:** `Ascenso.Seguimiento`; Comunicaciones (Área 6) envía los avisos. Los recordatorios previos al vencimiento son del Área 6 (RF-30).
+- **Microservicios:** `Ascenso.GestionDeBecas`; Comunicaciones (Área 6A) envía los avisos. Los recordatorios previos al vencimiento son del Área 6 (RF-30).
 - **Depende de:** HU-51. La decisión sobre la propuesta se toma en HU-55.
 - **Documentación de referencia:** `docs/ddd/area-5/07`, `10`, `11`, `12`.

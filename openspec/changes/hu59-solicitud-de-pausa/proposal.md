@@ -24,7 +24,9 @@ Un becario con licencia médica o retiro temporal autorizado por su universidad 
 
 ## Impact
 
+Gestión de la Beca recibe y retira la solicitud. Programas aporta la duración máxima y Comunicaciones entrega los avisos.
+
 - **Trazabilidad:** RF-27 · HU-59 (CA-59.1 a CA-59.5, FA-1 a FA-5) · RN-21, RN-13, RD-01, RN-03 · INV-BEC-11.
-- **Microservicios:** `Ascenso.Seguimiento`; Programas (Área 3) como fuente de la pausa máxima; Comunicaciones (Área 6).
+- **Microservicios:** `Ascenso.GestionDeBecas`; Programas (Área 3) como fuente de la pausa máxima; Comunicaciones (Área 6A).
 - **Depende de:** HU-51. La decisión sobre la pausa es HU-60.
 - **Documentación de referencia:** `docs/ddd/area-5/06`, `08`, `10`, `11`, `13`.

@@ -10,7 +10,7 @@ Referencias: `design.md` y `docs/ddd/area-5/10`, `11`, `13`, `15`. Pruebas antes
 
 ## 2. Infraestructura
 
-- [ ] 2.1 Implementar el adaptador de la bitácora propia (índice por `beca_id` e instante en una migración) y el adaptador de Auditoría (Área 6); verificar con pruebas de integración (Testcontainers) y un servidor HTTP simulado
+- [ ] 2.1 Implementar el adaptador de la bitácora propia (índice por `beca_id` e instante en una migración) y el adaptador de Reportería (Área 6B); verificar con pruebas de integración (Testcontainers) y un servidor HTTP simulado
 - [ ] 2.2 Verificar que la consulta no escribe en `bitacora` ni en `outbox_mensajes`
 
 ## 3. API y autorización
@@ -21,6 +21,10 @@ Referencias: `design.md` y `docs/ddd/area-5/10`, `11`, `13`, `15`. Pruebas antes
 
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu61-linea-de-tiempo-de-la-beca --strict` y verificar que pasa
+
+## Verificación de la frontera del servicio
+
+- [ ] Verificar la correlación por `becaId` con hitos de carta y compromiso (externos vía Reportería en primera etapa; locales tras la segunda etapa), deduplicación de hitos y vista parcial si la consulta externa no está disponible.
 
 ## Workflow follow-up
 

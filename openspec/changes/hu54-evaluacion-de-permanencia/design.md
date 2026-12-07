@@ -11,6 +11,8 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa `SeguimientoAcademico` (HU-
 
 ## Decisions
 
+Gestión de la Beca aplica las condiciones de permanencia. Programas proporciona la configuración mediante un contrato interno con identidad de servicio (D5).
+
 ### 1. Servicio de dominio
 `EvaluadorDePermanencia.Evaluar(reporteVigente, condiciones)` devuelve `EvaluacionPermanencia` con `ResultadoDeCondicion[]` (esperado, obtenido, cumple) y la consecuencia más severa (`Consecuencia.MasSevera`). Es puro y no usa infraestructura. Una evaluación `Cumple` solo si todas las condiciones se cumplen (INV-SEG-05).
 
@@ -25,7 +27,7 @@ Manejador síncrono de `ReporteAcademicoRecibido` y de `ReporteAcademicoCertific
 Si el reporte vigente es reemplazado antes de aplicar la consecuencia (por llegada posterior del reporte certificado de la universidad en HU-52 o por corrección autorizada por el Coordinador, ya que el Becario no puede reemplazar un reporte `Evaluado` según INV-SEG-04), se repite la evaluación y la anterior se conserva en el historial; la propuesta pendiente se cierra como `NoAplicable` (INV-SEG-07).
 
 ### 5. API
-| Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
+| Método y ruta (prefijo objetivo `/api/becas`, sujeto a D13) | Caso de uso | Autorización |
 |---|---|---|
 | `GET /mi-beca/permanencia/{periodo}` | consulta de la evaluación con esperado, obtenido y siguiente paso | `Becario` |
 
@@ -43,5 +45,5 @@ Migración con `evaluaciones_permanencia` y los campos de la propuesta. Rollback
 
 ## Open Questions
 
-- Estructura exacta de las condiciones en `GET /api/programas/{id}/configuracion` (Área 3).
+- Estructura de las condiciones y acceso autenticado de servicio al contrato de configuración de Programas (D5).
 - Qué consecuencia se asume si una condición no tiene ninguna configurada.

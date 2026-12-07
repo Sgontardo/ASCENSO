@@ -25,7 +25,9 @@ Ningún incumplimiento debe pasar inadvertido (RF-25) y el becario debe saber ex
 
 ## Impact
 
+Gestión de la Beca aplica las condiciones de permanencia. Programas proporciona la configuración mediante un contrato interno con identidad de servicio (D5).
+
 - **Trazabilidad:** RF-25 · HU-54 (CA-54.1 a CA-54.6, FA-1 a FA-5) · RD-19, RN-03 · INV-SEG-05, 06, 07.
-- **Microservicios:** `Ascenso.Seguimiento`; Programas (Área 3) como fuente de las condiciones; Comunicaciones (Área 6).
+- **Microservicios:** `Ascenso.GestionDeBecas`; Programas (Área 3) como fuente de las condiciones; Comunicaciones (Área 6A).
 - **Depende de:** HU-51 y HU-52 (reportes), HU-53 (entidad `ConsecuenciaPropuesta`). La decisión sobre la propuesta es HU-55.
 - **Documentación de referencia:** `docs/ddd/area-5/07`, `08`, `09`, `10`, `13`.

@@ -2,20 +2,23 @@
 
 ## Estructura (.NET)
 
-La solución es la misma que en `area-4/14`; aquí solo cambia lo que contiene `Domain` y `Infrastructure`.
+La estructura objetivo conserva las capas hexagonales del proyecto.
 
 ```text
-src/Seguimiento/
-├── Ascenso.Seguimiento.Domain/             ← CERO dependencias externas
-│   ├── Academic/
+src/GestionDeBecas/
+├── Ascenso.GestionDeBecas.Domain/             ← CERO dependencias externas
+│   ├── Ofertas/
+│   ├── Compromisos/
+│   ├── Becarios/
+│   ├── CicloDeVida/
 │   │   ├── Becas/              (Beca, Suspension, Renovacion, SolicitudDePausa, EstadoBeca)
 │   │   ├── Seguimiento/        (SeguimientoAcademico, ReporteAcademico, EvaluacionPermanencia, ConsecuenciaPropuesta)
 │   │   └── Servicios/          (EvaluadorDePermanencia, PoliticaDeRenovacion, ResolutorDeReporteVigente)
 │   ├── Shared/                 (Dinero, PeriodoAcademico, ContextoDeDecision, ComprobanteOtp)
 │   └── Puertos/                (interfaces de [09](09-servicios-fabricas-y-repositorios.md))
-├── Ascenso.Seguimiento.Application/        ← casos de uso por HU, procesos programados, consultas
-├── Ascenso.Seguimiento.Infrastructure/     ← EF Core + PostgreSQL, outbox, adaptadores por universidad, Firebase, SMTP, OTP
-└── Ascenso.Seguimiento.Api/                ← controladores API; sin reglas
+├── Ascenso.GestionDeBecas.Application/        ← casos de uso por HU, procesos programados, consultas
+├── Ascenso.GestionDeBecas.Infrastructure/     ← EF Core + PostgreSQL, outbox, adaptadores por universidad, archivos de la Fundación, publicación a Comunicaciones, OTP
+└── Ascenso.GestionDeBecas.Api/                ← controladores API; sin reglas
 ```
 
 ## Regla de dependencia
@@ -63,3 +66,11 @@ public void El_dominio_no_conoce_los_formatos_de_las_universidades()
 | Aprobar una renovación sin comprobar la reserva | `PoliticaDeRenovacion` + INV-BEC-08 |
 | Referencia de objeto entre agregados (`Beca.Seguimiento`) | Solo por `BecaId` |
 | Entidades de dominio decoradas con atributos de EF | Configuración con Fluent API en `Infrastructure` |
+
+## Despliegue objetivo y conmutación
+
+La solución objetivo `Ascenso.GestionDeBecas.sln` vive en `src/GestionDeBecas`, en el puerto `5005`. El dominio contiene Ofertas, Compromisos, Becarios, Becas y Seguimiento Académico. La aplicación añade las consultas y proyecciones de Historial. Infraestructura incluye EF Core, PostgreSQL, adaptadores HTTP autenticados, receptor con deduplicación, outbox, Hangfire y bitácora local.
+
+El plan propone `ascenso_becas`, esquema `becas` y prefijo `/api/becas`. Las alternativas de compatibilidad, incluidos los nombres y rutas anteriores, se resuelven en D13.
+
+Construir el servicio en paralelo, validar la nueva frontera presupuestaria y conmutar los consumidores una vez verificados ambos lados. En cada etapa, mantener un único escritor y productor efectivo por flujo. Validar el recorrido Postulación → Evaluación → Oferta → Aceptación → Compromiso → Desembolso y el acceso mediante enlaces existentes antes del retiro de los componentes de Programas.

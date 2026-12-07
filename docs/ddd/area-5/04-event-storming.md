@@ -4,17 +4,19 @@
 
 | Comando | Actor | Evento | Política (reacción) |
 |---|---|---|---|
-| *(reacción a `OfertaAceptada`)* | Sistema | `BecaOtorgada` | Crea la beca `Otorgada`; si el programa no exige compromiso, la activa de inmediato. Si falta resolver `universidadId` o el código de periodo, reintenta sin marcar procesado. |
-| *(reacción a `CompromisoAprobado`)* | Sistema | `BecaActivada` | Activa la beca (`Otorgada` → `Activa`). Si llega antes que `OfertaAceptada`, reintenta sin marcar procesado hasta que exista la beca. |
-| `SuspenderBeca` *(expuesto; disparado desde Área 4 en HU-45)* | Coordinador | `BecaSuspendida` | Detiene los desembolsos (Área 4); notifica a becario y finanzas (asíncrono). |
-| `PosponerRevisionDeSuspension` *(expuesto; disparado desde Área 4 en HU-46)* | Coordinador | `FechaDeRevisionModificada` | Área 4 actualiza la fecha de revisión de la alerta (HU-46). |
-| `ReactivarBeca` *(expuesto; disparado desde Área 4 en HU-47)* | Coordinador | `BecaReactivada` | Reanuda los desembolsos detenidos (asíncrono). |
-| `RevocarBeca` *(expuesto; disparado desde Área 4 en HU-48)* | Coordinador (con OTP) | `BecaRevocada` | El Área 4 cancela los pendientes y el Área 3 libera presupuesto y cupo, ambos al recibir `BecaRevocada` (asíncrono); el Área 2 propone al siguiente de la lista de espera. |
-| `SolicitarRenovacion` | Becario | `RenovacionSolicitada` | Publica `RenovacionSolicitada`; el Área 3 reserva y responde con `PresupuestoReservado` o `ReservaDePresupuestoRechazada`; notifica al Coordinador. |
-| *(reacción a `PresupuestoReservado`)* | Sistema | — | Marca la renovación con reserva efectiva (`Reservado`). |
-| *(reacción a `ReservaDePresupuestoRechazada`)* | Sistema | — | Marca la renovación "sin presupuesto reservado" (`SinReserva`) y advierte al Coordinador. |
+| Emitir oferta | Coordinador | `OfertaEmitida` | Reserva por HTTP, guarda carta y oferta, publica tras confirmar |
+| Aceptar oferta | Postulante | `OfertaAceptada`, `BecaOtorgada` | Revalida doble beneficio, habilita al becario, coordina la vinculación de la reserva y otorga localmente |
+| Rechazar o expirar oferta | Postulante o sistema | `OfertaRechazada`, `OfertaExpirada` | Programas libera recursos y Evaluación actualiza la lista de espera |
+| Cargar compromiso | Becario | `CompromisoCargado` | Conserva la versión para revisión |
+| Revisar compromiso | Coordinador | `CompromisoAprobado` o `CompromisoRechazado` | Al aprobar inicia la activación local. Al rechazar registra el motivo |
+| Activar beca | Sistema | `BecaActivada` | Activa al aprobar el compromiso o inmediatamente al aceptar si el programa lo define como opcional. La coordinación es idempotente |
+| `SuspenderBeca` *(expuesto; ejecutado en Gestión de la Beca, HU-45)* | Coordinador | `BecaSuspendida` | Detiene los desembolsos (Área 4); notifica a becario y finanzas (asíncrono). |
+| `PosponerRevisionDeSuspension` *(expuesto; ejecutado en Gestión de la Beca, HU-46)* | Coordinador | `FechaDeRevisionModificada` | Desembolsos recibe la fecha actualizada. Acordar la política de alertas en D11. |
+| `ReactivarBeca` *(expuesto; ejecutado en Gestión de la Beca, HU-47)* | Coordinador | `BecaReactivada` | Reanuda los desembolsos detenidos (asíncrono). |
+| `RevocarBeca` *(expuesto; ejecutado en Gestión de la Beca, HU-48)* | Coordinador (con OTP) | `BecaRevocada` | El Área 4 cancela los pendientes y el Área 3 libera presupuesto y cupo, ambos al recibir `BecaRevocada` (asíncrono); el Área 2 propone al siguiente de la lista de espera. |
+| `SolicitarRenovacion` | Becario | `RenovacionSolicitada` | Conserva la solicitud aunque falte monto o presupuesto. Se propone iniciar aquí el intento HTTP y registrar su resultado (D6) |
 | `AprobarRenovacion` | Coordinador | `RenovacionAprobada`, `BecaRenovada` | Habilita programar los pagos del nuevo periodo. |
-| `RechazarRenovacion` | Coordinador | `RenovacionRechazada` | El Área 3 libera la reserva al recibir `RenovacionRechazada`. |
+| `RechazarRenovacion` | Coordinador | `RenovacionRechazada` | Registra la obligación de liberar la reserva y notifica el rechazo. El mecanismo de liberación queda en D6. |
 | *(reacción a `VentanaDeRenovacionAbierta`)* [#20] | Sistema | — | Guarda la ventana de renovación del programa y periodo. |
 | *(proceso al cierre de la ventana)* | Sistema | `RenovacionNoSolicitada` | Marca la beca y avisa. |
 | *(proceso al fin del periodo)* | Sistema | `BecaConcluida` | El Área 4 cancela pendientes y el Área 3 libera presupuesto y cupo (asíncrono). |
@@ -41,7 +43,7 @@
 | ¿Se puede concluir una beca `Suspendida`? | No (el PRD no permite `Suspendida → Concluida`); el coordinador debe reactivarla o revocarla. | HU-58 FA-3 |
 | ¿Qué pasa con una renovación `Pendiente` al terminar el periodo? | La beca no se concluye ni se interrumpe; cambiar de periodo no interrumpe renovaciones en curso. | RN-24, RF-38 |
 | ¿Pausa y suspensión son lo mismo? | No. La pausa la pide el becario; se aprueba y se ejecuta como suspensión de tipo pausa. | RN-21 |
-| ¿Quién crea y activa la beca? | Seguimiento: la crea al recibir `OfertaAceptada` y la activa al recibir `CompromisoAprobado` (o de inmediato si el programa no exige compromiso). | #14, #16 |
-| ¿Cómo se reserva el presupuesto de una renovación? | Por eventos: `RenovacionSolicitada` → el Área 3 responde `PresupuestoReservado` o `ReservaDePresupuestoRechazada`. | #17 |
+| ¿Quién crea y activa la beca? | Gestión de la Beca: la crea al aceptar la oferta y la activa al aprobar el compromiso (o de inmediato si el programa no exige compromiso). | #14, #16 |
+| ¿Cómo se reserva el presupuesto de una renovación? | Por HTTP a Programas; el momento del primer intento, su reintento y la liberación se precisan en D6. | #17 |
 
 Las dudas que las HU dejan abiertas están en [15](15-decisiones-y-supuestos.md).

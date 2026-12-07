@@ -23,6 +23,10 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `10`, `11`, `12`, `13`. Pruebas
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu60-evaluacion-de-pausa --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar el evento de suspensión hacia Desembolsos, la reactivación en Gestión de la Beca para CA-60.5 y la bandeja con detalle financiero temporalmente indisponible.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu60-evaluacion-de-pausa`.
