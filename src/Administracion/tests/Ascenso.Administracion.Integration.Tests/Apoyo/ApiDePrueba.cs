@@ -33,6 +33,9 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 
     /// <summary>Personal del directorio simulado (HU-79): un Coordinador y un usuario de Dirección activos.</summary>
     public static readonly Guid CoordinadorActivo = Guid.Parse("11111111-0000-0000-0000-000000000c00");
+    /// <summary>Cuenta de becario que ya existe en el proveedor de identidad simulado (CA-75.2).</summary>
+    public const string CorreoDeBecario = "becaria@prueba.test";
+
     public static readonly Guid DireccionActiva = Guid.Parse("11111111-0000-0000-0000-000000000d00");
 
     /// <summary>Buzón de prueba: guarda el último código enviado a cada correo.</summary>
@@ -65,6 +68,9 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:1:Rol", "Direccion");
 
         builder.UseSetting("DirectorioDeCuentas:UsarSimulado", "true");
+        builder.UseSetting("ProveedorDeIdentidad:UsarSimulado", "true");
+        builder.UseSetting("ProveedorDeIdentidadSimulado:Cuentas:0:Correo", CorreoDeBecario);
+        builder.UseSetting("ProveedorDeIdentidadSimulado:Cuentas:0:Rol", "Becario");
 
         builder.ConfigureTestServices(services =>
         {

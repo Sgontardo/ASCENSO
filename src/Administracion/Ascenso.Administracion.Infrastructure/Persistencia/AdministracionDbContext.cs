@@ -1,6 +1,7 @@
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
+using Ascenso.Administracion.Domain.Usuarios;
 using Ascenso.Administracion.Domain.Verificacion;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,7 @@ public sealed class AdministracionDbContext : DbContext
     public DbSet<ConflictoDeInteres> ConflictosDeInteres => Set<ConflictoDeInteres>();
     public DbSet<ResponsableAlterno> ResponsablesAlternos => Set<ResponsableAlterno>();
     public DbSet<CodigoDeVerificacion> CodigosDeVerificacion => Set<CodigoDeVerificacion>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -48,6 +50,7 @@ public sealed class AdministracionDbContext : DbContext
         modelo.Entity<ConflictoDeInteres>(MapearConflicto);
         modelo.Entity<ResponsableAlterno>(MapearResponsableAlterno);
         modelo.Entity<CodigoDeVerificacion>(MapearCodigoDeVerificacion);
+        modelo.Entity<Usuario>(MapearUsuario);
         MapearInfraestructuraComun(modelo);
     }
 
@@ -172,5 +175,31 @@ public sealed class AdministracionDbContext : DbContext
             recibido.Property(r => r.Contenido).HasColumnType("jsonb");
             recibido.HasIndex(r => new { r.ProcesadoEn, r.RecibidoEn });
         });
+    }
+
+    /// <summary>
+    /// Usuarios internos (HU-75): mismo id que en Keycloak, correo único (I-U1) y nunca se borran (I-U3).
+    /// El alcance va como tipo + lista de programas (uuid[]).
+    /// </summary>
+    private static void MapearUsuario(EntityTypeBuilder<Usuario> usuario)
+    {
+        usuario.ToTable("usuario");
+        usuario.HasKey(u => u.Id);
+        usuario.Property(u => u.Id).ValueGeneratedNever();
+        usuario.Property(u => u.Correo).HasConversion(c => c.Valor, v => Correo.Restaurar(v)).HasMaxLength(254).IsRequired();
+        usuario.HasIndex(u => u.Correo).IsUnique();
+        usuario.Property(u => u.Nombre).HasMaxLength(Usuario.LongitudMaximaDelNombre).IsRequired();
+        usuario.Property(u => u.Clase).HasConversion<string>().HasMaxLength(20);
+        usuario.Property(u => u.Tipo).HasMaxLength(60).IsRequired();
+        usuario.HasIndex(u => new { u.Tipo, u.Estado });
+        usuario.Property(u => u.AlcanceTipo).HasConversion<string>().HasMaxLength(20).HasColumnName("alcance");
+        usuario.Property<List<Guid>>("_programas").HasColumnName("programas").HasColumnType("uuid[]");
+        usuario.Property(u => u.Institucion).HasMaxLength(200);
+        usuario.Property(u => u.Estado).HasConversion<string>().HasMaxLength(20);
+        usuario.Property(u => u.MotivoDeDesactivacion).HasMaxLength(Usuario.LongitudMaximaDelMotivo);
+        usuario.Property<uint>(Version).IsRowVersion();
+        usuario.Ignore(u => u.Alcance);
+        usuario.Ignore(u => u.EventosPendientes);
+        usuario.Ignore(u => u.EsDireccionActiva);
     }
 }

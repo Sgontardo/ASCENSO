@@ -1,12 +1,14 @@
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Application.Calendario;
 using Ascenso.Administracion.Application.Conflictos;
+using Ascenso.Administracion.Application.Usuarios;
 using Ascenso.Administracion.Application.Verificacion;
 using Ascenso.Administracion.Infrastructure.Calendario;
 using Ascenso.Administracion.Infrastructure.Conflictos;
 using Ascenso.Administracion.Infrastructure.Contexto;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
 using Ascenso.Administracion.Infrastructure.Persistencia;
+using Ascenso.Administracion.Infrastructure.Usuarios;
 using Ascenso.Administracion.Infrastructure.Verificacion;
 using Hangfire.PostgreSql;
 using Hangfire;
@@ -46,6 +48,7 @@ public static class DependencyInjection
         AgregarCalendario(services, configuracion);
         AgregarConflictos(services, configuracion);
         AgregarVerificacion(services, configuracion);
+        AgregarUsuarios(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -77,13 +80,32 @@ public static class DependencyInjection
         if (configuracion.GetValue<bool>(DirectorioDePersonalSimulado.ClaveUsar))
             services.AddSingleton<IDirectorioDePersonal, DirectorioDePersonalSimulado>();
         else
-            services.AddSingleton<IDirectorioDePersonal, DirectorioDePersonalNoDisponible>();
+            services.AddScoped<IDirectorioDePersonal, DirectorioDePersonalDesdeUsuarios>(); // HU-75
     }
 
     /// <summary>
     /// Código de verificación de operaciones sensibles (Desembolsos, HU-41 y HU-43). El correo de la cuenta sale de
     /// Keycloak; sin SMTP el envío no está disponible (la API usa el log solo en Development).
     /// </summary>
+    /// <summary>Usuarios internos (HU-75): repositorio, lectura, tipos base y proveedor de identidad.</summary>
+    private static void AgregarUsuarios(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<IUsuariosRepository, UsuariosRepository>();
+        services.AddScoped<ILecturaDeUsuarios, LecturaDeUsuarios>();
+        services.AddSingleton<ICatalogoDeTipos, CatalogoDeTiposBase>();
+
+        if (configuracion.GetValue<bool>(ProveedorDeIdentidadSimulado.ClaveUsar))
+            services.AddSingleton<ProveedorDeIdentidadSimulado>()
+                .AddSingleton<IProveedorDeIdentidad>(sp => sp.GetRequiredService<ProveedorDeIdentidadSimulado>());
+        else if (!string.IsNullOrWhiteSpace(configuracion[DirectorioDeCuentasKeycloak.ClaveClienteId]))
+        {
+            services.AddHttpClient<ProveedorDeIdentidadKeycloak>(http => http.Timeout = TimeSpan.FromSeconds(10));
+            services.AddSingleton<IProveedorDeIdentidad>(sp => sp.GetRequiredService<ProveedorDeIdentidadKeycloak>());
+        }
+        else
+            services.AddSingleton<IProveedorDeIdentidad, ProveedorDeIdentidadNoDisponible>();
+    }
+
     private static void AgregarVerificacion(IServiceCollection services, IConfiguration configuracion)
     {
         services.AddScoped<ICodigosDeVerificacionRepository, CodigosDeVerificacionRepository>();

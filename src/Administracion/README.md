@@ -51,12 +51,40 @@ outbox despachado por Hangfire con el sobre común de eventos.
     `SMTP_HOST`, el código se escribe en el log.
   - Eventos `CodigoDeVerificacionEmitido`, `CodigoDeVerificacionUsado` y `CodigoDeVerificacionBloqueado`.
 
+- **HU-75 Usuarios internos y evaluadores externos**: agregado `Usuario` con el mismo id que la cuenta de Keycloak,
+  tipo de usuario (los cuatro base: `Coordinador`, `MiembroDelComite`, `AdministradorFinanciero`, `Direccion`, con los
+  permisos de la lista fija y sin pares incompatibles, RD-24) y alcance (`Todos`, `Programas` o, solo para evaluadores
+  externos, `ComitesDe`). Nunca se borra; solo se desactiva.
+  - Dirección con 2FA, en `api/identidad/usuarios`: `GET` (filtros `estado`, `tipo`), `GET {id}`,
+    `POST` `{ nombre, correo, tipo, alcance, programas, externo, institucion }`, `PUT {id}/tipo-y-alcance`
+    `{ tipo, alcance, programas }`, `POST {id}/desactivar` `{ motivo }`, `POST {id}/reactivar` y
+    `POST {id}/restablecer-segundo-factor`. `DELETE {id}` responde 405 `Usuarios.SoloDesactivar`.
+  - En Keycloak: el alta crea la cuenta con el rol del realm igual al tipo (es lo que hoy leen los demás servicios en el
+    JWT) y envía la invitación para fijar la contraseña y configurar el autenticador; cambiar el tipo cambia el rol;
+    desactivar deshabilita la cuenta y cierra sus sesiones; restablecer borra el autenticador y exige configurarlo.
+    Si Keycloak no responde, 503 y no se guarda nada.
+  - 422 si el correo ya es de otro usuario (`Usuarios.CorreoEnUso`) o de un postulante o becario
+    (`Usuarios.CorreoDePostulanteOBecario`), si un evaluador externo no es solo del comité y si se intenta desactivar o
+    cambiar de tipo a la única Dirección activa (`Usuarios.UltimaDireccion`, con candado contra solicitudes simultáneas).
+  - Servicio interno (anónimo, fuera de `/api`): `GET /internos/usuarios/{id}/permisos` →
+    `{ usuarioId, activo, clase, tipo, permisos, alcance, programas }`, que leerá la autorización de la HU-77 en cada
+    operación para que un cambio rija desde la siguiente (CA-75.4); y `GET /internos/usuarios/{id}/contacto` →
+    `{ usuarioId, nombre, correo, activo, tipo }` para Comunicaciones.
+  - Eventos sin correo ni nombre: `UsuarioInternoCreado`, `PermisosDeUsuarioCambiados` (anterior y nuevo),
+    `UsuarioDesactivado` `{ usuarioId, tipo, clase, motivo }` (Evaluación anula sus evaluaciones pendientes y
+    Comunicaciones sus plazos del comité), `UsuarioReactivado` y `SegundoFactorRestablecido`.
+  - El directorio del personal de la HU-79 ya lee estos usuarios: fuera de desarrollo, la asignación del alterno
+    funciona con los Coordinadores y Direcciones dados de alta aquí.
+  - En desarrollo, `ProveedorDeIdentidad:UsarSimulado` guarda las cuentas en memoria.
+
 ## Pendiente
 
-- Directorio del personal para validar al alterno: hasta HU-75 (Keycloak) solo hay uno simulado en desarrollo
-  (`DirectorioDePersonal:UsarSimulado`); fuera de desarrollo la asignación responde 503.
+- Personal que ya existe en Keycloak antes de la HU-75: hay que darlo de alta aquí para que cuente (por ejemplo, para
+  la regla de la última Dirección o como alterno).
+- Un token ya emitido sigue valiendo hasta que vence (minutos) aunque el usuario se desactive o cambie de tipo; el
+  rechazo inmediato llega con la autorización por operación de la HU-77.
 - Búsqueda del postulante (nombre, cédula, programa) para la pantalla de declaración: la da el Área 1.
-- HU-73 a HU-77 cuentas, 2FA, usuarios internos, tipos de usuario y control de acceso (Keycloak).
+- HU-73, HU-74, HU-76 y HU-77: cuentas de postulantes, 2FA, tipos de usuario editables y control de acceso.
 - Autenticar a Desembolsos al pedir códigos de verificación (hoy la ruta es anónima y debe quedar en la red interna).
 - Consulta de uso de un periodo en las Áreas 1, 3 y 5 (CA-78.6): mientras no exista, fuera de desarrollo no se
   elimina ningún periodo.
