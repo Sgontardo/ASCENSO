@@ -8,7 +8,7 @@ Fase 1 del plan de implementación de microservicios. Un solo `docker-compose.ym
 |---|---|---|
 | `postgres` (PostgreSQL 16) | 5432 | Un servidor con **una base por microservicio**. Ningún servicio lee la base de otro. |
 | `keycloak` (Keycloak 26) | 8080 | Login, roles, 2FA y el JWT que valida cada endpoint. Importa el realm de `deploy/keycloak/`. |
-| Los 7 servicios y el gateway | 5000 a 5007 | Comentados en el compose. Cada área descomenta el suyo cuando tenga Dockerfile. |
+| Los servicios y el gateway | 5000 a 5008 | Cada área descomenta el suyo cuando tenga Dockerfile. |
 
 Bases que crea `deploy/postgres/init.sql` la primera vez:
 
@@ -19,8 +19,9 @@ Bases que crea `deploy/postgres/init.sql` la primera vez:
 | 3 | Programas | `ascenso_programas` | 5003 | `/api/programas` |
 | 4 | Desembolsos | `ascenso_desembolsos` | 5004 | `/api/desembolsos` |
 | 5 | Seguimiento de becas | `ascenso_seguimiento` | 5005 | `/api/seguimiento` |
-| 6 | Comunicaciones, reportería y auditoría | `ascenso_comunicaciones` | 5006 | `/api/comunicaciones` |
-| 7 | Identidad y acceso + calendario | `ascenso_identidad` | 5007 | `/api/identidad` |
+| 6 | Comunicaciones | `ascenso_comunicaciones` | 5006 | `/api/comunicaciones` |
+| 6 | Reportería y Cumplimiento (reportería e indicadores + auditoría) | `ascenso_reporteria` | 5008 | `/api/reporteria` |
+| 7 | Administración (identidad y acceso + calendario académico) | `ascenso_identidad` | 5007 | `/api/identidad`, `/api/calendario` |
 | — | Keycloak (interno) | `keycloak` | — | — |
 
 ## Cómo se usa
@@ -47,6 +48,11 @@ La consola de Keycloak queda en http://localhost:8080 con el usuario administrad
 | Servicio | Estado | Puerto en tu máquina |
 |---|---|---|
 | `programas` (Área 3) | Activo: Dockerfile, migraciones, Hangfire, `/salud` | `PROGRAMAS_PORT` (5003 por defecto) |
+| `comunicaciones` (Área 6) | Activo: esqueleto con receptor de eventos, outbox, Hangfire, `/salud` | `COMUNICACIONES_PORT` (5006) |
+| `reporteria` (Área 6) | Activo: esqueleto con receptor de eventos, outbox, Hangfire, `/salud` | `REPORTERIA_PORT` (5008) |
+| `administracion` (Área 7) | Activo: calendario académico (HU-78), outbox, Hangfire, `/salud` | `ADMINISTRACION_PORT` (5007) |
+
+El Área 6 se despliega en dos servicios (Comunicaciones, y Reportería y Cumplimiento) y el Área 7 en uno (Administración). Si tu volumen de PostgreSQL es anterior a la base `ascenso_reporteria`, no hace falta borrarlo: el servicio la crea al aplicar sus migraciones en desarrollo.
 
 `docker compose up -d --build` construye y levanta Programas junto con PostgreSQL y Keycloak. Si algún puerto está ocupado en tu máquina (otro proyecto en Docker, un PostgreSQL instalado), cámbialo en `.env`: `POSTGRES_PORT`, `KEYCLOAK_PORT`, `PROGRAMAS_PORT`. Dentro del compose los servicios siguen usando sus puertos internos.
 
