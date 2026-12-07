@@ -1,0 +1,138 @@
+using Ascenso.GestionDeBecas.Domain.Comun;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+
+public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbContext> options) : DbContext(options)
+{
+    private readonly List<RaizDeAgregado> _agregadosModificados = [];
+
+    public DbSet<BecaFila> Becas => Set<BecaFila>();
+    public DbSet<BitacoraFila> Bitacora => Set<BitacoraFila>();
+    public DbSet<OutboxMensajeFila> OutboxMensajes => Set<OutboxMensajeFila>();
+    public DbSet<EventoProcesadoFila> EventosProcesados => Set<EventoProcesadoFila>();
+
+    internal void RegistrarAgregado(RaizDeAgregado agregado)
+    {
+        if (!_agregadosModificados.Contains(agregado))
+            _agregadosModificados.Add(agregado);
+    }
+
+    internal IReadOnlyList<IEventoDeDominio> ExtraerEventosDeAgregados()
+    {
+        var eventos = new List<IEventoDeDominio>();
+        foreach (var agregado in _agregadosModificados)
+            eventos.AddRange(agregado.ExtraerEventos());
+
+        _agregadosModificados.Clear();
+        return eventos;
+    }
+
+    internal void LimpiarAgregados()
+    {
+        foreach (var agregado in _agregadosModificados)
+            agregado.LimpiarEventos();
+
+        _agregadosModificados.Clear();
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<BecaFila>(b =>
+        {
+            b.ToTable("becas");
+            b.HasKey(x => x.Id);
+
+            b.Property(x => x.OfertaId).IsRequired();
+            b.Property(x => x.BecarioId).IsRequired();
+            b.Property(x => x.PersonaId).IsRequired();
+            b.Property(x => x.ProgramaId).IsRequired();
+            b.Property(x => x.UniversidadId).IsRequired();
+            b.Property(x => x.PeriodoActual).HasMaxLength(16).IsRequired();
+            b.Property(x => x.PeriodoAcademicoId).IsRequired();
+            b.Property(x => x.MontoAprobadoDelPeriodo).HasPrecision(18, 2).IsRequired();
+            b.Property(x => x.Moneda).HasMaxLength(3).IsRequired();
+            b.Property(x => x.DuracionEnPeriodos).IsRequired();
+            b.Property(x => x.CompromisoExigido).IsRequired();
+            b.Property(x => x.CompromisoAprobado).IsRequired();
+            b.Property(x => x.Estado).HasMaxLength(32).IsRequired();
+            b.Property(x => x.PeriodosCubiertos).IsRequired();
+            b.Property(x => x.VersionDeEstado).IsRequired();
+            b.Property(x => x.Xmin).IsRowVersion();
+
+            b.HasIndex(x => x.OfertaId).IsUnique().HasDatabaseName("ix_becas_oferta_id");
+            b.HasIndex(x => x.BecarioId).HasDatabaseName("ix_becas_becario_id");
+        });
+
+        modelBuilder.Entity<BitacoraFila>(b =>
+        {
+            b.ToTable("bitacora");
+            b.HasKey(x => x.Id);
+
+            b.Property(x => x.EventoId).IsRequired();
+            b.Property(x => x.AgregadoId).IsRequired();
+            b.Property(x => x.TipoDeEvento).HasMaxLength(128).IsRequired();
+            b.Property(x => x.ActorId).IsRequired();
+            b.Property(x => x.ActorRol).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Justificacion).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.OcurridoEn).IsRequired();
+            b.Property(x => x.RegistradoEn).IsRequired();
+            b.Property(x => x.Datos).HasColumnType("jsonb").IsRequired();
+
+            b.HasIndex(x => x.EventoId).IsUnique().HasDatabaseName("ix_bitacora_evento_id");
+            b.HasIndex(x => x.AgregadoId).HasDatabaseName("ix_bitacora_agregado_id");
+        });
+
+        modelBuilder.Entity<OutboxMensajeFila>(b =>
+        {
+            b.ToTable("outbox_mensajes");
+            b.HasKey(x => x.Id);
+
+            b.Property(x => x.Tipo).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Origen).HasMaxLength(128).IsRequired();
+            b.Property(x => x.OcurridoEn).IsRequired();
+            b.Property(x => x.Correlacion).HasMaxLength(128);
+            b.Property(x => x.Contenido).HasColumnType("jsonb").IsRequired();
+            b.Property(x => x.CreadoEn).IsRequired();
+            b.Property(x => x.ProcesadoEn);
+            b.Property(x => x.Intentos).IsRequired();
+            b.Property(x => x.UltimoError);
+
+            b.HasIndex(x => new { x.ProcesadoEn, x.CreadoEn }).HasDatabaseName("ix_outbox_pendientes");
+        });
+
+        modelBuilder.Entity<EventoProcesadoFila>(b =>
+        {
+            b.ToTable("eventos_procesados");
+            b.HasKey(x => new { x.Manejador, x.EventoId });
+
+            b.Property(x => x.Manejador).HasMaxLength(128).IsRequired();
+            b.Property(x => x.EventoId).IsRequired();
+            b.Property(x => x.ProcesadoEn).IsRequired();
+        });
+    }
+}
+
+/// <summary>Fábrica en tiempo de diseño para ejecutar <c>dotnet ef migrations</c> sin levantar el host HTTP.</summary>
+public sealed class GestionDeBecasDbContextFactory : IDesignTimeDbContextFactory<GestionDeBecasDbContext>
+{
+    public GestionDeBecasDbContext CreateDbContext(string[] args)
+    {
+        var host = Environment.GetEnvironmentVariable("POSTGRES_HOST") ?? "localhost";
+        var port = Environment.GetEnvironmentVariable("POSTGRES_PORT") ?? "5432";
+        var db = Environment.GetEnvironmentVariable("POSTGRES_DB") ?? "ascenso_seguimiento";
+        var user = Environment.GetEnvironmentVariable("POSTGRES_USER") ?? "postgres";
+        var pass = Environment.GetEnvironmentVariable("POSTGRES_PASSWORD") ?? "postgres";
+
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__GestionDeBecas")
+            ?? $"Host={host};Port={port};Database={db};Username={user};Password={pass}";
+
+        var optionsBuilder = new DbContextOptionsBuilder<GestionDeBecasDbContext>();
+        optionsBuilder
+            .UseNpgsql(connectionString)
+            .UseSnakeCaseNamingConvention();
+
+        return new GestionDeBecasDbContext(optionsBuilder.Options);
+    }
+}

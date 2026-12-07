@@ -1,0 +1,80 @@
+using System.Text.Json.Serialization;
+using Ascenso.GestionDeBecas.Api.Seguridad;
+using Ascenso.GestionDeBecas.Application;
+using Ascenso.GestionDeBecas.Infrastructure;
+using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddGestionDeBecasApplication();
+builder.Services.AddGestionDeBecasInfrastructure(builder.Configuration);
+builder.Services.AddSeguridadKeycloak(builder.Environment);
+
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(opts =>
+    {
+        opts.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(opts =>
+{
+    opts.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "ASCENSO · Gestión de la Beca API (Área 5)",
+        Version = "v1",
+    });
+
+    var esquemaBearer = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Description = "Token JWT emitido por Keycloak (Bearer {token})",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" },
+    };
+
+    opts.AddSecurityDefinition("Bearer", esquemaBearer);
+    opts.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        [esquemaBearer] = Array.Empty<string>(),
+    });
+});
+
+var app = builder.Build();
+
+// Nunca EnsureCreated: en Development se aplican las migraciones EF Core si está habilitado.
+if (app.Environment.IsDevelopment()
+    && app.Configuration.GetValue<bool>("GestionDeBecas:AplicarMigracionesAlIniciar"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+    await db.Database.MigrateAsync();
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/salud", () => Results.Ok(new
+{
+    estado = "Saludable",
+    servicio = "Ascenso.GestionDeBecas",
+})).AllowAnonymous();
+
+app.MapControllers();
+
+app.Run();
+
+/// <summary>Punto de entrada expuesto para WebApplicationFactory en las pruebas de integración.</summary>
+public partial class Program;

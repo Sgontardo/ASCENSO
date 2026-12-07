@@ -110,6 +110,7 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: programas-api     # cliente del servicio en el realm (Área 7)
+      EVENTOS_DESTINOS: ${EVENTOS_DESTINOS:-http://gestion-de-becas:8080/internos/eventos}
     ports: ["${PROGRAMAS_PORT:-5003}:8080"]   # PROGRAMAS_PORT en .env si el 5003 está ocupado en tu máquina
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
     restart: unless-stopped
@@ -124,15 +125,23 @@ services:
   #   ports: ["5004:8080"]
   #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
 
-  # seguimiento:          # Área 5 · :5005 · /api/seguimiento
-  #   build: ./src/Seguimiento
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_seguimiento
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5005:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  gestion-de-becas:       # Área 5 · :5005 · /api/seguimiento (primera etapa de Gestión de la Beca)
+    build: ./src/GestionDeBecas
+    container_name: ascenso-gestion-de-becas
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GestionDeBecas__AplicarMigracionesAlIniciar: "true"   # solo desarrollo local
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_seguimiento
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-gestion-becas-api}
+      Hangfire__Habilitado: "true"
+    ports: ["${GESTION_BECAS_PORT:-5005}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
 
   comunicaciones:         # Área 6 · :5006 · /api/comunicaciones
     build: ./src/Comunicaciones

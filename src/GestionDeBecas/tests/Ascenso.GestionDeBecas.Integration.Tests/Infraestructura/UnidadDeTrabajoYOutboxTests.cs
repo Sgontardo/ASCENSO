@@ -1,0 +1,287 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json;
+using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Application.Otorgamiento;
+using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
+
+[Collection(ColeccionPostgres.Nombre)]
+public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
+{
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task ConfirmarAsync_escribe_beca_evento_procesado_bitacora_y_outbox_en_la_misma_transaccion()
+    {
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync();
+        var eventoId = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var personaId = Guid.NewGuid();
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            var r = await sender.Send(new ProcesarOfertaAceptada(
+                EventoId: eventoId,
+                BecaId: becaId,
+                OfertaId: Guid.NewGuid(),
+                BecarioId: Guid.NewGuid(),
+                PersonaId: personaId,
+                PostulanteId: null,
+                ProgramaId: Guid.NewGuid(),
+                UniversidadId: Guid.NewGuid(),
+                PeriodoAcademicoId: Guid.NewGuid(),
+                Periodo: "2026-1",
+                MontoPorPeriodo: 2000m,
+                Moneda: "USD",
+                DuracionEnPeriodos: 8,
+                ExigeCompromiso: false,
+                ActorId: personaId,
+                ActorRol: "Postulante"));
+
+            r.EsExito.Should().BeTrue();
+        }
+
+        await using (var scopeVerificacion = baseDatos.CrearScope())
+        {
+            var db = scopeVerificacion.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+
+            var beca = await db.Becas.AsNoTracking().SingleAsync(x => x.Id == becaId);
+            beca.Estado.Should().Be("Activa");
+            beca.VersionDeEstado.Should().Be(2);
+
+            var procesados = await db.EventosProcesados.AsNoTracking().ToListAsync();
+            procesados.Should().ContainSingle(x => x.EventoId == eventoId && x.Manejador == ProcesarOfertaAceptadaHandler.NombreManejador);
+
+            var bitacora = await db.Bitacora.AsNoTracking().OrderBy(x => x.RegistradoEn).ToListAsync();
+            bitacora.Select(x => x.TipoDeEvento).Should().BeEquivalentTo(["BecaOtorgada", "BecaActivada"]);
+            bitacora.Should().OnlyContain(x => x.AgregadoId == becaId && x.ActorId == personaId && x.ActorRol == "Postulante");
+
+            var outbox = await db.OutboxMensajes.AsNoTracking().ToListAsync();
+            outbox.Select(x => x.Tipo).Should().BeEquivalentTo(["BecaOtorgada", "BecaActivada"]);
+            outbox.Should().OnlyContain(x => x.Origen == "Ascenso.GestionDeBecas" && x.ProcesadoEn == null);
+
+            foreach (var msg in outbox)
+            {
+                using var doc = JsonDocument.Parse(msg.Contenido);
+                doc.RootElement.GetProperty("becaId").GetGuid().Should().Be(becaId);
+                doc.RootElement.GetProperty("montoAprobadoDelPeriodo").GetDecimal().Should().Be(2000m);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Si_falla_la_bitacora_se_revierte_toda_la_transaccion_sin_guardar_beca_ni_outbox()
+    {
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            sobrescribirServicios: services =>
+            {
+                services.RemoveAll<IBitacoraDeAuditoria>();
+                services.AddScoped<IBitacoraDeAuditoria, BitacoraConFalloSimulado>();
+            });
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            var ejecutar = () => sender.Send(new ProcesarOfertaAceptada(
+                EventoId: Guid.NewGuid(),
+                BecaId: Guid.NewGuid(),
+                OfertaId: Guid.NewGuid(),
+                BecarioId: Guid.NewGuid(),
+                PersonaId: Guid.NewGuid(),
+                PostulanteId: null,
+                ProgramaId: Guid.NewGuid(),
+                UniversidadId: Guid.NewGuid(),
+                PeriodoAcademicoId: Guid.NewGuid(),
+                Periodo: "2026-1",
+                MontoPorPeriodo: 1500m,
+                Moneda: "USD",
+                DuracionEnPeriodos: 6,
+                ExigeCompromiso: true));
+
+            await ejecutar.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*Fallo simulado de bitácora*");
+        }
+
+        await using (var scopeVerificacion = baseDatos.CrearScope())
+        {
+            var db = scopeVerificacion.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            (await db.Becas.CountAsync()).Should().Be(0);
+            (await db.Bitacora.CountAsync()).Should().Be(0);
+            (await db.OutboxMensajes.CountAsync()).Should().Be(0);
+            (await db.EventosProcesados.CountAsync()).Should().Be(0);
+        }
+    }
+
+    [Fact]
+    public async Task DespachadorDeOutbox_envia_SobreDeEvento_y_garantiza_entrega_unica_incluso_en_paralelo()
+    {
+        var capturados = new ConcurrentBag<SobreDeEvento>();
+        var handlerHttp = new HttpCapturadorHandler(async (req, ct) =>
+        {
+            var json = await req.Content!.ReadAsStringAsync(ct);
+            var sobre = JsonSerializer.Deserialize<SobreDeEvento>(json, JsonWeb)!;
+            capturados.Add(sobre);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            sobrescribirServicios: services =>
+            {
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient)
+                    .ConfigurePrimaryHttpMessageHandler(() => handlerHttp);
+            },
+            configuracionExtra: new Dictionary<string, string?>
+            {
+                ["EVENTOS_DESTINOS"] = "http://destino-prueba:8080/internos/eventos"
+            });
+
+        var becaId = Guid.NewGuid();
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            var r = await sender.Send(new ProcesarOfertaAceptada(
+                EventoId: Guid.NewGuid(),
+                BecaId: becaId,
+                OfertaId: Guid.NewGuid(),
+                BecarioId: Guid.NewGuid(),
+                PersonaId: Guid.NewGuid(),
+                PostulanteId: null,
+                ProgramaId: Guid.NewGuid(),
+                UniversidadId: Guid.NewGuid(),
+                PeriodoAcademicoId: Guid.NewGuid(),
+                Periodo: "2026-2",
+                MontoPorPeriodo: 1250m,
+                Moneda: "USD",
+                DuracionEnPeriodos: 4,
+                ExigeCompromiso: false));
+            r.EsExito.Should().BeTrue();
+        }
+
+        // Dos ejecuciones concurrentes + una ejecución posterior: cada mensaje debe entregarse una única vez
+        await using var scopeA = baseDatos.CrearScope();
+        await using var scopeB = baseDatos.CrearScope();
+        var despachadorA = scopeA.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+        var despachadorB = scopeB.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+
+        await Task.WhenAll(
+            despachadorA.DespacharPendientesAsync(),
+            despachadorB.DespacharPendientesAsync());
+
+        // Tercera pasada secuencial: no debe reenviar nada
+        await using var scopeC = baseDatos.CrearScope();
+        var enviadosEnTercera = await scopeC.ServiceProvider.GetRequiredService<DespachadorDeOutbox>()
+            .DespacharPendientesAsync();
+        enviadosEnTercera.Should().Be(0);
+
+        capturados.Should().HaveCount(2);
+        capturados.Select(s => s.Tipo).Should().BeEquivalentTo(["BecaOtorgada", "BecaActivada"]);
+        capturados.Should().OnlyContain(s => s.Origen == "Ascenso.GestionDeBecas" && s.EventoId != Guid.Empty);
+        foreach (var sobre in capturados)
+        {
+            sobre.Contenido.GetProperty("becaId").GetGuid().Should().Be(becaId);
+            sobre.Contenido.GetProperty("periodo").GetString().Should().Be("2026-2");
+            sobre.Contenido.GetProperty("montoAprobadoDelPeriodo").GetDecimal().Should().Be(1250m);
+        }
+
+        await using var scopeVerificacion = baseDatos.CrearScope();
+        var db = scopeVerificacion.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        var mensajes = await db.OutboxMensajes.AsNoTracking().ToListAsync();
+        mensajes.Should().OnlyContain(m => m.ProcesadoEn != null && m.Intentos == 1 && m.UltimoError == null);
+    }
+
+    [Fact]
+    public async Task DespachadorDeOutbox_conserva_pendiente_ante_fallo_transitorio_y_entrega_al_recuperarse()
+    {
+        var responderOk = false;
+        var entregasExitosas = 0;
+
+        var handlerHttp = new HttpCapturadorHandler((_, _) =>
+        {
+            if (!responderOk)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+            Interlocked.Increment(ref entregasExitosas);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            sobrescribirServicios: services =>
+            {
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient)
+                    .ConfigurePrimaryHttpMessageHandler(() => handlerHttp);
+            },
+            configuracionExtra: new Dictionary<string, string?>
+            {
+                ["EVENTOS_DESTINOS"] = "http://destino-prueba:8080"
+            });
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            await sender.Send(new ProcesarOfertaAceptada(
+                EventoId: Guid.NewGuid(),
+                BecaId: Guid.NewGuid(),
+                OfertaId: Guid.NewGuid(),
+                BecarioId: Guid.NewGuid(),
+                PersonaId: Guid.NewGuid(),
+                PostulanteId: null,
+                ProgramaId: Guid.NewGuid(),
+                UniversidadId: Guid.NewGuid(),
+                PeriodoAcademicoId: Guid.NewGuid(),
+                Periodo: "2026-1",
+                MontoPorPeriodo: 1500m,
+                Moneda: "USD",
+                DuracionEnPeriodos: 8,
+                ExigeCompromiso: true));
+        }
+
+        // Primer intento falla con 503
+        await using (var scopeFallo = baseDatos.CrearScope())
+        {
+            var enviados = await scopeFallo.ServiceProvider.GetRequiredService<DespachadorDeOutbox>()
+                .DespacharPendientesAsync();
+            enviados.Should().Be(0);
+        }
+
+        await using (var scopeRevision = baseDatos.CrearScope())
+        {
+            var db = scopeRevision.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            var msg = await db.OutboxMensajes.AsNoTracking().SingleAsync();
+            msg.ProcesadoEn.Should().BeNull();
+            msg.Intentos.Should().Be(1);
+            msg.UltimoError.Should().NotBeNullOrWhiteSpace();
+        }
+
+        // Segundo intento se recupera y entrega una sola vez
+        responderOk = true;
+        await using (var scopeExito = baseDatos.CrearScope())
+        {
+            var enviados = await scopeExito.ServiceProvider.GetRequiredService<DespachadorDeOutbox>()
+                .DespacharPendientesAsync();
+            enviados.Should().Be(1);
+        }
+
+        entregasExitosas.Should().Be(1);
+    }
+
+    private sealed class BitacoraConFalloSimulado : IBitacoraDeAuditoria
+    {
+        public Task RegistrarAsync(EntradaDeBitacora entrada, CancellationToken ct = default) =>
+            throw new InvalidOperationException("Fallo simulado de bitácora para probar rollback atómico.");
+    }
+
+    private sealed class HttpCapturadorHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            responder(request, cancellationToken);
+    }
+}

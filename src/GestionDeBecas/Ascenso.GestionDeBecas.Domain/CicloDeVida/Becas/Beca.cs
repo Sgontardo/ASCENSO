@@ -1,0 +1,212 @@
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.Eventos;
+using Ascenso.GestionDeBecas.Domain.Comun;
+
+namespace Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
+
+/// <summary>Datos completos exigidos para el nacimiento del agregado <see cref="Beca"/> a partir de <c>OfertaAceptada</c>.</summary>
+public sealed record DatosDeOtorgamiento(
+    BecaId BecaId,
+    OfertaId OfertaId,
+    BecarioId BecarioId,
+    PersonaId PersonaId,
+    ProgramaId ProgramaId,
+    UniversidadId UniversidadId,
+    PeriodoAcademico Periodo,
+    Guid PeriodoAcademicoId,
+    Dinero MontoAprobadoDelPeriodo,
+    int DuracionEnPeriodos,
+    bool CompromisoExigido);
+
+/// <summary>
+/// Raíz de agregado del ciclo de vida de la beca (docs/ddd/area-5/06-agregado-beca.md).
+/// </summary>
+public sealed class Beca : RaizDeAgregado
+{
+    private Beca(
+        BecaId id,
+        OfertaId ofertaId,
+        BecarioId becarioId,
+        PersonaId personaId,
+        ProgramaId programaId,
+        UniversidadId universidadId,
+        PeriodoAcademico periodoActual,
+        Guid periodoAcademicoId,
+        Dinero montoAprobadoDelPeriodo,
+        int duracionEnPeriodos,
+        bool compromisoExigido,
+        bool compromisoAprobado,
+        EstadoBeca estado,
+        int periodosCubiertos,
+        long versionDeEstado)
+    {
+        Id = id;
+        OfertaId = ofertaId;
+        BecarioId = becarioId;
+        PersonaId = personaId;
+        ProgramaId = programaId;
+        UniversidadId = universidadId;
+        PeriodoActual = periodoActual;
+        PeriodoAcademicoId = periodoAcademicoId;
+        MontoAprobadoDelPeriodo = montoAprobadoDelPeriodo;
+        DuracionEnPeriodos = duracionEnPeriodos;
+        CompromisoExigido = compromisoExigido;
+        CompromisoAprobado = compromisoAprobado;
+        Estado = estado;
+        PeriodosCubiertos = periodosCubiertos;
+        VersionDeEstado = versionDeEstado;
+    }
+
+    public BecaId Id { get; }
+    public OfertaId OfertaId { get; }
+    public BecarioId BecarioId { get; }
+    public PersonaId PersonaId { get; }
+    public ProgramaId ProgramaId { get; }
+    public UniversidadId UniversidadId { get; }
+    public PeriodoAcademico PeriodoActual { get; private set; }
+    public Guid PeriodoAcademicoId { get; private set; }
+    public Dinero MontoAprobadoDelPeriodo { get; private set; }
+    public int DuracionEnPeriodos { get; }
+    public bool CompromisoExigido { get; }
+    public bool CompromisoAprobado { get; private set; }
+    public EstadoBeca Estado { get; private set; }
+    public int PeriodosCubiertos { get; private set; }
+    public long VersionDeEstado { get; private set; }
+
+    /// <summary>
+    /// Crea la beca en estado <see cref="EstadoBeca.Otorgada"/> con el mismo <see cref="BecaId"/> emitido por Programas
+    /// (<c>VersionDeEstado = 1</c>) y registra <see cref="BecaOtorgada"/>. Si <c>CompromisoExigido == false</c>,
+    /// ejecuta <see cref="Activar"/> en la misma operación (INV-BEC-12, INV-BEC-13, INV-BEC-14).
+    /// </summary>
+    public static Result<Beca> Otorgar(DatosDeOtorgamiento datos, ContextoDeDecision decision)
+    {
+        ArgumentNullException.ThrowIfNull(datos);
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (datos.BecaId.Valor == Guid.Empty
+            || datos.OfertaId.Valor == Guid.Empty
+            || datos.BecarioId.Valor == Guid.Empty
+            || datos.PersonaId.Valor == Guid.Empty
+            || datos.ProgramaId.Valor == Guid.Empty
+            || datos.UniversidadId.Valor == Guid.Empty)
+        {
+            return BecaErrors.IdentificadorRequerido;
+        }
+
+        if (datos.Periodo is null)
+            return BecaErrors.PeriodoRequerido;
+        if (datos.PeriodoAcademicoId == Guid.Empty)
+            return BecaErrors.PeriodoAcademicoIdRequerido;
+        if (!datos.MontoAprobadoDelPeriodo.EsPositivo)
+            return BecaErrors.MontoDebeSerPositivo;
+        if (datos.DuracionEnPeriodos <= 0)
+            return BecaErrors.DuracionInvalida;
+
+        var beca = new Beca(
+            id: datos.BecaId,
+            ofertaId: datos.OfertaId,
+            becarioId: datos.BecarioId,
+            personaId: datos.PersonaId,
+            programaId: datos.ProgramaId,
+            universidadId: datos.UniversidadId,
+            periodoActual: datos.Periodo,
+            periodoAcademicoId: datos.PeriodoAcademicoId,
+            montoAprobadoDelPeriodo: datos.MontoAprobadoDelPeriodo,
+            duracionEnPeriodos: datos.DuracionEnPeriodos,
+            compromisoExigido: datos.CompromisoExigido,
+            compromisoAprobado: false,
+            estado: EstadoBeca.Otorgada,
+            periodosCubiertos: 0,
+            versionDeEstado: 1);
+
+        beca.Registrar(new BecaOtorgada(
+            beca.Id.Valor,
+            beca.OfertaId.Valor,
+            beca.BecarioId.Valor,
+            beca.PersonaId.Valor,
+            beca.ProgramaId.Valor,
+            beca.UniversidadId.Valor,
+            beca.PeriodoActual.Codigo,
+            beca.PeriodoAcademicoId,
+            beca.MontoAprobadoDelPeriodo,
+            beca.DuracionEnPeriodos,
+            beca.CompromisoExigido,
+            beca.VersionDeEstado,
+            decision));
+
+        if (!datos.CompromisoExigido)
+        {
+            var activacion = beca.Activar(decision);
+            if (activacion.EsFallo)
+                return activacion.Error;
+        }
+
+        return beca;
+    }
+
+    /// <summary>
+    /// Activa una beca desde <see cref="EstadoBeca.Otorgada"/> fijando <c>PeriodosCubiertos = 1</c> e incrementando
+    /// <see cref="VersionDeEstado"/>. Si ya está <see cref="EstadoBeca.Activa"/>, es idempotente y no registra evento (INV-BEC-14).
+    /// Los estados finales son inmodificables (INV-BEC-02) y cualquier otro estado falla con transición no permitida (INV-BEC-01).
+    /// </summary>
+    public Result Activar(ContextoDeDecision decision)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (Estado == EstadoBeca.Activa)
+            return Result.Exito();
+
+        if (Estado.EsFinal())
+            return BecaErrors.EstadoFinal(Estado);
+
+        if (Estado != EstadoBeca.Otorgada || !Estado.PuedePasarA(EstadoBeca.Activa))
+            return BecaErrors.TransicionNoPermitida(Estado, EstadoBeca.Activa);
+
+        Estado = EstadoBeca.Activa;
+        CompromisoAprobado = CompromisoExigido;
+        PeriodosCubiertos = 1;
+        VersionDeEstado++;
+
+        Registrar(new BecaActivada(
+            Id.Valor,
+            BecarioId.Valor,
+            PersonaId.Valor,
+            ProgramaId.Valor,
+            UniversidadId.Valor,
+            PeriodoActual.Codigo,
+            PeriodoAcademicoId,
+            MontoAprobadoDelPeriodo,
+            CompromisoExigido,
+            VersionDeEstado,
+            decision));
+
+        return Result.Exito();
+    }
+
+    /// <summary>Rehidratación desde persistencia sin disparar invariantes de creación ni registrar eventos.</summary>
+    internal static Beca Reconstituir(
+        DatosDeOtorgamiento datos,
+        EstadoBeca estado,
+        long versionDeEstado,
+        int periodosCubiertos,
+        bool compromisoAprobado)
+    {
+        ArgumentNullException.ThrowIfNull(datos);
+
+        return new Beca(
+            datos.BecaId,
+            datos.OfertaId,
+            datos.BecarioId,
+            datos.PersonaId,
+            datos.ProgramaId,
+            datos.UniversidadId,
+            datos.Periodo,
+            datos.PeriodoAcademicoId,
+            datos.MontoAprobadoDelPeriodo,
+            datos.DuracionEnPeriodos,
+            datos.CompromisoExigido,
+            compromisoAprobado,
+            estado,
+            periodosCubiertos,
+            versionDeEstado);
+    }
+}
