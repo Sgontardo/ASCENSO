@@ -76,8 +76,25 @@ Para un proceso programado, `actor.tipo = "Sistema"` (o `actorRol = "Sistema"`) 
 `Domain/Bitacora/CatalogoDeAcciones.cs`; validarla al decidir es de cada servicio. Si un registro llega sin ella, se
 guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
 
+## HU-71 · Consulta de la bitácora
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET api/reporteria/bitacora?entidadId=&personaId=&actorId=&accion=&programaId=&desde=&hasta=&pagina=&tamano=` | Búsqueda en orden cronológico (página de hasta 200). Sin coincidencias, `total = 0`, el aviso y los mismos filtros (FA-1). |
+| `GET api/reporteria/bitacora/{id}` | Detalle de un registro con sus datos (ya enmascarados). |
+| `GET api/reporteria/bitacora/exportar?formato=csv\|pdf&...` | El resultado en CSV (`;`, UTF-8) o PDF, hasta 10 000 registros. La exportación queda registrada como `BitacoraExportada` con sus filtros. |
+
+- Exige sesión con verificación en dos pasos. Qué parte se ve lo decide el servicio de autorización del Área 7
+  (HU-77, `AREA7_AUTORIZACION_URL` + `/internos/autorizacion/contexto/{id}`). Con el permiso `ConsultarBitacora`, la
+  Dirección ve todo y un Coordinador solo sus programas, aunque pida otro (CA-71.4). Sin el permiso: 403 (CA-71.5).
+  Si el Área 7 no responde: 503 y no se muestra nada.
+- Las fechas `desde` y `hasta` son días de la Fundación (UTC-4) y ambos se incluyen.
+- No hay edición ni borrado (CA-71.3, ver HU-70).
+- En desarrollo, `Autorizacion__UsarSimulado=true` simula el Área 7 con los permisos base: la Dirección ve todo y los demás roles nada.
+  Al Coordinador se le asignan programas en las pruebas. El servicio no arranca con esta clave fuera de Development.
+
 ## Estado
 
-- Hecho: HU-70 bitácora de auditoría consolidada e inmutable.
-- Falta: HU-71 consulta de la bitácora y HU-72 exportación para auditoría externa.
+- Hecho: HU-70 bitácora de auditoría consolidada e inmutable y HU-71 consulta de la bitácora.
+- Falta: HU-72 exportación para auditoría externa.
 - Falta también: HU-67 consentimiento de presentación, HU-68 reporte de impacto, HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).

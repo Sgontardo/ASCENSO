@@ -21,6 +21,9 @@ public static class ClaimsDeAscenso
     /// <summary>Política: Dirección de la Fundación con verificación en dos pasos.</summary>
     public const string PoliticaDireccion = "Direccion";
 
+    /// <summary>Política: personal autenticado con verificación en dos pasos; el permiso fino lo decide el Área 7.</summary>
+    public const string PoliticaPersonal = "Personal";
+
     /// <summary>Política: llamadas servicio a servicio (rol Integracion o ServicioInterno).</summary>
     public const string PoliticaServicioInterno = "ServicioInterno";
 }

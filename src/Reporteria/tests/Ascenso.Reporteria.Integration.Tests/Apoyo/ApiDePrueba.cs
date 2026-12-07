@@ -47,6 +47,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
         builder.UseSetting("Reporteria:AplicarMigracionesAlIniciar", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
+        builder.UseSetting("Autorizacion:UsarSimulado", "true");
 
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
