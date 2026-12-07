@@ -167,6 +167,293 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                     b.ToTable("registro_de_bitacora", "reporteria");
                 });
 
+            modelBuilder.Entity("Ascenso.Reporteria.Domain.Exportaciones.ExportacionParaAuditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Aportes")
+                        .HasColumnType("integer")
+                        .HasColumnName("aportes");
+
+                    b.Property<DateOnly>("Desde")
+                        .HasColumnType("date")
+                        .HasColumnName("desde");
+
+                    b.Property<int>("Desembolsos")
+                        .HasColumnType("integer")
+                        .HasColumnName("desembolsos");
+
+                    b.Property<int>("DocumentosIncluidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("documentos_incluidos");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("Hasta")
+                        .HasColumnType("date")
+                        .HasColumnName("hasta");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Periodo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("periodo");
+
+                    b.Property<Guid?>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid?>("RegeneradaDe")
+                        .HasColumnType("uuid")
+                        .HasColumnName("regenerada_de");
+
+                    b.Property<DateTimeOffset>("SolicitadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("solicitada_en");
+
+                    b.Property<Guid>("SolicitanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitante_id");
+
+                    b.Property<string>("SolicitanteRol")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("solicitante_rol");
+
+                    b.Property<long>("TamanoEnBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamano_en_bytes");
+
+                    b.Property<DateTimeOffset?>("TerminadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terminada_en");
+
+                    b.Property<DateTimeOffset?>("VenceEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vence_en");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("_faltantes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("faltantes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exportacion_para_auditoria");
+
+                    b.HasIndex("Estado")
+                        .HasDatabaseName("ix_exportacion_para_auditoria_estado");
+
+                    b.HasIndex("SolicitanteId", "SolicitadaEn")
+                        .HasDatabaseName("ix_exportacion_para_auditoria_solicitante_id_solicitada_en");
+
+                    b.ToTable("exportacion_para_auditoria", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.AporteProyectado", b =>
+                {
+                    b.Property<Guid>("AporteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aporte_id");
+
+                    b.Property<Guid?>("AjusteDe")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ajuste_de");
+
+                    b.Property<Guid?>("DonanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("donante_id");
+
+                    b.Property<string>("Justificacion")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("justificacion");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.HasKey("AporteId")
+                        .HasName("pk_aporte_proyectado");
+
+                    b.HasIndex("ProgramaId", "RegistradoEn")
+                        .HasDatabaseName("ix_aporte_proyectado_programa_id_registrado_en");
+
+                    b.ToTable("aporte_proyectado", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.BecaProyectada", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<Guid>("OfertaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oferta_id");
+
+                    b.Property<DateTimeOffset>("OtorgadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otorgada_en");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_beca_proyectada");
+
+                    b.HasIndex("ProgramaId")
+                        .HasDatabaseName("ix_beca_proyectada_programa_id");
+
+                    b.ToTable("beca_proyectada", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.DesembolsoProyectado", b =>
+                {
+                    b.Property<Guid>("DesembolsoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("desembolso_id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<string>("CuentaEnmascarada")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("cuenta_enmascarada");
+
+                    b.Property<Guid>("DestinatarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destinatario_id");
+
+                    b.Property<string>("DestinatarioTipo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("destinatario_tipo");
+
+                    b.Property<DateTimeOffset?>("DevueltoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("devuelto_en");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("moneda");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<decimal>("MontoDevuelto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_devuelto");
+
+                    b.Property<DateTimeOffset?>("PagadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pagado_en");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("referencia");
+
+                    b.HasKey("DesembolsoId")
+                        .HasName("pk_desembolso_proyectado");
+
+                    b.HasIndex("BecaId")
+                        .HasDatabaseName("ix_desembolso_proyectado_beca_id");
+
+                    b.HasIndex("PagadoEn")
+                        .HasDatabaseName("ix_desembolso_proyectado_pagado_en");
+
+                    b.ToTable("desembolso_proyectado", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.DocumentoProyectado", b =>
+                {
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tipo");
+
+                    b.Property<Guid>("ReferenciaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("referencia_id");
+
+                    b.Property<Guid?>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid?>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateOnly?>("VigenteDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("vigente_desde");
+
+                    b.Property<DateOnly?>("VigenteHasta")
+                        .HasColumnType("date")
+                        .HasColumnName("vigente_hasta");
+
+                    b.HasKey("Tipo", "ReferenciaId")
+                        .HasName("pk_documento_de_soporte");
+
+                    b.HasIndex("BecaId")
+                        .HasDatabaseName("ix_documento_de_soporte_beca_id");
+
+                    b.HasIndex("ProgramaId", "Fecha")
+                        .HasDatabaseName("ix_documento_de_soporte_programa_id_fecha");
+
+                    b.ToTable("documento_de_soporte", "reporteria");
+                });
+
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.EventoRecibido", b =>
                 {
                     b.Property<Guid>("EventoId")
@@ -263,6 +550,63 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_outbox_procesado_en_ocurrido_en");
 
                     b.ToTable("outbox", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.PaqueteGuardado", b =>
+                {
+                    b.Property<Guid>("ExportacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exportacion_id");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("contenido");
+
+                    b.Property<DateTimeOffset>("GuardadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guardado_en");
+
+                    b.HasKey("ExportacionId")
+                        .HasName("pk_paquete_de_auditoria");
+
+                    b.ToTable("paquete_de_auditoria", "reporteria");
+                });
+
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.PresupuestoProyectado", b =>
+                {
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<decimal>("Comprometido")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("comprometido");
+
+                    b.Property<decimal>("Desembolsado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("desembolsado");
+
+                    b.Property<decimal>("Disponible")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("disponible");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("ProgramaId")
+                        .HasName("pk_presupuesto_proyectado");
+
+                    b.ToTable("presupuesto_proyectado", "reporteria");
                 });
 #pragma warning restore 612, 618
         }

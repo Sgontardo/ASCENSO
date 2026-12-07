@@ -56,6 +56,24 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
+    public void ExportacionParaAuditoriaGenerada_AlSolicitanteConElEnlaceYLosFaltantes()
+    {
+        var solicitante = Guid.NewGuid();
+        var exportacion = Guid.NewGuid();
+        var vence = new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+
+        var solicitud = _catalogo.Traducir("ExportacionParaAuditoriaGenerada", Json(new
+        {
+            exportacionParaAuditoriaId = exportacion, solicitanteId = solicitante, documentosFaltantes = 2, venceEn = vence
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(solicitante));
+        solicitud.QueOcurrio.Should().Contain("2 documento(s)");
+        solicitud.FechaLimite.Should().Be(vence);
+        solicitud.Enlace.Should().EndWith(exportacion.ToString());
+    }
+
+    [Fact]
     public void OfertaAceptada_AlPostulanteYAlCoordinadorDelPrograma()
     {
         var programa = Guid.NewGuid();

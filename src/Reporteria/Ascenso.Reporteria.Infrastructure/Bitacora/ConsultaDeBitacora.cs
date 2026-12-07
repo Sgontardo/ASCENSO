@@ -54,7 +54,7 @@ internal sealed class LecturaDeBitacora : ILecturaDeBitacora
         _db.RegistrosDeBitacora.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct);
 }
 
-/// <summary>CSV (UTF-8 con BOM y ";" para que Excel en español lo abra bien) y PDF de texto sin dependencias.</summary>
+/// <summary>CSV y PDF de texto sin dependencias.</summary>
 internal sealed class ExportadorDeBitacora : IExportadorDeBitacora
 {
     private static readonly string[] Columnas =
@@ -63,14 +63,7 @@ internal sealed class ExportadorDeBitacora : IExportadorDeBitacora
         "Estado nuevo", "Justificación", "Origen", "Secuencia"
     };
 
-    public byte[] Csv(IReadOnlyList<RegistroDeBitacora> registros)
-    {
-        var texto = new StringBuilder();
-        texto.AppendLine(string.Join(';', Columnas.Select(Celda)));
-        foreach (var r in registros)
-            texto.AppendLine(string.Join(';', Valores(r).Select(Celda)));
-        return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(texto.ToString())).ToArray();
-    }
+    public byte[] Csv(IReadOnlyList<RegistroDeBitacora> registros) => ArchivoCsv.Crear(Columnas, registros.Select(Valores));
 
     public byte[] Pdf(IReadOnlyList<RegistroDeBitacora> registros, string titulo)
     {
@@ -96,8 +89,22 @@ internal sealed class ExportadorDeBitacora : IExportadorDeBitacora
     private static string Fecha(DateTimeOffset fecha) =>
         fecha.ToOffset(TimeSpan.FromHours(-4)).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
+}
+
+/// <summary>CSV en UTF-8 con BOM y ";" para que Excel en español lo abra bien.</summary>
+internal static class ArchivoCsv
+{
+    public static byte[] Crear(IEnumerable<string> columnas, IEnumerable<IEnumerable<string?>> filas)
+    {
+        var texto = new StringBuilder();
+        texto.Append(string.Join(';', columnas.Select(Celda))).Append("\r\n");
+        foreach (var fila in filas)
+            texto.Append(string.Join(';', fila.Select(Celda))).Append("\r\n");
+        return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(texto.ToString())).ToArray();
+    }
+
     /// <summary>Entre comillas si hace falta; una celda que empieza con = + - @ se antepone con ' (inyección de fórmulas).</summary>
-    private static string Celda(string? valor)
+    public static string Celda(string? valor)
     {
         var v = valor ?? string.Empty;
         if (v.Length > 0 && "=+-@".Contains(v[0])) v = "'" + v;

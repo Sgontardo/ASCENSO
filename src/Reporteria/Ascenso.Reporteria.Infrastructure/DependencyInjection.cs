@@ -1,5 +1,7 @@
 using Ascenso.Reporteria.Application.Abstracciones;
 using Ascenso.Reporteria.Application.Bitacora;
+using Ascenso.Reporteria.Application.Exportaciones;
+using Ascenso.Reporteria.Infrastructure.AuditoriaExterna;
 using Ascenso.Reporteria.Infrastructure.Autorizacion;
 using Ascenso.Reporteria.Infrastructure.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Contexto;
@@ -42,6 +44,7 @@ public static class DependencyInjection
 
         AgregarAutorizacion(services, configuracion);
         AgregarBitacora(services);
+        AgregarExportacionParaAuditoria(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -78,6 +81,40 @@ public static class DependencyInjection
         // Consulta y exportación (HU-71).
         services.AddScoped<ILecturaDeBitacora, LecturaDeBitacora>();
         services.AddSingleton<IExportadorDeBitacora, ExportadorDeBitacora>();
+    }
+
+    /// <summary>
+    /// Exportación para auditoría externa (HU-72): proyecciones de los eventos financieros, generación en segundo plano
+    /// y paquete guardado hasta que vence su enlace.
+    /// </summary>
+    private static void AgregarExportacionParaAuditoria(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeAuditoria>();
+        services.AddScoped<IExportacionesRepository, ExportacionesRepository>();
+        services.AddScoped<IDatosDeAuditoria, DatosDeAuditoriaEnBase>();
+        services.AddScoped<IAlmacenDePaquetes, AlmacenDePaquetesEnBase>();
+        services.AddSingleton<IGeneradorDePaqueteDeAuditoria, GeneradorDePaqueteZip>();
+        services.AddSingleton<IPoliticaDeExportacion, PoliticaDeExportacionDesdeConfiguracion>();
+        services.AddSingleton<TrabajoGenerarPaquetesDeAuditoria>();
+
+        if (configuracion.GetValue<bool>(CalendarioAcademicoSimulado.ClaveUsar))
+            services.AddSingleton<ICalendarioAcademico, CalendarioAcademicoSimulado>();
+        else if (configuracion[CalendarioAcademicoHttp.ClaveUrl] is { Length: > 0 } url)
+            services.AddHttpClient<ICalendarioAcademico, CalendarioAcademicoHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(5);
+            });
+        else
+            services.AddSingleton<ICalendarioAcademico, CalendarioAcademicoNoDisponible>();
+
+        if (configuracion.GetValue<bool>(RecuperadorDeDocumentosSimulado.ClaveUsar))
+        {
+            services.AddSingleton<RecuperadorDeDocumentosSimulado>();
+            services.AddSingleton<IRecuperadorDeDocumentos>(sp => sp.GetRequiredService<RecuperadorDeDocumentosSimulado>());
+        }
+        else
+            services.AddSingleton<IRecuperadorDeDocumentos, RecuperadorDeDocumentosNoDisponible>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
@@ -135,6 +172,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoProcesarEventosRecibidos>(
             TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoGenerarPaquetesDeAuditoria>(
+            TrabajoGenerarPaquetesDeAuditoria.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoVerificarIntegridadDeLaBitacora>(TrabajoVerificarIntegridadDeLaBitacora.Id,
             t => t.Ejecutar(),
             _configuracion[TrabajoVerificarIntegridadDeLaBitacora.ClaveCron] is { Length: > 0 } cron

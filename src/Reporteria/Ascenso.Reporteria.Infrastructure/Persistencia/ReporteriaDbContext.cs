@@ -1,5 +1,8 @@
 using Ascenso.Reporteria.Domain.Bitacora;
+using System.Text.Json;
 using Ascenso.Reporteria.Domain.Comun;
+using Ascenso.Reporteria.Domain.Exportaciones;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Reporteria.Infrastructure.Persistencia;
@@ -20,6 +23,13 @@ public sealed class ReporteriaDbContext : DbContext
     public DbSet<RegistroDeBitacora> RegistrosDeBitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
+    public DbSet<ExportacionParaAuditoria> Exportaciones => Set<ExportacionParaAuditoria>();
+    public DbSet<PaqueteGuardado> Paquetes => Set<PaqueteGuardado>();
+    public DbSet<BecaProyectada> Becas => Set<BecaProyectada>();
+    public DbSet<DesembolsoProyectado> Desembolsos => Set<DesembolsoProyectado>();
+    public DbSet<AporteProyectado> Aportes => Set<AporteProyectado>();
+    public DbSet<PresupuestoProyectado> Presupuestos => Set<PresupuestoProyectado>();
+    public DbSet<DocumentoProyectado> Documentos => Set<DocumentoProyectado>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
@@ -28,6 +38,102 @@ public sealed class ReporteriaDbContext : DbContext
 
         MapearInfraestructuraComun(modelo);
         MapearBitacora(modelo);
+        MapearExportaciones(modelo);
+        MapearProyeccionesDeAuditoria(modelo);
+    }
+
+    /// <summary>Exportación para auditoría (HU-72) y su paquete.</summary>
+    private static void MapearExportaciones(ModelBuilder modelo)
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        modelo.Entity<ExportacionParaAuditoria>(exportacion =>
+        {
+            exportacion.ToTable("exportacion_para_auditoria");
+            exportacion.HasKey(e => e.Id);
+            exportacion.Property(e => e.Id).ValueGeneratedNever();
+            exportacion.Property(e => e.SolicitanteId).HasConversion(id => id.Valor, valor => new UsuarioId(valor));
+            exportacion.Property(e => e.SolicitanteRol).HasMaxLength(100);
+            exportacion.Property(e => e.Periodo).HasMaxLength(20);
+            exportacion.Property(e => e.Estado).HasConversion<string>().HasMaxLength(20);
+            exportacion.Property(e => e.Motivo).HasMaxLength(500);
+            exportacion.Property<List<DocumentoFaltante>>("_faltantes")
+                .HasColumnName("faltantes")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    lista => JsonSerializer.Serialize(lista, json),
+                    texto => JsonSerializer.Deserialize<List<DocumentoFaltante>>(texto, json) ?? new List<DocumentoFaltante>(),
+                    new ValueComparer<List<DocumentoFaltante>>(
+                        (a, b) => a!.SequenceEqual(b!), l => l.Aggregate(0, (h, d) => HashCode.Combine(h, d)), l => l.ToList()));
+            exportacion.Ignore(e => e.Faltantes);
+            exportacion.Ignore(e => e.Filtros);
+            exportacion.HasIndex(e => new { e.SolicitanteId, e.SolicitadaEn });
+            exportacion.HasIndex(e => e.Estado);
+            exportacion.Property<uint>(Version).IsRowVersion();
+        });
+
+        modelo.Entity<PaqueteGuardado>(paquete =>
+        {
+            paquete.ToTable("paquete_de_auditoria");
+            paquete.HasKey(p => p.ExportacionId);
+            paquete.Property(p => p.ExportacionId).ValueGeneratedNever();
+        });
+    }
+
+    /// <summary>Proyecciones financieras y documentales para la auditoría externa (HU-72).</summary>
+    private static void MapearProyeccionesDeAuditoria(ModelBuilder modelo)
+    {
+        modelo.Entity<BecaProyectada>(beca =>
+        {
+            beca.ToTable("beca_proyectada");
+            beca.HasKey(b => b.BecaId);
+            beca.Property(b => b.BecaId).ValueGeneratedNever();
+            beca.HasIndex(b => b.ProgramaId);
+        });
+
+        modelo.Entity<DesembolsoProyectado>(desembolso =>
+        {
+            desembolso.ToTable("desembolso_proyectado");
+            desembolso.HasKey(d => d.DesembolsoId);
+            desembolso.Property(d => d.DesembolsoId).ValueGeneratedNever();
+            desembolso.Property(d => d.Monto).HasPrecision(18, 2);
+            desembolso.Property(d => d.MontoDevuelto).HasPrecision(18, 2);
+            desembolso.Property(d => d.Moneda).HasMaxLength(10);
+            desembolso.Property(d => d.Referencia).HasMaxLength(200);
+            desembolso.Property(d => d.DestinatarioTipo).HasMaxLength(50);
+            desembolso.Property(d => d.CuentaEnmascarada).HasMaxLength(20);
+            desembolso.HasIndex(d => d.BecaId);
+            desembolso.HasIndex(d => d.PagadoEn);
+        });
+
+        modelo.Entity<AporteProyectado>(aporte =>
+        {
+            aporte.ToTable("aporte_proyectado");
+            aporte.HasKey(a => a.AporteId);
+            aporte.Property(a => a.AporteId).ValueGeneratedNever();
+            aporte.Property(a => a.Monto).HasPrecision(18, 2);
+            aporte.Property(a => a.Justificacion).HasMaxLength(2000);
+            aporte.HasIndex(a => new { a.ProgramaId, a.RegistradoEn });
+        });
+
+        modelo.Entity<PresupuestoProyectado>(presupuesto =>
+        {
+            presupuesto.ToTable("presupuesto_proyectado");
+            presupuesto.HasKey(p => p.ProgramaId);
+            presupuesto.Property(p => p.ProgramaId).ValueGeneratedNever();
+            foreach (var monto in new[] { nameof(PresupuestoProyectado.Total), nameof(PresupuestoProyectado.Comprometido),
+                         nameof(PresupuestoProyectado.Desembolsado), nameof(PresupuestoProyectado.Disponible) })
+                presupuesto.Property<decimal>(monto).HasPrecision(18, 2);
+        });
+
+        modelo.Entity<DocumentoProyectado>(documento =>
+        {
+            documento.ToTable("documento_de_soporte");
+            documento.HasKey(d => new { d.Tipo, d.ReferenciaId });
+            documento.Property(d => d.Tipo).HasMaxLength(50);
+            documento.Property(d => d.Descripcion).HasMaxLength(300);
+            documento.HasIndex(d => new { d.ProgramaId, d.Fecha });
+            documento.HasIndex(d => d.BecaId);
+        });
     }
 
     /// <summary>

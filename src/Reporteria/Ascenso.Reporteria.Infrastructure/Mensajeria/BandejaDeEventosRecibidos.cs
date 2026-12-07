@@ -34,7 +34,7 @@ public sealed class BandejaDeEventosRecibidos
             EventoId = eventoId,
             Tipo = tipo,
             Origen = origen ?? string.Empty,
-            OcurridoEn = ocurridoEn,
+            OcurridoEn = ocurridoEn?.ToUniversalTime(), // timestamptz solo admite UTC: un sobre con otro desfase daba 500
             Correlacion = correlacion ?? string.Empty,
             Contenido = contenido?.GetRawText() ?? "{}",
             RecibidoEn = _reloj.Ahora

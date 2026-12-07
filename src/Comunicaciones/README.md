@@ -33,6 +33,9 @@ de contactos de las Áreas 1, 3 y 7, en desarrollo se usa el directorio simulado
 y la sección `DirectorioSimulado` de appsettings); fuera de desarrollo el evento queda en la bandeja y se reintenta.
 Un destinatario sin correo recibe la notificación en el portal y el coordinador del programa recibe un aviso.
 
+**Auditoría externa (HU-72).** Reportería publica `ExportacionParaAuditoriaGenerada`, `...SinDatos` y `...Fallida`;
+el solicitante recibe el aviso con el enlace, la fecha en que vence y cuántos documentos faltaron.
+
 ## HU-63 · Recordatorios antes de un vencimiento
 
 Los plazos se abren, se cumplen y se anulan con eventos de otras áreas (`CatalogoDePlazos`), que llegan por la misma
