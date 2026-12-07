@@ -28,7 +28,8 @@ public sealed class CalendarioApiTests : IClassFixture<ApiDePrueba>
         // Sin periodo actual todavía.
         (await anonimo.GetAsync("api/calendario/periodo-actual")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        // Solo la Dirección con 2FA puede crear.
+        // Solo quien tiene el permiso GestionarCalendario (Dirección) y 2FA puede crear; el intento del Coordinador
+        // queda en la bitácora como AccesoDenegado (HU-77).
         (await anonimo.PostAsJsonAsync("api/calendario/periodos", Periodo("2026-1", "2026-02-01", "2026-07-31")))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await _api.ClienteDe("Direccion", conSegundoFactor: false)
@@ -84,7 +85,7 @@ public sealed class CalendarioApiTests : IClassFixture<ApiDePrueba>
         var db = alcance.ServiceProvider.GetRequiredService<AdministracionDbContext>();
         var eventos = await db.Bitacora.OrderBy(b => b.Id).Select(b => b.Evento).ToListAsync();
         eventos.Should().Equal(
-            nameof(PeriodoAcademicoCreado), nameof(PeriodoActualCambiado), nameof(PeriodoAcademicoCreado),
+            "AccesoDenegado", nameof(PeriodoAcademicoCreado), nameof(PeriodoActualCambiado), nameof(PeriodoAcademicoCreado),
             nameof(PeriodoAcademicoModificado), nameof(PeriodoActualCambiado));
         (await db.Outbox.CountAsync()).Should().Be(eventos.Count);
         (await db.Bitacora.Where(b => b.Evento == nameof(PeriodoActualCambiado)).Select(b => b.ActorRol).ToListAsync())

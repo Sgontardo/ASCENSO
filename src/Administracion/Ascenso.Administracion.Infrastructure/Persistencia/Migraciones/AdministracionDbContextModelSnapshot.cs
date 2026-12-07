@@ -24,6 +24,59 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Autorizacion.AccesoDenegadoRegistrado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("DisparoAlerta")
+                        .HasColumnType("boolean")
+                        .HasColumnName("disparo_alerta");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("motivo");
+
+                    b.Property<DateTimeOffset>("OcurridoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocurrido_en");
+
+                    b.Property<string>("Operacion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("operacion");
+
+                    b.Property<Guid?>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid?>("RecursoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recurso_id");
+
+                    b.Property<string>("Servicio")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("servicio");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_acceso_denegado");
+
+                    b.HasIndex("UsuarioId", "OcurridoEn")
+                        .HasDatabaseName("ix_acceso_denegado_usuario_id_ocurrido_en");
+
+                    b.ToTable("acceso_denegado", "administracion");
+                });
+
             modelBuilder.Entity("Ascenso.Administracion.Domain.Calendario.CalendarioAcademico", b =>
                 {
                     b.Property<Guid>("Id")
@@ -201,7 +254,6 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_tipo_de_usuario");
 
                     b.ToTable("tipo_de_usuario", "administracion");
-
                 });
 
             modelBuilder.Entity("Ascenso.Administracion.Domain.Usuarios.Usuario", b =>

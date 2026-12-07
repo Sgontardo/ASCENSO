@@ -1,3 +1,4 @@
+using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Usuarios;
@@ -5,8 +6,10 @@ using MediatR;
 
 namespace Ascenso.Administracion.Application.Usuarios;
 
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record ListarUsuarios(EstadoDeUsuario? Estado, string? Tipo) : IRequest<Result<IReadOnlyList<UsuarioDto>>>, IConsulta;
 
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record ObtenerUsuario(Guid UsuarioId) : IRequest<Result<UsuarioDto>>, IConsulta;
 
 /// <summary>Servicio interno para la autorización (HU-77) y los demás servicios: lo que el usuario puede hacer ahora.</summary>
@@ -23,24 +26,20 @@ internal sealed class ConsultasDeUsuarios :
 {
     private readonly ILecturaDeUsuarios _lectura;
     private readonly ICatalogoDeTipos _tipos;
-    private readonly IUsuarioActual _actual;
 
-    public ConsultasDeUsuarios(ILecturaDeUsuarios lectura, ICatalogoDeTipos tipos, IUsuarioActual actual)
+    public ConsultasDeUsuarios(ILecturaDeUsuarios lectura, ICatalogoDeTipos tipos)
     {
         _lectura = lectura;
         _tipos = tipos;
-        _actual = actual;
     }
 
     public async Task<Result<IReadOnlyList<UsuarioDto>>> Handle(ListarUsuarios consulta, CancellationToken ct)
     {
-        if (_actual.Rol != TipoDeUsuario.Direccion) return Error.AccesoDenegado;
         return Result.Exito(await _lectura.ListarAsync(consulta.Estado, consulta.Tipo, ct));
     }
 
     public async Task<Result<UsuarioDto>> Handle(ObtenerUsuario consulta, CancellationToken ct)
     {
-        if (_actual.Rol != TipoDeUsuario.Direccion) return Error.AccesoDenegado;
         return await _lectura.ObtenerAsync(new UsuarioId(consulta.UsuarioId), ct) is { } usuario
             ? usuario : UsuariosErrors.UsuarioNoEncontrado;
     }

@@ -8,13 +8,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Administracion.Api.Controllers;
 
 /// <summary>
-/// Tipos de usuario y sus permisos (HU-76), solo para la Dirección con segundo factor. Cada tipo toma sus permisos de
+/// Tipos de usuario y sus permisos (HU-76), con segundo factor y el permiso GestionarTiposDeUsuario (HU-77). Cada tipo toma sus permisos de
 /// una lista fija de operaciones (<c>GET api/identidad/permisos</c>). Un cambio de permisos rige para todos los
 /// usuarios del tipo desde su siguiente operación (CA-76.1).
 /// </summary>
 [ApiController]
 [Route("api/identidad")]
-[Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
 [Produces("application/json")]
 public sealed class TiposDeUsuarioController : ControllerBase
 {

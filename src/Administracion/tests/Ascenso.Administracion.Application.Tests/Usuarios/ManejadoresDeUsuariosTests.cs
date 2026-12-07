@@ -10,7 +10,6 @@ public class ManejadoresDeUsuariosTests
 {
     private readonly IUsuariosRepository _usuarios = Substitute.For<IUsuariosRepository>();
     private readonly IProveedorDeIdentidad _identidad = Substitute.For<IProveedorDeIdentidad>();
-    private readonly IUsuarioActual _actual = Substitute.For<IUsuarioActual>();
     private readonly ManejadoresDeUsuarios _manejadores;
 
     public ManejadoresDeUsuariosTests()
@@ -20,24 +19,14 @@ public class ManejadoresDeUsuariosTests
         var tipos = Substitute.For<ICatalogoDeTipos>();
         tipos.ObtenerParaAsignarAsync(default!).ReturnsForAnyArgs(c => TipoDeUsuario.Base.FirstOrDefault(t => t.Codigo == c.Arg<string>()));
         tipos.ObtenerVigenteAsync(default!).ReturnsForAnyArgs(c => TipoDeUsuario.Base.FirstOrDefault(t => t.Codigo == c.Arg<string>()));
-        _actual.Rol.Returns(TipoDeUsuario.Direccion);
         _identidad.BuscarPorCorreoAsync(default!).ReturnsForAnyArgs(Result.Exito<CuentaExistente?>(null));
         _identidad.CrearCuentaEInvitarAsync(default!, default!, default!).ReturnsForAnyArgs(Result.Exito(UsuarioId.Nuevo()));
         _identidad.DeshabilitarAsync(default).ReturnsForAnyArgs(Result.Exito());
-        _manejadores = new ManejadoresDeUsuarios(_usuarios, tipos, _identidad, _actual, reloj);
+        _manejadores = new ManejadoresDeUsuarios(_usuarios, tipos, _identidad, reloj);
     }
 
     private static CrearUsuarioInterno Alta(string correo = "ana@fundacion.test", string tipo = TipoDeUsuario.AdministradorFinanciero) =>
         new("Ana", correo, tipo, TipoDeAlcance.Todos, null, false, null);
-
-    [Fact]
-    public async Task SoloLaDireccionGestionaUsuarios()
-    {
-        _actual.Rol.Returns(TipoDeUsuario.Coordinador);
-
-        (await _manejadores.Handle(Alta(), default)).Error.Should().Be(Error.AccesoDenegado);
-        await _identidad.DidNotReceiveWithAnyArgs().CrearCuentaEInvitarAsync(default!, default!, default!);
-    }
 
     [Fact]
     public async Task CA_75_2_CorreoDeUnBecario_NoCreaLaCuenta()

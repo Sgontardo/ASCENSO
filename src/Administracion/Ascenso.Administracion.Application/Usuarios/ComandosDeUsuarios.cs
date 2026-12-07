@@ -1,3 +1,4 @@
+using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Usuarios;
@@ -6,25 +7,30 @@ using MediatR;
 
 namespace Ascenso.Administracion.Application.Usuarios;
 
-// Comandos de la HU-75 (docs/ddd/area-7/06-agregado-usuario.md). Todos son de la Dirección. No hay comando para
+// Comandos de la HU-75 (docs/ddd/area-7/06-agregado-usuario.md). Exigen el permiso GestionarUsuarios (HU-77). No hay comando para
 // borrar un usuario (CA-75.6).
 
 /// <summary>Alta de un usuario interno o, con <c>Externo</c>, de un evaluador externo (CA-75.1, FA-2).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record CrearUsuarioInterno(
     string? Nombre, string? Correo, string? Tipo, TipoDeAlcance Alcance, IReadOnlyList<Guid>? Programas,
     bool Externo, string? Institucion) : IRequest<Result<UsuarioDto>>, IComando;
 
 /// <summary>Cambio de tipo o alcance (FA-3).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record CambiarTipoYAlcanceDeUsuario(Guid UsuarioId, string? Tipo, TipoDeAlcance Alcance, IReadOnlyList<Guid>? Programas)
     : IRequest<Result>, IComando;
 
 /// <summary>Desactivación con motivo (FA-4).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record DesactivarUsuario(Guid UsuarioId, string? Motivo) : IRequest<Result>, IComando;
 
 /// <summary>Reactivación (FA-7). <c>Tipo</c> solo hace falta si el tipo del usuario fue eliminado (HU-76 FA-3).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record ReactivarUsuario(Guid UsuarioId, string? Tipo = null) : IRequest<Result>, IComando;
 
 /// <summary>Restablecer el segundo factor de quien perdió su dispositivo (FA-6).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record RestablecerSegundoFactorDeUsuario(Guid UsuarioId) : IRequest<Result>, IComando;
 
 internal sealed class ValidadorDeAlta : AbstractValidator<CrearUsuarioInterno>
@@ -58,22 +64,19 @@ internal sealed class ManejadoresDeUsuarios :
     private readonly IUsuariosRepository _usuarios;
     private readonly ICatalogoDeTipos _tipos;
     private readonly IProveedorDeIdentidad _identidad;
-    private readonly IUsuarioActual _actual;
     private readonly IReloj _reloj;
 
     public ManejadoresDeUsuarios(IUsuariosRepository usuarios, ICatalogoDeTipos tipos, IProveedorDeIdentidad identidad,
-        IUsuarioActual actual, IReloj reloj)
+        IReloj reloj)
     {
         _usuarios = usuarios;
         _tipos = tipos;
         _identidad = identidad;
-        _actual = actual;
         _reloj = reloj;
     }
 
     public async Task<Result<UsuarioDto>> Handle(CrearUsuarioInterno comando, CancellationToken ct)
     {
-        if (!EsDireccion) return Error.AccesoDenegado;
 
         var correo = Correo.Crear(comando.Correo);
         if (correo.EsFallo) return correo.Error;
@@ -106,7 +109,6 @@ internal sealed class ManejadoresDeUsuarios :
 
     public async Task<Result> Handle(CambiarTipoYAlcanceDeUsuario comando, CancellationToken ct)
     {
-        if (!EsDireccion) return Error.AccesoDenegado;
         if (await _usuarios.ObtenerAsync(new UsuarioId(comando.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
         if (await _tipos.ObtenerParaAsignarAsync(comando.Tipo ?? string.Empty, ct) is not { } tipo)
@@ -125,7 +127,6 @@ internal sealed class ManejadoresDeUsuarios :
 
     public async Task<Result> Handle(DesactivarUsuario comando, CancellationToken ct)
     {
-        if (!EsDireccion) return Error.AccesoDenegado;
         if (await _usuarios.ObtenerAsync(new UsuarioId(comando.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
         if (usuario.EsDireccionActiva && await EsUltimaDireccion(ct))
@@ -138,7 +139,6 @@ internal sealed class ManejadoresDeUsuarios :
 
     public async Task<Result> Handle(ReactivarUsuario comando, CancellationToken ct)
     {
-        if (!EsDireccion) return Error.AccesoDenegado;
         if (await _usuarios.ObtenerAsync(new UsuarioId(comando.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
 
@@ -159,7 +159,6 @@ internal sealed class ManejadoresDeUsuarios :
 
     public async Task<Result> Handle(RestablecerSegundoFactorDeUsuario comando, CancellationToken ct)
     {
-        if (!EsDireccion) return Error.AccesoDenegado;
         if (await _usuarios.ObtenerAsync(new UsuarioId(comando.UsuarioId), ct) is not { } usuario)
             return UsuariosErrors.UsuarioNoEncontrado;
 
@@ -167,8 +166,6 @@ internal sealed class ManejadoresDeUsuarios :
         if (restablecer.EsFallo) return restablecer;
         return await _identidad.RestablecerSegundoFactorAsync(usuario.Id, ct);
     }
-
-    private bool EsDireccion => _actual.Rol == TipoDeUsuario.Direccion;
 
     /// <summary>Los tipos creados por la Dirección comparten el rol <c>PersonalInterno</c>: entre ellos no cambia el rol.</summary>
     private async Task<Result> CambiarRolSiHaceFalta(UsuarioId id, string tipoAnterior, TipoDeUsuario nuevo, CancellationToken ct)

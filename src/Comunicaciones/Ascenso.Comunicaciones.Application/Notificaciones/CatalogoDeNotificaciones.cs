@@ -185,6 +185,15 @@ public sealed class CatalogoDeNotificaciones
                 "Registre el próximo periodo académico", null, "/administracion/calendario")
         });
 
+        // HU-77 FA-4 (CA-77.5): 10 accesos denegados de un usuario en 10 minutos. Sin datos de la persona: el detalle
+        // queda en la bitácora de auditoría.
+        Agregar("AccesosDenegadosRepetidos", "Intentos de acceso denegados", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.ConRol("Direccion"),
+                $"Un usuario acumuló {e.Entero("cantidad")} accesos denegados en {e.Entero("ventanaEnMinutos")} minutos.",
+                "Revise los intentos en la bitácora de auditoría", null, "/auditoria/bitacora")
+        });
+
         _entradas[TipoDestinatarioSinCorreo] = ("Destinatario sin correo", _ => Array.Empty<SolicitudDeNotificacion>());
     }
 

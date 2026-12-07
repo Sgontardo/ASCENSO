@@ -21,6 +21,12 @@ public static class ClaimsDeAscenso
     /// <summary>Política: Dirección de la Fundación con verificación en dos pasos.</summary>
     public const string PoliticaDireccion = "Direccion";
 
+    /// <summary>
+    /// Política: personal autenticado con verificación en dos pasos (RN-12). El permiso de cada operación lo verifica
+    /// después el servicio de autorización con el tipo de usuario vigente (HU-77), no el rol del token.
+    /// </summary>
+    public const string PoliticaPersonal = "Personal";
+
     /// <summary>Política: llamadas servicio a servicio (rol Integracion o ServicioInterno).</summary>
     public const string PoliticaServicioInterno = "ServicioInterno";
 }

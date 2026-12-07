@@ -1,6 +1,8 @@
+using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
+using Ascenso.Administracion.Domain.Usuarios;
 using FluentValidation;
 using MediatR;
 
@@ -9,15 +11,19 @@ namespace Ascenso.Administracion.Application.Calendario;
 // Comandos de la HU-78 (docs/ddd/area-7/10-agregado-calendario-academico.md §5). Los de la Dirección llegan por la
 // API; CambiarPeriodoSegunFecha y VerificarPeriodoSiguiente los lanza Hangfire cada día.
 
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarCalendario)]
 public sealed record CrearPeriodoAcademico(string Codigo, DateOnly FechaInicio, DateOnly FechaFin)
     : IRequest<Result<PeriodoDto>>, IComando;
 
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarCalendario)]
 public sealed record EditarPeriodoAcademico(string Codigo, DateOnly FechaInicio, DateOnly FechaFin)
     : IRequest<Result<PeriodoDto>>, IComando;
 
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarCalendario)]
 public sealed record EliminarPeriodoAcademico(string Codigo) : IRequest<Result>, IComando;
 
 /// <summary>Cambio anticipado (FA-2): exige justificación y confirmación explícita.</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarCalendario)]
 public sealed record ActivarPeriodoAnticipadamente(string Codigo, string? Justificacion, bool Confirmado)
     : IRequest<Result<PeriodoDto>>, IComando;
 

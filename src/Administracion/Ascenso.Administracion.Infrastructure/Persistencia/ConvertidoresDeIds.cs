@@ -16,3 +16,5 @@ internal sealed class CodigoDeVerificacionIdConverter() : ValueConverter<CodigoD
     id => id.Valor, valor => new CodigoDeVerificacionId(valor));
 internal sealed class CodigoDePeriodoConverter() : ValueConverter<CodigoDePeriodo, string>(
     codigo => codigo.Valor, valor => CodigoDePeriodo.Crear(valor).Valor);
+internal sealed class AccesoDenegadoIdConverter() : ValueConverter<AccesoDenegadoId, Guid>(
+    id => id.Valor, valor => new AccesoDenegadoId(valor));

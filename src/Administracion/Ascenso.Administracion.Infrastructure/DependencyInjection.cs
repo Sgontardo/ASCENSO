@@ -1,3 +1,5 @@
+using Ascenso.Administracion.Application.Autorizacion;
+using Ascenso.Administracion.Infrastructure.Autorizacion;
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Application.Calendario;
 using Ascenso.Administracion.Application.Conflictos;
@@ -95,6 +97,10 @@ public static class DependencyInjection
         services.AddScoped<ICatalogoDeTipos, CatalogoDeTiposEnBase>();
         services.AddScoped<ITiposDeUsuarioRepository, TiposDeUsuarioRepository>();
         services.AddScoped<ILecturaDeTipos, LecturaDeTipos>();
+
+        // HU-77: servicio de autorización.
+        services.AddScoped<IFuenteDeContextoDeAutorizacion, FuenteDeContextoDeAutorizacion>();
+        services.AddScoped<IAccesosDenegadosRepository, AccesosDenegadosRepository>();
 
         if (configuracion.GetValue<bool>(ProveedorDeIdentidadSimulado.ClaveUsar))
             services.AddSingleton<ProveedorDeIdentidadSimulado>()
