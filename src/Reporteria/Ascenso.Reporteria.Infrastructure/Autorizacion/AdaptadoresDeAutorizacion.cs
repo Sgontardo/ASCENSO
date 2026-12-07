@@ -66,7 +66,8 @@ public sealed class AutorizacionSimulada : IAutorizacion
                 new HashSet<string>
                 {
                     PermisosDeReporteria.ConsultarBitacora, PermisosDeReporteria.ExportarParaAuditoria,
-                    PermisosDeReporteria.GenerarReporteDeImpacto, PermisosDeReporteria.VerConsolidadoInstitucional
+                    PermisosDeReporteria.GenerarReporteDeImpacto, PermisosDeReporteria.VerConsolidadoInstitucional,
+                    PermisosDeReporteria.VerPanelDeIndicadores
                 }, true,
                 Array.Empty<Guid>()),
             "AdministradorFinanciero" => new ContextoDeAcceso(true,

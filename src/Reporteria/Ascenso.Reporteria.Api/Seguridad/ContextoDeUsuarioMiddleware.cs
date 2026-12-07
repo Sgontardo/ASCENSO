@@ -22,6 +22,10 @@ public sealed class ContextoDeUsuarioMiddleware
 
     public ContextoDeUsuarioMiddleware(RequestDelegate siguiente) => _siguiente = siguiente;
 
+    /// <summary>El rol principal del JWT (también lo usa el hub del panel, que no pasa por este middleware).</summary>
+    public static string RolDe(ClaimsPrincipal usuario) =>
+        RolesConocidos.FirstOrDefault(usuario.IsInRole) ?? usuario.FindFirstValue(ClaimTypes.Role) ?? "SinRol";
+
     public Task InvokeAsync(HttpContext http, ContextoDeEjecucion contexto)
     {
         var correlacion = http.Request.Headers[CabeceraDeCorrelacion].FirstOrDefault();
@@ -33,8 +37,7 @@ public sealed class ContextoDeUsuarioMiddleware
         if (usuario.Identity?.IsAuthenticated == true &&
             Guid.TryParse(usuario.FindFirstValue(ClaimsDeAscenso.Sujeto), out var id))
         {
-            var rol = RolesConocidos.FirstOrDefault(usuario.IsInRole)
-                      ?? usuario.FindFirstValue(ClaimTypes.Role) ?? "SinRol";
+            var rol = RolDe(usuario);
             contexto.EstablecerUsuario(
                 new UsuarioId(id), rol, ConfiguracionDeSeguridad.TieneSegundoFactor(usuario), correlacion);
             if (Guid.TryParse(usuario.FindFirstValue(ClaimsDeAscenso.BecarioId), out var becario) && becario != Guid.Empty)

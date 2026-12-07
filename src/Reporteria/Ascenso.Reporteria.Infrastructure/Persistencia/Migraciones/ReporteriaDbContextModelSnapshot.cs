@@ -678,6 +678,34 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                     b.ToTable("promedio_proyectado", "reporteria");
                 });
 
+            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Indicadores.RiesgoDeBecaProyectado", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<bool>("CompromisoVencido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("compromiso_vencido");
+
+                    b.Property<bool>("PermanenciaIncumplida")
+                        .HasColumnType("boolean")
+                        .HasColumnName("permanencia_incumplida");
+
+                    b.Property<bool>("ReporteVencido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reporte_vencido");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_riesgo_de_beca");
+
+                    b.ToTable("riesgo_de_beca", "reporteria");
+                });
+
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Institucional.ArchivoInstitucionalGuardado", b =>
                 {
                     b.Property<Guid>("ExportacionId")
@@ -709,6 +737,10 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("carrera_id");
 
+                    b.Property<Guid?>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -729,6 +761,9 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("PostulacionId")
                         .HasName("pk_postulacion_proyectada");
+
+                    b.HasIndex("CicloId")
+                        .HasDatabaseName("ix_postulacion_proyectada_ciclo_id");
 
                     b.HasIndex("ProgramaId", "Fecha")
                         .HasDatabaseName("ix_postulacion_proyectada_programa_id_fecha");

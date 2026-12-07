@@ -22,6 +22,9 @@ public sealed class PostulacionProyectada
 {
     public Guid PostulacionId { get; set; }
     public Guid ProgramaId { get; set; }
+
+    /// <summary>Ciclo de postulación (cicloId de Postulaciones): agrupa los postulantes activos del panel (HU-80).</summary>
+    public Guid? CicloId { get; set; }
     public Guid? UniversidadId { get; set; }
     public Guid? CarreraId { get; set; }
     public string Estado { get; set; } = string.Empty;
@@ -76,6 +79,7 @@ internal sealed class ProyeccionesInstitucionales : IManejadorDeEventoRecibido
             _db.Add(fila = new PostulacionProyectada { PostulacionId = id, ProgramaId = programa, Fecha = cuando, ActualizadoEn = DateTimeOffset.MinValue });
         }
 
+        fila.CicloId = Id(c, "cicloId") ?? fila.CicloId;
         if (evento.Tipo == "PostulacionRecibida")
         {
             fila.UniversidadId = Id(c, "universidadId") ?? fila.UniversidadId;

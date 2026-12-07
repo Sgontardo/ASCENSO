@@ -9,6 +9,8 @@ using Ascenso.Reporteria.Infrastructure.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Contexto;
 using Ascenso.Reporteria.Application.Impacto;
 using Ascenso.Reporteria.Infrastructure.Impacto;
+using Ascenso.Reporteria.Application.Indicadores;
+using Ascenso.Reporteria.Infrastructure.Indicadores;
 using Ascenso.Reporteria.Application.Institucional;
 using Ascenso.Reporteria.Infrastructure.Institucional;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
@@ -171,6 +173,10 @@ public static class DependencyInjection
         services.AddScoped<IArchivosInstitucionales, ArchivosInstitucionalesEnBase>();
         services.AddSingleton<IGeneradorDeArchivoInstitucional, GeneradorDeArchivoInstitucional>();
         services.AddSingleton<TrabajoExportacionesInstitucionales>();
+
+        // HU-80 · panel de indicadores sobre el mismo modelo de lectura.
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeRiesgo>();
+        services.AddScoped<IConsultaDelPanel, ConsultaDelPanelEnBase>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
