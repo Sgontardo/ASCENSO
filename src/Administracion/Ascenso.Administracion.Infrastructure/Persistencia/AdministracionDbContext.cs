@@ -2,6 +2,8 @@ using Ascenso.Administracion.Domain.Autorizacion;
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
+using Ascenso.Administracion.Domain.Cuentas;
+using Ascenso.Administracion.Infrastructure.Cuentas;
 using Ascenso.Administracion.Domain.Usuarios;
 using Ascenso.Administracion.Domain.Verificacion;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -29,6 +31,8 @@ public sealed class AdministracionDbContext : DbContext
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<TipoDeUsuario> TiposDeUsuario => Set<TipoDeUsuario>();
     public DbSet<AccesoDenegadoRegistrado> AccesosDenegados => Set<AccesoDenegadoRegistrado>();
+    public DbSet<Cuenta> Cuentas => Set<Cuenta>();
+    public DbSet<EventoDeIdentidadProcesado> EventosDeIdentidadProcesados => Set<EventoDeIdentidadProcesado>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -57,6 +61,8 @@ public sealed class AdministracionDbContext : DbContext
         modelo.Entity<TipoDeUsuario>(MapearTipoDeUsuario);
         modelo.Entity<Usuario>(MapearUsuario);
         modelo.Entity<AccesoDenegadoRegistrado>(MapearAccesoDenegado);
+        modelo.Entity<Cuenta>(MapearCuenta);
+        modelo.Entity<EventoDeIdentidadProcesado>(MapearEventoDeIdentidadProcesado);
         MapearInfraestructuraComun(modelo);
     }
 
@@ -229,6 +235,31 @@ public sealed class AdministracionDbContext : DbContext
         tipo.Ignore(t => t.EsDeComite);
         tipo.Ignore(t => t.RolDelRealm);
         tipo.Ignore(t => t.EventosPendientes);
+    }
+
+    /// <summary>Cuentas de postulantes y becarios (HU-73): mismo id que en Keycloak y correo único.</summary>
+    private static void MapearCuenta(EntityTypeBuilder<Cuenta> cuenta)
+    {
+        cuenta.ToTable("cuenta");
+        cuenta.HasKey(c => c.Id);
+        cuenta.Property(c => c.Id).ValueGeneratedNever();
+        cuenta.Property(c => c.Correo).HasConversion(c => c.Valor, v => Correo.Restaurar(v)).HasMaxLength(254).IsRequired();
+        cuenta.HasIndex(c => c.Correo).IsUnique();
+        cuenta.Property(c => c.Nombre).HasMaxLength(Cuenta.LongitudMaximaDelNombre).IsRequired();
+        cuenta.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);
+        cuenta.Property<uint>(Version).IsRowVersion();
+        cuenta.Ignore(c => c.Roles);
+        cuenta.Ignore(c => c.EventosPendientes);
+    }
+
+    /// <summary>Eventos de Keycloak ya traducidos a la bitácora (HU-73, HU-74).</summary>
+    private static void MapearEventoDeIdentidadProcesado(EntityTypeBuilder<EventoDeIdentidadProcesado> evento)
+    {
+        evento.ToTable("evento_de_identidad_procesado");
+        evento.HasKey(e => e.Clave);
+        evento.Property(e => e.Clave).HasMaxLength(300);
+        evento.Property(e => e.Tipo).HasMaxLength(60).IsRequired();
+        evento.HasIndex(e => e.Instante);
     }
 
     /// <summary>Accesos denegados (HU-77): se cuentan por usuario en una ventana de 10 minutos; nunca se modifican.</summary>

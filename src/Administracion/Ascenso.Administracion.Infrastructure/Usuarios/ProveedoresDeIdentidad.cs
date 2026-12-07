@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Ascenso.Administracion.Application.Usuarios;
 using Ascenso.Administracion.Domain.Comun;
+using Ascenso.Administracion.Domain.Cuentas;
 using Ascenso.Administracion.Domain.Usuarios;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ namespace Ascenso.Administracion.Infrastructure.Usuarios;
 internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
 {
     private static readonly string[] AccionesDeInvitacion = { "UPDATE_PASSWORD", "CONFIGURE_TOTP" };
+    private const int SegundosDelEnlace = 24 * 60 * 60;
 
     private readonly HttpClient _http;
     private readonly ILogger<ProveedorDeIdentidadKeycloak> _logger;
@@ -38,7 +40,12 @@ internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
         _realm = configuracion["KEYCLOAK_REALM"] ?? string.Empty;
         _clienteId = configuracion["KEYCLOAK_ADMIN_CLIENTE_ID"] ?? string.Empty;
         _secreto = configuracion["KEYCLOAK_ADMIN_CLIENTE_SECRETO"] ?? string.Empty;
+        _clienteDelPortal = configuracion["Cuentas:ClienteDelPortal"];
+        _urlDelPortal = configuracion["Cuentas:UrlDelPortal"];
     }
+
+    private readonly string? _clienteDelPortal;
+    private readonly string? _urlDelPortal;
 
     private string Admin => $"{_base}/admin/realms/{_realm}";
 
@@ -99,6 +106,56 @@ internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
             (await Enviar(HttpMethod.Post, $"/users/{id}/logout", null, ct)).EnsureSuccessStatusCode();
         }, ct);
 
+    public Task<Result<UsuarioId>> CrearCuentaDePostulanteAsync(Correo correo, string nombre, string contrasena, CancellationToken ct = default) =>
+        IntentarConResultado("crear la cuenta del postulante", async () =>
+        {
+            using var respuesta = await Enviar(HttpMethod.Post, "/users", new
+            {
+                username = correo.Valor, email = correo.Valor, firstName = nombre, enabled = true, emailVerified = false,
+                requiredActions = new[] { "VERIFY_EMAIL" },
+                credentials = new[] { new { type = "password", value = contrasena, temporary = false } }
+            }, ct);
+            if (respuesta.StatusCode == HttpStatusCode.Conflict) return Result.Fallo<UsuarioId>(CuentasErrors.CorreoNoDisponible);
+            if (respuesta.StatusCode == HttpStatusCode.BadRequest &&
+                (await respuesta.Content.ReadAsStringAsync(ct)).Contains("invalidPassword", StringComparison.OrdinalIgnoreCase))
+                return Result.Fallo<UsuarioId>(CuentasErrors.ContrasenaDebil);
+            respuesta.EnsureSuccessStatusCode();
+            var id = new UsuarioId(Guid.Parse(respuesta.Headers.Location!.Segments[^1]));
+            await AgregarRol(id, Cuenta.RolPostulante, ct);
+            return Result.Exito(id);
+        }, ct);
+
+    public Task<Result> EnviarVerificacionAsync(UsuarioId id, CancellationToken ct = default) => EnviarAcciones(id, "VERIFY_EMAIL", ct);
+
+    public Task<Result> EnviarRecuperacionAsync(UsuarioId id, CancellationToken ct = default) => EnviarAcciones(id, "UPDATE_PASSWORD", ct);
+
+    public Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default) =>
+        Intentar("agregar el rol", () => AgregarRol(id, rol, ct), ct);
+
+    /// <summary>
+    /// Correo de Keycloak con el enlace de la acción (vence a las 24 horas). Con <c>Cuentas:ClienteDelPortal</c> y
+    /// <c>Cuentas:UrlDelPortal</c>, al terminar la persona vuelve al portal.
+    /// </summary>
+    private async Task<Result> EnviarAcciones(UsuarioId id, string accion, CancellationToken ct)
+    {
+        try
+        {
+            var ruta = $"/users/{id}/execute-actions-email?lifespan={SegundosDelEnlace}";
+            if (!string.IsNullOrWhiteSpace(_clienteDelPortal) && !string.IsNullOrWhiteSpace(_urlDelPortal))
+                ruta += $"&client_id={Uri.EscapeDataString(_clienteDelPortal)}&redirect_uri={Uri.EscapeDataString(_urlDelPortal)}";
+            using var respuesta = await Enviar(HttpMethod.Put, ruta, new[] { accion }, ct);
+            if (respuesta.IsSuccessStatusCode) return Result.Exito();
+            _logger.LogError("Keycloak no envió el correo {Accion} ({Estado}): {Detalle}", accion, (int)respuesta.StatusCode,
+                await respuesta.Content.ReadAsStringAsync(ct));
+            return Result.Fallo(ErroresDeIdentidad.CorreoNoEnviado);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Keycloak: no se pudo enviar el correo {Accion}.", accion);
+            return Result.Fallo(ErroresDeIdentidad.ProveedorNoDisponible);
+        }
+    }
+
     private async Task AgregarRol(UsuarioId id, string rol, CancellationToken ct)
     {
         var representacion = await Leer<RolKc>(HttpMethod.Get, $"/roles/{Uri.EscapeDataString(rol)}", ct)
@@ -156,6 +213,12 @@ internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
             _logger.LogError(ex, "Keycloak: no se pudo {Que}.", que);
             return Result.Fallo<T>(ErroresDeIdentidad.ProveedorNoDisponible);
         }
+    }
+
+    private async Task<Result<T>> IntentarConResultado<T>(string que, Func<Task<Result<T>>> accion, CancellationToken ct)
+    {
+        var resultado = await Intentar(que, accion, ct);
+        return resultado.EsExito ? resultado.Valor : Result.Fallo<T>(resultado.Error);
     }
 
     private async Task<Result> Intentar(string que, Func<Task> accion, CancellationToken ct)
@@ -217,6 +280,25 @@ public sealed class ProveedorDeIdentidadSimulado : IProveedorDeIdentidad
     public Task<Result> RestablecerSegundoFactorAsync(UsuarioId id, CancellationToken ct = default) =>
         Hacer(id, c => c.SegundoFactorPendiente = true);
 
+    /// <summary>Para las pruebas: hace fallar el envío de los correos de Keycloak (SMTP caído).</summary>
+    public bool FallarCorreos { get; set; }
+
+    public Task<Result<UsuarioId>> CrearCuentaDePostulanteAsync(Correo correo, string nombre, string contrasena, CancellationToken ct = default) =>
+        Responder(() =>
+        {
+            var cuenta = new CuentaSimulada(UsuarioId.Nuevo(), correo.Valor, new HashSet<string> { Domain.Cuentas.Cuenta.RolPostulante });
+            _porCorreo[correo.Valor] = cuenta;
+            return cuenta.Id;
+        });
+
+    public Task<Result> EnviarVerificacionAsync(UsuarioId id, CancellationToken ct = default) =>
+        FallarCorreos ? Task.FromResult(Result.Fallo(ErroresDeIdentidad.CorreoNoEnviado)) : Hacer(id, c => c.Verificaciones++);
+
+    public Task<Result> EnviarRecuperacionAsync(UsuarioId id, CancellationToken ct = default) =>
+        FallarCorreos ? Task.FromResult(Result.Fallo(ErroresDeIdentidad.CorreoNoEnviado)) : Hacer(id, c => c.Recuperaciones++);
+
+    public Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default) => Hacer(id, c => c.Roles.Add(rol));
+
     private Task<Result<T>> Responder<T>(Func<T> accion)
     {
         if (Fallar) return Task.FromResult(Result.Fallo<T>(ErroresDeIdentidad.ProveedorNoDisponible));
@@ -243,6 +325,8 @@ public sealed class CuentaSimulada(UsuarioId id, string correo, HashSet<string> 
     public bool Invitada { get; set; }
     public int SesionesCerradas { get; set; }
     public bool SegundoFactorPendiente { get; set; }
+    public int Verificaciones { get; set; }
+    public int Recuperaciones { get; set; }
 }
 
 /// <summary>Sin cuenta de servicio de Keycloak configurada no se pueden gestionar cuentas: todo responde 503.</summary>
@@ -257,4 +341,8 @@ internal sealed class ProveedorDeIdentidadNoDisponible : IProveedorDeIdentidad
     public Task<Result> DeshabilitarAsync(UsuarioId id, CancellationToken ct = default) => No();
     public Task<Result> HabilitarAsync(UsuarioId id, CancellationToken ct = default) => No();
     public Task<Result> RestablecerSegundoFactorAsync(UsuarioId id, CancellationToken ct = default) => No();
+    public Task<Result<UsuarioId>> CrearCuentaDePostulanteAsync(Correo correo, string nombre, string contrasena, CancellationToken ct = default) => No<UsuarioId>();
+    public Task<Result> EnviarVerificacionAsync(UsuarioId id, CancellationToken ct = default) => No();
+    public Task<Result> EnviarRecuperacionAsync(UsuarioId id, CancellationToken ct = default) => No();
+    public Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default) => No();
 }

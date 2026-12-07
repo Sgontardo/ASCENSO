@@ -3,10 +3,12 @@ using Ascenso.Administracion.Infrastructure.Autorizacion;
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Application.Calendario;
 using Ascenso.Administracion.Application.Conflictos;
+using Ascenso.Administracion.Application.Cuentas;
 using Ascenso.Administracion.Application.Usuarios;
 using Ascenso.Administracion.Application.Verificacion;
 using Ascenso.Administracion.Infrastructure.Calendario;
 using Ascenso.Administracion.Infrastructure.Conflictos;
+using Ascenso.Administracion.Infrastructure.Cuentas;
 using Ascenso.Administracion.Infrastructure.Contexto;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
 using Ascenso.Administracion.Infrastructure.Persistencia;
@@ -51,6 +53,7 @@ public static class DependencyInjection
         AgregarConflictos(services, configuracion);
         AgregarVerificacion(services, configuracion);
         AgregarUsuarios(services, configuracion);
+        AgregarCuentas(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -112,6 +115,31 @@ public static class DependencyInjection
         }
         else
             services.AddSingleton<IProveedorDeIdentidad, ProveedorDeIdentidadNoDisponible>();
+    }
+
+    /// <summary>
+    /// Cuentas de postulantes y becarios (HU-73): repositorio, rol Becario por eventos de Programas y traducción de los
+    /// eventos de Keycloak a la bitácora.
+    /// </summary>
+    private static void AgregarCuentas(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<ICuentasRepository, CuentasRepository>();
+        services.AddScoped<IRegistroDeEventosDeIdentidad, RegistroDeEventosDeIdentidad>();
+        services.AddSingleton(new PoliticaDeBloqueo(configuracion.GetValue<int?>(PoliticaDeBloqueo.Clave) ?? 5));
+        services.AddTransient<TrabajoTraducirEventosDeIdentidad>();
+        foreach (var tipo in new[] { "BecarioHabilitado", "OfertaAceptada", "OfertaDeBecaAceptada" })
+            services.AddScoped<IManejadorDeEventoRecibido>(sp => new ManejadorDeRolDeBecario(sp.GetRequiredService<MediatR.ISender>(), tipo));
+
+        if (configuracion.GetValue<bool>(ProveedorDeIdentidadSimulado.ClaveUsar))
+            services.AddSingleton<FuenteDeEventosSimulada>()
+                .AddSingleton<IFuenteDeEventosDeIdentidad>(sp => sp.GetRequiredService<FuenteDeEventosSimulada>());
+        else if (!string.IsNullOrWhiteSpace(configuracion[DirectorioDeCuentasKeycloak.ClaveClienteId]))
+        {
+            services.AddHttpClient<ClienteDeAdministracionKeycloak>(http => http.Timeout = TimeSpan.FromSeconds(10));
+            services.AddScoped<IFuenteDeEventosDeIdentidad, FuenteDeEventosDeKeycloak>();
+        }
+        else
+            services.AddSingleton<IFuenteDeEventosDeIdentidad, FuenteDeEventosNoDisponible>();
     }
 
     private static void AgregarVerificacion(IServiceCollection services, IConfiguration configuracion)
@@ -184,6 +212,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoProcesarEventosRecibidos>(
             TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoTraducirEventosDeIdentidad>(
+            TrabajoTraducirEventosDeIdentidad.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
 
         // HU-78: los periodos cambian a la medianoche de la Fundación, no a la del servidor.
         var enLaFundacion = new RecurringJobOptions { TimeZone = FechaDeLaFundacion.ZonaDesde(_configuracion) };

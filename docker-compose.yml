@@ -47,6 +47,14 @@ services:
       KC_DB_USERNAME: ${POSTGRES_USER}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KC_HEALTH_ENABLED: "true"
+      # Correo del realm ascenso (enlaces de verificación y recuperación, HU-73); el realm los lee como ${KC_SMTP_*}
+      KC_SMTP_HOST: ${KC_SMTP_HOST:-}
+      KC_SMTP_PORT: ${KC_SMTP_PORT:-25}
+      KC_SMTP_REMITENTE: ${KC_SMTP_REMITENTE:-}
+      KC_SMTP_AUTENTICAR: ${KC_SMTP_AUTENTICAR:-false}
+      KC_SMTP_USUARIO: ${KC_SMTP_USUARIO:-}
+      KC_SMTP_CONTRASENA: ${KC_SMTP_CONTRASENA:-}
+      KC_SMTP_STARTTLS: ${KC_SMTP_STARTTLS:-false}
     ports:
       - "${KEYCLOAK_PORT:-8080}:8080"
     volumes:

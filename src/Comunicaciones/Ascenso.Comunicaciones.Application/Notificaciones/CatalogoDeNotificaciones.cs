@@ -249,6 +249,15 @@ public sealed class CatalogoDeNotificaciones
                 "Revise los intentos en la bitácora de auditoría", null, "/auditoria/bitacora")
         });
 
+        // HU-73 FA-4 (CA-73.4): Keycloak bloqueó la cuenta del postulante o becario por intentos fallidos. El aviso va al
+        // correo del titular por si no fue él quien lo intentó.
+        Agregar("CuentaBloqueada", "Su cuenta se bloqueó por seguridad", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Postulante(e.Id("cuentaId")),
+                "Hubo varios intentos fallidos de iniciar sesión en su cuenta y quedó bloqueada temporalmente.",
+                "Si no fue usted, recupere su contraseña al terminar el bloqueo", null, "/recuperar-contrasena")
+        });
+
         _entradas[TipoDestinatarioSinCorreo] = ("Destinatario sin correo", _ => Array.Empty<SolicitudDeNotificacion>());
     }
 

@@ -23,6 +23,20 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
+    public void HU_73_CuentaBloqueada_AvisaAlTitularSinDatosDelIntento()
+    {
+        var cuenta = Guid.NewGuid();
+        var solicitud = _catalogo.Traducir("CuentaBloqueada", Json(new
+        {
+            cuentaId = cuenta, bloqueadaHasta = DateTimeOffset.UtcNow.AddMinutes(15), ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Postulante(cuenta));
+        solicitud.QueOcurrio.Should().Contain("bloqueada");
+        solicitud.AccionEsperada.Should().NotBeNull();
+    }
+
+    [Fact]
     public void OfertaEmitida_AlPostulanteConAccionYFechaLimite()
     {
         var postulante = Guid.NewGuid();
