@@ -31,6 +31,9 @@ public sealed record RecordarAlComite(Guid PlazoId) : IRequest<Result<bool>>, IC
 public sealed record CambiarAntelacionesDelComite(Guid ProgramaId, IReadOnlyList<int>? Horas)
     : IRequest<Result<PoliticaDeComunicacionDto>>, IComando;
 
+/// <summary>HU-66 FA-1: el Coordinador del programa o la Dirección cambian los días hábiles sin respuesta de las consultas.</summary>
+public sealed record CambiarDiasSinRespuestaDelPrograma(Guid ProgramaId, int Dias) : IRequest<Result<PoliticaDeComunicacionDto>>, IComando;
+
 internal sealed class ValidadorDeCambioDeAntelaciones : AbstractValidator<CambiarAntelacionesDelPrograma>
 {
     public ValidadorDeCambioDeAntelaciones()
@@ -46,7 +49,8 @@ internal sealed class ManejadoresDeRecordatorios :
     IRequestHandler<CambiarAntelacionesDelPrograma, Result<PoliticaDeComunicacionDto>>,
     IRequestHandler<AvisarAsignacionesAlComite, Result<bool>>,
     IRequestHandler<RecordarAlComite, Result<bool>>,
-    IRequestHandler<CambiarAntelacionesDelComite, Result<PoliticaDeComunicacionDto>>
+    IRequestHandler<CambiarAntelacionesDelComite, Result<PoliticaDeComunicacionDto>>,
+    IRequestHandler<CambiarDiasSinRespuestaDelPrograma, Result<PoliticaDeComunicacionDto>>
 {
     /// <summary>Las asignaciones de un evaluador que llegan con menos de un minuto entre sí forman un solo lote.</summary>
     public static readonly TimeSpan VentanaDelLote = TimeSpan.FromMinutes(1);
@@ -254,6 +258,24 @@ internal sealed class ManejadoresDeRecordatorios :
         return cambio.EsFallo ? cambio.Error : Dto(politica, _horario.Hoy);
     }
 
+    public async Task<Result<PoliticaDeComunicacionDto>> Handle(CambiarDiasSinRespuestaDelPrograma comando, CancellationToken ct)
+    {
+        var permiso = await PuedeConfigurar(comando.ProgramaId, ct);
+        if (permiso.EsFallo)
+            return permiso.Error;
+
+        var ahora = _reloj.Ahora;
+        var politica = await _politicas.ObtenerAsync(comando.ProgramaId, ct);
+        if (politica is null)
+        {
+            politica = PoliticaDeComunicacion.PorDefecto(comando.ProgramaId, ahora);
+            _politicas.Agregar(politica);
+        }
+
+        var cambio = politica.CambiarDiasSinRespuesta(comando.Dias, ahora);
+        return cambio.EsFallo ? cambio.Error : Dto(politica, _horario.Hoy);
+    }
+
     /// <summary>La Dirección siempre; un Coordinador solo si es el responsable de ese programa.</summary>
     private async Task<Result> PuedeConfigurar(Guid programaId, CancellationToken ct)
     {
@@ -270,7 +292,7 @@ internal sealed class ManejadoresDeRecordatorios :
 
     internal static PoliticaDeComunicacionDto Dto(PoliticaDeComunicacion politica, DateOnly hoy) => new(
         politica.ProgramaId, politica.AntelacionesPara(hoy).Dias, politica.Antelaciones.Dias,
-        politica.VigenteDesde > hoy ? politica.VigenteDesde : null, politica.AntelacionesDelComite.Horas);
+        politica.VigenteDesde > hoy ? politica.VigenteDesde : null, politica.AntelacionesDelComite.Horas, politica.DiasSinRespuesta);
 
     private static Guid IdDelRecordatorio(Plazo plazo, int antelacion) =>
         IdFijo($"{plazo.Id.Valor:N}|{plazo.FechaLimite.UtcTicks}|{antelacion}");

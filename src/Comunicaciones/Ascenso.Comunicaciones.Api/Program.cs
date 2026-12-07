@@ -1,7 +1,8 @@
-// Raíz de composición del microservicio Ascenso.Comunicaciones (Área 6 — Comunicaciones).
+﻿// Raíz de composición del microservicio Ascenso.Comunicaciones (Área 6 — Comunicaciones).
 using System.Text.Json.Serialization;
 using Ascenso.Comunicaciones.Api.Seguridad;
 using Ascenso.Comunicaciones.Api.TiempoReal;
+using Ascenso.Comunicaciones.Application.Consultas;
 using Ascenso.Comunicaciones.Application.Notificaciones;
 using Ascenso.Comunicaciones.Application;
 using Ascenso.Comunicaciones.Infrastructure;
@@ -46,6 +47,7 @@ builder.Services.AgregarSeguridad(builder.Configuration);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, ProveedorDeIdDeUsuario>();
 builder.Services.AddSingleton<IEmisorEnTiempoReal, EmisorSignalR>();
+builder.Services.AddSingleton<IEmisorDeConsultas, EmisorDeConsultasSignalR>(); // chat de consultas (HU-65/66)
 
 // Los adaptadores simulados solo se admiten en desarrollo (misma regla que el Área 2).
 string[] clavesSimuladas = ["DirectorioDeDestinatarios:UsarSimulado"];
@@ -98,6 +100,7 @@ app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<HubDeNotificaciones>(HubDeNotificaciones.Ruta);
+app.MapHub<HubDeConsultas>(HubDeConsultas.Ruta);
 
 // Salud del servicio para el compose y el gateway; sin autenticación.
 app.MapGet("/salud", () => Results.Ok(new { estado = "ok", servicio = "Ascenso.Comunicaciones" }))

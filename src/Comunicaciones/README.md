@@ -82,7 +82,39 @@ Con los eventos de Evaluación (`EvaluadorAsignado`, `EvaluacionEnviada`, `Evalu
 - **Antelación del programa (FA-4):** `PUT .../politica-de-comunicacion/antelaciones-del-comite` `{ "horas": [48, 12] }`, rige de inmediato.
 - Trabajo de Hangfire cada minuto. Falta anular los plazos con `UsuarioDesactivado` (el Área 7 aún no lo publica).
 
+## HU-65 y HU-66 · Consultas a la Fundación
+
+El postulante o becario abre una consulta sobre **su** postulación o beca; el Coordinador del programa la ve en su
+bandeja, responde, la deriva al Administrador financiero o la cierra. Cada cambio llega en tiempo real.
+
+| | |
+|---|---|
+| Abrir | `POST /api/comunicaciones/consultas` (multipart: `tipoDeExpediente` Postulacion o Beca, `expedienteId`, `asunto`, `texto`, `idCliente`, `adjunto`) → 201 |
+| Mis consultas | `GET /api/comunicaciones/consultas/mias` |
+| Hilo | `GET /api/comunicaciones/consultas/{id}` (solicitante o quien la atiende; ajena → 404) |
+| Escribir | `POST .../{id}/mensajes` (multipart `texto`, `idCliente`, `adjunto`): si estaba Respondida vuelve a Abierta |
+| Cerrar | `POST .../{id}/cierre`: el solicitante o quien la atiende; Cerrada no admite más mensajes |
+| Adjunto | `GET .../{id}/mensajes/{mensajeId}/adjunto` |
+| Bandeja | `GET .../bandeja?estado=Abierta&programaId=`: Abiertas primero y las más antiguas arriba; `resaltada` si pasó el límite |
+| Responder | `POST .../{id}/respuestas` (multipart): queda Respondida y se avisa al solicitante |
+| Derivar | `POST .../{id}/derivacion` `{ "rol": "AdministradorFinanciero" }` |
+| Límite sin respuesta | `PUT /api/comunicaciones/programas/{programaId}/politica-de-comunicacion/dias-sin-respuesta` `{ "dias": 3 }` (2 días hábiles por defecto, de 1 a 30) |
+| Tiempo real | SignalR en `/hubs/consultas` con `?access_token=<JWT>`; mensaje `consultaActualizada` |
+
+- **De quién es el expediente:** se sabe por eventos. `PostulacionRecibida` (sobre de Postulaciones: el `actor` es la
+  cuenta del postulante), `OfertaAceptada` (beca → becario) y `BecarioHabilitado` (becario → cuenta). El receptor
+  `POST /internos/eventos` acepta también el sobre de Postulaciones (`nombre`, `datos`, `actor`, `programaId`, `personaId`).
+- **Quién atiende:** el Coordinador del programa (por el directorio); el Administrador financiero solo si se le derivó;
+  el responsable alterno que asigna la Dirección. Con `ConflictoDeInteresDeclarado` (`declaranteId`) el Coordinador
+  deja de verla; si no hay alterno, se avisa a la Dirección (`ResponsableReasignado` asigna el alterno).
+- **Sin respuesta:** cada hora (Hangfire) se revisan las Abiertas; pasado el límite del programa en días hábiles se
+  avisa una sola vez por apertura a quien la atiende.
+- **Adjuntos:** PDF, PNG o JPG, comprobados por extensión y por contenido, hasta `Consultas__TamanoMaximoDelAdjuntoEnMb`
+  (10 MB). Se guardan en la base del servicio hasta que haya almacenamiento de archivos.
+- **Reintentos:** el `idCliente` evita duplicar la consulta o el mensaje si el portal reenvía.
+- Avisos (HU-62): `ConsultaRecibida`, `ConsultaRespondida`, `ConsultaDerivada`, `ConsultaSinRespuesta` y
+  `ConsultaRecibidaSinResponsable`, con enlace a `/consultas/{id}`. El texto de los mensajes no viaja en los eventos.
+
 ## Estado
 
-- Hecho: HU-62, HU-63 y HU-64.
-- Falta: HU-65/66 consultas (`Consulta`).
+- Hecho: HU-62, HU-63, HU-64, HU-65 y HU-66.
