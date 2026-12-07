@@ -31,3 +31,6 @@ public sealed record RecordatorioAlComiteEnviado(PlazoId PlazoId, Guid Evaluador
 
 public sealed record AntelacionesDelComiteCambiadas(Guid ProgramaId, IReadOnlyList<int> Horas, DateTimeOffset OcurridoEn)
     : EventoDeDominio(OcurridoEn);
+
+public sealed record DiasSinRespuestaDelProgramaCambiados(Guid ProgramaId, int Dias, DateTimeOffset OcurridoEn)
+    : EventoDeDominio(OcurridoEn);

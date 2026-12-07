@@ -4,6 +4,9 @@ using Ascenso.Reporteria.Domain.Comun;
 using Ascenso.Reporteria.Domain.Consentimientos;
 using Ascenso.Reporteria.Domain.Exportaciones;
 using Ascenso.Reporteria.Domain.Impacto;
+using Ascenso.Reporteria.Domain.Institucional;
+using Ascenso.Reporteria.Infrastructure.Indicadores;
+using Ascenso.Reporteria.Infrastructure.Institucional;
 using Ascenso.Reporteria.Infrastructure.Impacto;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +41,7 @@ public sealed class ReporteriaDbContext : DbContext
     public DbSet<ConsentimientoDePresentacion> Consentimientos => Set<ConsentimientoDePresentacion>();
     public DbSet<ReporteDeImpacto> ReportesDeImpacto => Set<ReporteDeImpacto>();
     public DbSet<ProgramacionDeReporteDeImpacto> ProgramacionesDeImpacto => Set<ProgramacionDeReporteDeImpacto>();
+    public DbSet<ExportacionDeReporte> ExportacionesDeReporte => Set<ExportacionDeReporte>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
@@ -50,6 +54,50 @@ public sealed class ReporteriaDbContext : DbContext
         MapearProyeccionesDeAuditoria(modelo);
         MapearConsentimientos(modelo);
         MapearImpacto(modelo);
+        MapearInstitucional(modelo);
+        modelo.Entity<RiesgoDeBecaProyectado>(riesgo =>
+        {
+            riesgo.ToTable("riesgo_de_beca");
+            riesgo.HasKey(r => r.BecaId);
+            riesgo.Property(r => r.BecaId).ValueGeneratedNever();
+        });
+    }
+
+    /// <summary>Consolidado institucional (HU-69): exportaciones, sus archivos y la proyección de postulaciones.</summary>
+    private static void MapearInstitucional(ModelBuilder modelo)
+    {
+        modelo.Entity<ExportacionDeReporte>(exportacion =>
+        {
+            exportacion.ToTable("exportacion_de_reporte");
+            exportacion.HasKey(e => e.Id);
+            exportacion.Property(e => e.Id).ValueGeneratedNever();
+            exportacion.Property(e => e.SolicitanteId).HasConversion(id => id.Valor, valor => new UsuarioId(valor));
+            exportacion.Property(e => e.Periodo).HasMaxLength(20);
+            exportacion.Property(e => e.Agrupar).HasConversion<string>().HasMaxLength(20);
+            exportacion.Property(e => e.Formato).HasConversion<string>().HasMaxLength(10);
+            exportacion.Property(e => e.Estado).HasConversion<string>().HasMaxLength(20);
+            exportacion.Property(e => e.Motivo).HasMaxLength(500);
+            exportacion.Ignore(e => e.Filtros);
+            exportacion.HasIndex(e => new { e.Estado, e.EnSegundoPlano });
+            exportacion.Property<uint>(Version).IsRowVersion();
+        });
+
+        modelo.Entity<ArchivoInstitucionalGuardado>(archivo =>
+        {
+            archivo.ToTable("archivo_de_reporte_institucional");
+            archivo.HasKey(a => a.ExportacionId);
+            archivo.Property(a => a.ExportacionId).ValueGeneratedNever();
+        });
+
+        modelo.Entity<PostulacionProyectada>(postulacion =>
+        {
+            postulacion.ToTable("postulacion_proyectada");
+            postulacion.HasKey(p => p.PostulacionId);
+            postulacion.Property(p => p.PostulacionId).ValueGeneratedNever();
+            postulacion.Property(p => p.Estado).HasMaxLength(30);
+            postulacion.HasIndex(p => p.CicloId);
+            postulacion.HasIndex(p => new { p.ProgramaId, p.Fecha });
+        });
     }
 
     /// <summary>Reporte de impacto (HU-68), su PDF, los enlaces del donante, las programaciones y sus proyecciones.</summary>

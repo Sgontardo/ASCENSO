@@ -15,6 +15,12 @@ public interface IExportacionesRepository
 public interface ICalendarioAcademico
 {
     Task<Result<RangoDelPeriodo>> PeriodoAsync(string codigo, CancellationToken ct = default);
+
+    /// <summary>El periodo actual (HU-69 lo usa cuando no se elige ninguno).</summary>
+    Task<Result<RangoDelPeriodo>> PeriodoActualAsync(CancellationToken ct = default);
+
+    /// <summary>Todos los periodos, ordenados por inicio (para agrupar por periodo).</summary>
+    Task<Result<IReadOnlyList<RangoDelPeriodo>>> PeriodosAsync(CancellationToken ct = default);
 }
 
 /// <summary>Con el id del periodo en el calendario del Área 7, si lo trae (los aportes lo referencian).</summary>
@@ -101,6 +107,8 @@ public static class CalendarioErrors
         new("Validacion.PeriodoDesconocido", "El periodo académico no existe en el calendario.");
     public static readonly Error NoDisponible = new("Integracion.CalendarioNoDisponible",
         "No se pudo consultar el calendario académico; inténtelo más tarde.");
+    public static readonly Error SinPeriodoActual =
+        new("Validacion.SinPeriodoActual", "El calendario académico todavía no tiene un periodo actual: elija un periodo.");
 }
 
 /// <summary>El paquete nunca lleva datos completos de cuentas ni destinatarios (CA-72.4).</summary>

@@ -26,6 +26,8 @@ public static class PermisosDeReporteria
     public const string ConsultarBitacora = nameof(ConsultarBitacora);
     public const string ExportarParaAuditoria = nameof(ExportarParaAuditoria);
     public const string GenerarReporteDeImpacto = nameof(GenerarReporteDeImpacto);
+    public const string VerConsolidadoInstitucional = nameof(VerConsolidadoInstitucional);
+    public const string VerPanelDeIndicadores = nameof(VerPanelDeIndicadores);
 }
 
 public static class AutorizacionErrors

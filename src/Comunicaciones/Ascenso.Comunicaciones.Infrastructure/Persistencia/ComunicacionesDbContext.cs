@@ -1,4 +1,6 @@
 using Ascenso.Comunicaciones.Domain.Comun;
+using Ascenso.Comunicaciones.Domain.Consultas;
+using Ascenso.Comunicaciones.Infrastructure.Consultas;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Recordatorios;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,6 +25,7 @@ public sealed class ComunicacionesDbContext : DbContext
     public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
     public DbSet<Plazo> Plazos => Set<Plazo>();
     public DbSet<PoliticaDeComunicacion> PoliticasDeComunicacion => Set<PoliticaDeComunicacion>();
+    public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -42,6 +45,8 @@ public sealed class ComunicacionesDbContext : DbContext
         modelo.Entity<Notificacion>(MapearNotificacion);
         modelo.Entity<Plazo>(MapearPlazo);
         modelo.Entity<PoliticaDeComunicacion>(MapearPoliticaDeComunicacion);
+        modelo.Entity<Consulta>(MapearConsulta);
+        MapearProyeccionesDeConsultas(modelo);
 
         MapearInfraestructuraComun(modelo);
     }
@@ -137,6 +142,79 @@ public sealed class ComunicacionesDbContext : DbContext
         politica.Property<List<int>>("_horasDelComite").HasColumnName("antelaciones_del_comite");
         politica.Property<uint>(Version).IsRowVersion();
         politica.Ignore(p => p.EventosPendientes);
+    }
+
+    /// <summary>
+    /// Consultas (HU-65/66): los mensajes en su tabla; el índice único (consulta, idCliente) impide duplicar un mensaje
+    /// reenviado tras una reconexión aunque lleguen dos a la vez (I-C5).
+    /// </summary>
+    private static void MapearConsulta(EntityTypeBuilder<Consulta> consulta)
+    {
+        consulta.ToTable("consulta");
+        consulta.HasKey(c => c.Id);
+        consulta.Property(c => c.Id).ValueGeneratedNever();
+        consulta.Property(c => c.Asunto).HasMaxLength(Consulta.LongitudMaximaDelAsunto);
+        consulta.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+        consulta.Property(c => c.TipoDeSolicitante).HasConversion<string>().HasMaxLength(20);
+        consulta.Property(c => c.TipoDeExpediente).HasConversion<string>().HasMaxLength(20);
+        consulta.Property(c => c.DerivadaA).HasMaxLength(40);
+        consulta.Property<uint>(Version).IsRowVersion();
+        consulta.Ignore(c => c.EventosPendientes);
+        consulta.Ignore(c => c.Solicitante);
+        consulta.Ignore(c => c.Expediente);
+        consulta.HasIndex(c => c.SolicitanteId);
+        consulta.HasIndex(c => new { c.ProgramaId, c.Estado });
+
+        consulta.OwnsMany(c => c.Mensajes, mensaje =>
+        {
+            mensaje.ToTable("mensaje_de_consulta");
+            mensaje.WithOwner().HasForeignKey("ConsultaId");
+            mensaje.HasKey(m => m.Id);
+            mensaje.Property(m => m.Id).ValueGeneratedNever();
+            mensaje.Property(m => m.RolDelAutor).HasMaxLength(40);
+            mensaje.Property(m => m.Texto).HasMaxLength(MensajeDeConsulta.LongitudMaxima);
+            mensaje.Property(m => m.NombreDelAdjunto).HasMaxLength(AdjuntoDeMensaje.LongitudMaximaDelNombre);
+            mensaje.Property(m => m.TipoDelAdjunto).HasMaxLength(40);
+            mensaje.Ignore(m => m.EsDelSolicitante);
+            mensaje.HasIndex("ConsultaId", nameof(MensajeDeConsulta.IdCliente)).IsUnique().HasFilter("id_cliente IS NOT NULL");
+        });
+        consulta.Navigation(c => c.Mensajes).HasField("_mensajes").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    /// <summary>Lo que las consultas saben de las otras áreas por sus eventos, y el contenido de los adjuntos.</summary>
+    private static void MapearProyeccionesDeConsultas(ModelBuilder modelo)
+    {
+        modelo.Entity<ExpedienteConocido>(e =>
+        {
+            e.ToTable("expediente_conocido");
+            e.HasKey(x => new { x.Tipo, x.Id });
+            e.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.BecarioId);
+        });
+        modelo.Entity<CuentaDeBecario>(e =>
+        {
+            e.ToTable("cuenta_de_becario");
+            e.HasKey(x => x.BecarioId);
+            e.Property(x => x.BecarioId).ValueGeneratedNever();
+        });
+        modelo.Entity<ConflictoConocido>(e =>
+        {
+            e.ToTable("conflicto_conocido");
+            e.HasKey(x => new { x.DeclaranteId, x.PostulanteId });
+        });
+        modelo.Entity<AlternoConocido>(e =>
+        {
+            e.ToTable("alterno_conocido");
+            e.HasKey(x => new { x.PostulanteId, x.AlternoId });
+            e.HasIndex(x => x.AlternoId);
+        });
+        modelo.Entity<AdjuntoDeConsultaGuardado>(e =>
+        {
+            e.ToTable("adjunto_de_consulta");
+            e.HasKey(x => x.AdjuntoId);
+            e.Property(x => x.AdjuntoId).ValueGeneratedNever();
+            e.HasIndex(x => x.ConsultaId);
+        });
     }
 
     private static void MapearInfraestructuraComun(ModelBuilder modelo)

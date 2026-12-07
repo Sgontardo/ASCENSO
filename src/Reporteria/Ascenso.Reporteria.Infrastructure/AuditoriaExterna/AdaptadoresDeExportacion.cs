@@ -210,6 +210,41 @@ internal sealed class CalendarioAcademicoHttp : ICalendarioAcademico
         }
     }
 
+    public async Task<Result<RangoDelPeriodo>> PeriodoActualAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var respuesta = await _http.GetAsync("api/calendario/periodo-actual", ct);
+            if (respuesta.StatusCode == HttpStatusCode.NotFound) return CalendarioErrors.SinPeriodoActual;
+            respuesta.EnsureSuccessStatusCode();
+            var periodo = await respuesta.Content.ReadFromJsonAsync<PeriodoRemoto>(cancellationToken: ct);
+            return periodo is null ? CalendarioErrors.SinPeriodoActual : ARango(periodo);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                   && !ct.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "No se pudo consultar el periodo actual en el calendario académico.");
+            return CalendarioErrors.NoDisponible;
+        }
+    }
+
+    public async Task<Result<IReadOnlyList<RangoDelPeriodo>>> PeriodosAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var periodos = await _http.GetFromJsonAsync<List<PeriodoRemoto>>("api/calendario/periodos", ct) ?? new List<PeriodoRemoto>();
+            return periodos.Select(ARango).OrderBy(p => p.Inicio).ToList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                   && !ct.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "No se pudieron consultar los periodos del calendario académico.");
+            return CalendarioErrors.NoDisponible;
+        }
+    }
+
+    private static RangoDelPeriodo ARango(PeriodoRemoto p) => new(p.Codigo, p.FechaInicio, p.FechaFin, p.Id);
+
     private sealed record PeriodoRemoto(string Codigo, DateOnly FechaInicio, DateOnly FechaFin, Guid? Id);
 }
 
@@ -228,12 +263,33 @@ public sealed class CalendarioAcademicoSimulado : ICalendarioAcademico
             : new RangoDelPeriodo(codigo, new DateOnly(anio, 7, 1), new DateOnly(anio, 12, 31));
         return Task.FromResult(Result.Exito(rango));
     }
+
+    public Task<Result<RangoDelPeriodo>> PeriodoActualAsync(CancellationToken ct = default)
+    {
+        var hoy = DateTime.UtcNow.AddHours(-4);
+        return PeriodoAsync($"{hoy.Year}-{(hoy.Month <= 6 ? 1 : 2)}", ct);
+    }
+
+    public Task<Result<IReadOnlyList<RangoDelPeriodo>>> PeriodosAsync(CancellationToken ct = default)
+    {
+        var lista = new List<RangoDelPeriodo>();
+        for (var anio = 2024; anio <= DateTime.UtcNow.Year + 1; anio++)
+            foreach (var n in new[] { 1, 2 })
+                lista.Add(PeriodoAsync($"{anio}-{n}", ct).Result.Valor);
+        return Task.FromResult(Result.Exito<IReadOnlyList<RangoDelPeriodo>>(lista));
+    }
 }
 
 internal sealed class CalendarioAcademicoNoDisponible : ICalendarioAcademico
 {
     public Task<Result<RangoDelPeriodo>> PeriodoAsync(string codigo, CancellationToken ct = default) =>
         Task.FromResult(Result.Fallo<RangoDelPeriodo>(CalendarioErrors.NoDisponible));
+
+    public Task<Result<RangoDelPeriodo>> PeriodoActualAsync(CancellationToken ct = default) =>
+        Task.FromResult(Result.Fallo<RangoDelPeriodo>(CalendarioErrors.NoDisponible));
+
+    public Task<Result<IReadOnlyList<RangoDelPeriodo>>> PeriodosAsync(CancellationToken ct = default) =>
+        Task.FromResult(Result.Fallo<IReadOnlyList<RangoDelPeriodo>>(CalendarioErrors.NoDisponible));
 }
 
 /// <summary>

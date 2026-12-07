@@ -42,7 +42,17 @@ public sealed class PoliticaDeComunicacionController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CambiarAntelacionesDelComite(Guid programaId, [FromBody] SolicitudDeHorasDelComite solicitud, CancellationToken ct) =>
         (await _sender.Send(new CambiarAntelacionesDelComite(programaId, solicitud.Horas), ct)).ARespuesta();
+
+    /// <summary>HU-66 FA-1: días hábiles que una consulta puede seguir Abierta antes de resaltarla y avisar (2 por defecto).</summary>
+    [HttpPut("dias-sin-respuesta")]
+    [ProducesResponseType(typeof(PoliticaDeComunicacionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CambiarDiasSinRespuesta(Guid programaId, [FromBody] SolicitudDeDiasSinRespuesta solicitud, CancellationToken ct) =>
+        (await _sender.Send(new CambiarDiasSinRespuestaDelPrograma(programaId, solicitud.Dias), ct)).ARespuesta();
 }
+
+public sealed record SolicitudDeDiasSinRespuesta(int Dias);
 
 public sealed record SolicitudDeAntelaciones(IReadOnlyList<int>? Dias);
 

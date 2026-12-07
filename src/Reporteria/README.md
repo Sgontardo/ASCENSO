@@ -177,6 +177,54 @@ guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
   `ReporteDeImpactoGeneradoSinEnvio`, `ReporteDeImpactoProgramado` y `ProgramacionDeReporteDeImpactoCancelada`.
 - Acceso: permiso `GenerarReporteDeImpacto` del Área 7 (Dirección) con verificación en dos pasos; un Coordinador recibe 403.
 
+## HU-69 · Consolidado institucional
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET api/reporteria/consolidado-institucional` | `?periodo=AAAA-N\|todos` (vacío = el periodo actual del calendario), `programaId`, `universidadId`, `carreraId` y `agrupar=periodo\|programa\|universidad\|carrera`. Totales: postulaciones por estado, becarios activos, presupuesto gestionado y desembolsado, y la fecha de los datos. |
+| `POST api/reporteria/consolidado-institucional/exportaciones` | `{ periodo, programaId, universidadId, carreraId, agrupar, formato: csv\|pdf }`. Lista al instante (200); si abarca todos los periodos de todos los programas va en segundo plano (202) y Comunicaciones avisa al terminar (FA-1). |
+| `GET .../exportaciones/{id}` y `/{id}/archivo` | Estado y descarga; solo para quien la pidió. |
+
+- Cálculo sobre proyecciones (CQRS, RN-23), sin tocar las bases de las otras áreas. Sin datos, todo en cero con los
+  filtros elegidos (FA-2).
+- Postulaciones: `PostulacionRecibida` (programa, universidad, carrera, `recibidaEn`, `nombrePrograma`) y los cambios de
+  estado `PostulacionEnVerificacion`, `EnEvaluacion`, `NoElegible`, `Otorgada`, `Rechazada`, `RechazadaPorDobleBeneficio`
+  y `Retirada`, más `OfertaEmitida`. Un evento que llega tarde no pisa un estado más reciente. La bandeja acepta también
+  el sobre de Postulaciones (`nombre` y `datos` en vez de `tipo` y `contenido`); hay que agregar
+  `http://reporteria:8080/internos/eventos` en sus destinos.
+- Becarios activos: becas no suspendidas vigentes en el periodo (una beca cuenta en cada periodo en que estuvo vigente).
+  Presupuesto gestionado = suma de aportes (RD-09); como los aportes son por programa, al filtrar o agrupar por
+  universidad o carrera queda vacío ("no aplica"). Desembolsado = pagos menos devoluciones.
+- Bitácora: `ReporteInstitucionalExportado` (usuario, filtros y formato) y `ExportacionDeReporteFallida`. La consulta
+  en pantalla no se registra.
+- Acceso: permiso `VerConsolidadoInstitucional` del Área 7 (Dirección) con verificación en dos pasos; un Coordinador o un
+  Administrador financiero reciben 403.
+
+## HU-80 · Panel de indicadores
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET api/reporteria/panel-de-indicadores` | `?periodo=AAAA-N` (vacío = el actual), `programaId`, `universidadId`. Postulantes activos por ciclo, tasa de aprobación, presupuesto por programa y becarios en riesgo, con la hora de los datos. Sin datos: todo en cero y `aviso: "Sin datos para este filtro"` (FA-3). |
+| `GET api/reporteria/panel-de-indicadores/{indicador}` | La lista de `postulantes-activos`, `tasa-de-aprobacion`, `presupuesto` o `becarios-en-riesgo` (FA-1). |
+| `/hubs/indicadores` (SignalR) | Con el JWT (`?access_token=` en WebSockets). Envía `indicadoresActualizados { actualizadoEn }` cuando las proyecciones aplican eventos nuevos; el portal vuelve a pedir el panel con sus filtros (CA-80.2). |
+
+- Fórmulas: activos = Recibida + En verificación + En evaluación, por ciclo (`cicloId` de `PostulacionRecibida`). Tasa =
+  Otorgadas ÷ (Otorgadas + Rechazadas + No elegibles); las retiradas no cuentan y sin decisiones no hay tasa.
+  Presupuesto: el último `PresupuestoDelProgramaActualizado` de Programas (total, comprometido, desembolsado),
+  disponible = total − comprometido; es del programa, así que con filtro de universidad no se muestra.
+- Becarios en riesgo: beca en estado activo (Otorgada, Activa o Suspendida; nunca Concluida ni Revocada) con
+  `PermanenciaIncumplida` (se apaga con `PermanenciaCumplida`), `CompromisoNoEntregadoATiempo` (se apaga con
+  `CompromisoCargado` o `CompromisoAprobado`) o `ReporteAcademicoNoEntregado` (se apaga con `ReporteAcademicoRecibido`),
+  todos con `becaId`.
+- El detalle nunca trae datos socioeconómicos: Reportería no los guarda (RD-25, CA-68.2).
+- Tiempo real: un servicio en segundo plano revisa cada 2 segundos (`PanelDeIndicadores__SegundosEntreRevisiones`) la
+  hora del último evento aplicado y avisa a los paneles abiertos. Si la conexión se cae, el portal muestra "Datos
+  actualizados a las HH:MM" con el último `actualizadoEn`, reintenta y al reconectar pide el panel completo (CA-80.6).
+- Todo sale del modelo de lectura; el panel nunca consulta las bases de las otras áreas (CA-80.5). Sin bitácora (son
+  consultas).
+- Acceso: permiso `VerPanelDeIndicadores` del Área 7 (Dirección) con verificación en dos pasos, también al conectarse al
+  hub; un Coordinador recibe 403 y el hub le cierra la conexión (FA-4).
+
 ## HU-74 (Área 7) · Sesión con dos pasos
 
 Toda ruta protegida responde 401 con `WWW-Authenticate: Bearer error="insufficient_user_authentication"` y
@@ -187,5 +235,4 @@ Postulantes, becarios, servicios y rutas anónimas no cambian.
 
 ## Estado
 
-- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa, HU-67 consentimiento de presentación y HU-68 reporte de impacto.
-- Falta también: HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).
+- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa, HU-67 consentimiento de presentación, HU-68 reporte de impacto, HU-69 consolidado institucional y HU-80 panel de indicadores.

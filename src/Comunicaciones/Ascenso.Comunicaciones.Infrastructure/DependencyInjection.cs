@@ -1,5 +1,7 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
+using Ascenso.Comunicaciones.Application.Consultas;
 using Ascenso.Comunicaciones.Application.Notificaciones;
+using Ascenso.Comunicaciones.Infrastructure.Consultas;
 using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Infrastructure.Contexto;
 using Ascenso.Comunicaciones.Infrastructure.Mensajeria;
@@ -43,6 +45,7 @@ public static class DependencyInjection
 
         AgregarNotificaciones(services, configuracion);
         AgregarRecordatorios(services);
+        AgregarConsultas(services);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -80,6 +83,19 @@ public static class DependencyInjection
         services.AddScoped<IManejadorDeEventoRecibido, AplicarPlazosAlRecibirEvento>();
         services.AddSingleton<TrabajoEnviarRecordatoriosDelDia>();
         services.AddSingleton<TrabajoAvisosYRecordatoriosDelComite>();
+    }
+
+    /// <summary>Consultas a la Fundación (HU-65/66): agregado, proyecciones de expedientes y conflictos, adjuntos.</summary>
+    private static void AgregarConsultas(IServiceCollection services)
+    {
+        services.AddScoped<IConsultasRepository, ConsultasRepository>();
+        services.AddScoped<ILecturaDeConsultas, LecturaDeConsultas>();
+        services.AddScoped<IExpedientesConocidos, ExpedientesConocidosEnBase>();
+        services.AddScoped<IConflictosConocidos, ConflictosConocidosEnBase>();
+        services.AddScoped<IAdjuntosDeConsultas, AdjuntosDeConsultasEnBase>();
+        services.AddSingleton<IPoliticaDeAdjuntos, PoliticaDeAdjuntosDesdeConfiguracion>();
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeConsultas>();
+        services.AddSingleton<TrabajoConsultasSinRespuesta>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
@@ -146,6 +162,10 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         // HU-64: el aviso agrupado espera a que se cierre el lote (1 minuto) y las antelaciones del comité son en horas.
         _trabajos.AddOrUpdate<TrabajoAvisosYRecordatoriosDelComite>(
             TrabajoAvisosYRecordatoriosDelComite.Id, t => t.Ejecutar(), Cron.Minutely());
+
+        // HU-66 FA-1: consultas sin respuesta, cada hora.
+        _trabajos.AddOrUpdate<TrabajoConsultasSinRespuesta>(
+            TrabajoConsultasSinRespuesta.Id, t => t.Ejecutar(CancellationToken.None), Cron.Hourly());
         return Task.CompletedTask;
     }
 
