@@ -37,4 +37,18 @@ public sealed class BaseDelServicioTests : IClassFixture<ApiDePrueba>
         (await alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>().EventosRecibidos
             .CountAsync(e => e.EventoId == sobre.eventoId)).Should().Be(1);
     }
+
+    [Fact]
+    public async Task UnSobreConOtroDesfaseHorarioSeGuardaEnUtc()
+    {
+        var ocurrido = new DateTimeOffset(2026, 12, 6, 20, 30, 0, TimeSpan.FromHours(-4));
+        var sobre = new { eventoId = Guid.NewGuid(), tipo = "EventoDePrueba", origen = "Ascenso.Pruebas", ocurridoEn = ocurrido,
+            correlacion = "prueba", contenido = new { valor = 1 } };
+
+        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        (await alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>().EventosRecibidos
+            .SingleAsync(e => e.EventoId == sobre.eventoId)).OcurridoEn.Should().Be(ocurrido);
+    }
 }
