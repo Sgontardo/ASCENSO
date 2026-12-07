@@ -10,18 +10,20 @@ public enum OperacionSobrePlazo
 {
     Abrir,
     Cumplir,
-    Anular
+    Anular,
+    AgregarEvaluacion,
+    QuitarEvaluacion
 }
 
 public sealed record AccionSobrePlazo(OperacionSobrePlazo Operacion, TipoDePlazo Tipo, Guid ReferenciaId,
     TipoDeDestinatario TipoDeResponsable = TipoDeDestinatario.Postulante, Guid ResponsableId = default,
-    Guid ProgramaId = default, DateTimeOffset FechaLimite = default);
+    Guid ProgramaId = default, DateTimeOffset FechaLimite = default, Guid EvaluacionId = default, bool Avisar = false);
 
 /// <summary>
 /// Capa anticorrupción de la HU-63: qué evento real de otra área abre, cumple o anula cada plazo
 /// (docs/ddd/area-6/07 §3), con los nombres y campos que publican hoy Postulaciones (Área 1) y Programas (Área 3).
-/// Faltan los del Área 5 (reporte académico y renovación) y la revocación de becas: sus tipos de plazo existen, pero
-/// nada los abre todavía.
+/// y la revisión del comité con los de Evaluación (Área 2). Faltan los del Área 5 (reporte académico y renovación),
+/// la revocación de becas y UsuarioDesactivado (Área 7): sus tipos de plazo existen, pero nada los abre o anula todavía.
 /// </summary>
 public sealed class CatalogoDePlazos
 {
@@ -66,6 +68,22 @@ public sealed class CatalogoDePlazos
         });
         Agregar("CompromisoCargado", e => new[] { Cumplir(TipoDePlazo.Compromiso, e.Id("compromisoId")) });
         Agregar("CompromisoNoEntregadoATiempo", e => new[] { Anular(TipoDePlazo.Compromiso, e.Id("compromisoId")) });
+
+        // Área 2 · Evaluación (HU-64). Un EvaluadorAsignado por evaluación: el plazo es uno por evaluador y ciclo y el
+        // aviso se agrupa. La evaluación adicional (FA-3) tiene su propio plazo y ya la avisa la HU-62.
+        Agregar("EvaluadorAsignado", e => new[]
+        {
+            new AccionSobrePlazo(OperacionSobrePlazo.AgregarEvaluacion, TipoDePlazo.RevisionDelComite,
+                ReferenciaDelComite(e.Id("cicloId"), e.Id("evaluadorId")), TipoDeDestinatario.Interno, e.Id("evaluadorId"),
+                e.Id("programaId"), e.Fecha("fechaLimite"), e.Id("evaluacionId"), Avisar: true)
+        });
+        Agregar("EvaluacionAdicionalSolicitada", e => new[]
+        {
+            new AccionSobrePlazo(OperacionSobrePlazo.AgregarEvaluacion, TipoDePlazo.RevisionDelComite, e.Id("evaluacionId"),
+                TipoDeDestinatario.Interno, e.Id("evaluadorId"), e.Id("programaId"), e.Fecha("fechaLimite"), e.Id("evaluacionId"))
+        });
+        Agregar("EvaluacionEnviada", e => new[] { QuitarEvaluacion(e.Id("evaluacionId")) });
+        Agregar("EvaluacionAnulada", e => new[] { QuitarEvaluacion(e.Id("evaluacionId")) });
     }
 
     public bool Conoce(string tipo) => _entradas.ContainsKey(tipo);
@@ -79,6 +97,16 @@ public sealed class CatalogoDePlazos
     private static AccionSobrePlazo Abrir(TipoDePlazo tipo, Guid referencia, TipoDeDestinatario tipoDeResponsable,
         Guid responsable, Lector e, string campoDeFecha) =>
         new(OperacionSobrePlazo.Abrir, tipo, referencia, tipoDeResponsable, responsable, e.Id("programaId"), e.Fecha(campoDeFecha));
+
+    /// <summary>Identidad fija del plazo del comité de un evaluador en un ciclo.</summary>
+    public static Guid ReferenciaDelComite(Guid cicloId, Guid evaluadorId)
+    {
+        var clave = System.Text.Encoding.UTF8.GetBytes($"comite|{cicloId:N}|{evaluadorId:N}");
+        return new Guid(System.Security.Cryptography.SHA256.HashData(clave).AsSpan(0, 16));
+    }
+
+    private static AccionSobrePlazo QuitarEvaluacion(Guid evaluacion) =>
+        new(OperacionSobrePlazo.QuitarEvaluacion, TipoDePlazo.RevisionDelComite, Guid.Empty, EvaluacionId: evaluacion);
 
     private static AccionSobrePlazo Cumplir(TipoDePlazo tipo, Guid referencia) => new(OperacionSobrePlazo.Cumplir, tipo, referencia);
 

@@ -10,6 +10,9 @@ public interface IPlazosRepository
     /// <summary>Plazos de ese tipo y referencia que siguen Pendientes (normalmente uno).</summary>
     Task<IReadOnlyList<Plazo>> PendientesDeAsync(TipoDePlazo tipo, Guid referenciaId, CancellationToken ct = default);
 
+    /// <summary>Solo comité: el plazo Pendiente que tiene esa evaluación entre sus pendientes.</summary>
+    Task<IReadOnlyList<Plazo>> PendientesConEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
+
     void Agregar(Plazo plazo);
 }
 
@@ -21,8 +24,11 @@ public interface IPoliticasDeComunicacionRepository
 
 public interface ILecturaDePlazos
 {
-    /// <summary>Ids de los plazos Pendientes cuya fecha límite no pasó (para el proceso diario).</summary>
-    Task<IReadOnlyList<PlazoId>> PendientesAsync(DateTimeOffset ahora, CancellationToken ct = default);
+    /// <summary>Ids de los plazos Pendientes cuya fecha límite no pasó: los del comité o todos los demás.</summary>
+    Task<IReadOnlyList<PlazoId>> PendientesAsync(DateTimeOffset ahora, bool delComite, CancellationToken ct = default);
+
+    /// <summary>Solo comité: plazos con asignaciones todavía sin avisar.</summary>
+    Task<IReadOnlyList<PlazoId>> ConAvisoPendienteAsync(CancellationToken ct = default);
 }
 
 /// <summary>Fechas en la zona horaria de la Fundación (las antelaciones se cuentan en días de la Fundación).</summary>
@@ -33,4 +39,4 @@ public interface IHorarioDeLaFundacion
 }
 
 public sealed record PoliticaDeComunicacionDto(Guid ProgramaId, IReadOnlyList<int> AntelacionesDeHoy,
-    IReadOnlyList<int> Antelaciones, DateOnly? VigenteDesde);
+    IReadOnlyList<int> Antelaciones, DateOnly? VigenteDesde, IReadOnlyList<int> AntelacionesDelComite);

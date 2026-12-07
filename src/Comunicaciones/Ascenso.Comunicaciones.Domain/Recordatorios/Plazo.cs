@@ -16,6 +16,7 @@ namespace Ascenso.Comunicaciones.Domain.Recordatorios;
 public sealed class Plazo : RaizDeAgregado
 {
     private readonly List<int> _recordatoriosEnviados = new();
+    private readonly List<Guid> _evaluaciones = new();
 
     public PlazoId Id { get; private set; }
     public TipoDePlazo Tipo { get; private set; }
@@ -28,6 +29,13 @@ public sealed class Plazo : RaizDeAgregado
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? CerradoEn { get; private set; }
     public IReadOnlyList<int> RecordatoriosEnviados => _recordatoriosEnviados;
+
+    /// <summary>Solo comité: evaluaciones Asignadas o En borrador del evaluador (el contador de pendientes).</summary>
+    public IReadOnlyList<Guid> Evaluaciones => _evaluaciones;
+    public int Pendientes => _evaluaciones.Count;
+    public int AsignacionesSinAvisar { get; private set; }
+    public DateTimeOffset? UltimaAsignacionEn { get; private set; }
+    public int AvisosEnviados { get; private set; }
 
     private Plazo() { }
 
@@ -99,5 +107,72 @@ public sealed class Plazo : RaizDeAgregado
             return;
         _recordatoriosEnviados.Add(antelacion);
         Registrar(new RecordatorioEnviado(Id, Tipo, ResponsableId, antelacion, FechaLimite, ahora));
+    }
+
+    // ---- Comité (HU-64): un plazo RevisionDelComite por evaluador y ciclo, o por evaluación adicional (FA-3). ----
+
+    /// <summary>
+    /// Suma una evaluación asignada al evaluador. Idempotente por evaluación (el outbox entrega al menos una vez).
+    /// Con <paramref name="avisar"/> la asignación entra en el próximo aviso agrupado (CA-64.1).
+    /// </summary>
+    public void AgregarEvaluacion(Guid evaluacionId, DateTimeOffset fechaLimite, bool avisar, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoDePlazo.Pendiente || _evaluaciones.Contains(evaluacionId))
+            return;
+        _evaluaciones.Add(evaluacionId);
+        if (avisar)
+        {
+            AsignacionesSinAvisar++;
+            UltimaAsignacionEn = ahora;
+        }
+        Reprogramar(fechaLimite, ahora);
+    }
+
+    /// <summary>La evaluación se envió o se anuló: resta un pendiente; sin pendientes, el plazo queda Cumplido (FA-1).</summary>
+    public void QuitarEvaluacion(Guid evaluacionId, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoDePlazo.Pendiente || !_evaluaciones.Remove(evaluacionId))
+            return;
+        if (AsignacionesSinAvisar > _evaluaciones.Count)
+            AsignacionesSinAvisar = _evaluaciones.Count;
+        if (_evaluaciones.Count == 0)
+            Cumplir(ahora);
+    }
+
+    /// <summary>Cuántas asignaciones avisar, si el lote ya se cerró (pasó la ventana sin asignaciones nuevas).</summary>
+    public int? AvisoPendiente(DateTimeOffset ahora, TimeSpan ventana) =>
+        Estado == EstadoDePlazo.Pendiente && AsignacionesSinAvisar > 0 && UltimaAsignacionEn <= ahora - ventana
+            ? AsignacionesSinAvisar : null;
+
+    public void RegistrarAviso(DateTimeOffset ahora)
+    {
+        Registrar(new AsignacionesAvisadasAlComite(Id, ResponsableId, AsignacionesSinAvisar, FechaLimite, ahora));
+        AvisosEnviados++;
+        AsignacionesSinAvisar = 0;
+    }
+
+    /// <summary>
+    /// Specification del comité: la antelación en horas que toca ahora. Si el proceso estuvo detenido y se juntaron
+    /// varias, se recuerda solo la más cercana al cierre; una antelación anterior a la apertura del plazo no aplica.
+    /// </summary>
+    public RecordatorioDelComite? DebeRecordarseAlComite(DateTimeOffset ahora, AntelacionesDelComite antelaciones)
+    {
+        if (Estado != EstadoDePlazo.Pendiente || Pendientes == 0 || ahora >= FechaLimite)
+            return null;
+        var vencidas = antelaciones.Horas
+            .Where(h => ahora >= FechaLimite.AddHours(-h) && CreadoEn <= FechaLimite.AddHours(-h) && !_recordatoriosEnviados.Contains(h))
+            .ToList();
+        if (vencidas.Count == 0)
+            return null;
+        var horas = vencidas.Min();
+        return new RecordatorioDelComite(horas, horas == antelaciones.DeUrgencia, Pendientes);
+    }
+
+    /// <summary>Anota la antelación recordada y las anteriores que ya no tiene sentido enviar.</summary>
+    public void RegistrarRecordatorioAlComite(RecordatorioDelComite recordatorio, AntelacionesDelComite antelaciones, DateTimeOffset ahora)
+    {
+        foreach (var h in antelaciones.Horas.Where(h => h >= recordatorio.Horas && !_recordatoriosEnviados.Contains(h)))
+            _recordatoriosEnviados.Add(h);
+        Registrar(new RecordatorioAlComiteEnviado(Id, ResponsableId, recordatorio.Horas, recordatorio.Pendientes, recordatorio.Urgente, ahora));
     }
 }

@@ -114,8 +114,12 @@ public sealed class ComunicacionesDbContext : DbContext
         plazo.Property(p => p.Estado).HasConversion<string>().HasMaxLength(20);
         plazo.Ignore(p => p.RecordatoriosEnviados);
         plazo.Property<List<int>>("_recordatoriosEnviados").HasColumnName("recordatorios_enviados");
+        plazo.Ignore(p => p.Evaluaciones);
+        plazo.Ignore(p => p.Pendientes);
+        plazo.Property<List<Guid>>("_evaluaciones").HasColumnName("evaluaciones");
         plazo.HasIndex(p => new { p.Tipo, p.ReferenciaId }).IsUnique().HasFilter("estado = 'Pendiente'");
         plazo.HasIndex(p => new { p.Estado, p.FechaLimite });
+        plazo.HasIndex(p => p.AsignacionesSinAvisar).HasFilter("asignaciones_sin_avisar > 0");
         plazo.Property<uint>(Version).IsRowVersion();
         plazo.Ignore(p => p.EventosPendientes);
     }
@@ -129,6 +133,8 @@ public sealed class ComunicacionesDbContext : DbContext
         politica.Ignore(p => p.AntelacionesAnteriores);
         politica.Property<List<int>>("_dias").HasColumnName("antelaciones");
         politica.Property<List<int>>("_diasAnteriores").HasColumnName("antelaciones_anteriores");
+        politica.Ignore(p => p.AntelacionesDelComite);
+        politica.Property<List<int>>("_horasDelComite").HasColumnName("antelaciones_del_comite");
         politica.Property<uint>(Version).IsRowVersion();
         politica.Ignore(p => p.EventosPendientes);
     }

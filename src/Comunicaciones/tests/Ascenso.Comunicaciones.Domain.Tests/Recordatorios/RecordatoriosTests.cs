@@ -118,3 +118,112 @@ public class PoliticaDeComunicacionTests
         politica.AntelacionesPara(Hoy.AddDays(1)).Dias.Should().Equal(7, 2);
     }
 }
+
+public class PlazoDelComiteTests
+{
+    private static readonly DateTimeOffset Ahora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Cierre = Ahora.AddDays(5);
+
+    private static Plazo Abrir(DateTimeOffset? creado = null)
+    {
+        var plazo = Plazo.Abrir(TipoDePlazo.RevisionDelComite, TipoDeDestinatario.Interno, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), Cierre, creado ?? Ahora).Valor;
+        return plazo;
+    }
+
+    [Fact]
+    public void CA_64_1_OchoAsignacionesSeguidas_UnSoloAvisoConCantidad8CuandoSeCierraElLote()
+    {
+        var plazo = Abrir();
+        for (var i = 0; i < 8; i++)
+            plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora.AddSeconds(i));
+
+        plazo.AvisoPendiente(Ahora.AddSeconds(30), TimeSpan.FromMinutes(1)).Should().BeNull("el lote sigue abierto");
+        plazo.AvisoPendiente(Ahora.AddMinutes(2), TimeSpan.FromMinutes(1)).Should().Be(8);
+
+        plazo.RegistrarAviso(Ahora.AddMinutes(2));
+        plazo.AvisoPendiente(Ahora.AddMinutes(5), TimeSpan.FromMinutes(1)).Should().BeNull();
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>().Should().ContainSingle(e => e.Cantidad == 8);
+    }
+
+    [Fact]
+    public void LaMismaEvaluacionDosVeces_CuentaUnaSola()
+    {
+        var plazo = Abrir();
+        var evaluacion = Guid.NewGuid();
+        plazo.AgregarEvaluacion(evaluacion, Cierre, true, Ahora);
+        plazo.AgregarEvaluacion(evaluacion, Cierre, true, Ahora);
+
+        plazo.Pendientes.Should().Be(1);
+        plazo.AsignacionesSinAvisar.Should().Be(1);
+    }
+
+    [Fact]
+    public void FA_1_AlEnviarTodas_ElPlazoQuedaCumplidoYNoSeRecuerda()
+    {
+        var plazo = Abrir();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        plazo.AgregarEvaluacion(a, Cierre, true, Ahora);
+        plazo.AgregarEvaluacion(b, Cierre, true, Ahora);
+
+        plazo.QuitarEvaluacion(a, Ahora);
+        plazo.Estado.Should().Be(EstadoDePlazo.Pendiente);
+        plazo.QuitarEvaluacion(b, Ahora);
+
+        plazo.Estado.Should().Be(EstadoDePlazo.Cumplido);
+        plazo.DebeRecordarseAlComite(Cierre.AddHours(-24), AntelacionesDelComite.PorDefecto).Should().BeNull();
+    }
+
+    [Fact]
+    public void CA_64_2_y_64_4_A72HorasRecordatorioNormalYA24Urgente()
+    {
+        var plazo = Abrir();
+        for (var i = 0; i < 3; i++)
+            plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, true, Ahora);
+
+        plazo.DebeRecordarseAlComite(Cierre.AddHours(-73), AntelacionesDelComite.PorDefecto).Should().BeNull();
+        var a72 = plazo.DebeRecordarseAlComite(Cierre.AddHours(-71.5), AntelacionesDelComite.PorDefecto);
+        a72.Should().Be(new RecordatorioDelComite(72, false, 3));
+        plazo.RegistrarRecordatorioAlComite(a72!, AntelacionesDelComite.PorDefecto, Cierre.AddHours(-71.5));
+        plazo.DebeRecordarseAlComite(Cierre.AddHours(-70), AntelacionesDelComite.PorDefecto).Should().BeNull();
+
+        plazo.DebeRecordarseAlComite(Cierre.AddHours(-23.9), AntelacionesDelComite.PorDefecto)
+            .Should().Be(new RecordatorioDelComite(24, true, 3));
+    }
+
+    [Fact]
+    public void SiElProcesoEstuvoDetenido_SoloSeRecuerdaLaMasCercanaAlCierre()
+    {
+        var plazo = Abrir();
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, true, Ahora);
+
+        var recordatorio = plazo.DebeRecordarseAlComite(Cierre.AddHours(-10), AntelacionesDelComite.PorDefecto)!;
+        recordatorio.Horas.Should().Be(24);
+        plazo.RegistrarRecordatorioAlComite(recordatorio, AntelacionesDelComite.PorDefecto, Cierre.AddHours(-10));
+
+        plazo.RecordatoriosEnviados.Should().BeEquivalentTo(new[] { 72, 24 });
+    }
+
+    [Fact]
+    public void UnaAntelacionAnteriorALaAsignacion_NoAplica()
+    {
+        var plazo = Abrir(creado: Cierre.AddHours(-48));
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, true, Cierre.AddHours(-48));
+
+        plazo.DebeRecordarseAlComite(Cierre.AddHours(-47), AntelacionesDelComite.PorDefecto).Should().BeNull();
+        plazo.DebeRecordarseAlComite(Cierre.AddHours(-20), AntelacionesDelComite.PorDefecto)!.Horas.Should().Be(24);
+    }
+
+    [Fact]
+    public void FA_4_HorasDelComitePorPrograma()
+    {
+        var politica = PoliticaDeComunicacion.PorDefecto(Guid.NewGuid(), Ahora);
+
+        politica.CambiarAntelacionesDelComite(new[] { 12, 48 }, Ahora).EsExito.Should().BeTrue();
+
+        politica.AntelacionesDelComite.Horas.Should().Equal(48, 12);
+        politica.AntelacionesDelComite.DeUrgencia.Should().Be(12);
+        politica.CambiarAntelacionesDelComite(new[] { 0 }, Ahora).Error.Should().Be(RecordatoriosErrors.HorasFueraDeRango);
+    }
+}

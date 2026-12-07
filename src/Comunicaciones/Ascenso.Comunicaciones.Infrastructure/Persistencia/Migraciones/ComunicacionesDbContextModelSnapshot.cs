@@ -143,6 +143,14 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AsignacionesSinAvisar")
+                        .HasColumnType("integer")
+                        .HasColumnName("asignaciones_sin_avisar");
+
+                    b.Property<int>("AvisosEnviados")
+                        .HasColumnType("integer")
+                        .HasColumnName("avisos_enviados");
+
                     b.Property<DateTimeOffset?>("CerradoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cerrado_en");
@@ -185,11 +193,20 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo_de_responsable");
 
+                    b.Property<DateTimeOffset?>("UltimaAsignacionEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultima_asignacion_en");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<List<Guid>>("_evaluaciones")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("evaluaciones");
 
                     b.Property<List<int>>("_recordatoriosEnviados")
                         .IsRequired()
@@ -198,6 +215,10 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_plazo");
+
+                    b.HasIndex("AsignacionesSinAvisar")
+                        .HasDatabaseName("ix_plazo_asignaciones_sin_avisar")
+                        .HasFilter("asignaciones_sin_avisar > 0");
 
                     b.HasIndex("Estado", "FechaLimite")
                         .HasDatabaseName("ix_plazo_estado_fecha_limite");
@@ -239,6 +260,11 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .IsRequired()
                         .HasColumnType("integer[]")
                         .HasColumnName("antelaciones_anteriores");
+
+                    b.Property<List<int>>("_horasDelComite")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("antelaciones_del_comite");
 
                     b.HasKey("ProgramaId")
                         .HasName("pk_politica_de_comunicacion");

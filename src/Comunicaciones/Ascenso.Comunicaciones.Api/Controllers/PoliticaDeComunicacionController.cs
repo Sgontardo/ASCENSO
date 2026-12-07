@@ -34,6 +34,16 @@ public sealed class PoliticaDeComunicacionController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CambiarAntelaciones(Guid programaId, [FromBody] SolicitudDeAntelaciones solicitud, CancellationToken ct) =>
         (await _sender.Send(new CambiarAntelacionesDelPrograma(programaId, solicitud.Dias), ct)).ARespuesta();
+
+    /// <summary>HU-64 FA-4: horas de antelación de los recordatorios al comité (72 y 24 por defecto). Rige de inmediato.</summary>
+    [HttpPut("antelaciones-del-comite")]
+    [ProducesResponseType(typeof(PoliticaDeComunicacionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CambiarAntelacionesDelComite(Guid programaId, [FromBody] SolicitudDeHorasDelComite solicitud, CancellationToken ct) =>
+        (await _sender.Send(new CambiarAntelacionesDelComite(programaId, solicitud.Horas), ct)).ARespuesta();
 }
 
 public sealed record SolicitudDeAntelaciones(IReadOnlyList<int>? Dias);
+
+public sealed record SolicitudDeHorasDelComite(IReadOnlyList<int>? Horas);

@@ -202,3 +202,99 @@ public class ManejadoresDeRecordatoriosTests
         (await _manejadores.Handle(new CambiarAntelacionesDelPrograma(Programa, new[] { 3 }), default)).EsExito.Should().BeTrue();
     }
 }
+
+public class ComiteTests
+{
+    private static readonly DateTimeOffset Ahora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Programa = Guid.NewGuid();
+    private static readonly Guid Ciclo = Guid.NewGuid();
+
+    private readonly List<Plazo> _plazos = new();
+    private readonly List<Notificacion> _notificaciones = new();
+    private readonly IReloj _reloj = Substitute.For<IReloj>();
+    private readonly ManejadoresDeRecordatorios _manejadores;
+
+    public ComiteTests()
+    {
+        var plazos = Substitute.For<IPlazosRepository>();
+        plazos.When(r => r.Agregar(Arg.Any<Plazo>())).Do(c => _plazos.Add(c.Arg<Plazo>()));
+        plazos.PendientesDeAsync(Arg.Any<TipoDePlazo>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => _plazos.Where(p => p.Tipo == c.Arg<TipoDePlazo>() && p.ReferenciaId == c.Arg<Guid>()
+                                             && p.Estado == EstadoDePlazo.Pendiente).ToList());
+        plazos.PendientesConEvaluacionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => _plazos.Where(p => p.Estado == EstadoDePlazo.Pendiente && p.Evaluaciones.Contains(c.Arg<Guid>())).ToList());
+        plazos.ObtenerAsync(Arg.Any<PlazoId>(), Arg.Any<CancellationToken>()).Returns(c => _plazos.SingleOrDefault(p => p.Id == c.Arg<PlazoId>()));
+        var notificaciones = Substitute.For<INotificacionesRepository>();
+        notificaciones.When(r => r.Agregar(Arg.Any<Notificacion>())).Do(c => _notificaciones.Add(c.Arg<Notificacion>()));
+        var directorio = Substitute.For<IDirectorioDeDestinatarios>();
+        directorio.ResolverAsync(Arg.Any<DestinatarioSolicitado>(), Arg.Any<CancellationToken>()).Returns(c =>
+            Result.Exito<IReadOnlyList<DestinatarioResuelto>>(new[]
+            {
+                new DestinatarioResuelto(new UsuarioId(c.Arg<DestinatarioSolicitado>().Id!.Value), TipoDeDestinatario.Interno, "Marta", "marta@prueba.test")
+            }));
+        var canales = Substitute.For<ICanalesDelPrograma>();
+        canales.AdicionalesAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<Canal>());
+        var horario = Substitute.For<IHorarioDeLaFundacion>();
+        horario.ALaHoraLocal(Arg.Any<DateTimeOffset>()).Returns(c => c.Arg<DateTimeOffset>());
+        _reloj.Ahora.Returns(Ahora);
+        _manejadores = new ManejadoresDeRecordatorios(new CatalogoDePlazos(), plazos, Substitute.For<IPoliticasDeComunicacionRepository>(),
+            notificaciones, directorio, canales, horario, Substitute.For<IUsuarioActual>(), _reloj);
+    }
+
+    private Task Asignar(Guid evaluador, Guid evaluacion, Guid postulacion) => _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(),
+        "EvaluadorAsignado", JsonSerializer.SerializeToElement(new
+        {
+            evaluacionId = new { valor = evaluacion }, programaId = new { valor = Programa }, cicloId = new { valor = Ciclo },
+            postulacionId = new { valor = postulacion }, evaluadorId = new { valor = evaluador }, fechaLimite = Ahora.AddDays(5)
+        })), default);
+
+    [Fact]
+    public async Task CA_64_1_UnLoteConDosEvaluadores_UnAvisoPorEvaluadorSinDatosDelPostulante()
+    {
+        var marta = Guid.NewGuid();
+        var luis = Guid.NewGuid();
+        var postulaciones = Enumerable.Range(0, 9).Select(_ => Guid.NewGuid()).ToList();
+        for (var i = 0; i < 8; i++)
+            await Asignar(marta, Guid.NewGuid(), postulaciones[i]);
+        await Asignar(luis, Guid.NewGuid(), postulaciones[8]);
+        _plazos.Should().HaveCount(2);
+
+        _reloj.Ahora.Returns(Ahora.AddMinutes(2));
+        foreach (var plazo in _plazos.ToList())
+            (await _manejadores.Handle(new AvisarAsignacionesAlComite(plazo.Id.Valor), default)).Valor.Should().BeTrue();
+
+        _notificaciones.Should().HaveCount(2).And.OnlyContain(n => n.Tipo == ContenidoDeRecordatorios.TipoAvisoDeAsignaciones);
+        _notificaciones.Single(n => n.Destinatario.CuentaId.Valor == marta).Contenido.QueOcurrio.Should().Contain("8 postulaciones");
+        _notificaciones.Should().OnlyContain(n => postulaciones.All(p => !n.Contenido.QueOcurrio.Contains(p.ToString())));
+    }
+
+    [Fact]
+    public async Task EvaluacionEnviada_RestaPendientesYAl24HorasRecuerdaConUrgenciaYCopiaAlCoordinador()
+    {
+        var marta = Guid.NewGuid();
+        var enviada = Guid.NewGuid();
+        await Asignar(marta, enviada, Guid.NewGuid());
+        await Asignar(marta, Guid.NewGuid(), Guid.NewGuid());
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "EvaluacionEnviada",
+            JsonSerializer.SerializeToElement(new { evaluacionId = new { valor = enviada } })), default);
+        var plazo = _plazos.Single();
+        plazo.Pendientes.Should().Be(1);
+
+        _reloj.Ahora.Returns(Ahora.AddDays(5).AddHours(-23));
+        (await _manejadores.Handle(new RecordarAlComite(plazo.Id.Valor), default)).Valor.Should().BeTrue();
+
+        _notificaciones.Should().Contain(n => n.Tipo == ContenidoDeRecordatorios.TipoRecordatorioUrgenteDelComite
+                                              && n.Contenido.QueOcurrio.Contains("1 evaluación sin enviar"));
+        _notificaciones.Should().Contain(n => n.Tipo == ContenidoDeRecordatorios.TipoCopiaAlCoordinador
+                                              && n.Destinatario.CuentaId.Valor == Programa);
+        (await _manejadores.Handle(new RecordarAlComite(plazo.Id.Valor), default)).Valor.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ElProcesoDiarioNoRecuerdaPlazosDelComite()
+    {
+        await Asignar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        (await _manejadores.Handle(new RecordarPlazo(_plazos.Single().Id.Valor), default)).Valor.Should().BeFalse();
+    }
+}

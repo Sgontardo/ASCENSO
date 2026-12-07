@@ -79,6 +79,7 @@ public static class DependencyInjection
         services.AddSingleton<IHorarioDeLaFundacion, HorarioDeLaFundacion>();
         services.AddScoped<IManejadorDeEventoRecibido, AplicarPlazosAlRecibirEvento>();
         services.AddSingleton<TrabajoEnviarRecordatoriosDelDia>();
+        services.AddSingleton<TrabajoAvisosYRecordatoriosDelComite>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
@@ -141,6 +142,10 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         _trabajos.AddOrUpdate<TrabajoEnviarRecordatoriosDelDia>(TrabajoEnviarRecordatoriosDelDia.Id, t => t.Ejecutar(),
             _configuracion[TrabajoEnviarRecordatoriosDelDia.ClaveCron] is { Length: > 0 } cron ? cron : TrabajoEnviarRecordatoriosDelDia.CronPorDefecto,
             new RecurringJobOptions { TimeZone = HorarioDeLaFundacion.ZonaDesde(_configuracion) });
+
+        // HU-64: el aviso agrupado espera a que se cierre el lote (1 minuto) y las antelaciones del comité son en horas.
+        _trabajos.AddOrUpdate<TrabajoAvisosYRecordatoriosDelComite>(
+            TrabajoAvisosYRecordatoriosDelComite.Id, t => t.Ejecutar(), Cron.Minutely());
         return Task.CompletedTask;
     }
 

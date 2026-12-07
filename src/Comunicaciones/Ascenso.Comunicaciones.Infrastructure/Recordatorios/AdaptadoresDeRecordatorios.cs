@@ -28,6 +28,12 @@ internal sealed class PlazosRepository : IPlazosRepository
         return locales.Union(guardados).ToList();
     }
 
+    public async Task<IReadOnlyList<Plazo>> PendientesConEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default) =>
+        await _db.Plazos
+            .Where(p => p.Tipo == TipoDePlazo.RevisionDelComite && p.Estado == EstadoDePlazo.Pendiente
+                        && EF.Property<List<Guid>>(p, "_evaluaciones").Contains(evaluacionId))
+            .ToListAsync(ct);
+
     public void Agregar(Plazo plazo) => _db.Plazos.Add(plazo);
 }
 
@@ -49,9 +55,16 @@ internal sealed class LecturaDePlazos : ILecturaDePlazos
 
     public LecturaDePlazos(ComunicacionesDbContext db) => _db = db;
 
-    public async Task<IReadOnlyList<PlazoId>> PendientesAsync(DateTimeOffset ahora, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<PlazoId>> PendientesAsync(DateTimeOffset ahora, bool delComite, CancellationToken ct = default) =>
         await _db.Plazos.AsNoTracking()
-            .Where(p => p.Estado == EstadoDePlazo.Pendiente && p.FechaLimite > ahora)
+            .Where(p => p.Estado == EstadoDePlazo.Pendiente && p.FechaLimite > ahora
+                        && (p.Tipo == TipoDePlazo.RevisionDelComite) == delComite)
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<PlazoId>> ConAvisoPendienteAsync(CancellationToken ct = default) =>
+        await _db.Plazos.AsNoTracking()
+            .Where(p => p.Estado == EstadoDePlazo.Pendiente && p.AsignacionesSinAvisar > 0)
             .Select(p => p.Id)
             .ToListAsync(ct);
 }

@@ -55,7 +55,21 @@ recuerda una sola vez y el recordatorio sale como notificación de la HU-62 (cen
 Falta: reporte académico y ventana de renovación (el Área 5 todavía no publica sus eventos) y anular por revocación
 de la beca.
 
+## HU-64 · Avisos y recordatorios al comité
+
+Con los eventos de Evaluación (`EvaluadorAsignado`, `EvaluacionEnviada`, `EvaluacionAnulada`,
+`EvaluacionAdicionalSolicitada`) cada evaluador tiene un plazo de revisión por ciclo con sus evaluaciones pendientes.
+
+- **Aviso agrupado (CA-64.1):** como Evaluación publica un evento por evaluación, las asignaciones que llegan con
+  menos de un minuto entre sí forman un lote y el evaluador recibe un solo aviso con la cantidad y la fecha límite,
+  sin datos de los postulantes. Al Área 2 le pedimos el id del lote en `EvaluadorAsignado` para no depender de la ventana.
+- **Recordatorios (CA-64.2 a 64.4):** a 72 y 24 horas del cierre, solo si quedan pendientes; el último es urgente y
+  lleva copia al Coordinador del programa. Una antelación anterior a la asignación no se envía.
+- **Evaluación adicional (FA-3):** su propio plazo con su fecha límite (el aviso ya lo da la HU-62).
+- **Antelación del programa (FA-4):** `PUT .../politica-de-comunicacion/antelaciones-del-comite` `{ "horas": [48, 12] }`, rige de inmediato.
+- Trabajo de Hangfire cada minuto. Falta anular los plazos con `UsuarioDesactivado` (el Área 7 aún no lo publica).
+
 ## Estado
 
-- Hecho: HU-62 y HU-63.
-- Falta: HU-64 avisos al comité, HU-65/66 consultas (`Consulta`).
+- Hecho: HU-62, HU-63 y HU-64.
+- Falta: HU-65/66 consultas (`Consulta`).
