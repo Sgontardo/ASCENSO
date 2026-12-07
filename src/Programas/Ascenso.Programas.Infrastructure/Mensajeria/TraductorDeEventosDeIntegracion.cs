@@ -75,7 +75,7 @@ public sealed class TraductorDeEventosDeIntegracion
                 o.MontoPorPeriodo, o.DuracionEnPeriodos, o.ExigeCompromiso, o.FechaLimiteDeRespuesta, o.Carta, o.Origen } : null!,
         // HU-35 · respuesta a la oferta (D-A3-03: el Área 5 crea la beca con BecaId)
         [typeof(OfertaAceptada)] = e => e is OfertaAceptada a
-            ? new { a.OfertaId, a.ProgramaId, a.CicloId, a.PostulacionId, a.PostulanteId, a.BecaId, a.BecarioId, a.PeriodoAcademicoId,
+            ? new { a.OfertaId, a.ProgramaId, a.CicloId, a.PostulacionId, a.PostulanteId, a.BecaId, a.BecarioId, a.UniversidadId, a.PeriodoAcademicoId,
                 a.MontoPorPeriodo, a.DuracionEnPeriodos, a.Condiciones, a.ExigeCompromiso } : null!,
         [typeof(OfertaRechazada)] = e => e is OfertaRechazada r
             ? new { r.OfertaId, r.ProgramaId, r.CicloId, r.PostulacionId, r.PostulanteId, r.Motivo } : null!,

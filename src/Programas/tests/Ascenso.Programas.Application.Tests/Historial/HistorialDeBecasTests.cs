@@ -142,9 +142,9 @@ public class HistorialDeBecasTests
             Guid.NewGuid(), ProgramaB, Guid.NewGuid(), "B", ProgramaA, Ahora), Guid.NewGuid(), "Coordinador", "x"), default);
         var becaId = Guid.NewGuid();
         await proyector.Handle(new DomainEventNotification<OfertaAceptada>(new OfertaAceptada(oferta.Id, ProgramaA, oferta.CicloId, oferta.PostulacionId,
-            oferta.PostulanteId, becaId, Guid.NewGuid(), Periodo20261, 1_200m, 4, [], false, Ahora), Guid.NewGuid(), "Postulante", "x"), default);
+            oferta.PostulanteId, becaId, Guid.NewGuid(), oferta.UniversidadId, Periodo20261, 1_200m, 4, [], false, Ahora), Guid.NewGuid(), "Postulante", "x"), default);
         await proyector.Handle(new DomainEventNotification<OfertaAceptada>(new OfertaAceptada(Guid.NewGuid(), ProgramaA, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Periodo20261, 500m, 2, [], false, Ahora), Guid.NewGuid(), "Postulante", "x"), default);
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Periodo20261, 500m, 2, [], false, Ahora), Guid.NewGuid(), "Postulante", "x"), default);
 
         await _historial.Received(1).ProyectarPostulacionAsync(Arg.Is<PostulacionHistorica>(p => p.PostulacionId == oferta.PostulacionId
             && p.Estado == "Otorgada" && p.Identificacion == "V-12345678" && p.PeriodoAcademicoId == Periodo20261), Arg.Any<CancellationToken>());

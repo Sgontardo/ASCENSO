@@ -22,7 +22,7 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
 
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
-    private sealed record OfertaDePrueba(Guid OfertaId, Guid ProgramaId, Guid PostulanteId, Guid PostulacionId);
+    private sealed record OfertaDePrueba(Guid OfertaId, Guid ProgramaId, Guid PostulanteId, Guid PostulacionId, Guid UniversidadId);
 
     /// <summary>Programa Vigente, postulación seleccionada por el Área 2 y oferta emitida por el Coordinador.</summary>
     private async Task<OfertaDePrueba> OfertaEmitidaAsync(bool exigeCompromiso = false, Guid? postulante = null, int cupo = 2)
@@ -51,10 +51,22 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         var emision = await Json(await _api.Cliente("Coordinador", usuarioId: programa.CoordinadorId)
             .PostAsJsonAsync($"/api/programas/{programa.Id}/ofertas", new { postulacionIds = new[] { postulacion } }));
         emision.GetProperty("totalEmitidas").GetInt32().Should().Be(1, "la emisión devolvió {0}", emision.GetRawText());
-        return new OfertaDePrueba(emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid(), programa.Id, postulanteId, postulacion);
+        return new OfertaDePrueba(emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid(), programa.Id, postulanteId,
+            postulacion, universidad.Id);
     }
 
     private HttpClient Postulante(OfertaDePrueba o) => _api.Cliente("Postulante", con2FA: false, usuarioId: o.PostulanteId);
+
+    private static async Task VerificarEventoDeAceptacion(BecasDbContext db, OfertaDePrueba oferta, Guid becaId, bool exigeCompromiso)
+    {
+        var mensajes = await db.Set<MensajeDeOutbox>().AsNoTracking().Where(m => m.Tipo == "OfertaAceptada")
+            .Select(m => m.Contenido).ToListAsync();
+        var evento = mensajes.Select(c => JsonSerializer.Deserialize<JsonElement>(c))
+            .Single(c => c.GetProperty("ofertaId").GetGuid() == oferta.OfertaId);
+        evento.GetProperty("universidadId").GetGuid().Should().Be(oferta.UniversidadId);
+        evento.GetProperty("becaId").GetGuid().Should().Be(becaId);
+        evento.GetProperty("exigeCompromiso").GetBoolean().Should().Be(exigeCompromiso);
+    }
 
     [Fact]
     public async Task CartaDeOtorgamiento_SoloPuedeAbrirlaElPostulanteDueño()
@@ -96,8 +108,7 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
         (await db.Ofertas.AsNoTracking().SingleAsync(x => x.Id == o.OfertaId)).Estado.Should().Be(EstadoOferta.Aceptada);
         (await db.Becarios.AsNoTracking().SingleAsync(b => b.PostulanteId == o.PostulanteId)).Identificacion.Should().Be("V-12345678");
-        var mensajes = await db.Set<MensajeDeOutbox>().AsNoTracking().Where(m => m.Tipo == "OfertaAceptada").Select(m => m.Contenido).ToListAsync();
-        mensajes.Should().Contain(c => c.Contains(becaId.ToString()) && c.Contains("\"exigeCompromiso\": false"));
+        await VerificarEventoDeAceptacion(db, o, becaId, exigeCompromiso: false);
         (await db.Compromisos.AnyAsync(c => c.BecaId == becaId)).Should().BeFalse();
 
         var reservasDespues = await Json(await direccion.GetAsync($"/api/programas/{o.ProgramaId}/reservas"));
@@ -182,10 +193,12 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         var ofertaReabierta = await Json(consulta);
         ofertaReabierta.GetProperty("estado").GetString().Should().Be("Aceptada");
         ofertaReabierta.GetProperty("exigeCompromiso").GetBoolean().Should().BeTrue();
-        ofertaReabierta.GetProperty("becaId").GetGuid().Should().Be(aceptacion.GetProperty("becaId").GetGuid());
+        var becaId = aceptacion.GetProperty("becaId").GetGuid();
+        ofertaReabierta.GetProperty("becaId").GetGuid().Should().Be(becaId);
         using var scope = _api.Services.CreateScope();
-        var compromiso = await scope.ServiceProvider.GetRequiredService<BecasDbContext>().Compromisos.AsNoTracking()
-            .SingleAsync(c => c.BecaId == aceptacion.GetProperty("becaId").GetGuid());
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        await VerificarEventoDeAceptacion(db, o, becaId, exigeCompromiso: true);
+        var compromiso = await db.Compromisos.AsNoTracking().SingleAsync(c => c.BecaId == becaId);
         (compromiso.Estado, compromiso.HabilitaDesembolsos).Should().Be((EstadoCompromiso.Pendiente, false));
         compromiso.TextoDeObligaciones.Should().Contain("Me comprometo");
     }
