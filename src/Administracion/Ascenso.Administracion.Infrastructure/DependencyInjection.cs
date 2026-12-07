@@ -1,13 +1,15 @@
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Application.Calendario;
 using Ascenso.Administracion.Application.Conflictos;
+using Ascenso.Administracion.Application.Verificacion;
 using Ascenso.Administracion.Infrastructure.Calendario;
 using Ascenso.Administracion.Infrastructure.Conflictos;
 using Ascenso.Administracion.Infrastructure.Contexto;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
 using Ascenso.Administracion.Infrastructure.Persistencia;
-using Hangfire;
+using Ascenso.Administracion.Infrastructure.Verificacion;
 using Hangfire.PostgreSql;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +45,7 @@ public static class DependencyInjection
 
         AgregarCalendario(services, configuracion);
         AgregarConflictos(services, configuracion);
+        AgregarVerificacion(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -75,6 +78,30 @@ public static class DependencyInjection
             services.AddSingleton<IDirectorioDePersonal, DirectorioDePersonalSimulado>();
         else
             services.AddSingleton<IDirectorioDePersonal, DirectorioDePersonalNoDisponible>();
+    }
+
+    /// <summary>
+    /// Código de verificación de operaciones sensibles (Desembolsos, HU-41 y HU-43). El correo de la cuenta sale de
+    /// Keycloak; sin SMTP el envío no está disponible (la API usa el log solo en Development).
+    /// </summary>
+    private static void AgregarVerificacion(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<ICodigosDeVerificacionRepository, CodigosDeVerificacionRepository>();
+
+        if (configuracion.GetValue<bool>(DirectorioDeCuentasSimulado.ClaveUsar))
+            services.AddSingleton<IDirectorioDeCuentas, DirectorioDeCuentasSimulado>();
+        else if (!string.IsNullOrWhiteSpace(configuracion[DirectorioDeCuentasKeycloak.ClaveClienteId]))
+        {
+            services.AddHttpClient<DirectorioDeCuentasKeycloak>(http => http.Timeout = TimeSpan.FromSeconds(5));
+            services.AddSingleton<IDirectorioDeCuentas>(sp => sp.GetRequiredService<DirectorioDeCuentasKeycloak>());
+        }
+        else
+            services.AddSingleton<IDirectorioDeCuentas, DirectorioDeCuentasNoDisponible>();
+
+        if (string.IsNullOrWhiteSpace(configuracion[EnvioDeCodigoPorCorreo.ClaveHost]))
+            services.AddSingleton<IEnvioDeCodigo, EnvioDeCodigoNoDisponible>();
+        else
+            services.AddSingleton<IEnvioDeCodigo, EnvioDeCodigoPorCorreo>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)

@@ -1,6 +1,7 @@
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
+using Ascenso.Administracion.Domain.Verificacion;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,7 @@ public sealed class AdministracionDbContext : DbContext
     public DbSet<CalendarioAcademico> Calendarios => Set<CalendarioAcademico>();
     public DbSet<ConflictoDeInteres> ConflictosDeInteres => Set<ConflictoDeInteres>();
     public DbSet<ResponsableAlterno> ResponsablesAlternos => Set<ResponsableAlterno>();
+    public DbSet<CodigoDeVerificacion> CodigosDeVerificacion => Set<CodigoDeVerificacion>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -33,6 +35,7 @@ public sealed class AdministracionDbContext : DbContext
         configuracion.Properties<ConflictoId>().HaveConversion<ConflictoIdConverter>();
         configuracion.Properties<PersonaId>().HaveConversion<PersonaIdConverter>();
         configuracion.Properties<ResponsableAlternoId>().HaveConversion<ResponsableAlternoIdConverter>();
+        configuracion.Properties<CodigoDeVerificacionId>().HaveConversion<CodigoDeVerificacionIdConverter>();
         configuracion.Properties<CodigoDePeriodo>().HaveConversion<CodigoDePeriodoConverter>().HaveMaxLength(10);
     }
 
@@ -44,6 +47,7 @@ public sealed class AdministracionDbContext : DbContext
         modelo.Entity<CalendarioAcademico>(MapearCalendario);
         modelo.Entity<ConflictoDeInteres>(MapearConflicto);
         modelo.Entity<ResponsableAlterno>(MapearResponsableAlterno);
+        modelo.Entity<CodigoDeVerificacion>(MapearCodigoDeVerificacion);
         MapearInfraestructuraComun(modelo);
     }
 
@@ -114,6 +118,22 @@ public sealed class AdministracionDbContext : DbContext
     }
 
     /// <summary>Bitácora local, outbox e inbox: las tres tablas técnicas que tienen todos los servicios.</summary>
+    private static void MapearCodigoDeVerificacion(EntityTypeBuilder<CodigoDeVerificacion> codigo)
+    {
+        codigo.ToTable("codigo_de_verificacion");
+        codigo.HasKey(c => c.Id);
+        codigo.Property(c => c.Id).ValueGeneratedNever();
+        codigo.Property(c => c.Operacion).HasMaxLength(CodigoDeVerificacion.LongitudMaximaDeOperacion).IsRequired();
+        codigo.Property(c => c.Huella).HasMaxLength(CodigoDeVerificacion.LongitudMaximaDeHuella).IsRequired();
+        codigo.Property(c => c.Sal).IsRequired();
+        codigo.Property(c => c.Hash).IsRequired();
+        codigo.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+        codigo.HasIndex(c => new { c.ActorId, c.Operacion, c.Huella, c.EmitidoEn });
+        codigo.HasIndex(c => new { c.ActorId, c.EmitidoEn });
+        codigo.Property<uint>(Version).IsRowVersion();
+        codigo.Ignore(c => c.EventosPendientes);
+    }
+
     private static void MapearInfraestructuraComun(ModelBuilder modelo)
     {
         modelo.Entity<RegistroDeBitacora>(bitacora =>
