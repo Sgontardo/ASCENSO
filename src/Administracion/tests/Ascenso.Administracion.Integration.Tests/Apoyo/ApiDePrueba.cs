@@ -46,6 +46,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
         builder.UseSetting("Administracion:AplicarMigracionesAlIniciar", "true");
+        builder.UseSetting("UsoDePeriodo:UsarSimulado", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
 
         builder.ConfigureTestServices(services =>

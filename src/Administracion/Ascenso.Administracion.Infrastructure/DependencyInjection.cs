@@ -1,4 +1,6 @@
 using Ascenso.Administracion.Application.Abstracciones;
+using Ascenso.Administracion.Application.Calendario;
+using Ascenso.Administracion.Infrastructure.Calendario;
 using Ascenso.Administracion.Infrastructure.Contexto;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
 using Ascenso.Administracion.Infrastructure.Persistencia;
@@ -37,9 +39,25 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        AgregarCalendario(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
+    }
+
+    /// <summary>Calendario académico (HU-78): repositorio, lectura, fecha de la Fundación y consulta de uso.</summary>
+    private static void AgregarCalendario(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<ICalendarioAcademicoRepository, CalendarioAcademicoRepository>();
+        services.AddScoped<ILecturaDelCalendario, LecturaDelCalendario>();
+        services.AddSingleton<IFechaDeLaFundacion, FechaDeLaFundacion>();
+        services.AddTransient<TrabajoCambiarPeriodoSegunFecha>();
+        services.AddTransient<TrabajoVerificarPeriodoSiguiente>();
+
+        if (configuracion.GetValue<bool>(ConsultaDeUsoDePeriodoSimulada.ClaveUsar))
+            services.AddSingleton<IConsultaDeUsoDePeriodo, ConsultaDeUsoDePeriodoSimulada>();
+        else
+            services.AddSingleton<IConsultaDeUsoDePeriodo, ConsultaDeUsoDePeriodoNoDisponible>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
@@ -88,6 +106,13 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
     public Task StartAsync(CancellationToken ct)
     {
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+
+        // HU-78: los periodos cambian a la medianoche de la Fundación, no a la del servidor.
+        var enLaFundacion = new RecurringJobOptions { TimeZone = FechaDeLaFundacion.ZonaDesde(_configuracion) };
+        _trabajos.AddOrUpdate<TrabajoCambiarPeriodoSegunFecha>(
+            TrabajoCambiarPeriodoSegunFecha.Id, t => t.Ejecutar(CancellationToken.None), "5 0 * * *", enLaFundacion);
+        _trabajos.AddOrUpdate<TrabajoVerificarPeriodoSiguiente>(
+            TrabajoVerificarPeriodoSiguiente.Id, t => t.Ejecutar(CancellationToken.None), "0 8 * * *", enLaFundacion);
         return Task.CompletedTask;
     }
 

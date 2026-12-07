@@ -1,3 +1,4 @@
+using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ public sealed class AdministracionDbContext : DbContext
 
     public AdministracionDbContext(DbContextOptions<AdministracionDbContext> options) : base(options) { }
 
+    public DbSet<CalendarioAcademico> Calendarios => Set<CalendarioAcademico>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
@@ -23,6 +25,8 @@ public sealed class AdministracionDbContext : DbContext
     protected override void ConfigureConventions(ModelConfigurationBuilder configuracion)
     {
         configuracion.Properties<UsuarioId>().HaveConversion<UsuarioIdConverter>();
+        configuracion.Properties<PeriodoId>().HaveConversion<PeriodoIdConverter>();
+        configuracion.Properties<CodigoDePeriodo>().HaveConversion<CodigoDePeriodoConverter>().HaveMaxLength(10);
     }
 
     protected override void OnModelCreating(ModelBuilder modelo)
@@ -30,7 +34,41 @@ public sealed class AdministracionDbContext : DbContext
         modelo.HasDefaultSchema(Esquema);
         modelo.Ignore<IEventoDeDominio>();
 
+        modelo.Entity<CalendarioAcademico>(MapearCalendario);
         MapearInfraestructuraComun(modelo);
+    }
+
+    /// <summary>
+    /// Calendario académico (HU-78): una fila raíz con su versión (xmin) y los periodos en su propia tabla.
+    /// El código del periodo es único (I-CA2).
+    /// </summary>
+    private static void MapearCalendario(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<CalendarioAcademico> calendario)
+    {
+        calendario.ToTable("calendario_academico");
+        calendario.HasKey(c => c.Id);
+        calendario.Property(c => c.Id).ValueGeneratedNever();
+        calendario.Property(c => c.AvisoDePeriodoFaltanteEnviadoPara).HasMaxLength(10);
+        calendario.Property<uint>(Version).IsRowVersion();
+        calendario.Ignore(c => c.EventosPendientes);
+        calendario.Ignore(c => c.Actual);
+
+        calendario.OwnsMany(c => c.Periodos, periodo =>
+        {
+            periodo.ToTable("periodo_academico");
+            periodo.WithOwner().HasForeignKey("CalendarioId");
+            periodo.HasKey(p => p.Id);
+            periodo.Property(p => p.Id).ValueGeneratedNever();
+            periodo.Property(p => p.Codigo).IsRequired();
+            periodo.HasIndex(p => p.Codigo).IsUnique();
+            periodo.Property(p => p.Estado).HasConversion<string>().HasMaxLength(20);
+            periodo.OwnsOne(p => p.Rango, rango =>
+            {
+                rango.Property(r => r.Inicio).HasColumnName("fecha_inicio");
+                rango.Property(r => r.Fin).HasColumnName("fecha_fin");
+            });
+            periodo.Navigation(p => p.Rango).IsRequired();
+        });
+        calendario.Navigation(c => c.Periodos).HasField("_periodos").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     /// <summary>Bitácora local, outbox e inbox: las tres tablas técnicas que tienen todos los servicios.</summary>
