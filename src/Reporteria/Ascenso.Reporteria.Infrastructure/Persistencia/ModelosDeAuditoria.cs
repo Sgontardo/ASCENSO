@@ -11,6 +11,28 @@ public sealed class BecaProyectada
     public Guid OfertaId { get; set; }
     public Guid BecarioId { get; set; }
     public DateTimeOffset OtorgadaEn { get; set; }
+
+    /// <summary>Otorgada, Activa, Suspendida, Revocada o Concluida (eventos del Área 5).</summary>
+    public string Estado { get; set; } = "Otorgada";
+
+    /// <summary>Día de la Fundación en que quedó Revocada o Concluida (HU-67 FA-3).</summary>
+    public DateOnly? FinalizadaEl { get; set; }
+}
+
+/// <summary>Becario y su usuario de Keycloak (BecarioHabilitado de Programas).</summary>
+public sealed class BecarioProyectado
+{
+    public Guid BecarioId { get; set; }
+    public Guid UsuarioId { get; set; }
+    public Guid PostulanteId { get; set; }
+}
+
+/// <summary>Donante (DonanteRegistrado); el nombre solo si el evento lo trae.</summary>
+public sealed class DonanteProyectado
+{
+    public Guid DonanteId { get; set; }
+    public string? Nombre { get; set; }
+    public string? Tipo { get; set; }
 }
 
 /// <summary>Pago confirmado (DesembolsoPagado) y, si regresó, lo devuelto (DesembolsoDevuelto).</summary>

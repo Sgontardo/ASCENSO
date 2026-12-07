@@ -90,6 +90,7 @@ public static class LectorDeRegistroRecibido
         if (!string.IsNullOrWhiteSpace(agregado))
             nombres.Add(char.ToLowerInvariant(agregado[0]) + agregado[1..] + "Id");
         nombres.Add("id");
+        nombres.Add("becaId"); // HU-67/68: lo que se decide sobre una beca se busca por la beca
         return DeDatos(datos, Guid_, nombres.ToArray())?.ToString() ?? DeDatos(datos, Texto, nombres.ToArray());
     }
 

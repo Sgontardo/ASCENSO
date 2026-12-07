@@ -11,6 +11,9 @@ public static class ClaimsDeAscenso
     public const string MetodosDeAutenticacion = "amr";
     public const string SegundoFactor = "otp";
 
+    /// <summary>Id del becario que Keycloak agrega al token de un becario (el mismo que usa Desembolsos).</summary>
+    public const string BecarioId = "becarioId";
+
     public const string RolDireccion = "Direccion";
     public const string RolCoordinador = "Coordinador";
     public const string RolAdministradorFinanciero = "AdministradorFinanciero";

@@ -43,6 +43,20 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
+    public void ConsentimientoOtorgado_ConfirmaAlBecarioLosDatosQueAutorizo()
+    {
+        var becario = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("ConsentimientoOtorgado", Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = becario, programaId = Guid.NewGuid(), datosAutorizados = new[] { "Nombre", "Carrera", "Testimonio" }
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        solicitud.QueOcurrio.Should().Contain("nombre, carrera y testimonio");
+    }
+
+    [Fact]
     public void ExportacionParaAuditoriaGenerada_AlSolicitanteConElEnlaceYLosFaltantes()
     {
         var solicitante = Guid.NewGuid();
