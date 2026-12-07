@@ -201,6 +201,23 @@ public sealed class CatalogoDeNotificaciones
                 "Regenere la exportación", null, $"/reporteria/auditoria/exportaciones/{e.Id("exportacionParaAuditoriaId")}")
         });
 
+        Agregar("ReporteDeImpactoEnviado", "Reporte de impacto de su aporte", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Donante(e.Id("donanteId"), e.TextoOpcional("nombreDelDonante"), e.Texto("correo")),
+                $"La Fundación ASCENSO le comparte el reporte de impacto de su aporte en el periodo {e.Texto("periodo")}. "
+                + $"Descárguelo en {e.Texto("enlace")}"
+                + (e.FechaOpcional("venceEn") is { } vence ? $" (disponible hasta el {vence.ToOffset(TimeSpan.FromHours(-4)):dd/MM/yyyy})." : "."),
+                null, null, "/")
+        });
+        Agregar("ReporteDeImpactoGeneradoSinEnvio", "Reporte de impacto sin enviar", e => new[]
+        {
+            Para(e, e.IdOpcional("solicitanteId") is { } solicitante
+                    ? DestinatarioSolicitado.Usuario(solicitante) : DestinatarioSolicitado.ConRol("Direccion"),
+                $"El reporte de impacto del periodo {e.Texto("periodo")} se generó, pero no se envió: el donante no tiene un correo válido.",
+                "Actualice el contacto del donante y reenvíe o descargue el reporte", null,
+                $"/reporteria/reportes-de-impacto/{e.Id("reporteDeImpactoId")}")
+        });
+
         // ── Área 7 · Identidad y Acceso + Calendario ───────────────────────────────────────────────────────────
         // Solo el del Área 7 (trae declaranteId); el del comité (evaluadorId) lo maneja Evaluación con EvaluacionAnulada.
         Agregar("ConflictoDeInteresDeclarado", "Conflicto de interés declarado", e => e.Tiene("declaranteId")

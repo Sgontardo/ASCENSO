@@ -141,7 +141,43 @@ guarda igual (la decisión ya ocurrió) y queda una advertencia en el log.
 - Cada otorgamiento y retiro queda en la bitácora con la beca como entidad, y Comunicaciones confirma al becario los
   datos que autorizó (CA-67.2). Los reportes de HU-68 usarán `AplicaA(fechaDeCorte, periodo)` del agregado.
 
+## HU-68 · Reporte de impacto para un donante
+
+| Ruta | Para qué |
+| --- | --- |
+| `POST api/reporteria/reportes-de-impacto` | `{ donanteId, periodo, programas? }`: genera el reporte (vista previa con la fecha de corte) y su PDF. Sin aportes ni becarios: 422 (FA-3). |
+| `GET api/reporteria/reportes-de-impacto[?donanteId=]` y `/{id}` | Reportes generados. |
+| `GET api/reporteria/reportes-de-impacto/{id}/pdf` | El PDF. |
+| `POST api/reporteria/reportes-de-impacto/{id}/envio` | Toma el contacto del donante en Programas y le envía el enlace de descarga; sin correo válido queda `GeneradoSinEnvio` con el aviso (FA-4). |
+| `GET api/reporteria/reportes-de-impacto/enlaces/{token}` | Anónima: el PDF para el donante mientras el enlace esté vigente (30 días, `ReporteDeImpacto__DiasDeVigenciaDelEnlace`); si no, 410. |
+| `POST`, `GET`, `DELETE api/reporteria/reportes-de-impacto/programaciones` | Envío automático al cierre de cada periodo (FA-5). |
+
+- Sección agregada por programa: becarios, distribución por universidad y carrera, aporte del donante, comprometido,
+  desembolsado, promedio agregado y tasas de renovación, conclusión y revocación. Los grupos con menos becarios que el
+  umbral (5, `ReporteDeImpacto__Umbral`) van en "Otras", y si "Otras" queda por debajo absorbe al grupo más pequeño;
+  un promedio de menos becarios que el umbral no se muestra (CA-68.4).
+- Perfiles individuales: solo los becarios cuyo consentimiento (HU-67) aplica a la fecha de corte y solo con lo que
+  autorizaron (CA-68.3). Si no hay ninguno, el reporte lo indica (FA-2). Las proyecciones no tienen columnas de
+  ingreso, familia ni identificación (CA-68.2).
+- Datos, solo de eventos: `AporteRegistrado`/`AporteAjustado` (un aporte es del periodo si trae su `periodoAcademicoId`
+  o se registró entre sus fechas), `OfertaEmitida` (universidad y carrera) + `OfertaAceptada`, nombres de
+  `UniversidadAliadaRegistrada` y `CarreraDelConvenioAgregada`, `DesembolsoPagado`/`Devuelto`,
+  `PresupuestoDelProgramaActualizado`, `BecaRenovada`, `BecaConcluida`, `BecaRevocada` y `DonanteRegistrado`.
+- **Pendiente con otras áreas:** el Área 5 aún no publica el promedio; se acepta `RendimientoAcademicoRegistrado` (o
+  `ReporteAcademicoRecibido`) con `{ becaId, promedio, periodo }`. El nombre del becario se toma de `nombre` en
+  `BecarioHabilitado` si Programas lo agrega; mientras tanto el perfil dice "Nombre no disponible".
+- Envío: el contacto del donante se consulta en `GET {AREA3_PROGRAMAS_URL}/api/programas/donantes/{id}` con la sesión
+  de la Dirección; Comunicaciones manda el correo con el enlace (`REPORTERIA_URL_PUBLICA`). El proceso programado no tiene
+  esa sesión, así que usa el contacto guardado al programar y se refresca cada vez que la Dirección envía un reporte.
+- Programación: cuando llega `PeriodoActualCambiado` del Área 7, cada programación activa queda pendiente para el
+  periodo que cerró y un trabajo de Hangfire (cada minuto) la genera y envía como el sistema. Hay que agregar
+  `http://reporteria:8080/internos/eventos` en `EVENTOS_DESTINOS` de Administración.
+- El PDF se guarda en la base del servicio hasta que haya Firebase Storage para el Área 6. Diseño con logotipo pendiente.
+- Bitácora: `ReporteDeImpactoGenerado`, `ReporteDeImpactoEnviado` (usuario, donante, periodo y archivo, CA-68.5),
+  `ReporteDeImpactoGeneradoSinEnvio`, `ReporteDeImpactoProgramado` y `ProgramacionDeReporteDeImpactoCancelada`.
+- Acceso: permiso `GenerarReporteDeImpacto` del Área 7 (Dirección) con verificación en dos pasos; un Coordinador recibe 403.
+
 ## Estado
 
-- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa y HU-67 consentimiento de presentación.
-- Falta también: HU-68 reporte de impacto, HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).
+- Hecho: HU-70 bitácora de auditoría consolidada e inmutable, HU-71 consulta de la bitácora, HU-72 exportación para auditoría externa, HU-67 consentimiento de presentación y HU-68 reporte de impacto.
+- Falta también: HU-69 reporte institucional y HU-80 panel de indicadores (proyecciones CQRS).

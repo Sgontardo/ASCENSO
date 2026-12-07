@@ -200,7 +200,7 @@ internal sealed class CalendarioAcademicoHttp : ICalendarioAcademico
             if (respuesta.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return CalendarioErrors.PeriodoDesconocido;
             respuesta.EnsureSuccessStatusCode();
             var periodo = await respuesta.Content.ReadFromJsonAsync<PeriodoRemoto>(cancellationToken: ct);
-            return periodo is null ? CalendarioErrors.PeriodoDesconocido : new RangoDelPeriodo(periodo.Codigo, periodo.FechaInicio, periodo.FechaFin);
+            return periodo is null ? CalendarioErrors.PeriodoDesconocido : new RangoDelPeriodo(periodo.Codigo, periodo.FechaInicio, periodo.FechaFin, periodo.Id);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
                                    && !ct.IsCancellationRequested)
@@ -210,7 +210,7 @@ internal sealed class CalendarioAcademicoHttp : ICalendarioAcademico
         }
     }
 
-    private sealed record PeriodoRemoto(string Codigo, DateOnly FechaInicio, DateOnly FechaFin);
+    private sealed record PeriodoRemoto(string Codigo, DateOnly FechaInicio, DateOnly FechaFin, Guid? Id);
 }
 
 /// <summary>Solo Development y pruebas: AAAA-1 es enero a junio y AAAA-2 julio a diciembre.</summary>

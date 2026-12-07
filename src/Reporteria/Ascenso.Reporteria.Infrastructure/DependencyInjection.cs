@@ -7,6 +7,8 @@ using Ascenso.Reporteria.Infrastructure.AuditoriaExterna;
 using Ascenso.Reporteria.Infrastructure.Autorizacion;
 using Ascenso.Reporteria.Infrastructure.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Contexto;
+using Ascenso.Reporteria.Application.Impacto;
+using Ascenso.Reporteria.Infrastructure.Impacto;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
 using Hangfire;
@@ -49,6 +51,7 @@ public static class DependencyInjection
         AgregarBitacora(services);
         AgregarExportacionParaAuditoria(services, configuracion);
         AgregarConsentimientos(services);
+        AgregarImpacto(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -129,6 +132,33 @@ public static class DependencyInjection
         services.AddScoped<IBecasDeReporteria, BecasDeReporteriaEnBase>();
     }
 
+    /// <summary>Reporte de impacto para donantes (HU-68): proyecciones, PDF, enlaces, contacto del donante y programaciones.</summary>
+    private static void AgregarImpacto(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeImpacto>();
+        services.AddScoped<IReportesDeImpactoRepository, ReportesDeImpactoRepository>();
+        services.AddScoped<IProgramacionesDeImpactoRepository, ProgramacionesDeImpactoRepository>();
+        services.AddScoped<IDatosDeImpacto, DatosDeImpactoEnBase>();
+        services.AddScoped<IArchivosDeImpacto, ArchivosDeImpactoEnBase>();
+        services.AddSingleton<IPoliticaDeImpacto, PoliticaDeImpactoDesdeConfiguracion>();
+        services.AddSingleton<IGeneradorDePdfDeImpacto, GeneradorDePdfDeImpacto>();
+        services.AddSingleton<TrabajoReportesDeImpactoProgramados>();
+
+        if (configuracion.GetValue<bool>(ContactoDeDonantesSimulado.ClaveUsar))
+        {
+            services.AddSingleton<ContactoDeDonantesSimulado>();
+            services.AddSingleton<IContactoDeDonantes>(sp => sp.GetRequiredService<ContactoDeDonantesSimulado>());
+        }
+        else if (configuracion[ContactoDeDonantesHttp.ClaveUrl] is { Length: > 0 } url)
+            services.AddHttpClient<IContactoDeDonantes, ContactoDeDonantesHttp>(http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(5);
+            });
+        else
+            services.AddScoped<IContactoDeDonantes, ContactoDeDonantesNoDisponible>();
+    }
+
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
     {
         services.AddSingleton<DespachadorDeOutbox>();
@@ -186,6 +216,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
             TrabajoProcesarEventosRecibidos.Id, t => t.Ejecutar(), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoGenerarPaquetesDeAuditoria>(
             TrabajoGenerarPaquetesDeAuditoria.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoReportesDeImpactoProgramados>(
+            TrabajoReportesDeImpactoProgramados.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoVerificarIntegridadDeLaBitacora>(TrabajoVerificarIntegridadDeLaBitacora.Id,
             t => t.Ejecutar(),
             _configuracion[TrabajoVerificarIntegridadDeLaBitacora.ClaveCron] is { Length: > 0 } cron

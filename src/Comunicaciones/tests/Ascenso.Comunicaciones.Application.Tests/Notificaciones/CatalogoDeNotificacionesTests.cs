@@ -57,6 +57,34 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
+    public void ReporteDeImpactoEnviado_LlegaAlCorreoDelDonanteConElEnlace()
+    {
+        var donante = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("ReporteDeImpactoEnviado", Json(new
+        {
+            reporteDeImpactoId = Guid.NewGuid(), donanteId = donante, nombreDelDonante = "Fundación Amiga", correo = "contacto@amiga.org",
+            periodo = "2026-2", archivo = "reporte.pdf", enlace = "https://ascenso.org/api/reporteria/reportes-de-impacto/enlaces/abc",
+            venceEn = new DateTimeOffset(2027, 1, 20, 12, 0, 0, TimeSpan.Zero)
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Donante(donante, "Fundación Amiga", "contacto@amiga.org"));
+        solicitud.QueOcurrio.Should().Contain("2026-2").And.Contain("enlaces/abc").And.Contain("20/01/2027");
+    }
+
+    [Fact]
+    public void ReporteDeImpactoProgramadoSinEnvio_AvisaALaDireccion()
+    {
+        var solicitud = _catalogo.Traducir("ReporteDeImpactoGeneradoSinEnvio", Json(new
+        {
+            reporteDeImpactoId = Guid.NewGuid(), donanteId = Guid.NewGuid(), periodo = "2026-2", motivo = "sin correo"
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.ConRol("Direccion"));
+        solicitud.AccionEsperada.Should().Contain("Actualice el contacto");
+    }
+
+    [Fact]
     public void ExportacionParaAuditoriaGenerada_AlSolicitanteConElEnlaceYLosFaltantes()
     {
         var solicitante = Guid.NewGuid();

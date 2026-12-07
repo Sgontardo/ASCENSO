@@ -39,6 +39,7 @@ public sealed class ContextoDeUsuarioMiddleware
                 new UsuarioId(id), rol, ConfiguracionDeSeguridad.TieneSegundoFactor(usuario), correlacion);
             if (Guid.TryParse(usuario.FindFirstValue(ClaimsDeAscenso.BecarioId), out var becario) && becario != Guid.Empty)
                 contexto.EstablecerBecario(becario);
+            contexto.EstablecerAutorizacion(http.Request.Headers.Authorization.FirstOrDefault());
         }
         else
         {

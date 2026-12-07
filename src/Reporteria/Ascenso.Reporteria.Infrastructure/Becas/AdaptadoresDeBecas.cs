@@ -45,6 +45,7 @@ internal sealed class ProyeccionesDeBecas : IManejadorDeEventoRecibido
                 if (filaBecario is null) _db.Becarios.Add(filaBecario = new BecarioProyectado { BecarioId = becario });
                 filaBecario.UsuarioId = usuario;
                 filaBecario.PostulanteId = Id(c, "postulanteId") ?? Guid.Empty;
+                filaBecario.Nombre = Texto(c, "nombre") ?? Texto(c, "nombreCompleto") ?? filaBecario.Nombre;
                 break;
             case "DonanteRegistrado":
                 if (Id(c, "donanteId") is not { } donante) return Incompleto(evento.Tipo);
@@ -122,4 +123,10 @@ internal sealed class ConsentimientosRepository : IConsentimientosRepository
 
     public Task<ConsentimientoDePresentacion?> ObtenerAsync(Guid becaId, CancellationToken ct = default) =>
         _db.Consentimientos.SingleOrDefaultAsync(c => c.BecaId == becaId, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, ConsentimientoDePresentacion>> DeBecasAsync(IReadOnlyCollection<Guid> becas,
+        CancellationToken ct = default) =>
+        becas.Count == 0
+            ? new Dictionary<Guid, ConsentimientoDePresentacion>()
+            : await _db.Consentimientos.AsNoTracking().Where(c => becas.Contains(c.BecaId)).ToDictionaryAsync(c => c.BecaId, ct);
 }
