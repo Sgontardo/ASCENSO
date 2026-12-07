@@ -86,6 +86,22 @@ public interface IProveedorDeIdentidad
 
     /// <summary>Borra la credencial del autenticador y exige configurarla en el siguiente ingreso.</summary>
     Task<Result> RestablecerSegundoFactorAsync(UsuarioId id, CancellationToken ct = default);
+
+    /// <summary>
+    /// HU-73: cuenta de postulante con su contraseña, el correo sin verificar y el rol Postulante. Una contraseña que no
+    /// cumple la política del realm vuelve como <c>Validacion.ContrasenaDebil</c> y un correo ya usado como
+    /// <c>Cuentas.CorreoNoDisponible</c>.
+    /// </summary>
+    Task<Result<UsuarioId>> CrearCuentaDePostulanteAsync(Correo correo, string nombre, string contrasena, CancellationToken ct = default);
+
+    /// <summary>Envía el enlace de verificación del correo, que vence a las 24 horas (FA-3).</summary>
+    Task<Result> EnviarVerificacionAsync(UsuarioId id, CancellationToken ct = default);
+
+    /// <summary>Envía el enlace para definir una contraseña nueva (FA-5).</summary>
+    Task<Result> EnviarRecuperacionAsync(UsuarioId id, CancellationToken ct = default);
+
+    /// <summary>Agrega un rol del realm a la cuenta; si ya lo tiene, no pasa nada (CA-73.5).</summary>
+    Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default);
 }
 
 /// <summary>Lado de lectura (CQRS).</summary>
@@ -116,4 +132,7 @@ public static class ErroresDeIdentidad
 {
     public static readonly Error ProveedorNoDisponible = new("Integracion.ProveedorDeIdentidadNoDisponible",
         "No se pudo completar la operación en el proveedor de identidad; inténtelo más tarde.");
+
+    public static readonly Error CorreoNoEnviado = new("Integracion.CorreoDeIdentidadNoEnviado",
+        "No se pudo enviar el correo con el enlace; inténtelo más tarde.");
 }

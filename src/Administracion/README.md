@@ -116,6 +116,24 @@ outbox despachado por Hangfire con el sobre común de eventos.
     ese tipo con alcance a todos (`Autorizacion:PermitirPersonalSinAlta`, activo por defecto; sin esto nadie podría
     dar de alta a la primera Dirección).
 
+- **HU-73 Cuentas de postulantes y becarios**: agregado `Cuenta` (mismo id que en Keycloak) que nace
+  `PendienteDeVerificacion` con rol `Postulante` y pasa a `Activa` al verificar el correo. Keycloak guarda la
+  contraseña, exige la verificación, bloquea tras 5 intentos y envía los enlaces (ver `deploy/keycloak/README.md`).
+  - Anónimo, en `api/identidad/cuentas`: `POST` `{ nombre, correo, contrasena, aceptaTratamientoDeDatos }` → 201
+    `{ id, estado, roles, correoDeVerificacionEnviado, mensaje }`; 400 `Validacion.ContrasenaDebil`,
+    `Validacion.NombreRequerido`, `Validacion.TratamientoDeDatosNoAceptado`; 422 `Cuentas.CorreoNoDisponible` (sin
+    decir de quién es, con `recuperarContrasena`). `POST verificacion/reenvio` y `POST recuperacion` `{ correo }`
+    responden siempre 202 con el mismo mensaje, exista o no la cuenta.
+  - Si el correo de verificación no sale, la cuenta se crea igual (`correoDeVerificacionEnviado: false`).
+  - Un trabajo de Hangfire lee cada minuto los eventos de Keycloak y los traduce una sola vez a la bitácora:
+    `CorreoVerificado`, `CuentaBloqueada` (solo el bloqueo de 15 minutos, no el de un minuto por intentos seguidos;
+    Comunicaciones avisa al titular) y `ContrasenaRestablecida`. `CuentaCreada` se registra al crearla. Restablecer la
+    contraseña no termina un bloqueo en curso: Keycloak lo mantiene hasta que vence.
+  - `BecarioHabilitado`, `OfertaAceptada` u `OfertaDeBecaAceptada` (por `/internos/eventos`) agregan el rol `Becario` a
+    la misma cuenta (CA-73.5).
+  - Configuración: `Cuentas__ClienteDelPortal`, `Cuentas__UrlDelPortal`, `Cuentas__IntentosAntesDelBloqueo` y
+    `KC_SMTP_*` para Keycloak. En desarrollo, `ProveedorDeIdentidad:UsarSimulado` usa cuentas en memoria.
+
 ## Pendiente
 
 - Personal que ya existe en Keycloak antes de la HU-75: hay que darlo de alta aquí para que cuente (por ejemplo, para
@@ -126,7 +144,8 @@ outbox despachado por Hangfire con el sobre común de eventos.
 - Proyección de campos sensibles en Postulaciones (CA-77.3), solo la propia evaluación en Evaluación (CA-77.7) y
   rúbricas en Evaluación (CA-77.8): las aplican esas áreas con `verDatosSensibles` y el permiso de la operación.
 - Búsqueda del postulante (nombre, cédula, programa) para la pantalla de declaración: la da el Área 1.
-- HU-73 y HU-74: cuentas de postulantes y 2FA.
+- HU-74: segundo factor del personal.
+- Pantallas del portal para crear la cuenta y recuperar la contraseña (Área de frontend), con los textos de la HU-73.
 - Lista definitiva de permisos de las Áreas 1 a 5 (hoy es la propuesta del modelo, D-A7-08).
 - Autenticar a Desembolsos al pedir códigos de verificación (hoy la ruta es anónima y debe quedar en la red interna).
 - Consulta de uso de un periodo en las Áreas 1, 3 y 5 (CA-78.6): mientras no exista, fuera de desarrollo no se
@@ -135,6 +154,6 @@ outbox despachado por Hangfire con el sobre común de eventos.
 ## Correr
 
 ```powershell
-dotnet test
+dotnet test   # las pruebas de cuentas levantan Keycloak 26 y Mailpit con Docker
 dotnet run --project Ascenso.Administracion.Api   # con POSTGRES_* y KEYCLOAK_* del .env
 ```

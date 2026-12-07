@@ -214,6 +214,66 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                     b.ToTable("responsable_alterno", "administracion");
                 });
 
+            modelBuilder.Entity("Ascenso.Administracion.Domain.Cuentas.Cuenta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AceptoTratamientoDeDatosEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("acepto_tratamiento_de_datos_en");
+
+                    b.Property<DateTimeOffset?>("BloqueadaHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueada_hasta");
+
+                    b.Property<string>("Correo")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("correo");
+
+                    b.Property<DateTimeOffset>("CreadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creada_en");
+
+                    b.Property<bool>("EsBecario")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_becario");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<DateTimeOffset?>("VerificadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verificada_en");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cuenta");
+
+                    b.HasIndex("Correo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cuenta_correo");
+
+                    b.ToTable("cuenta", "administracion");
+                });
+
             modelBuilder.Entity("Ascenso.Administracion.Domain.Usuarios.TipoDeUsuario", b =>
                 {
                     b.Property<string>("Codigo")
@@ -410,6 +470,32 @@ namespace Ascenso.Administracion.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_codigo_de_verificacion_actor_id_operacion_huella_emitido_en");
 
                     b.ToTable("codigo_de_verificacion", "administracion");
+                });
+
+            modelBuilder.Entity("Ascenso.Administracion.Infrastructure.Cuentas.EventoDeIdentidadProcesado", b =>
+                {
+                    b.Property<string>("Clave")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("clave");
+
+                    b.Property<DateTimeOffset>("Instante")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("instante");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Clave")
+                        .HasName("pk_evento_de_identidad_procesado");
+
+                    b.HasIndex("Instante")
+                        .HasDatabaseName("ix_evento_de_identidad_procesado_instante");
+
+                    b.ToTable("evento_de_identidad_procesado", "administracion");
                 });
 
             modelBuilder.Entity("Ascenso.Administracion.Infrastructure.Persistencia.EventoRecibido", b =>
