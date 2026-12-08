@@ -78,9 +78,9 @@ public sealed class TraductorDeEventosDeIntegracion
             ? new { a.OfertaId, a.ProgramaId, a.CicloId, a.PostulacionId, a.PostulanteId, a.BecaId, a.BecarioId, a.PeriodoAcademicoId,
                 a.MontoPorPeriodo, a.DuracionEnPeriodos, a.Condiciones, a.ExigeCompromiso } : null!,
         [typeof(OfertaRechazada)] = e => e is OfertaRechazada r
-            ? new { r.OfertaId, r.ProgramaId, r.CicloId, r.PostulacionId, r.PostulanteId, r.Motivo } : null!,
+            ? new { r.OfertaId, r.ProgramaId, r.CicloId, r.PostulacionId, r.PostulanteId, r.Motivo, r.MontoLiberado } : null!,
         [typeof(OfertaExpirada)] = e => e is OfertaExpirada x
-            ? new { x.OfertaId, x.ProgramaId, x.CicloId, x.PostulacionId, x.PostulanteId, x.FechaLimiteDeRespuesta } : null!,
+            ? new { x.OfertaId, x.ProgramaId, x.CicloId, x.PostulacionId, x.PostulanteId, x.FechaLimiteDeRespuesta, x.MontoLiberado } : null!,
         [typeof(BecarioHabilitado)] = e => e is BecarioHabilitado b ? new { b.BecarioId, b.PostulanteId, b.UsuarioId, b.OfertaId } : null!,
         [typeof(CompromisoRequerido)] = e => e is CompromisoRequerido c
             ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.OfertaId, c.ProgramaId, c.CoordinadorId, c.FechaLimiteDeEntrega } : null!,
