@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Domain.Shared;
 using Microsoft.Extensions.Configuration;
@@ -55,25 +54,6 @@ internal sealed class PostulacionesParaOtorgamientoHttp(IHttpClientFactory clien
 
 internal static class CredencialesParaPostulaciones
 {
-    internal static async Task<AuthenticationHeaderValue> ObtenerAsync(HttpClient cliente, IConfiguration config, CancellationToken ct)
-    {
-        var keycloak = config["KEYCLOAK_URL"];
-        var realm = config["KEYCLOAK_REALM"];
-        var id = config["PROGRAMAS_POSTULACIONES_CLIENT_ID"];
-        var secreto = config["PROGRAMAS_POSTULACIONES_CLIENT_SECRET"];
-        if (new[] { keycloak, realm, id, secreto }.Any(string.IsNullOrWhiteSpace))
-            throw new HttpRequestException("Faltan las credenciales de Programas para Postulaciones.");
-        using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "client_credentials", ["client_id"] = id!, ["client_secret"] = secreto!
-        });
-        using var respuesta = await cliente.PostAsync(
-            $"{keycloak!.TrimEnd('/')}/realms/{Uri.EscapeDataString(realm!)}/protocol/openid-connect/token", credenciales, ct);
-        respuesta.EnsureSuccessStatusCode();
-        var token = await respuesta.Content.ReadFromJsonAsync<Token>(ct);
-        return !string.IsNullOrWhiteSpace(token?.AccessToken) ? new("Bearer", token.AccessToken)
-            : throw new HttpRequestException("Keycloak no devolvió el token de Programas.");
-    }
-
-    private sealed record Token([property: JsonPropertyName("access_token")] string AccessToken);
+    internal static Task<AuthenticationHeaderValue> ObtenerAsync(HttpClient cliente, IConfiguration config, CancellationToken ct)
+        => CredencialesDeServicio.ObtenerAsync(cliente, config, "PROGRAMAS_POSTULACIONES", ct);
 }

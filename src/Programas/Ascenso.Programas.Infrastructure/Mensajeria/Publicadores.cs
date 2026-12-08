@@ -43,15 +43,7 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
     public async Task Publicar(MensajeDeOutbox mensaje, CancellationToken ct = default)
     {
         using var contenido = JsonDocument.Parse(mensaje.Contenido);
-        var sobre = new
-        {
-            eventoId = mensaje.Id,
-            tipo = mensaje.Tipo,
-            origen = Origen,
-            ocurridoEn = mensaje.OcurridoEn,
-            correlacion = mensaje.Correlacion,
-            contenido = contenido.RootElement
-        };
+        var sobre = CrearSobre(mensaje, contenido.RootElement);
 
         foreach (var destino in _destinos)
         {
@@ -61,4 +53,7 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
                     $"{destino} respondió HTTP {(int)respuesta.StatusCode} al evento {mensaje.Tipo} ({mensaje.Id}).");
         }
     }
+
+    internal static SobreDeEvento CrearSobre(MensajeDeOutbox mensaje, JsonElement contenido)
+        => new(mensaje.Id, mensaje.Tipo, Origen, mensaje.OcurridoEn, mensaje.Correlacion, contenido);
 }
