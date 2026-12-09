@@ -48,7 +48,7 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         }
     }
 
-    private async Task<MensajeDeOutbox> PendienteAsync(string tipo = "ProgramaDeBecaAprobado", DateTimeOffset? enviado = null)
+    private async Task<MensajeDeOutbox> PendienteAsync(string tipo = "ProgramaDeBecaAprobado", DateTimeOffset? enviado = null, string? contenido = null)
     {
         var mensaje = new MensajeDeOutbox
         {
@@ -56,7 +56,7 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
             Tipo = tipo,
             OcurridoEn = Ahora.AddMinutes(-5),
             Correlacion = "traza-1",
-            Contenido = "{\"programaId\":\"6f1c2a52-0b7c-4c55-9a85-0f3d3b5f3e11\",\"actorRol\":\"Direccion\"}",
+            Contenido = contenido ?? "{\"programaId\":\"6f1c2a52-0b7c-4c55-9a85-0f3d3b5f3e11\",\"actorRol\":\"Direccion\"}",
             EnviadoEn = enviado
         };
         await using var db = new BecasDbContext(_bd.Opciones);
@@ -81,11 +81,11 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         => new(new HttpClient(destino), urls.Select(u => new Uri(u)).ToList());
 
     [Theory]
-    [InlineData("OfertaAceptada")]
-    [InlineData("CompromisoAprobado")]
-    public async Task Otorgamiento_UsaJwtSoloParaGestionDeBecas_YConservaElSobre(string tipo)
+    [InlineData("OfertaAceptada", """{"universidadId":"d178c1b1-914f-43c3-a874-74d621a3bf92"}""")]
+    [InlineData("CompromisoAprobado", null)]
+    public async Task Otorgamiento_UsaJwtSoloParaGestionDeBecas_YConservaElSobre(string tipo, string? contenido)
     {
-        var mensaje = await PendienteAsync(tipo);
+        var mensaje = await PendienteAsync(tipo, contenido: contenido);
         using var destino = new DestinosDeOtorgamiento();
         using var servicios = ServiciosDeOtorgamiento(destino, $"{DestinoBecas};https://comunicaciones.test/internos/eventos");
         using var alcance = servicios.CreateScope();

@@ -35,6 +35,7 @@ public sealed record OfertaAceptada(
     Guid PostulanteId,
     Guid BecaId,
     Guid BecarioId,
+    Guid UniversidadId,
     Guid PeriodoAcademicoId,
     decimal MontoPorPeriodo,
     int DuracionEnPeriodos,

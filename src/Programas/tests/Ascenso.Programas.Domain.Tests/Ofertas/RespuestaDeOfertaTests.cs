@@ -28,10 +28,12 @@ public class RespuestaDeOfertaTests
 
     // ── Aceptar ───────────────────────────────────────────────────────────────
 
-    [Fact]
-    public void CA351_Aceptar_QuedaAceptada_ConLaBecaParaElArea5()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CA351_CA352_Aceptar_QuedaAceptada_ConLaBecaParaElArea5(bool exigeCompromiso)
     {
-        var o = Oferta();
+        var o = Oferta(exigeCompromiso);
         var beca = Guid.NewGuid();
         var becario = Guid.NewGuid();
         var version = o.Version;
@@ -42,8 +44,9 @@ public class RespuestaDeOfertaTests
         (o.Estado, o.BecaId, o.RespondidaEn, o.Version).Should().Be((EstadoOferta.Aceptada, (Guid?)beca, (DateTimeOffset?)AntesDelLimite, version + 1));
         var e = o.EventosDominio.OfType<OfertaAceptada>().Single();
         (e.OfertaId, e.BecaId, e.BecarioId, e.PostulanteId, e.MontoPorPeriodo, e.DuracionEnPeriodos, e.ExigeCompromiso).Should()
-            .Be((o.Id, beca, becario, Postulante, 600m, 4, false));
+            .Be((o.Id, beca, becario, Postulante, 600m, 4, exigeCompromiso));
         (e.ProgramaId, e.PostulacionId, e.PeriodoAcademicoId).Should().Be((o.ProgramaId, o.PostulacionId, o.PeriodoAcademicoId));
+        e.UniversidadId.Should().Be(o.UniversidadId);
         e.Condiciones.Should().Equal("Promedio mínimo: 15");
     }
 

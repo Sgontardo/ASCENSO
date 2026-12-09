@@ -247,7 +247,8 @@ public class ResponderOfertaHandlersTests
     {
         var bitacora = Substitute.For<IBitacora>();
         await new OfertaAceptadaBitacoraHandler(bitacora).Handle(new DomainEventNotification<OfertaAceptada>(new OfertaAceptada(_oferta.Id, _programa.Id,
-            Guid.NewGuid(), Guid.NewGuid(), _postulanteId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 600m, 4, [], true, Ahora), Guid.NewGuid(), "Postulante", "x"), default);
+            Guid.NewGuid(), Guid.NewGuid(), _postulanteId, Guid.NewGuid(), Guid.NewGuid(), _oferta.UniversidadId, Guid.NewGuid(), 600m, 4, [], true, Ahora),
+            Guid.NewGuid(), "Postulante", "x"), default);
         await new OfertaRechazadaBitacoraHandler(bitacora).Handle(new DomainEventNotification<OfertaRechazada>(new OfertaRechazada(_oferta.Id, _programa.Id,
             Guid.NewGuid(), Guid.NewGuid(), _postulanteId, "motivo", Ahora), Guid.NewGuid(), "Postulante", "x"), default);
         await new BecarioHabilitadoBitacoraHandler(bitacora).Handle(new DomainEventNotification<BecarioHabilitado>(new BecarioHabilitado(Guid.NewGuid(),
