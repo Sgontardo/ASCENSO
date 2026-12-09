@@ -272,6 +272,84 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
         entregasExitosas.Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Despachador_envia_solo_BecaActivada_a_Programas_con_Jwt_y_reintenta(bool destinoDuplicado)
+    {
+        const string destino = "https://programas.test/internos/eventos";
+        var secreto = Guid.NewGuid().ToString("N");
+        var tokenDisponible = false;
+        var solicitudesDeToken = 0;
+        var entregas = new List<SobreDeEvento>();
+        using var handler = new HttpCapturadorHandler(async (req, ct) =>
+        {
+            if (req.RequestUri!.Host == "keycloak.test")
+            {
+                solicitudesDeToken++;
+                req.RequestUri.AbsolutePath.Should().Be("/realms/ascenso/protocol/openid-connect/token");
+                var formulario = await req.Content!.ReadAsStringAsync(ct);
+                formulario.Should().Contain("grant_type=client_credentials").And.Contain("client_id=becas-prueba")
+                    .And.Contain($"client_secret={secreto}");
+                return new HttpResponseMessage(tokenDisponible ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable)
+                {
+                    Content = new StringContent("""{"access_token":"jwt-de-programas"}""")
+                };
+            }
+
+            req.RequestUri.AbsoluteUri.Should().Be(destino);
+            req.Headers.Authorization?.ToString().Should().Be("Bearer jwt-de-programas");
+            var json = await req.Content!.ReadAsStringAsync(ct);
+            entregas.Add(JsonSerializer.Deserialize<SobreDeEvento>(json, JsonWeb)!);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            sobrescribirServicios: services =>
+            {
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient).ConfigurePrimaryHttpMessageHandler(() => handler);
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas).ConfigurePrimaryHttpMessageHandler(() => handler);
+            },
+            configuracionExtra: new Dictionary<string, string?>
+            {
+                ["EVENTOS_DESTINOS"] = destinoDuplicado ? destino : null,
+                ["GESTION_BECAS_PROGRAMAS_EVENTOS_URL"] = destino,
+                ["GESTION_BECAS_PROGRAMAS_CLIENT_ID"] = "becas-prueba",
+                ["GESTION_BECAS_PROGRAMAS_CLIENT_SECRET"] = secreto,
+                ["KEYCLOAK_URL"] = "https://keycloak.test",
+                ["KEYCLOAK_REALM"] = "ascenso"
+            });
+        var becaId = Guid.NewGuid();
+        await using var scope = baseDatos.CrearScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        var alta = await sender.Send(new ProcesarOfertaAceptada(
+            EventoId: Guid.NewGuid(), BecaId: becaId, OfertaId: Guid.NewGuid(), BecarioId: Guid.NewGuid(),
+            PersonaId: Guid.NewGuid(), PostulanteId: null, ProgramaId: Guid.NewGuid(), UniversidadId: Guid.NewGuid(),
+            PeriodoAcademicoId: Guid.NewGuid(), Periodo: "2026-2", MontoPorPeriodo: 1200m, Moneda: "USD",
+            DuracionEnPeriodos: 4, ExigeCompromiso: false));
+        alta.EsExito.Should().BeTrue();
+
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        var eventoId = await db.OutboxMensajes.AsNoTracking()
+            .Where(m => m.Tipo == "BecaActivada").Select(m => m.Id).SingleAsync();
+        var despachador = scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        entregas.Should().BeEmpty();
+        (await db.OutboxMensajes.AsNoTracking().SingleAsync(m => m.Id == eventoId)).ProcesadoEn.Should().BeNull();
+
+        tokenDisponible = true;
+        (await despachador.DespacharPendientesAsync()).Should().Be(1);
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        solicitudesDeToken.Should().Be(2);
+        var sobre = entregas.Should().ContainSingle().Which;
+        sobre.EventoId.Should().Be(eventoId);
+        sobre.Tipo.Should().Be("BecaActivada");
+        sobre.Contenido.GetProperty("becaId").GetGuid().Should().Be(becaId);
+        var enviado = await db.OutboxMensajes.AsNoTracking().SingleAsync(m => m.Id == eventoId);
+        enviado.ProcesadoEn.Should().NotBeNull();
+        enviado.Intentos.Should().Be(2);
+        enviado.UltimoError.Should().BeNull();
+    }
+
     private sealed class BitacoraConFalloSimulado : IBitacoraDeAuditoria
     {
         public Task RegistrarAsync(EntradaDeBitacora entrada, CancellationToken ct = default) =>

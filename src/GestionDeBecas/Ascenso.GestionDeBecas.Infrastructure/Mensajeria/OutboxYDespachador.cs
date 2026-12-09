@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -96,6 +97,8 @@ public sealed class DespachadorDeOutbox(
     ILogger<DespachadorDeOutbox> logger)
 {
     public const string NombreHttpClient = "OutboxEventos";
+    public const string NombreHttpClientProgramas = "OutboxProgramas";
+    private const string PrefijoProgramas = "GESTION_BECAS_PROGRAMAS";
     private const int TamanoDeLote = 25;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -103,15 +106,21 @@ public sealed class DespachadorDeOutbox(
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
-        var destinos = ResolverDestinos(configuracion);
-        if (destinos.Count == 0)
+        var destinoProgramas = ResolverDestinoProgramas();
+        var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas).ToArray();
+        var hayDestinosGenerales = destinos.Length > 0;
+        if (!hayDestinosGenerales && destinoProgramas is null)
             return 0;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var pendientes = await db.OutboxMensajes
             .FromSqlInterpolated(
-                $"SELECT * FROM outbox_mensajes WHERE procesado_en IS NULL ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED")
+                $"""
+                SELECT * FROM outbox_mensajes
+                WHERE procesado_en IS NULL AND ({hayDestinosGenerales} OR tipo = {nameof(BecaActivada)})
+                ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                """)
             .ToListAsync(ct);
 
         if (pendientes.Count == 0)
@@ -120,7 +129,7 @@ public sealed class DespachadorDeOutbox(
             return 0;
         }
 
-        var cliente = httpClientFactory.CreateClient(NombreHttpClient);
+        using var cliente = httpClientFactory.CreateClient(NombreHttpClient);
         var entregados = 0;
 
         foreach (var mensaje in pendientes)
@@ -137,6 +146,9 @@ public sealed class DespachadorDeOutbox(
                     mensaje.OcurridoEn,
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
+
+                if (destinoProgramas is not null && mensaje.Tipo == nameof(BecaActivada))
+                    await EntregarAProgramasAsync(destinoProgramas, sobre, ct);
 
                 foreach (var destino in destinos)
                 {
@@ -168,6 +180,52 @@ public sealed class DespachadorDeOutbox(
         await tx.CommitAsync(ct);
         return entregados;
     }
+
+    private Uri? ResolverDestinoProgramas()
+    {
+        var url = configuracion[$"{PrefijoProgramas}_EVENTOS_URL"];
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var destino)
+            || destino.Scheme is not ("http" or "https") || destino.UserInfo.Length != 0)
+            throw new InvalidOperationException($"{PrefijoProgramas}_EVENTOS_URL debe ser una URL HTTP o HTTPS sin credenciales.");
+        return destino;
+    }
+
+    private async Task EntregarAProgramasAsync(Uri destino, SobreDeEvento sobre, CancellationToken ct)
+    {
+        var keycloak = configuracion["KEYCLOAK_URL"];
+        var realm = configuracion["KEYCLOAK_REALM"];
+        var clienteId = configuracion[$"{PrefijoProgramas}_CLIENT_ID"];
+        var secreto = configuracion[$"{PrefijoProgramas}_CLIENT_SECRET"];
+        if (new[] { keycloak, realm, clienteId, secreto }.Any(string.IsNullOrWhiteSpace))
+            throw new HttpRequestException($"Falta la configuración de Keycloak o las credenciales de {PrefijoProgramas}.");
+
+        using var cliente = httpClientFactory.CreateClient(NombreHttpClientProgramas);
+        using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = clienteId!,
+            ["client_secret"] = secreto!
+        });
+        using var respuestaToken = await cliente.PostAsync(
+            $"{keycloak!.Trim().TrimEnd('/')}/realms/{Uri.EscapeDataString(realm!)}/protocol/openid-connect/token", credenciales, ct);
+        respuestaToken.EnsureSuccessStatusCode();
+        var token = await respuestaToken.Content.ReadFromJsonAsync<TokenDeServicio>(ct);
+        if (string.IsNullOrWhiteSpace(token?.AccessToken))
+            throw new HttpRequestException("Keycloak no devolvió el token para entregar BecaActivada.");
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino)
+        {
+            Content = JsonContent.Create(sobre, options: Json)
+        };
+        solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        respuesta.EnsureSuccessStatusCode();
+    }
+
+    private sealed record TokenDeServicio(
+        [property: JsonPropertyName("access_token")] string AccessToken);
 
     public static IReadOnlyList<Uri> ResolverDestinos(IConfiguration configuracion)
     {
