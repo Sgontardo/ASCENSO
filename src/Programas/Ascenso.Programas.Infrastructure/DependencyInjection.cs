@@ -154,7 +154,8 @@ public static class DependencyInjection
             return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);
         });
 
-        if (!configuracion.GetValue(ClaveHangfireHabilitado, defaultValue: true))
+        if (!string.IsNullOrWhiteSpace(configuracion[ClaveHangfireHabilitado])
+            && !configuracion.GetValue<bool>(ClaveHangfireHabilitado))
             return;
 
         services.AddHangfire(hangfire => hangfire
