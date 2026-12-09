@@ -140,9 +140,31 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         (await LeerAsync(sinDestino.Id)).EnviadoEn.Should().BeNull();
     }
 
-    private const string DestinoBecas = "https://gestion-de-becas.test/internos/eventos";
+    [Theory]
+    [InlineData(1200)]
+    [InlineData(0)]
+    public async Task Rechazo_EvaluacionRecibeElMontoYElJwtDeSuPropioCliente(int monto)
+    {
+        var mensaje = await PendienteAsync("OfertaRechazada", contenido: JsonSerializer.Serialize(new { cicloId = Guid.NewGuid(), montoLiberado = monto }));
+        using var destino = new DestinosDeOtorgamiento();
+        using var servicios = ServiciosDeOtorgamiento(destino, DestinoEvaluacion, habilitarEvaluacion: true);
+        using var alcance = servicios.CreateScope();
 
-    private ServiceProvider ServiciosDeOtorgamiento(DestinosDeOtorgamiento destino, string? otrosDestinos = null)
+        await DespacharAsync(alcance.ServiceProvider.GetRequiredService<IPublicadorDeIntegracion>());
+
+        destino.FormulariosDeToken.Should().ContainSingle().Which.Should().Contain("client_id=programas-evaluacion-pruebas");
+        var entrega = destino.Entregas.Should().ContainSingle().Which;
+        entrega.Url.AbsoluteUri.Should().Be(DestinoEvaluacion);
+        entrega.Bearer.Should().Be("jwt-de-evaluacion");
+        entrega.Sobre.GetProperty("contenido").GetProperty("montoLiberado").GetInt32().Should().Be(monto);
+        entrega.Sobre.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
+        (await LeerAsync(mensaje.Id)).EnviadoEn.Should().Be(Ahora);
+    }
+
+    private const string DestinoBecas = "https://gestion-de-becas.test/internos/eventos";
+    private const string DestinoEvaluacion = "https://evaluacion.test/internos/eventos";
+
+    private ServiceProvider ServiciosDeOtorgamiento(DestinosDeOtorgamiento destino, string? otrosDestinos = null, bool habilitarEvaluacion = false)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -155,6 +177,9 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
             ["PROGRAMAS_GESTION_BECAS_EVENTOS_URL"] = DestinoBecas,
             ["PROGRAMAS_GESTION_BECAS_CLIENT_ID"] = "programas-becas-pruebas",
             ["PROGRAMAS_GESTION_BECAS_CLIENT_SECRET"] = destino.SecretoDePrueba,
+            ["PROGRAMAS_EVALUACION_EVENTOS_URL"] = habilitarEvaluacion ? DestinoEvaluacion : null,
+            ["PROGRAMAS_EVALUACION_CLIENT_ID"] = "programas-evaluacion-pruebas",
+            ["PROGRAMAS_EVALUACION_CLIENT_SECRET"] = destino.SecretoDePrueba,
         }).Build();
         var servicios = new ServiceCollection();
         servicios.AddInfrastructure(config);
@@ -178,8 +203,12 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
             if (url.Host == "keycloak.test")
             {
                 url.AbsolutePath.Should().Be("/realms/ascenso/protocol/openid-connect/token");
-                FormulariosDeToken.Add(await solicitud.Content!.ReadAsStringAsync(ct));
-                return new(RespuestaToken) { Content = JsonContent.Create(new { access_token = "jwt-de-gestion-de-becas" }) };
+                var formulario = await solicitud.Content!.ReadAsStringAsync(ct);
+                FormulariosDeToken.Add(formulario);
+                var token = formulario.Contains("client_id=programas-evaluacion-pruebas", StringComparison.Ordinal)
+                    ? "jwt-de-evaluacion"
+                    : "jwt-de-gestion-de-becas";
+                return new(RespuestaToken) { Content = JsonContent.Create(new { access_token = token }) };
             }
 
             var sobre = await solicitud.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
