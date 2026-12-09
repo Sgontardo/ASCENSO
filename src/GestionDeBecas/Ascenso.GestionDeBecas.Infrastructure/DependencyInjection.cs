@@ -1,4 +1,5 @@
 using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Infrastructure.Calendario;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Hangfire;
@@ -44,6 +45,9 @@ public static class DependencyInjection
         services.AddSingleton<TraductorDeEventosDeOutbox>();
         services.AddScoped<DespachadorDeOutbox>();
         services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient);
+
+        services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
+        services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
 
         if (bool.TryParse(configuracion["Hangfire:Habilitado"], out var hangfireHabilitado) && hangfireHabilitado)
         {

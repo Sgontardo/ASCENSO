@@ -53,25 +53,25 @@ Los tipos base (`RaizDeAgregado`, `IEventoDeDominio`, `Result`, `Result<T>`, `Er
 
 ### 3. Contrato acordado de primera etapa con Programas (Área 3)
 
-Los eventos llegan a `POST /internos/eventos` envueltos en el `SobreDeEvento` común (`eventoId`, `tipo`, `origen`, `ocurridoEn`, `correlacion`, `contenido`), despachados por el outbox de Programas vía `EVENTOS_DESTINOS`.
+Los eventos llegan a `POST /internos/eventos` protegidos con la política `Integracion` (JWT de cuenta de servicio de Keycloak con rol `Integracion` y audiencia `gestion-becas-api`), envueltos en el `SobreDeEvento` común (`eventoId`, `tipo`, `origen`, `ocurridoEn`, `correlacion`, `contenido`), despachados por el publicador autenticado dedicado de Programas (`PROGRAMAS_GESTION_BECAS_EVENTOS_URL`, PR #180).
 
 #### `OfertaAceptada` (origen: `Ascenso.Programas`)
 
-| Campo en `contenido` | Tipo | Estado en Programas hoy | Uso en Gestión de la Beca |
+| Campo en `contenido` | Tipo | Estado en Programas | Uso en Gestión de la Beca |
 |---|---|---|---|
 | `becaId` | `uuid` | Emitido | **Clave compartida** (`Beca.Id`) con `CompromisoAprobado` |
 | `ofertaId` | `uuid` | Emitido | Clave de unicidad de otorgamiento (INV-BEC-13) |
 | `becarioId` | `uuid` | Emitido | Identificador del becario titular |
-| `personaId` / `postulanteId` | `uuid` | Hoy emite `postulanteId` | Confirmar equivalencia o incluir `personaId` explícito |
+| `postulanteId` (`personaId` opcional) | `uuid` | Emitido (`postulanteId`) | Guardado como `PersonaId` (`personaId ?? postulanteId`), alineado con conflictos y autorización en Área 7 |
 | `programaId` | `uuid` | Emitido | Programa asociado a la beca |
-| `universidadId` | `uuid` | **Agregar** (hoy solo sale en `OfertaEmitida`) | Necesario en `Beca` y en `BecaOtorgada` / `BecaActivada` para Desembolsos |
+| `universidadId` | `uuid` | Emitido (PR #177) | Necesario en `Beca` y en `BecaOtorgada` / `BecaActivada` para Desembolsos |
 | `periodoAcademicoId` | `uuid` | Emitido | Identificador del periodo en calendario |
-| `periodo` | `string` (`AAAA-N`) | **Acordar** (agregar en evento o resolver por contrato D1) | Código legible requerido por `Beca`, `BecaOtorgada` y Área 4 |
+| `periodo` | `string` (`AAAA-N`, opcional) | Resuelto en Calendario (D1) | Si no viene explícito, se resuelve por `periodoAcademicoId` en `GET {AREA7_CALENDARIO_URL}/api/calendario/periodos/{id}` |
 | `montoPorPeriodo` | `decimal` (+ moneda o USD por defecto) | Emitido | `MontoAprobadoDelPeriodo` inicial |
 | `duracionEnPeriodos` | `int` | Emitido | `DuracionEnPeriodos` de la beca |
 | `exigeCompromiso` | `bool` | Emitido | Define si queda `Otorgada` (`true`) o se activa de inmediato (`false`) |
 
-> **Nota de acuerdo con Área 3:** Incluir `universidadId` (y de ser posible `periodo` y `personaId`) directamente en `OfertaAceptada` evita suscripciones auxiliares a `OfertaEmitida` y elimina dependencias externas innecesarias para la prueba conjunta en Compose. Si faltan datos obligatorios para construir `Beca`, el receptor rechaza el mensaje sin marcarlo procesado para permitir corrección y reintento.
+> **Acuerdo cerrado con Área 3 (1.1):** Programas incluye `universidadId` en `OfertaAceptada` (PR #177) y envía `OfertaAceptada` y `CompromisoAprobado` autenticados con JWT de servicio (`Integracion`, audiencia `gestion-becas-api`, PR #180). Gestión de la Beca almacena `postulanteId` como `PersonaId` y resuelve el código `AAAA-N` consultando `IConsultaDePeriodos` (`AREA7_CALENDARIO_URL`) por `periodoAcademicoId` cuando el evento no trae `periodo`. Si faltan datos obligatorios o Calendario no está disponible temporalmente, el receptor no marca el evento como procesado para permitir reintento con el mismo `eventoId`.
 
 #### `CompromisoAprobado` (origen: `Ascenso.Programas`)
 
@@ -110,8 +110,8 @@ Lectura sin bloqueo; el estado se serializa siempre como texto (nunca numérico)
 - `IUnidadDeTrabajo.ConfirmarAsync()` escribe por cada evento de dominio una fila en `bitacora` (con `ContextoDeDecision`) y un mensaje en `outbox_mensajes` dentro de la misma transacción. Si falla la bitácora, se revierte todo. Un disparador impide `UPDATE` y `DELETE` sobre `bitacora`.
 
 ### 8. Integración en Docker Compose
-- Servicio en `docker-compose.yml` compilando `./src/GestionDeBecas`, expuesto en `${GESTION_BECAS_PORT:-5005}:8080`, usando `POSTGRES_DB: ascenso_seguimiento`, `KEYCLOAK_URL: http://keycloak:8080` y `Hangfire__Habilitado: "true"`.
-- `programas` incluye la URL interna del receptor de Gestión de la Beca en `EVENTOS_DESTINOS` para probar los dos flujos en Compose sin intervención manual.
+- Servicio `gestion-de-becas` en `docker-compose.yml` compilando `./src/GestionDeBecas`, expuesto en `${GESTION_BECAS_PORT:-5005}:8080`, usando `POSTGRES_DB: ascenso_seguimiento`, `KEYCLOAK_URL: http://keycloak:8080`, `KEYCLOAK_AUDIENCIA: gestion-becas-api`, `AREA7_CALENDARIO_URL: http://administracion:8080` y `Hangfire__Habilitado: "true"`.
+- `programas` apunta `PROGRAMAS_GESTION_BECAS_EVENTOS_URL` a `http://gestion-de-becas:8080/internos/eventos` y se autentica con su cuenta de servicio (`PROGRAMAS_GESTION_BECAS_CLIENT_ID` / `_SECRET`, rol `Integracion`, audiencia `gestion-becas-api`).
 
 ## Risks / Trade-offs
 
@@ -129,5 +129,5 @@ Lectura sin bloqueo; el estado se serializa siempre como texto (nunca numérico)
 
 ## Open Questions
 
-- Confirmar con Área 3 la adición de `universidadId`, `periodo` (código `AAAA-N`) y `personaId` (o equivalencia exacta con `postulanteId`) en `OfertaAceptada`.
-- Confirmar si el receptor `POST /internos/eventos` en esta primera etapa exige JWT de `Integracion` / `ServicioInterno` o red interna de Compose, alineado con cómo despacha `DespachadorDeOutbox` en Programas.
+- *(Cerrado en 1.1)* `universidadId` se incorpora en `OfertaAceptada` en el PR #177 de Programas; `periodo` (`AAAA-N`) lo resuelve Gestión de la Beca por `periodoAcademicoId` contra `GET {AREA7_CALENDARIO_URL}/api/calendario/periodos/{id}` de Administración; `postulanteId` se guarda como `PersonaId`.
+- *(Cerrado en 1.1)* `POST /internos/eventos` exige JWT con la política `Integracion` (`KEYCLOAK_AUDIENCIA=gestion-becas-api`), alineado con el publicador autenticado dedicado de Programas (PR #180).

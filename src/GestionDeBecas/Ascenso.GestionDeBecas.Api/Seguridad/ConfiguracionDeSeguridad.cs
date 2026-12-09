@@ -26,15 +26,18 @@ public static class ConfiguracionDeSeguridad
             .Configure<IConfiguration>((options, configuracion) =>
             {
                 var autoridad = ResolverAutoridad(configuracion);
-                var audiencia = configuracion["KEYCLOAK_AUDIENCIA"] ?? configuracion["KEYCLOAK_CLIENT_ID"];
+                var audienciasCrudas = configuracion["KEYCLOAK_AUDIENCIA"] ?? configuracion["KEYCLOAK_CLIENT_ID"];
+                var audiencias = string.IsNullOrWhiteSpace(audienciasCrudas)
+                    ? []
+                    : audienciasCrudas.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
                 if (!string.IsNullOrWhiteSpace(autoridad))
                     options.Authority = autoridad;
 
                 options.RequireHttpsMetadata = !ambiente.IsDevelopment();
-                options.TokenValidationParameters.ValidateAudience = !string.IsNullOrWhiteSpace(audiencia);
-                if (!string.IsNullOrWhiteSpace(audiencia))
-                    options.TokenValidationParameters.ValidAudience = audiencia.Trim();
+                options.TokenValidationParameters.ValidateAudience = audiencias.Length > 0;
+                if (audiencias.Length > 0)
+                    options.TokenValidationParameters.ValidAudiences = audiencias;
             });
 
         services.AddTransient<IClaimsTransformation, TransformadorDeRolesKeycloak>();

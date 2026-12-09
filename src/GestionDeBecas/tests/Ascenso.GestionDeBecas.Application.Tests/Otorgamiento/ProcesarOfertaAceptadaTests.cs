@@ -16,12 +16,15 @@ public class ProcesarOfertaAceptadaTests
 
     private readonly IBecaRepository _becas = Substitute.For<IBecaRepository>();
     private readonly IRegistroDeEventosProcesados _eventosProcesados = Substitute.For<IRegistroDeEventosProcesados>();
+    private readonly IConsultaDePeriodos _calendario = Substitute.For<IConsultaDePeriodos>();
     private readonly IUnidadDeTrabajo _uow = Substitute.For<IUnidadDeTrabajo>();
     private readonly IReloj _reloj = Substitute.For<IReloj>();
 
     public ProcesarOfertaAceptadaTests()
     {
         _reloj.Ahora.Returns(Ahora);
+        _calendario.ObtenerPorIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(PeriodoAcademico.Crear("2026-1").Valor);
     }
 
     private ISender ConstruirSender(string monedaPorDefecto = "USD")
@@ -30,6 +33,7 @@ public class ProcesarOfertaAceptadaTests
         services.AddLogging();
         services.AddSingleton(_becas);
         services.AddSingleton(_eventosProcesados);
+        services.AddSingleton(_calendario);
         services.AddSingleton(_uow);
         services.AddSingleton(_reloj);
         services.AddGestionDeBecasApplication(new OpcionesDeGestionDeBecas { MonedaPorDefecto = monedaPorDefecto });
@@ -202,6 +206,52 @@ public class ProcesarOfertaAceptadaTests
         await _uow.DidNotReceive().ConfirmarAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Resuelve_el_codigo_de_periodo_en_Calendario_por_periodoAcademicoId_cuando_no_viene_en_el_evento()
+    {
+        var cmd = ComandoValido(exigeCompromiso: true) with { Periodo = null };
+        _calendario.ObtenerPorIdAsync(cmd.PeriodoAcademicoId, Arg.Any<CancellationToken>())
+            .Returns(PeriodoAcademico.Crear("2026-2").Valor);
+
+        Beca? guardada = null;
+        await _becas.GuardarAsync(Arg.Do<Beca>(b => guardada = b), Arg.Any<CancellationToken>());
+
+        var resultado = await ConstruirSender().Send(cmd);
+
+        resultado.EsExito.Should().BeTrue();
+        guardada.Should().NotBeNull();
+        guardada!.PeriodoActual.Codigo.Should().Be("2026-2");
+        await _calendario.Received(1).ObtenerPorIdAsync(cmd.PeriodoAcademicoId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Si_Calendario_falla_al_resolver_el_periodo_devuelve_fallo_transitorio_sin_marcar_procesado()
+    {
+        var cmd = ComandoValido(exigeCompromiso: true) with { Periodo = null };
+        _calendario.ObtenerPorIdAsync(cmd.PeriodoAcademicoId, Arg.Any<CancellationToken>())
+            .Returns(OtorgamientoErrors.CalendarioNoDisponible("Servicio de calendario no responde."));
+
+        var resultado = await ConstruirSender().Send(cmd);
+
+        resultado.EsFallo.Should().BeTrue();
+        OtorgamientoErrors.EsFalloTransitorio(resultado.Error).Should().BeTrue();
+        await _becas.DidNotReceive().GuardarAsync(Arg.Any<Beca>(), Arg.Any<CancellationToken>());
+        await _eventosProcesados.DidNotReceive().MarcarProcesadoAsync(
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _uow.DidNotReceive().ConfirmarAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Si_el_evento_trae_periodo_explicito_no_consulta_Calendario()
+    {
+        var cmd = ComandoValido(exigeCompromiso: true) with { Periodo = "2027-1" };
+
+        var resultado = await ConstruirSender().Send(cmd);
+
+        resultado.EsExito.Should().BeTrue();
+        await _calendario.DidNotReceive().ObtenerPorIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
     public static IEnumerable<object[]> ComandosConDatosFaltantesOInvalidos()
     {
         var baseCmd = ComandoValido();
@@ -214,8 +264,6 @@ public class ProcesarOfertaAceptadaTests
         yield return [baseCmd with { ProgramaId = Guid.Empty }];
         yield return [baseCmd with { UniversidadId = Guid.Empty }];
         yield return [baseCmd with { PeriodoAcademicoId = Guid.Empty }];
-        yield return [baseCmd with { Periodo = null }];
-        yield return [baseCmd with { Periodo = "   " }];
         yield return [baseCmd with { Periodo = "2026-V" }];
         yield return [baseCmd with { MontoPorPeriodo = 0m }];
         yield return [baseCmd with { MontoPorPeriodo = -10m }];

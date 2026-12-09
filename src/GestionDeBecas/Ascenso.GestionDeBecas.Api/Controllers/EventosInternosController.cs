@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Ascenso.GestionDeBecas.Api.Comun;
+using Ascenso.GestionDeBecas.Api.Seguridad;
 using Ascenso.GestionDeBecas.Application.Otorgamiento;
 using Ascenso.GestionDeBecas.Domain.Comun;
 using MediatR;
@@ -10,12 +11,13 @@ namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 /// <summary>
 /// Receptor interno de eventos de integración en <c>POST /internos/eventos</c> (design.md §3 y §4).
+/// Protegido con la política <see cref="PoliticasDeAutorizacion.Integracion"/> (JWT de cuenta de servicio de Keycloak).
 /// Consume <c>OfertaAceptada</c> y <c>CompromisoAprobado</c> desde Programas; responde <c>503</c> ante
-/// entregas fuera de orden para que el outbox reintente con backoff.
+/// entregas fuera de orden o indisponibilidad de Calendario para que el outbox reintente con el mismo <c>eventoId</c>.
 /// </summary>
 [ApiController]
 [Route("internos/eventos")]
-[AllowAnonymous]
+[Authorize(Policy = PoliticasDeAutorizacion.Integracion)]
 public sealed class EventosInternosController(ISender sender) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

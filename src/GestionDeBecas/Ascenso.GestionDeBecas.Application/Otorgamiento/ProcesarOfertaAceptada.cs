@@ -46,7 +46,6 @@ public sealed class ProcesarOfertaAceptadaValidator : AbstractValidator<Procesar
         RuleFor(x => x.ProgramaId).NotEmpty().WithMessage("El programaId es obligatorio.");
         RuleFor(x => x.UniversidadId).NotEmpty().WithMessage("El universidadId es obligatorio.");
         RuleFor(x => x.PeriodoAcademicoId).NotEmpty().WithMessage("El periodoAcademicoId es obligatorio.");
-        RuleFor(x => x.Periodo).NotEmpty().WithMessage("El código de periodo (AAAA-N) es obligatorio.");
         RuleFor(x => x.MontoPorPeriodo).GreaterThan(0m).WithMessage("El monto por periodo debe ser mayor a cero.");
         RuleFor(x => x.DuracionEnPeriodos).GreaterThan(0).WithMessage("La duración en periodos debe ser mayor a cero.");
     }
@@ -55,6 +54,7 @@ public sealed class ProcesarOfertaAceptadaValidator : AbstractValidator<Procesar
 public sealed class ProcesarOfertaAceptadaHandler(
     IBecaRepository becas,
     IRegistroDeEventosProcesados eventosProcesados,
+    IConsultaDePeriodos consultaDePeriodos,
     IReloj reloj,
     OpcionesDeGestionDeBecas opciones)
     : IRequestHandler<ProcesarOfertaAceptada, Result>
@@ -80,10 +80,6 @@ public sealed class ProcesarOfertaAceptadaHandler(
         {
             return Error.Validacion("Faltan identificadores obligatorios en OfertaAceptada.");
         }
-
-        var periodoResult = PeriodoAcademico.Crear(request.Periodo);
-        if (periodoResult.EsFallo)
-            return periodoResult.Error;
 
         var codigoMoneda = string.IsNullOrWhiteSpace(request.Moneda) ? opciones.MonedaPorDefecto : request.Moneda;
         var montoResult = Dinero.Crear(request.MontoPorPeriodo, codigoMoneda);
@@ -112,6 +108,12 @@ public sealed class ProcesarOfertaAceptadaHandler(
 
             return Error.Conflicto($"Ya existe una beca con id '{request.BecaId}' asociada a otra oferta.");
         }
+
+        var periodoResult = !string.IsNullOrWhiteSpace(request.Periodo)
+            ? PeriodoAcademico.Crear(request.Periodo)
+            : await consultaDePeriodos.ObtenerPorIdAsync(request.PeriodoAcademicoId, cancellationToken);
+        if (periodoResult.EsFallo)
+            return periodoResult.Error;
 
         var actorId = request.ActorId is { } a && a != Guid.Empty ? a : personaGuid;
         var actorRol = string.IsNullOrWhiteSpace(request.ActorRol) ? "Integracion" : request.ActorRol;

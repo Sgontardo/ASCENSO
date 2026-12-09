@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using Ascenso.GestionDeBecas.Infrastructure.Calendario;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -35,6 +36,120 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         using var respuesta = await client.GetAsync("/salud");
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Receptor_de_eventos_exige_JWT_con_politica_Integracion()
+    {
+        await using var host = await CrearHostAsync();
+        var sobre = new
+        {
+            eventoId = Guid.NewGuid(),
+            tipo = "BecarioHabilitado",
+            origen = "Ascenso.Programas",
+            ocurridoEn = DateTimeOffset.UtcNow,
+            contenido = new { becarioId = Guid.NewGuid() }
+        };
+
+        using var anonimo = host.CreateClient();
+        (await anonimo.PostAsJsonAsync("/internos/eventos", sobre))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var postulante = host.CreateClient();
+        postulante.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", EmitirJwt("Postulante"));
+        (await postulante.PostAsJsonAsync("/internos/eventos", sobre))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var integracion = host.crearClienteIntegracion();
+        (await integracion.PostAsJsonAsync("/internos/eventos", sobre))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task OfertaAceptada_sin_periodo_lo_resuelve_en_Calendario_y_reintenta_con_503_si_Calendario_falla()
+    {
+        var calendarioDisponible = false;
+        var periodoAcademicoId = Guid.NewGuid();
+
+        await using var host = await CrearHostAsync(req =>
+        {
+            if (!calendarioDisponible)
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+            req.RequestUri!.AbsolutePath.Should().Be($"/api/calendario/periodos/{periodoAcademicoId}");
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new
+                {
+                    id = periodoAcademicoId,
+                    codigo = "2026-2",
+                    fechaInicio = "2026-09-01",
+                    fechaFin = "2026-12-31",
+                    estado = "Actual"
+                })
+            };
+        });
+
+        using var client = host.crearClienteIntegracion();
+        var eventoId = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var postulanteId = Guid.NewGuid();
+
+        // Payload exacto de Programas (PR #177 + PR #180): sin campo 'periodo' y con 'postulanteId'
+        var sobreOferta = new
+        {
+            eventoId,
+            tipo = "OfertaAceptada",
+            origen = "Ascenso.Programas",
+            ocurridoEn = DateTimeOffset.UtcNow,
+            contenido = new
+            {
+                ofertaId = Guid.NewGuid(),
+                programaId = Guid.NewGuid(),
+                cicloId = Guid.NewGuid(),
+                postulacionId = Guid.NewGuid(),
+                postulanteId,
+                becaId,
+                becarioId = Guid.NewGuid(),
+                universidadId = Guid.NewGuid(),
+                periodoAcademicoId,
+                montoPorPeriodo = 1600m,
+                duracionEnPeriodos = 8,
+                condiciones = new[] { "Mantener promedio >= 16" },
+                exigeCompromiso = true,
+                actorId = postulanteId,
+                actorRol = "Postulante"
+            }
+        };
+
+        // 1) Calendario caído -> 503 Service Unavailable y NO marca el evento procesado
+        using var rFallo = await client.PostAsJsonAsync("/internos/eventos", sobreOferta);
+        rFallo.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            (await db.EventosProcesados.AnyAsync(e => e.EventoId == eventoId)).Should().BeFalse();
+        }
+
+        // 2) Calendario operativo -> reintento con el mismo eventoId responde 200 OK, guarda postulanteId como PersonaId y periodo 2026-2
+        calendarioDisponible = true;
+        using var rExito = await client.PostAsJsonAsync("/internos/eventos", sobreOferta);
+        rExito.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var rDetalle = await client.GetAsync($"/api/seguimiento/becas/{becaId}");
+        rDetalle.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var doc = JsonDocument.Parse(await rDetalle.Content.ReadAsStringAsync());
+        doc.RootElement.GetProperty("periodo").GetString().Should().Be("2026-2");
+        doc.RootElement.GetProperty("estado").GetString().Should().Be("Otorgada");
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            var beca = await db.Becas.AsNoTracking().SingleAsync(b => b.Id == becaId);
+            beca.PersonaId.Should().Be(postulanteId);
+            beca.PeriodoActual.Should().Be("2026-2");
+        }
     }
 
     [Fact]
@@ -314,7 +429,8 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         rAjeno.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    private async Task<FabricaApiPrueba> CrearHostAsync()
+    private async Task<FabricaApiPrueba> CrearHostAsync(
+        Func<HttpRequestMessage, HttpResponseMessage>? simuladorCalendario = null)
     {
         var nombreDb = $"api_e2e_{Guid.NewGuid():N}";
         await using (var adminConn = new NpgsqlConnection(postgres.CadenaBase))
@@ -326,7 +442,7 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         }
 
         var cs = new NpgsqlConnectionStringBuilder(postgres.CadenaBase) { Database = nombreDb }.ConnectionString;
-        return new FabricaApiPrueba(cs, EmitirJwt);
+        return new FabricaApiPrueba(cs, EmitirJwt, simuladorCalendario);
     }
 
     private static string EmitirJwt(string rolRealm)
@@ -350,7 +466,10 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private sealed class FabricaApiPrueba(string cadenaDeConexion, Func<string, string> emitirJwt)
+    private sealed class FabricaApiPrueba(
+        string cadenaDeConexion,
+        Func<string, string> emitirJwt,
+        Func<HttpRequestMessage, HttpResponseMessage>? simuladorCalendario)
         : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -366,11 +485,18 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
                     ["KEYCLOAK_URL"] = "http://keycloak-test",
                     ["KEYCLOAK_REALM"] = "ascenso",
                     ["KEYCLOAK_AUDIENCIA"] = AudienciaPrueba,
+                    ["AREA7_CALENDARIO_URL"] = "http://calendario-test:8080",
                 });
             });
 
             builder.ConfigureServices(services =>
             {
+                if (simuladorCalendario is not null)
+                {
+                    services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient)
+                        .ConfigurePrimaryHttpMessageHandler(() => new SimuladorHttpHandler(simuladorCalendario));
+                }
+
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opts =>
                 {
                     opts.Authority = null;
@@ -404,5 +530,11 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
             if (disposing)
                 NpgsqlConnection.ClearPool(new NpgsqlConnection(cadenaDeConexion));
         }
+    }
+
+    private sealed class SimuladorHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(responder(request));
     }
 }

@@ -71,3 +71,12 @@ public interface IRegistroDeEventosProcesados
     Task<bool> YaFueProcesadoAsync(Guid eventoId, string manejador, CancellationToken ct = default);
     Task MarcarProcesadoAsync(Guid eventoId, string manejador, DateTimeOffset procesadoEn, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Consulta al Área 7 (Administración · Calendario Académico) para resolver el código <c>AAAA-N</c>
+/// a partir de <c>periodoAcademicoId</c> cuando <c>OfertaAceptada</c> no lo incluye explícitamente (D1).
+/// </summary>
+public interface IConsultaDePeriodos
+{
+    Task<Result<PeriodoAcademico>> ObtenerPorIdAsync(Guid periodoAcademicoId, CancellationToken ct = default);
+}

@@ -9,6 +9,8 @@ public static class OtorgamientoErrors
 {
     public const string PrefijoTransitorio = "Transitorio.";
     public const string CodigoBecaAunNoExiste = "Transitorio.BecaAunNoExiste";
+    public const string CodigoCalendarioNoDisponible = "Transitorio.CalendarioNoDisponible";
+    public const string CodigoPeriodoAunNoDisponible = "Transitorio.PeriodoAunNoDisponible";
 
     /// <summary>
     /// Indica que <c>CompromisoAprobado</c> llegó antes que <c>OfertaAceptada</c>. No se marca el evento
@@ -16,6 +18,12 @@ public static class OtorgamientoErrors
     /// </summary>
     public static Error BecaAunNoExiste(Guid becaId) =>
         new(CodigoBecaAunNoExiste, $"La beca '{becaId}' aún no está registrada; reintentar tras procesar OfertaAceptada.");
+
+    public static Error CalendarioNoDisponible(string detalle) =>
+        new(CodigoCalendarioNoDisponible, $"No fue posible consultar el Calendario Académico: {detalle}");
+
+    public static Error PeriodoAunNoDisponible(Guid periodoAcademicoId) =>
+        new(CodigoPeriodoAunNoDisponible, $"El periodo académico '{periodoAcademicoId}' aún no existe en Calendario.");
 
     public static bool EsFalloTransitorio(Error error) =>
         error.Codigo.StartsWith(PrefijoTransitorio, StringComparison.Ordinal);
