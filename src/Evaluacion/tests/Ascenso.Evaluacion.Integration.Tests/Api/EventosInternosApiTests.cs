@@ -191,6 +191,22 @@ public sealed class EventosInternosApiTests : IDisposable
         lista.Entradas.Should().ContainSingle(e => e.Estado == "Propuesta" && e.Posicion == 2);
     }
 
+    [Theory]
+    [InlineData("OfertaRechazada")]
+    [InlineData("OfertaExpirada")]
+    public async Task CierreDeOferta_SinNuevaLiberacion_SeIgnora(string tipo)
+    {
+        await PrepararRankingYLista();
+        var antes = await Lista();
+
+        using var respuesta = await _integracion.PostAsJsonAsync(Ruta, SobreDeLiberacion(Guid.NewGuid(), tipo, monto: 0m));
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        cuerpo.GetProperty("ignorado").GetBoolean().Should().BeTrue();
+        (await Lista()).Entradas.Should().BeEquivalentTo(antes.Entradas);
+    }
+
     [Fact]
     public async Task LiberacionDeCupo_ConElMismoEventoId_EsIdempotente()
     {

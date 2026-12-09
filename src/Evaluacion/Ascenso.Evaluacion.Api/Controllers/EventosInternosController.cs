@@ -64,6 +64,8 @@ public sealed class EventosInternosController : ControllerBase
             case BecaRevocada:
                 if (!TryLeerLiberacion(sobre.Contenido, out var cicloId, out var montoLiberado))
                     return SobreInvalido($"El evento {sobre.Tipo} requiere cicloId y montoLiberado en contenido.");
+                if (montoLiberado == 0m && (sobre.Tipo is OfertaRechazada or OfertaExpirada))
+                    return SobreIgnorado(sobre);
                 return (await _sender.Send(new ProponerSiguienteAlLiberarseCupo(
                     sobre.EventoId.Value, cicloId, montoLiberado, MotivoDe(sobre.Tipo)), ct)).ARespuesta();
 
@@ -77,15 +79,17 @@ public sealed class EventosInternosController : ControllerBase
                 _logger.LogInformation(
                     "Evento {Tipo} ({EventoId}) ignorado por Ascenso.Evaluacion: no pertenece al Área 2",
                     sobre.Tipo, sobre.EventoId);
-                return Ok(new
-                {
-                    eventoId = sobre.EventoId,
-                    procesado = false,
-                    ignorado = true,
-                    tipo = sobre.Tipo
-                });
+                return SobreIgnorado(sobre);
         }
     }
+
+    private OkObjectResult SobreIgnorado(SobreRecibido sobre) => Ok(new
+    {
+        eventoId = sobre.EventoId,
+        procesado = false,
+        ignorado = true,
+        tipo = sobre.Tipo
+    });
 
     private static MotivoDeLiberacionDeCupo MotivoDe(string tipo) => tipo switch
     {

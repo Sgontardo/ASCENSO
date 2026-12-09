@@ -142,7 +142,7 @@ public sealed class OfertaDeBeca : AggregateRoot
         RespondidaEn = ahora;
         BecaId = becaId;
         Version++;
-        Raise(new OfertaAceptada(Id, ProgramaId, CicloId, PostulacionId, PostulanteId, becaId, becarioId, PeriodoAcademicoId,
+        Raise(new OfertaAceptada(Id, ProgramaId, CicloId, PostulacionId, PostulanteId, becaId, becarioId, UniversidadId, PeriodoAcademicoId,
             MontoPorPeriodo.Valor, DuracionEnPeriodos, _condiciones.ToList(), ExigeCompromiso, ahora));
         return Result.Success();
     }

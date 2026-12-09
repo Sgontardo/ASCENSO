@@ -44,9 +44,11 @@ public sealed class ExpiracionDeOfertas
 
             // HU-33 FA-4 con el programa bloqueado; idempotente por oferta (CA-36.4).
             var programa = await _programas.ObtenerParaReservarAsync(oferta.ProgramaId, ct);
-            programa?.Liberar(oferta.Id, oferta.Id, ahora);
+            var liberacion = programa?.Liberar(oferta.Id, oferta.Id, ahora);
+            var montoLiberado = liberacion is { EsExito: true } ? liberacion.Valor : 0m;
 
-            await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, UsuarioSistema.Instancia, oferta, Justificacion, ct);
+            await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, UsuarioSistema.Instancia, oferta, Justificacion, ct,
+                evento => evento is OfertaExpirada expiracion ? expiracion with { MontoLiberado = montoLiberado } : evento);
             if (programa is not null)
                 await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, UsuarioSistema.Instancia, programa, Justificacion, ct);
 

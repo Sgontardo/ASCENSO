@@ -35,6 +35,7 @@ public sealed record OfertaAceptada(
     Guid PostulanteId,
     Guid BecaId,
     Guid BecarioId,
+    Guid UniversidadId,
     Guid PeriodoAcademicoId,
     decimal MontoPorPeriodo,
     int DuracionEnPeriodos,
@@ -50,7 +51,10 @@ public sealed record OfertaRechazada(
     Guid PostulacionId,
     Guid PostulanteId,
     string? Motivo,
-    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn)
+{
+    public decimal MontoLiberado { get; init; }
+}
 
 /// <summary>
 /// HU-36: la oferta venció sin respuesta. El Área 2 propone al siguiente de la lista de espera; el Área 6 avisa al
@@ -63,7 +67,10 @@ public sealed record OfertaExpirada(
     Guid PostulacionId,
     Guid PostulanteId,
     DateTimeOffset FechaLimiteDeRespuesta,
-    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+    DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn)
+{
+    public decimal MontoLiberado { get; init; }
+}
 
 /// <summary>
 /// HU-34 FA-1: la revalidación del no doble beneficio impide la oferta. El Área 1 registra la postulación como
