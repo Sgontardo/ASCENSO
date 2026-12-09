@@ -141,11 +141,14 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(1200)]
-    [InlineData(0)]
-    public async Task Rechazo_EvaluacionRecibeElMontoYElJwtDeSuPropioCliente(int monto)
+    [InlineData("OfertaRechazada", 1200)]
+    [InlineData("OfertaRechazada", 0)]
+    [InlineData("OfertaExpirada", 1200)]
+    [InlineData("OfertaExpirada", 0)]
+    public async Task LiberacionDeOferta_EvaluacionRecibeElMontoYElJwtDeSuPropioCliente(string tipo, int monto)
     {
-        var mensaje = await PendienteAsync("OfertaRechazada", contenido: JsonSerializer.Serialize(new { cicloId = Guid.NewGuid(), montoLiberado = monto }));
+        var cicloId = Guid.NewGuid();
+        var mensaje = await PendienteAsync(tipo, contenido: JsonSerializer.Serialize(new { cicloId, montoLiberado = monto }));
         using var destino = new DestinosDeOtorgamiento();
         using var servicios = ServiciosDeOtorgamiento(destino, DestinoEvaluacion, habilitarEvaluacion: true);
         using var alcance = servicios.CreateScope();
@@ -156,6 +159,8 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         var entrega = destino.Entregas.Should().ContainSingle().Which;
         entrega.Url.AbsoluteUri.Should().Be(DestinoEvaluacion);
         entrega.Bearer.Should().Be("jwt-de-evaluacion");
+        entrega.Sobre.GetProperty("tipo").GetString().Should().Be(tipo);
+        entrega.Sobre.GetProperty("contenido").GetProperty("cicloId").GetGuid().Should().Be(cicloId);
         entrega.Sobre.GetProperty("contenido").GetProperty("montoLiberado").GetInt32().Should().Be(monto);
         entrega.Sobre.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
         (await LeerAsync(mensaje.Id)).EnviadoEn.Should().Be(Ahora);
