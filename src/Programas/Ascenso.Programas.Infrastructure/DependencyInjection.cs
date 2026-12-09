@@ -148,7 +148,8 @@ public static class DependencyInjection
                     destinoBecas, prefijoBecas, [nameof(OfertaAceptada), nameof(CompromisoAprobado)]);
             if (destinoEvaluacion is not null)
                 publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
-                    destinoEvaluacion, prefijoEvaluacion, [nameof(OfertaRechazada), nameof(OfertaExpirada)]);
+                    destinoEvaluacion, prefijoEvaluacion,
+                    [nameof(OfertaEmitida), nameof(OfertaRechazada), nameof(OfertaExpirada)]);
             if (string.IsNullOrWhiteSpace(basePostulaciones)) return publicador;
             var destino = new Uri(basePostulaciones.TrimEnd('/') + "/integracion/eventos/resultados-postulacion", UriKind.Absolute);
             return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);
