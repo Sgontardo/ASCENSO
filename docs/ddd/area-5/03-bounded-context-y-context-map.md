@@ -1,42 +1,18 @@
-# 03 · Bounded context y context map
+# 03 · Contexto acotado y mapa de contextos
 
-## La "Beca" en cada contexto
+**Gestión de la Beca** es el contexto acotado que emite ofertas, gestiona compromisos y mantiene el estado legal de cada beca. Sus agregados principales son Oferta de Beca, Compromiso del Becario, Beca y Seguimiento Académico. Becario conserva la identidad del beneficiario e Historial proyecta sus antecedentes y beneficios.
 
-| Contexto | Qué significa `Beca` |
-|---|---|
-| `AcademicContext` (este) | Un compromiso con condiciones de permanencia y un estado legal con transiciones restringidas. **Es el dueño del agregado `Beca`.** |
-| `DisbursementContext` (Área 4) | Una autorización de pago: `BecaId`, monto aprobado por periodo y un estado que habilita o no los pagos. |
-| `ProgramContext` (Área 3) | Una oferta con monto, duración y cupo dentro de un programa con presupuesto. |
-
-## Mapa de contextos
-
-```text
-ProgramContext (Área 3)
-  │   ▲
-  │   └── RenovacionSolicitada · RenovacionRechazada · BecaRevocada · BecaConcluida (asíncrono)
-  └────── OfertaAceptada · CompromisoAprobado · PresupuestoReservado ·
-          ReservaDePresupuestoRechazada · PeriodoDeReporteAbierto [#20] ·
-          VentanaDeRenovacionAbierta [#20] (asíncrono)
-  ▼
-AcademicContext [CORE] ── BecaOtorgada · BecaActivada · BecaSuspendida · BecaReactivada ·
-Beca · SeguimientoAcademico BecaRevocada · BecaConcluida · BecaRenovada ·
-  │                         FechaDeRevisionModificada (asíncrono) ──► DisbursementContext (Área 4)
-  │                         ◄── consulta de lectura EstadoParaPagos ───────────┘
-  ▼
-API de Universidad Aliada (ACL: Adapter + Fábrica)
-```
-
-## Relaciones
-
-| Relación | Patrón | Detalle |
+| Contexto | Responsabilidad | Relación con Gestión de la Beca |
 |---|---|---|
-| Este → `DisbursementContext` | **Customer/Supplier** (este es upstream) | Eventos de la beca asíncronos por outbox; este servicio **expone** las consultas de lectura `EstadoParaPagos` (`GET /api/seguimiento/becas/{becaId}/estado-para-pagos`) y el detalle provisional `GET /api/seguimiento/becas/{becaId}` (HU-42). |
-| `ProgramContext` → este | **Published Language** | Eventos `OfertaEmitida` (**[CONFIRMAR D1]**), `OfertaAceptada`, `CompromisoAprobado`, `PresupuestoReservado`, `ReservaDePresupuestoRechazada`, `PeriodoDeReporteAbierto` [#20], `VentanaDeRenovacionAbierta` [#20]; consulta de configuración por `IConfiguracionDelPrograma`. |
-| Este → `ProgramContext` | **Eventos** | Publica `BecaOtorgada`, `BecaActivada`, `RenovacionSolicitada`, `RenovacionRechazada`, `BecaRevocada`, `BecaConcluida` y eventos de reportes. El Área 3 actualiza el historial y reserva/libera presupuesto y cupo (ver D6 en [15](15-decisiones-y-supuestos.md)). |
-| Este → API de universidad | **ACL (Adapter + Factory)** | Un adaptador por universidad traduce su formato a `EstatusAcademicoNormalizado`; credenciales en variables de entorno. |
-| Este → Área 2 | **Customer/Supplier** | `BecaRevocada` hace que la lista de espera proponga al siguiente (HU-24). |
-| Shared Kernel con Áreas 3 y 4 | **Shared Kernel** | `Dinero`, `PeriodoAcademico`, `ComprobanteOtp` (con `Huella`, definidos en `Ascenso.Desembolsos.Domain.Comun`); `ContextoDeDecision` se modela en este contexto (ver [08](08-value-objects.md) y Decisión 10 de [15](15-decisiones-y-supuestos.md)). |
+| Programas · Área 3 | Configuración, fondos, convenios, costos, presupuesto y cupo | Gestión de la Beca consulta condiciones y llama por HTTP a reserva y liberación. Programas recibe los eventos de rechazo, expiración, revocación y conclusión para aplicar sus políticas presupuestarias. La vinculación de la reserva a la beca se debe acordar. |
+| Evaluación · Área 2 | Selección y lista de espera | Publica `RankingEmitido`. Recibe `OfertaEmitida`, `OfertaRechazada`, `OfertaExpirada` y `BecaRevocada` para actualizar o avanzar la lista según su vigencia. |
+| Postulaciones · Área 1 | Postulación y estado del proceso | Aporta los datos de la postulación seleccionada, recibe los resultados de ofertas y consulta los beneficios vigentes para HU-02. |
+| Desembolsos · Área 4 | Calendarios y ejecución de pagos | Consume el ciclo de vida versionado y consulta estado para pagos y detalle de beca. Gestión de la Beca consulta desembolsos programados para HU-58 y HU-60. |
+| Comunicaciones · Área 6A | Envío y entrega de avisos | Consume los hechos de negocio para notificar a los destinatarios correspondientes. |
+| Reportería · Área 6B | Proyecciones y auditoría consolidada | Consume eventos y registros auditables. Aporta hitos externos a HU-61 cuando esté disponible el contrato de consulta. |
+| Identidad · Área 7 | Roles, permisos, conflictos y calendario | Aporta los contratos de rol Becario, autorización, conflicto, OTP y periodo académico. Queda por confirmar el emisor de ventanas. |
+| Universidad aliada | Fuente externa de información académica | Un adaptador por universidad traduce la respuesta a `EstatusAcademicoNormalizado`. La escala se normaliza en el modelo de promedio. |
 
-## ACL de universidades
+Las llamadas y eventos usan contratos explícitos con autenticación de servicio. Los conceptos de dinero, periodo y OTP deben tener representaciones compatibles al cruzar la frontera. La arquitectura hexagonal evita una referencia directa entre ensamblados de dominio de servicios distintos.
 
-El dominio define el puerto `IProveedorEstatusAcademico` y el VO `EstatusAcademicoNormalizado`. Cada universidad tiene un adaptador en `Infrastructure` que traduce su formato; una fábrica elige el adaptador según la universidad. Es el "patrón para manejar las diferentes API de las universidades" de las notas de clase. La conversión de escala vive en el VO `Promedio`, no en el adaptador.
+Consultar [contratos de aplicación](09-servicios-fabricas-y-repositorios.md), [eventos](10-eventos-de-dominio.md) y [decisiones de integración](15-decisiones-y-supuestos.md).

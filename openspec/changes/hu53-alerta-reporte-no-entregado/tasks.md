@@ -22,6 +22,10 @@ Referencias: `design.md` y `docs/ddd/area-5/07`, `10`, `11`, `12`. Pruebas antes
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu53-alerta-reporte-no-entregado --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar la producción de un aviso por vencimiento, su consumo por Comunicaciones y el cese de avisos al recibir el reporte.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu53-alerta-reporte-no-entregado`.

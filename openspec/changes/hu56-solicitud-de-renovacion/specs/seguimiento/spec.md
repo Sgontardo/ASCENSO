@@ -46,7 +46,7 @@ El sistema MUST NOT registrar una segunda solicitud para el mismo periodo siguie
 - **THEN** solo una queda registrada
 
 ### Requirement: Reserva del presupuesto del siguiente periodo
-Al registrar la solicitud el sistema MUST pedir la reserva del monto del siguiente periodo como presupuesto comprometido y MUST registrar el resultado cuando responda: con reserva efectiva la solicitud queda reservada; sin presupuesto, MUST registrarse igual marcada "sin presupuesto reservado" y MUST advertirse al Coordinador. La reserva MUST contarse como efectiva solo cuando se confirme la respuesta. (RN-05, FA-4, INV-BEC-15)
+Al registrar la solicitud, el sistema MUST pedir a Programas la reserva del siguiente periodo. MUST contarla como efectiva solo con confirmación. Ante rechazo por falta de presupuesto, MUST conservar la solicitud sin reserva y avisar al Coordinador. Ante un resultado desconocido, MUST conservar la solicitud y recuperar el resultado sin duplicar el presupuesto comprometido. (RN-05, FA-4, INV-BEC-15)
 
 #### Scenario: Reserva obtenida
 - **GIVEN** una solicitud con reserva pedida
@@ -62,6 +62,12 @@ Al registrar la solicitud el sistema MUST pedir la reserva del monto del siguien
 - **GIVEN** una solicitud cuya reserva ya fue registrada
 - **WHEN** llega otra vez la misma respuesta
 - **THEN** no cambia nada
+
+#### Scenario: Resultado desconocido de la reserva
+- **GIVEN** una renovación registrada con un intento de reserva sin respuesta concluyente
+- **WHEN** el sistema recupera o reintenta ese intento
+- **THEN** conserva la solicitud y no duplica el presupuesto comprometido
+- **AND** solo muestra reserva efectiva si Programas confirma el resultado
 
 ### Requirement: Costo del siguiente periodo no disponible
 Si no existe el costo de matrícula del siguiente periodo, el sistema MUST registrar la solicitud con el monto pendiente de calcular y sin reserva, y MUST alertar a la Dirección. (FA-5)

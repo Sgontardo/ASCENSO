@@ -24,7 +24,9 @@ La renovación no es automática: depende del cumplimiento académico y del pres
 
 ## Impact
 
+La evaluación usa la reserva efectiva obtenida en HU-56 o reintenta por HTTP según D6. Revalidar la beca tras la llamada remota. La liberación al rechazar debe recuperarse si falla.
+
 - **Trazabilidad:** RF-26 · HU-57 (CA-57.1 a CA-57.6, FA-1 a FA-5) · RN-02, RN-03, RN-05, RN-20, RN-24, RD-16, RD-18 · INV-BEC-08, INV-BEC-09.
-- **Microservicios:** `Ascenso.Seguimiento`; Programas (Área 3) libera la reserva al recibir `RenovacionRechazada`; Desembolsos (Área 4) habilita programar el nuevo periodo con `BecaRenovada`; Comunicaciones (Área 6); Conflictos (Área 7).
+- **Microservicios:** `Ascenso.GestionDeBecas`; Programas (Área 3) ejecuta la liberación que Gestión de la Beca coordina según D6; Desembolsos (Área 4) habilita programar el nuevo periodo con `BecaRenovada`; Comunicaciones (Área 6A); Conflictos (Área 7).
 - **Depende de:** HU-54 (evaluación), HU-55 (consecuencias pendientes) y HU-56 (solicitud y reserva).
 - **Documentación de referencia:** `docs/ddd/area-5/06`, `09`, `10`, `11`, `12`, `13`.

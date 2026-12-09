@@ -4,6 +4,10 @@
 
 | Término de negocio | Clase / método (C#) | Tabla (PostgreSQL) |
 |---|---|---|
+| Oferta de beca | `OfertaDeBeca` | `ofertas` |
+| Compromiso del becario | `CompromisoDelBecario` | Versiones y estado del compromiso |
+| Becario | `Becario` | `becarios` |
+| Historial | Proyección de HU-39 | Antecedentes, becas, desembolsos y reportes |
 | Beca | `Beca` | `becas` |
 | Suspensión | `Suspension` | `suspensiones` |
 | Pausa solicitada | `SolicitudDePausa` | `solicitudes_de_pausa` |
@@ -39,7 +43,7 @@
 | **Suspensión** | Pausa del beneficio con motivo, acción esperada y fecha de revisión o marca indefinida. |
 | **Pausa** | Suspensión pedida por el becario; distinta de la suspensión por incumplimiento (RN-21). |
 | **Ventana de renovación** | Intervalo antes del fin del periodo en que se puede solicitar la renovación. |
-| **Reserva de presupuesto** | Monto del siguiente periodo apartado por el Área 3 para una renovación; solo cuenta cuando llega `PresupuestoReservado`. |
+| **Reserva de presupuesto** | Monto y cupo apartados por Programas para una oferta o renovación. La respuesta confirmada acredita la reserva. `origenId` identifica la oferta o renovación y `OperacionId` identifica el intento. |
 
 ## Palabras prohibidas
 
@@ -49,6 +53,8 @@
 | Pausa y suspensión como sinónimos | `SolicitudDePausa` (la pide el becario) y `Suspension` (la impone la Fundación) | RN-21. |
 | "Activo" / "Activa" mezclados | `Activa` (estado) y "estado activo" (conjunto no final) | RD-15. |
 | Nota, calificación | `Promedio` | Es el término del reporte. |
-| Aprobada (de una beca o compromiso) | `Aprobada` solo para `Renovacion`; el compromiso se llama `Aprobado` y es del Área 3 | Evita confundir dos "aprobados". |
+| Aprobada (de una beca o compromiso) | `Aprobada` solo para `Renovacion`; el compromiso se llama `Aprobado` | Evita confundir dos "aprobados". |
 | Reactivar una `Concluida` o `Revocada` | No existe; se postula de nuevo | RN-19. |
 | Penalización, sanción | `Consecuencia` | Es el término del PRD. |
+
+La **oferta aceptada** expresa la decisión del postulante. La **beca otorgada** registra el nacimiento del beneficio. La **beca activa** habilita la programación de pagos según el contrato con Desembolsos. La carta documenta los términos ofrecidos y las versiones del compromiso conservan la evidencia de entrega y revisión.

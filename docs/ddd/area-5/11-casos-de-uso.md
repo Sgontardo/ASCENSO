@@ -1,12 +1,16 @@
 # 11 · Casos de uso
 
-Un caso de uso por HU (HU-51 a HU-61). Viven en `Ascenso.Seguimiento.Application`; solo orquestan. Los **procesos programados** son servicios de `Application` que invocan comandos y son idempotentes.
+Los casos de uso viven en `Ascenso.GestionDeBecas.Application` y coordinan los agregados y puertos del contexto. Los **procesos programados** son servicios de `Application` que invocan comandos y son idempotentes.
 
 | HU | Comando / Consulta | Agregado · método | Puertos que usa |
 |---|---|---|---|
-| (Área 3) | Manejador de `OfertaEmitida` (**[CONFIRMAR D1]**) | Proyección auxiliar de `universidadId` | — |
-| (Área 3) | Manejador de `OfertaAceptada` | `Beca.Otorgar` (y `Activar` si `!exigeCompromiso`) | `IBecaRepository`, `IConsultaDePeriodos` |
-| (Área 3) | Manejador de `CompromisoAprobado` | `Beca.Activar` | `IBecaRepository` |
+| HU-34 | Emitir oferta | `OfertaDeBeca.Emitir` | Selección, postulación, configuración, carta y reserva HTTP |
+| HU-35 | Responder oferta | Aceptar o rechazar; al aceptar, habilitar becario, otorgar y activar si procede | Historial de beneficios, vinculación de reserva y repositorios locales |
+| HU-36 | Expirar ofertas pendientes | `OfertaDeBeca.Expirar` | Reloj, outbox y liberación por evento |
+| HU-37 | Cargar compromiso | `CompromisoDelBecario.Cargar` | Archivos y repositorio |
+| HU-38 | Revisar compromiso | Aprobar o rechazar; al aprobar, coordinar `Beca.Activar` | Conflictos y repositorios |
+| HU-39 | Consultar historial | Leer proyección | Historial y autorización |
+| HU-45 a HU-48 | Suspender, posponer revisión, reactivar o revocar | Transiciones de `Beca` | Conflicto de interés, matrícula, OTP y outbox |
 | HU-51 | `EntregarReporteAcademico` | `SeguimientoAcademico.RecibirReporteDelBecario` / `CorregirReporte` | `IAlmacenDeArchivos`, `IConfiguracionDelPrograma` |
 | HU-51 [#20] | Manejador de `PeriodoDeReporteAbierto` | `SeguimientoAcademico.Abrir` | `IBecasQueries`, `IPeriodosDeReporteRepository` |
 | HU-52 | *(proceso al terminar el periodo)* | `SeguimientoAcademico.RecibirReporteCertificado` | `IProveedorEstatusAcademico` (fábrica por universidad), `IConsultaDePeriodos`, `INotificador` |
@@ -14,7 +18,7 @@ Un caso de uso por HU (HU-51 a HU-61). Viven en `Ascenso.Seguimiento.Application
 | HU-54 | Manejador de `ReporteAcademicoRecibido` | `SeguimientoAcademico.Evaluar` | `IConfiguracionDelPrograma`, `EvaluadorDePermanencia` |
 | HU-55 | `ConfirmarConsecuencia` / `AjustarConsecuencia` / `DescartarConsecuencia` | `SeguimientoAcademico.*Consecuencia` y, si confirma suspensión/revocación, `Beca.Suspender` / `Beca.Revocar` en **una sola unidad de trabajo** | `IBecaRepository`, `ISeguimientoAcademicoRepository`, `IServicioOtp` (revocación), `IConflictoDeInteresPort` |
 | HU-56 | `SolicitarRenovacion` | `Beca.SolicitarRenovacion` | `IConfiguracionDelPrograma`, `IReloj` |
-| HU-56 | Manejadores de `PresupuestoReservado` / `ReservaDePresupuestoRechazada` | `Beca.RegistrarResultadoDeReserva` | `IBecaRepository` |
+| HU-56 | Registrar resultado HTTP de Programas | `Beca.RegistrarResultadoDeReserva` | `IBecaRepository` |
 | HU-56 [#20] | Manejador de `VentanaDeRenovacionAbierta` | Guardar la ventana | `IVentanasDeRenovacionRepository` |
 | HU-57 | `AprobarRenovacion` / `RechazarRenovacion` | `Beca.AprobarRenovacion` / `RechazarRenovacion` | `PoliticaDeRenovacion`, `IConflictoDeInteresPort` |
 | HU-58 | *(proceso al cierre de ventana y al fin de periodo)* | `Beca.Concluir` | `IConfiguracionDelPrograma`, `IConsultaDePeriodos`, `IConsultaDeDesembolsosPendientes` (plazo de gracia) |
@@ -22,7 +26,7 @@ Un caso de uso por HU (HU-51 a HU-61). Viven en `Ascenso.Seguimiento.Application
 | HU-60 | `AprobarPausa` / `RechazarPausa` + *(proceso diario)* `AplicarPausa` | `Beca.AprobarPausa` / `RechazarPausa` / `AplicarPausa` (`Beca.Suspender` tipo pausa) | `IConflictoDeInteresPort`, `IReloj` |
 | HU-61 | `ConsultarLineaDeTiempo` | Consulta (proyección de la bitácora) | `IFuenteDeLineaDeTiempo` (`NivelDeDetalle` por rol; niega acceso a becas ajenas) |
 
-> **Fuera de los 11 changes del Área 5 (HU-45 a HU-48, Área 4):** `SuspenderBeca`, `PosponerRevisionDeSuspension`, `ReactivarBeca` y `RevocarBeca` (directos del Coordinador) se implementan según la decisión A2 sobre el agregado `Beca` (`IConflictoDeInteresPort`, `IProveedorEstatusAcademico` para matrícula, `IServicioOtp` para revocación).
+La alerta y el escalamiento de HU-46 se coordinan según D11. Desembolsos aplica los efectos financieros mediante eventos.
 
 ## Ejemplo de handler: confirmar una consecuencia (HU-55)
 
@@ -75,3 +79,9 @@ public sealed class ConfirmarConsecuenciaHandler : ICommandHandler<ConfirmarCons
 | Alerta de reporte no entregado (diario) | HU-53 | No repite notificaciones ya enviadas el mismo día (FA-4). Usa el periodo recibido por evento [#20]. |
 | Cierre de ventana y conclusión de becas | HU-58 | Procesa solo las becas que siguen sin concluir (FA-5). Usa la ventana recibida por evento [#20]. |
 | Inicio de pausas aprobadas | HU-60 | Aplica la pausa una sola vez en su fecha de inicio. |
+
+## Coordinación entre servicios
+
+En HU-56 se conserva la solicitud y se propone iniciar la reserva HTTP cuando exista monto. En HU-57 se usa la reserva confirmada o se reintenta según D6. En HU-58 se consulta el estado de los pagos programados para la gracia y se emite `BecaConcluida` al cerrar. HU-60 comparte la reactivación de HU-47. HU-61 combina la bitácora propia y hitos externos, con vista parcial si faltan.
+
+La expiración de ofertas y las alertas de compromiso se incorporan al inventario de procesos programados. Sus ejecuciones se reanudan de forma idempotente. Consultar [consistencia](12-consistencia-y-concurrencia.md).

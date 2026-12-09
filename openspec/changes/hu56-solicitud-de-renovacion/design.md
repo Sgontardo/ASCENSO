@@ -6,22 +6,25 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. `Renovacion` es una entidad int
 
 ## Goals / Non-Goals
 
-**Goals:** `Beca.SolicitarRenovacion`, `RegistrarResultadoDeReserva`, ventana por evento, idempotencia y reserva asíncrona.
+**Goals:** `Beca.SolicitarRenovacion`, `RegistrarResultadoDeReserva`, ventana por evento, idempotencia y reserva HTTP.
 **Non-Goals:** aprobar o rechazar (HU-57); concluir (HU-58); el cálculo del compromiso del programa (Área 3).
 
 ## Decisions
 
+El plan adopta HTTP para reservar en Programas. La solicitud persiste con o sin reserva. D6 debe cerrar el momento exacto del primer intento, el reintento y la liberación.
+
 ### 1. `Beca.SolicitarRenovacion(periodoSiguiente, ventana, contexto)`
 Exige estado `Activa`/`Renovada`, ventana abierta con la hora del servidor (`IReloj`), `PeriodosCubiertos < DuracionEnPeriodos` (la activación inicial cuenta como el primer periodo) y ninguna otra solicitud para el siguiente periodo (INV-BEC-07). La reserva nace `ReservaSolicitada` (INV-BEC-15) y se publica `RenovacionSolicitada`.
 
-### 2. Reserva asíncrona
-Manejadores idempotentes `(manejador, evento_id)` de `PresupuestoReservado` (→ `Reservado`) y `ReservaDePresupuestoRechazada` (→ `SinReserva`, advierte al Coordinador) llaman a `Beca.RegistrarResultadoDeReserva`. Si falta el costo del periodo siguiente, la reserva queda `MontoPendienteDeCalcular` y se alerta a la Dirección.
+### 2. Reserva HTTP a Programas
+
+Usar `POST /api/programas/{id}/reservas` con origen `Renovacion`, `origenId = renovacionId`, monto, periodo y `OperacionId`. Registrar el resultado explícito de forma idempotente. Una respuesta satisfactoria confirma la reserva y un rechazo de presupuesto marca `SinReserva` y advierte al Coordinador. Ante timeout, conservar el resultado pendiente y reconciliar el mismo intento con la misma clave. Si falta el costo, conservar `MontoPendienteDeCalcular` y avisar a Dirección. D6 propone iniciar el intento al registrar la solicitud cuando haya monto.
 
 ### 3. Ventana de renovación
 El manejador de `VentanaDeRenovacionAbierta` guarda `VentanaDeRenovacion` (programa, periodo, desde, hasta) en `ventanas_de_renovacion`; el emisor (Área 3 o Área 7) queda por confirmar. La solicitud valida contra esa ventana.
 
 ### 4. API
-| Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
+| Método y ruta (prefijo objetivo `/api/becas`, sujeto a D13) | Caso de uso | Autorización |
 |---|---|---|
 | `GET /mi-beca/renovacion` | estado de la ventana, periodo siguiente, monto estimado, periodos restantes, solicitud existente | `Becario` |
 | `POST /mi-beca/renovacion` | `SolicitarRenovacion` | `Becario` |
@@ -29,7 +32,7 @@ El manejador de `VentanaDeRenovacionAbierta` guarda `VentanaDeRenovacion` (progr
 El `becarioId` sale del token. 409 si la solicitud ya existe devuelve la existente.
 
 ### 5. Eventos
-`RenovacionSolicitada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodo` (código del periodo siguiente), `periodoAcademicoId`, `montoSolicitado`, `instante` (alineado con `docs/ddd/area-5/10-eventos-de-dominio.md`). Se reutiliza para el reintento de reserva (HU-57 FA-2).
+`RenovacionSolicitada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodo` (código del periodo siguiente), `periodoAcademicoId`, `montoSolicitado`, `instante` (alineado con `docs/ddd/area-5/10-eventos-de-dominio.md`). Se conserva como hecho de negocio. HU-57 reintenta la reserva por HTTP.
 
 ## Risks / Trade-offs
 
@@ -44,4 +47,4 @@ Migración con `renovaciones` y `ventanas_de_renovacion`. Rollback: revertirla.
 
 - Origen del monto estimado y del costo de matrícula de referencia (Área 3).
 - Emisor de `VentanaDeRenovacionAbierta` (Área 3 o Área 7) y su payload.
-- Acordar con el Área 3 (D6) si consumirá `RenovacionSolicitada` de forma asíncrona (usando `renovacionId` como `origenId`) o si Área 5 invocará `POST /api/programas/{id}/reservas`.
+- Acordar el momento del primer intento, la recuperación y la liberación con Programas según D6.

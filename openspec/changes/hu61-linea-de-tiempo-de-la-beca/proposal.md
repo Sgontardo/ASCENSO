@@ -25,7 +25,9 @@ El becario y el equipo de la Fundación deben poder ver una línea de tiempo com
 
 ## Impact
 
+La bitácora local aporta el ciclo de vida de la beca y el seguimiento académico. Durante la primera etapa (mientras Otorgamiento permanezca en Programas), los hitos de carta y compromiso provienen de Programas / Reportería (Área 6B) junto con los hitos financieros de Desembolsos; tras el traslado de Otorgamiento (segunda etapa), carta y compromiso pasan a la bitácora local. Correlacionar por `becaId`, deduplicar y preservar la vista parcial.
+
 - **Trazabilidad:** RF-28 · HU-61 (CA-61.1 a CA-61.4, FA-1 a FA-4) · RN-03 y confidencialidad (RNF).
-- **Microservicios:** `Ascenso.Seguimiento` (consulta de solo lectura); Auditoría (Área 6) consolida la bitácora de las demás áreas; Desembolsos (Área 4) y Programas (Área 3) aportan sus hitos.
-- **Depende de:** HU-51 (bitácora). Los hitos de las demás HU aparecen a medida que se implementan.
+- **Microservicios:** `Ascenso.GestionDeBecas` (consulta de solo lectura); Reportería (Área 6B) consolida la auditoría externa (carta y compromiso desde Programas en primera etapa, y desembolsos desde Área 4).
+- **Depende de:** `area5-primera-etapa-receptor-otorgamiento` y HU-51 (bitácora). Los hitos de las demás HU aparecen a medida que se implementan.
 - **Documentación de referencia:** `docs/ddd/area-5/10`, `11`, `13`, `15`; `docs/ddd/area-6/15-eventos-de-dominio.md`.

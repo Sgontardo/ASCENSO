@@ -52,3 +52,7 @@
 - **Discrepancia:** si el caso tiene discrepancia, la evaluación usa el reporte de la universidad y advierte al coordinador (HU-54 FA-4).
 - **[#20] Apertura por evento:** el manejador de `PeriodoDeReporteAbierto` abre un seguimiento por cada beca `Activa`, `Renovada` o `Suspendida` que cubre el periodo; es idempotente (uno por beca y periodo).
 - **Condiciones propias en reporte certificado ([CONFIRMAR D9]):** `RecibirReporteCertificado` espera las condiciones propias del programa antes de disparar `Evaluar` si la universidad solo certifica promedio, matrícula y materias.
+
+## Relación con el ciclo de vida
+
+La apertura valida que el periodo esté cubierto por la beca. El calendario y las condiciones del programa se consultan por puertos. Una consecuencia confirmada se registra junto con la suspensión o revocación en la misma unidad de trabajo (HU-55). Si cambió el estado de la beca, se revalida antes de confirmar.

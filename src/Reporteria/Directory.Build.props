@@ -1,0 +1,12 @@
+<Project>
+  <!-- Propiedades comunes del microservicio Ascenso.Reporteria. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Permite ejecutar sobre un runtime mayor (p. ej. .NET 10) si .NET 8 no está instalado. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+</Project>

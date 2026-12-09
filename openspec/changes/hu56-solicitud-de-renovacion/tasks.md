@@ -11,13 +11,14 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `08`, `10`, `11`, `12`, `13`. P
 ## 2. Aplicación
 
 - [ ] 2.1 Escribir las pruebas e implementar `SolicitarRenovacion` y la consulta de renovación con NSubstitute e `IReloj`
-- [ ] 2.2 Escribir las pruebas e implementar los manejadores de `PresupuestoReservado`, `ReservaDePresupuestoRechazada` (con advertencia al Coordinador) y `VentanaDeRenovacionAbierta`
+- [ ] 2.2 Verificar el registro idempotente de la respuesta HTTP, el aviso por rechazo y el manejo de `VentanaDeRenovacionAbierta`.
 - [ ] 2.3 Implementar las notificaciones al Becario, al Coordinador y a la Dirección (costo faltante)
 
 ## 3. Infraestructura
 
 - [ ] 3.1 Crear la migración (`renovaciones`, `ventanas_de_renovacion`) y los mapeos; verificar con pruebas de integración que una solicitud y su bitácora se guardan en la misma transacción y que dos solicitudes simultáneas dejan una
-- [ ] 3.2 Extender `ConfiguracionDelProgramaHttp` (mínimo de renovación y costo del periodo siguiente; `DuracionEnPeriodos` ya proviene de `OfertaAceptada` y vive en `Beca`)
+- [ ] 3.2 Extender `ConfiguracionDelProgramaHttp` para el costo del periodo siguiente y reutilizar la duración que `Beca` conserva de la oferta local.
+- [ ] 3.3 Implementar el adaptador de reservas HTTP y la recuperación de resultados desconocidos según D6.
 
 ## 4. API y autorización
 
@@ -27,6 +28,10 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `08`, `10`, `11`, `12`, `13`. P
 
 - [ ] 5.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 5.2 Ejecutar `openspec validate hu56-solicitud-de-renovacion --strict` y verificar que pasa
+
+## Verificación de la frontera del servicio
+
+- [ ] Verificar por contrato HTTP la reserva confirmada, el rechazo y el timeout con resultado desconocido. Comprobar que la solicitud persiste y que recuperar el mismo intento no duplica el compromiso.
 
 ## Workflow follow-up
 

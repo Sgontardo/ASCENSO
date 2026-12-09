@@ -25,6 +25,10 @@ Referencias: `design.md` y `docs/ddd/area-5/07`, `08`, `09`, `10`, `13`. Pruebas
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu54-evaluacion-de-permanencia --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar el contrato autenticado de condiciones de permanencia y la reevaluación con el reporte vigente.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu54-evaluacion-de-permanencia`.

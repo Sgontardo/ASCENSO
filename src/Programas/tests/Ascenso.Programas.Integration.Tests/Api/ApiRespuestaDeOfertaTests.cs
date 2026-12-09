@@ -22,7 +22,8 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
 
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
-    private sealed record OfertaDePrueba(Guid OfertaId, Guid ProgramaId, Guid PostulanteId, Guid PostulacionId, Guid UniversidadId);
+    private sealed record OfertaDePrueba(
+        Guid OfertaId, Guid ProgramaId, Guid PostulanteId, Guid PostulacionId, Guid CicloId, Guid UniversidadId);
 
     /// <summary>Programa Vigente, postulación seleccionada por el Área 2 y oferta emitida por el Coordinador.</summary>
     private async Task<OfertaDePrueba> OfertaEmitidaAsync(bool exigeCompromiso = false, Guid? postulante = null, int cupo = 2)
@@ -35,12 +36,13 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
             .GetProperty("periodoAcademicoId").GetGuid();
         var postulacion = Guid.NewGuid();
         var postulanteId = postulante ?? Guid.NewGuid();
+        var cicloId = Guid.NewGuid();
         (await _api.Cliente("Integracion", con2FA: false).PostAsJsonAsync("/internos/eventos", new
         {
             eventoId = Guid.NewGuid(), tipo = "RankingEmitido", origen = "Ascenso.Evaluacion", ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu35",
             contenido = new
             {
-                cicloId = Guid.NewGuid(), programaId = programa.Id,
+                cicloId, programaId = programa.Id,
                 seleccionadas = new[]
                 {
                     new { postulacionId = postulacion, postulanteId, nombreDelPostulante = "Ana Pérez", identificacion = "V-12345678",
@@ -52,7 +54,7 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
             .PostAsJsonAsync($"/api/programas/{programa.Id}/ofertas", new { postulacionIds = new[] { postulacion } }));
         emision.GetProperty("totalEmitidas").GetInt32().Should().Be(1, "la emisión devolvió {0}", emision.GetRawText());
         return new OfertaDePrueba(emision.GetProperty("emitidas")[0].GetProperty("ofertaId").GetGuid(), programa.Id, postulanteId,
-            postulacion, universidad.Id);
+            postulacion, cicloId, universidad.Id);
     }
 
     private HttpClient Postulante(OfertaDePrueba o) => _api.Cliente("Postulante", con2FA: false, usuarioId: o.PostulanteId);
@@ -217,11 +219,17 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         var despues = await Json(await _api.Cliente("Direccion").GetAsync($"/api/programas/{o.ProgramaId}/reservas"));
         (despues.GetProperty("comprometido").GetDecimal(), despues.GetProperty("cupoDisponible").GetInt32()).Should().Be((0m, 2));
 
+        using var repetido = await Postulante(o).PostAsJsonAsync($"/api/programas/ofertas/{o.OfertaId}/rechazo", new { motivo = "Acepté otra beca" });
+        repetido.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
         using var scope = _api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
-        var tipos = (await db.Set<MensajeDeOutbox>().AsNoTracking().Select(m => new { m.Tipo, m.Contenido }).ToListAsync())
-            .Where(m => m.Contenido.Contains(o.PostulacionId.ToString())).Select(m => m.Tipo).ToList();
-        tipos.Should().Contain("OfertaRechazada").And.NotContain(t => t.StartsWith("Postulacion"));             // CA-35.5
+        var mensajes = (await db.Set<MensajeDeOutbox>().AsNoTracking().Select(m => new { m.Tipo, m.Contenido }).ToListAsync())
+            .Where(m => m.Contenido.Contains(o.PostulacionId.ToString())).ToList();
+        mensajes.Should().NotContain(m => m.Tipo.StartsWith("Postulacion")); // CA-35.5
+        var evento = JsonSerializer.Deserialize<JsonElement>(mensajes.Single(m => m.Tipo == "OfertaRechazada").Contenido);
+        evento.GetProperty("cicloId").GetGuid().Should().Be(o.CicloId);
+        evento.GetProperty("montoLiberado").GetDecimal().Should().Be(1_200m);
     }
 
     [Fact]

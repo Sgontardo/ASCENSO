@@ -32,6 +32,10 @@ Referencias: `design.md` y `docs/ddd/area-5/05`, `06`, `07`, `10`, `11`, `12`, `
 - [ ] 6.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 6.2 Ejecutar `openspec validate hu55-consecuencia-por-incumplimiento --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar que la revocación por consecuencia publica el mismo contrato versionado que la revocación directa y conserva la conciliación de pagos y la liberación en Programas.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu55-consecuencia-por-incumplimiento`.

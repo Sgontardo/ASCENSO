@@ -1,0 +1,513 @@
+{
+  "realm": "ascenso",
+  "displayName": "ASCENSO",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+  "editUsernameAllowed": false,
+  "passwordPolicy": "length(10) and digits(1) and regexPattern(^.*[A-Za-z].*$) and notUsername(undefined) and notEmail(undefined)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 900,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "actionTokenGeneratedByUserLifespan": 86400,
+  "actionTokenGeneratedByAdminLifespan": 86400,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "eventsListeners": [
+    "jboss-logging"
+  ],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "VERIFY_EMAIL",
+    "CUSTOM_REQUIRED_ACTION",
+    "SEND_VERIFY_EMAIL",
+    "RESET_PASSWORD",
+    "SEND_RESET_PASSWORD",
+    "UPDATE_PASSWORD",
+    "UPDATE_CREDENTIAL",
+    "EXECUTE_ACTIONS",
+    "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+    "USER_DISABLED_BY_PERMANENT_LOCKOUT",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "LOGOUT"
+  ],
+  "adminEventsEnabled": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "es"
+  ],
+  "defaultLocale": "es",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "roles": {
+    "realm": [
+      {
+        "name": "Postulante",
+        "description": "Postulante (HU-73): cuenta propia creada desde el portal."
+      },
+      {
+        "name": "Becario",
+        "description": "Becario/a: la misma cuenta del postulante al aceptar una oferta (CA-73.5)."
+      },
+      {
+        "name": "Universidad",
+        "description": "Usuario de una universidad aliada (reportes académicos)."
+      },
+      {
+        "name": "Integracion",
+        "description": "Cuenta de servicio para integraciones."
+      },
+      {
+        "name": "ServicioInterno",
+        "description": "Cuenta de servicio para llamadas entre microservicios."
+      },
+      {
+        "name": "Coordinador",
+        "description": "Coordinador/a de programa.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
+      },
+      {
+        "name": "MiembroDelComite",
+        "description": "Miembro del comité de evaluación (interno o externo).",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
+      },
+      {
+        "name": "AdministradorFinanciero",
+        "description": "Administrador/a financiero.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
+      },
+      {
+        "name": "Direccion",
+        "description": "Dirección de la Fundación.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
+      },
+      {
+        "name": "PersonalInterno",
+        "description": "Tipos de usuario internos creados por la Dirección (HU-76).",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "RequiereSegundoFactor"
+          ]
+        }
+      },
+      {
+        "name": "RequiereSegundoFactor",
+        "description": "Marca de los roles del personal: el inicio de sesión exige el segundo factor (HU-74, RN-12)."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ascenso-web",
+      "name": "Portal ASCENSO (Next.js)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "rootUrl": "http://localhost:3000",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audiencia administracion-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "administracion-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia comunicaciones-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "comunicaciones-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia desembolsos-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "desembolsos-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia evaluacion-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "evaluacion-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia postulaciones-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "postulaciones-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia programas-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "programas-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia reporteria-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "reporteria-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia seguimiento-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "seguimiento-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ]
+    },
+    {
+      "clientId": "administracion-admin",
+      "name": "Administración: cuenta de servicio para gestionar cuentas",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    }
+  ],
+  "smtpServer": {
+    "host": "${KC_SMTP_HOST:}",
+    "port": "${KC_SMTP_PORT:25}",
+    "from": "${KC_SMTP_REMITENTE:}",
+    "fromDisplayName": "Fundación ASCENSO",
+    "auth": "${KC_SMTP_AUTENTICAR:false}",
+    "user": "${KC_SMTP_USUARIO:}",
+    "password": "${KC_SMTP_CONTRASENA:}",
+    "starttls": "${KC_SMTP_STARTTLS:false}",
+    "ssl": "false"
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}], \"groups\": [{\"name\": \"user-metadata\", \"displayHeader\": \"User metadata\", \"displayDescription\": \"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "service-account-administracion-admin",
+      "enabled": true,
+      "serviceAccountClientId": "administracion-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-events",
+          "view-realm"
+        ]
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "navegador con dos pasos",
+      "description": "Contraseña y, para el personal, código de la aplicación autenticadora (HU-74).",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "identity-provider-redirector"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "formularios con dos pasos"
+        }
+      ]
+    },
+    {
+      "alias": "formularios con dos pasos",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-username-password-form",
+          "authenticatorConfig": "referencia pwd"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "segundo factor del personal"
+        }
+      ]
+    },
+    {
+      "alias": "segundo factor del personal",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "requiere segundo factor"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "referencia otp"
+        }
+      ]
+    },
+    {
+      "alias": "concesion directa con dos pasos",
+      "description": "Concesión directa (solo pruebas y clientes de confianza) con el mismo segundo factor.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "direct-grant-validate-username"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "direct-grant-validate-password",
+          "authenticatorConfig": "referencia pwd directa"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "segundo factor directo"
+        }
+      ]
+    },
+    {
+      "alias": "segundo factor directo",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "requiere segundo factor directo"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "direct-grant-validate-otp",
+          "authenticatorConfig": "referencia otp directa"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "requiere segundo factor",
+      "config": {
+        "condUserRole": "RequiereSegundoFactor",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "requiere segundo factor directo",
+      "config": {
+        "condUserRole": "RequiereSegundoFactor",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "referencia pwd",
+      "config": {
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "referencia pwd directa",
+      "config": {
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "referencia otp",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    },
+    {
+      "alias": "referencia otp directa",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    }
+  ],
+  "browserFlow": "navegador con dos pasos",
+  "directGrantFlow": "concesion directa con dos pasos"
+}

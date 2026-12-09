@@ -23,6 +23,10 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `09`, `10`, `11`, `12`, `13`. P
 - [ ] 4.1 Recorrer los escenarios de `specs/seguimiento/spec.md` y comprobar que cada uno tiene al menos una prueba; `dotnet test` en verde
 - [ ] 4.2 Ejecutar `openspec validate hu57-evaluacion-de-renovacion --strict` y verificar que pasa
 
+## Verificación de la frontera del servicio
+
+- [ ] Verificar la reutilización, el reintento sin duplicar reservas, la concurrencia con una transición legal y la recuperación de la liberación al rechazar.
+
 ## Workflow follow-up
 
 - Revisar el código y hacer el merge de `feature/hu57-evaluacion-de-renovacion`.

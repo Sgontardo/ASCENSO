@@ -2,7 +2,7 @@
 
 ## Context
 
-Ver `proposal.md` y `specs/seguimiento/spec.md`. Proceso programado de `Application` sobre el esqueleto de HU-51.
+Ver `proposal.md` y `specs/seguimiento/spec.md`. Proceso programado de `Application` sobre Gestión de la Beca.
 
 ## Goals / Non-Goals
 
@@ -10,6 +10,8 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Proceso programado de `Applicat
 **Non-Goals:** recordatorios antes del vencimiento (Área 6); la decisión sobre la propuesta (HU-55).
 
 ## Decisions
+
+Gestión de la Beca detecta el vencimiento y registra el aviso y la propuesta. Comunicaciones entrega los avisos. La fuente de la consecuencia por falta de reporte queda en D4.
 
 ### 1. Proceso diario
 Servicio de `Application` en Hangfire que usa un puerto de consulta (`IBecasQueries`): becas `Activa`/`Renovada`/`Suspendida` con seguimiento abierto, fecha límite vencida (`IReloj`) y sin reporte vigente (`Recibido` o `Evaluado`) de ningún origen. Usa el periodo y la fecha límite recibidos por `PeriodoDeReporteAbierto`.
@@ -24,7 +26,7 @@ Una beca con suspensión de tipo `PausaSolicitada` vigente durante todo el perio
 Se introduce `ConsecuenciaPropuesta` (estado `Pendiente`, origen `ReporteNoEntregado`) con la consecuencia configurada en el programa para el incumplimiento. HU-54 reutiliza la entidad con origen `Evaluacion`; HU-55 la decide. El Coordinador recibe la notificación con el enlace.
 
 ### 5. Eventos
-`ReporteAcademicoNoEntregado`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoAcademicoId`, `periodo`, `diasDeAtraso`, `numeroDeAviso`, `instante`. El Área 3 lo lee en su historial de reportes (`becaId` y `periodoAcademicoId`).
+`ReporteAcademicoNoEntregado`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoAcademicoId`, `periodo`, `diasDeAtraso`, `numeroDeAviso`, `instante`. Gestión de la Beca lo proyecta en su historial de reportes (`becaId` y `periodoAcademicoId`).
 
 ## Risks / Trade-offs
 

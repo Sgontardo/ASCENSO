@@ -123,8 +123,18 @@ public static class DependencyInjection
         // Receptor de eventos de otros servicios (design decisión 8). Los manejadores por tipo llegan con la HU-33.
         services.AddScoped<ReceptorDeEventos>();
 
-        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos]);
+        var urlBecas = configuracion[PublicadorDeEventosAGestionDeBecas.ClaveDestino];
+        Uri? destinoBecas = null;
+        if (!string.IsNullOrWhiteSpace(urlBecas)
+            && (!Uri.TryCreate(urlBecas.Trim(), UriKind.Absolute, out destinoBecas)
+                || (destinoBecas.Scheme is not ("http" or "https")) || destinoBecas.UserInfo.Length != 0))
+            throw new InvalidOperationException($"{PublicadorDeEventosAGestionDeBecas.ClaveDestino} debe ser una URL HTTP o HTTPS sin credenciales.");
+
+        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos])
+            .Where(d => d != destinoBecas).ToArray();
         services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+        services.AddHttpClient(PublicadorDeEventosAGestionDeBecas.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient(PublicadorDeResultadosDePostulacion.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         var basePostulaciones = configuracion["AREA1_CICLOS_URL"];
@@ -133,6 +143,8 @@ public static class DependencyInjection
             var clientes = sp.GetRequiredService<IHttpClientFactory>();
             IPublicadorDeIntegracion publicador = new PublicadorDeIntegracionHttp(
                 clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
+            if (destinoBecas is not null)
+                publicador = new PublicadorDeEventosAGestionDeBecas(publicador, clientes, configuracion, destinoBecas);
             if (string.IsNullOrWhiteSpace(basePostulaciones)) return publicador;
             var destino = new Uri(basePostulaciones.TrimEnd('/') + "/integracion/eventos/resultados-postulacion", UriKind.Absolute);
             return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);

@@ -11,6 +11,8 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Cruza `Beca` (`Renovacion`) y `
 
 ## Decisions
 
+La evaluación usa la reserva efectiva obtenida en HU-56 o reintenta por HTTP según D6. Revalidar la beca tras la llamada remota. La liberación al rechazar debe recuperarse si falla.
+
 ### 1. Dictamen
 `PoliticaDeRenovacion.Dictaminar(evaluacionVigente, promedio, minimoDeRenovacion, reserva, hayConsecuenciaPendiente)` → `DictamenDeRenovacion` (aprobable sí/no, motivo, promedio frente al mínimo, reserva efectiva). El mínimo sale de `IConfiguracionDelPrograma`.
 
@@ -18,16 +20,17 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Cruza `Beca` (`Renovacion`) y `
 Solo con dictamen aprobable (INV-BEC-08). Cambia la renovación a `Aprobada`, la beca a `Renovada`, suma un periodo cubierto y fija el nuevo monto aprobado. Publica `RenovacionAprobada` y `BecaRenovada`.
 
 ### 3. `Beca.RechazarRenovacion(motivo, contexto)`
-Exige motivo (INV-BEC-09); la renovación queda `Rechazada`, publica `RenovacionRechazada`. **La beca no cambia de estado**: HU-57 dice "concluir la beca" en su requisito, pero INV-BEC-09 y CA-57.2 la dejan encaminada a Concluida al terminar el periodo; este diseño sigue los CA. La conclusión la ejecuta HU-58 al terminar el periodo o, si ya terminó, en su siguiente ejecución.
+Exige motivo (INV-BEC-09); la renovación queda `Rechazada`, publica `RenovacionRechazada`. **La beca no cambia de estado**: INV-BEC-09 y CA-57.2 dejan la beca encaminada a Concluida al terminar el periodo. La conclusión la ejecuta HU-58 al terminar el periodo o, si ya terminó, en su siguiente ejecución.
 
 ### 4. Reserva pendiente
-Si la reserva es `SinReserva`, el handler vuelve a publicar `RenovacionSolicitada` y responde "reserva en curso"; si aún está en `ReservaSolicitada`, responde "reserva en curso" sin duplicar la solicitud; si está en `MontoPendienteDeCalcular`, impide aprobar hasta contar con el monto y la reserva efectiva. El Coordinador aprueba cuando llega `PresupuestoReservado` (HU-57 FA-2). Si no hay presupuesto, rechaza con el motivo "sin presupuesto disponible en el programa" sin afectar el registro académico. El disponible del programa mostrado en bandeja (CA-57.4) se proyecta desde `PresupuestoReservado`/`ReservaDePresupuestoRechazada`.
+
+Reutilizar una reserva confirmada para la misma renovación. Si existe monto y falta reserva, gestionar el reintento por HTTP según D6. Mientras el resultado sea desconocido, informar «reserva en curso» y reconciliar la misma operación. Si hay rechazo confirmado, mostrar el disponible de Programas. Revalidar el estado y el dictamen antes de confirmar la aprobación. Si falla la operación local tras adquirir una reserva que ya no corresponde, coordinar la compensación recuperable con Programas.
 
 ### 5. Solicitud sin evaluación
 Con el reporte aún no evaluado, la solicitud aparece "en espera del reporte académico" y no admite decisión. `PeriodoActualCambiado` (Área 7) no modifica la solicitud ni la beca (RN-24).
 
 ### 6. API
-| Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
+| Método y ruta (prefijo objetivo `/api/becas`, sujeto a D13) | Caso de uso | Autorización |
 |---|---|---|
 | `GET /renovaciones` | bandeja del Coordinador | `Coordinador` + 2FA |
 | `POST /renovaciones/{id}/aprobar` | `AprobarRenovacion` | `Coordinador` + 2FA |
@@ -38,7 +41,7 @@ Alcance por programa asignado y sin conflicto de interés (`IConflictoDeInteresP
 ### 7. Eventos
 - `RenovacionAprobada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodo` (código del nuevo periodo), `periodoAcademicoId`, `instante`.
 - `BecaRenovada`: `becaId`, `becarioId`, `personaId`, `programaId`, `universidadId`, `periodo`, `periodoAcademicoId`, `montoAprobadoDelPeriodo`, `compromisoExigido`, `versionDeEstado`, `instante` (lo consume el Área 4).
-- `RenovacionRechazada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `motivo`, `instante` (el Área 3 libera la reserva).
+- `RenovacionRechazada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `motivo`, `instante` (la liberación queda registrada como obligación recuperable según D6).
 
 ## Risks / Trade-offs
 
@@ -52,4 +55,4 @@ Sin tablas nuevas; migración con los campos de dictamen y decisión de `renovac
 ## Open Questions
 
 - Si "sin consecuencia pendiente" incluye propuestas de llamado de atención ya aplicadas (se asume que no).
-- Acordar con el Área 3 (D6) si agregará un consumidor de `RenovacionRechazada` o si Área 5 invocará `POST /api/programas/{id}/reservas/{origenId}/liberacion`.
+- Cerrar con Programas la liberación tras rechazo y las claves de reintento según D6.

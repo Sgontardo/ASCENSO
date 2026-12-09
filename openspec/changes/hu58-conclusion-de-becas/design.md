@@ -11,6 +11,8 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Procesos programados de `Applic
 
 ## Decisions
 
+La consulta de programados se acuerda con Desembolsos en D14. Si no está disponible, se difiere la conclusión. Desembolsos cancela pendientes y Programas libera la reserva que corresponda (D12).
+
 ### 1. `Beca.Concluir(causa, contexto)`
 Solo desde `Activa`/`Renovada`, sin solicitud de renovación `Pendiente` y sin excepción autorizada (INV-BEC-10, INV-BEC-12). Causas: `SinSolicitudDeRenovacion`, `RenovacionRechazada`, `DuracionCumplida`. Publica `BecaConcluida`.
 
@@ -23,10 +25,10 @@ Idempotentes por `(beca, periodo, día)`: al reanudarse procesan solo becas sin 
 Si `IConfiguracionDelPrograma` define excepción, el Coordinador puede ejecutar `AutorizarSolicitudTardia(plazo, justificacion, contexto)`; retira la marca y habilita `Beca.SolicitarRenovacion` (HU-56) dentro del plazo autorizado.
 
 ### 4. Plazo de gracia
-Política de `Application` (decisión 7 del DDD), parametrizable (5 días por defecto). Seguimiento no conoce los desembolsos: consulta un puerto `IConsultaDeDesembolsosPendientes` (Área 4). Si hay programados, avisa al Administrador financiero y difiere la conclusión hasta vencer el plazo; si el puerto no está disponible, **falla cerrado** (no concluye esa beca en esta corrida y se reintenta en la siguiente ejecución, protegiendo el estado final irreversible `Concluida`). El adaptador real queda por acordar con el Área 4.
+Política de `Application` (decisión 7 del DDD), parametrizable (5 días por defecto). Gestión de la Beca consulta un puerto `IConsultaDeDesembolsosPendientes` (Área 4). Si hay programados, avisa al Administrador financiero y difiere la conclusión hasta vencer el plazo; si el puerto no está disponible, **falla cerrado** (no concluye esa beca en esta corrida y se reintenta en la siguiente ejecución, protegiendo el estado final irreversible `Concluida`). El adaptador real queda por acordar con el Área 4.
 
 ### 5. API
-| Método y ruta (`/api/seguimiento`) | Caso de uso | Autorización |
+| Método y ruta (prefijo objetivo `/api/becas`, sujeto a D13) | Caso de uso | Autorización |
 |---|---|---|
 | `POST /becas/{id}/solicitud-tardia` `{ plazo, justificacion }` | `AutorizarSolicitudTardia` | `Coordinador` + 2FA |
 
@@ -34,7 +36,7 @@ Los procesos no tienen endpoint (Hangfire).
 
 ### 6. Eventos
 - `RenovacionNoSolicitada`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoAcademicoId`, `periodo`, `instante`.
-- `BecaConcluida`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `instante`. El Área 4 cancela pendientes; el Área 3 libera presupuesto y cupo.
+- `BecaConcluida`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `instante`. Desembolsos cancela los pendientes. Programas debe liberar presupuesto y cupo conforme a D12. Validar esa liberación antes de la conmutación.
 - `SolicitudTardiaAutorizada`: `becaId`, `plazo`, `justificacion`, `instante`.
 
 ## Risks / Trade-offs
