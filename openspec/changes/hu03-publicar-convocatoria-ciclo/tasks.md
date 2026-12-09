@@ -40,7 +40,8 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 5.1 Endpoints de la decisión 5 con sus políticas.
 - [x] 5.2 Pruebas de API: sin verificación en dos pasos (403), coordinador ajeno (403), 409 por concurrencia, `GET /ciclos/{id}` con token de servicio.
 - [x] 5.3 Agregar la pantalla Nuevo ciclo de postulación y cubrir la precarga, apertura inmediata y programada, elegibilidad heredada y rechazo sin autorización.
-- [ ] 5.4 Verificar con el Área 7 (HU-78) el contrato desplegado del catálogo de periodos y seleccionar un periodo real para publicar desde el portal en un entorno integrado.
+- [x] 5.4 Publicar y releer un ciclo con un periodo creado por la API real de Calendario, PostgreSQL de prueba, Programas simulado y un JWT RS256 obtenido del entorno de pruebas. Verificar por separado la publicación desde la pantalla.
+- Validación de despliegue diferida para los responsables de Postulaciones y Administración. Repetir desde el portal con Programas y Keycloak del entorno compartido cuando esté disponible la configuración.
 
 ## 6. Verificación de la HU
 
@@ -53,4 +54,4 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 ## Workflow follow-up
 
 - [x] Integrar el PR de `feature/hu03-publicar-convocatoria-ciclo` hacia `develop` (PR #97).
-- [ ] Tras el merge, archivar con `openspec archive hu03-publicar-convocatoria-ciclo --yes`.
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu03-publicar-convocatoria-ciclo`.

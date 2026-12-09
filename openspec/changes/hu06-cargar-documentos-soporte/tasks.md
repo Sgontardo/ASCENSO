@@ -45,9 +45,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 - [x] Probar el rechazo de una primera carga sobre una postulación Recibida y el bloqueo al llegar la hora del cierre aunque el estado persistido aún sea Abierto.
 
-- [ ] Verificar el bucket desplegado en Firebase y el consumo de los enlaces desde Evaluación con las credenciales de cada entorno.
+- [x] Verificar con almacenamiento en memoria la carga, el reemplazo, el acceso de Evaluación y el vencimiento de enlaces. Probar la firma V4 del adaptador Firebase con una clave RSA de prueba.
+- Validación de despliegue diferida para Postulaciones y Evaluación. Comprobar una descarga desde el bucket configurado con las credenciales del entorno. La prueba local usa un almacén en memoria y credenciales de prueba.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu06-cargar-documentos-soporte` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu06-cargar-documentos-soporte --yes`.
+- [x] Integrar `feature/hu06-cargar-documentos-soporte` en `develop` (PR #126).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu06-cargar-documentos-soporte`.

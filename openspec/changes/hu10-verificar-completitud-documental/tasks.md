@@ -41,9 +41,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 6.3 Ejecutar `openspec validate hu10-verificar-completitud-documental --strict`.
 
 - [x] Verificar la reanudación tras un cierre demorado y después de resolver parte del lote.
-- [ ] Verificar la entrega de las notificaciones de ambos resultados y del resumen en un entorno conectado a Comunicaciones.
+- [x] Verificar en Comunicaciones los avisos de ambos resultados, los documentos sin revisar y el resumen por ciclo con el directorio y el correo simulados.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu10-verificar-completitud-documental` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu10-verificar-completitud-documental --yes`.
+- [x] Integrar `feature/hu10-verificar-completitud-documental` en `develop` (PR #132).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu10-verificar-completitud-documental`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.

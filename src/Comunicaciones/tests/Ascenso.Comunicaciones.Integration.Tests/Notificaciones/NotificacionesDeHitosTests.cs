@@ -21,6 +21,51 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
 
     public NotificacionesDeHitosTests(ApiDePrueba api) => _api = api;
 
+    [Theory]
+    [InlineData("PostulacionRecibida", "POS-PRUEBA", false)]
+    [InlineData("PostulacionEnVerificacion", "verificación documental", false)]
+    [InlineData("CicloDePostulacionCerrado", "3 postulaciones en verificación", true)]
+    [InlineData("DocumentoRechazado", "Constancia ilegible", false)]
+    [InlineData("DocumentoReemplazado", "Constancia", true)]
+    [InlineData("DocumentoCargado", "Constancia", true)]
+    [InlineData("PostulacionEnEvaluacion", "pasó a evaluación", false)]
+    [InlineData("PostulacionNoElegible", "Constancia ilegible", false)]
+    [InlineData("CompletitudDelCicloResuelta", "3 postulaciones", true)]
+    [InlineData("ResultadoNoElegibleAnulado", "reabrió el plazo", false)]
+    [InlineData("PostulacionRetirada", "fue retirada", false)]
+    public async Task RecibeElSobreDePostulacionesYEntregaElAvisoUnaSolaVez(string nombre, string mensaje, bool alCoordinador)
+    {
+        var eventoId = Guid.NewGuid();
+        var postulacionId = Guid.NewGuid();
+        var sobre = new
+        {
+            eventoId, nombre, version = 1, origen = "Ascenso.Postulaciones", ocurridoEn = DateTimeOffset.UtcNow,
+            personaId = alCoordinador ? Guid.NewGuid() : ApiDePrueba.PostulanteConCorreo, programaId = Guid.NewGuid(),
+            datos = new
+            {
+                postulacionId, documentoId = Guid.NewGuid(), numero = "POS-PRUEBA", proximoPaso = "Verificación documental",
+                nombreDocumento = "Constancia", tipo = "Constancia", motivo = "Constancia ilegible", totalEnVerificacion = 3,
+                fechaLimiteSubsanacion = DateTimeOffset.UtcNow.AddDays(2), totalEnEvaluacion = 3, totalNoElegible = 1,
+                documentosSinRevisar = Array.Empty<object>(), destino = "Reabrir", documentos = new[] { "Constancia" },
+                coordinadorId = alCoordinador ? (Guid?)ApiDePrueba.PostulanteConCorreo : null
+            }
+        };
+        using var emisor = _api.CreateClient();
+        (await emisor.PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await emisor.PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ProcesarBandeja();
+        await ProcesarBandeja();
+        await EnviarPendientes();
+
+        var id = await IdDeLaNotificacionDe(eventoId);
+        _api.Correo.Enviadas.Should().Contain(id);
+        using var titular = _api.ClienteDe(alCoordinador ? "Coordinador" : "Postulante", sujeto: ApiDePrueba.PostulanteConCorreo);
+        var pagina = await titular.GetFromJsonAsync<PaginaDeNotificaciones>("api/comunicaciones/notificaciones", ApiJson.Opciones);
+        var aviso = pagina!.Notificaciones.Should().ContainSingle(n => n.Id == id).Subject;
+        aviso.QueOcurrio.Should().Contain(mensaje);
+        aviso.Enlace.Should().Be(alCoordinador ? "/postulacion/verificacion" : $"/postulacion/{postulacionId}");
+    }
+
     [Fact]
     public async Task UnEventoRepetidoGeneraUnaSolaNotificacionQueSeEnviaYElDestinatarioLaVeYLaMarcaLeida()
     {

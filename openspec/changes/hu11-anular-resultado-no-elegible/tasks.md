@@ -42,9 +42,11 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 6.3 Ejecutar `openspec validate hu11-anular-resultado-no-elegible --strict`.
 
 - [x] Implementar la reserva por ciclo y cubrir ambos órdenes de ejecución, incluida la proyección demorada.
-- [ ] Verificar el contrato entre los dos servicios desplegados con cuentas de Keycloak y la entrega de notificaciones en Comunicaciones.
+- [x] Verificar el permiso del Coordinador con un proveedor OIDC simulado y la reserva de ranking con JWT de servicio de prueba. Comprobar el aviso por cada destino y que Admitir genere un solo aviso, mediante Comunicaciones con correo simulado.
+- Validación de despliegue diferida para Postulaciones y Evaluación. Repetir la reserva de ranking y la anulación con las cuentas de Keycloak del entorno compartido.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu11-anular-resultado-no-elegible` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu11-anular-resultado-no-elegible --yes`.
+- [x] Integrar `feature/hu11-anular-resultado-no-elegible` en `develop` (PR #133).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu11-anular-resultado-no-elegible`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.

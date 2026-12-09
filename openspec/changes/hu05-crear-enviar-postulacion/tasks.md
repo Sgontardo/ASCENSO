@@ -45,10 +45,11 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 6.3 Ejecutar `openspec validate hu05-crear-enviar-postulacion --strict`.
 
 - [x] Probar el límite exacto de cierre y que los cambios en el perfil no alteran la copia enviada.
-- [ ] Verificar el reemplazo de archivos tras el envío con HU-06 y el procesamiento del cierre con HU-07.
-- [ ] Verificar la entrega del correo de recepción con el Área 6.
+- [x] Verificar el reemplazo sin alterar la copia de envío y el procesamiento del cierre con HU-06 y HU-07 mediante la API de Postulaciones y PostgreSQL en Docker.
+- [x] Verificar que Comunicaciones genera y entrega un solo correo de recepción con número y próximo paso usando el directorio y el proveedor de correo simulados.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu05-crear-enviar-postulacion` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu05-crear-enviar-postulacion --yes`.
+- [x] Integrar `feature/hu05-crear-enviar-postulacion` en `develop` (PR #101).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu05-crear-enviar-postulacion`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.

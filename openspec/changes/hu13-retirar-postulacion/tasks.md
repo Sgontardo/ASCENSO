@@ -38,9 +38,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 5.3 Ejecutar `openspec validate hu13-retirar-postulacion --strict`.
 
 - [x] Probar que el cambio Recibida a En verificación invalida la confirmación original y permite iniciar una nueva.
-- [ ] Comprobar la entrega efectiva de los avisos en el entorno conectado a Comunicaciones.
+- [x] Verificar el aviso al postulante y el aviso al Coordinador únicamente si el retiro ocurre en verificación. Usar directorio y correo simulados en Comunicaciones.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu13-retirar-postulacion` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu13-retirar-postulacion --yes`.
+- [x] Integrar `feature/hu13-retirar-postulacion` en `develop` (PR #135).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu13-retirar-postulacion`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.

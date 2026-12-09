@@ -42,10 +42,13 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 6.2 Ejecutar `dotnet test src/Postulaciones/Ascenso.Postulaciones.sln`.
 - [x] 6.3 Ejecutar `openspec validate hu08-verificar-documentos-postulacion --strict`.
 
-- [ ] Acordar con HU-79 quién asume la revisión cuando existe conflicto.
-- [ ] Conectar los emisores de conflictos y verificar la entrega del aviso de rechazo en Comunicaciones.
+- [ ] Acordar con el equipo de HU-79 quién asume la revisión y cómo se configura el acceso de esa persona al expediente.
+- [x] Probar la recepción idempotente del conflicto con el sobre común del Área 7 y el sobre anterior. La API bloquea al coordinador en conflicto y rechaza clientes fuera de la lista autorizada.
+- [x] Verificar que Comunicaciones entrega al postulante el aviso con documento, motivo y plazo utilizando correo y directorio simulados.
+- Validación de despliegue diferida para Administración, Evaluación y Postulaciones. Configurar el destino del evento de conflicto y las cuentas autorizadas, y comprobar el bloqueo desde ambos emisores.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu08-verificar-documentos-postulacion` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu08-verificar-documentos-postulacion --yes`.
+- [x] Integrar `feature/hu08-verificar-documentos-postulacion` en `develop` (PR #130).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu08-verificar-documentos-postulacion`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.
