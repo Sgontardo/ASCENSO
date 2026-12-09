@@ -79,8 +79,10 @@ public sealed class UnidadDeTrabajo(
             var eventos = db.ExtraerEventosDeAgregados();
             var ahora = reloj.Ahora;
 
-            foreach (var evento in eventos)
+            for (var indice = 0; indice < eventos.Count; indice++)
             {
+                var evento = eventos[indice];
+                var instanteRegistro = ahora.AddMicroseconds(indice);
                 var mensaje = traductor.Traducir(evento);
 
                 if (evento is IEventoConDecision auditado)
@@ -106,7 +108,7 @@ public sealed class UnidadDeTrabajo(
                     OcurridoEn = evento.OcurridoEn,
                     Correlacion = mensaje.Correlacion,
                     Contenido = mensaje.ContenidoJson,
-                    CreadoEn = ahora,
+                    CreadoEn = instanteRegistro,
                     ProcesadoEn = null,
                     Intentos = 0,
                 });

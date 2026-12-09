@@ -50,7 +50,8 @@ var app = builder.Build();
 
 // Nunca EnsureCreated: en Development se aplican las migraciones EF Core si está habilitado.
 if (app.Environment.IsDevelopment()
-    && app.Configuration.GetValue<bool>("GestionDeBecas:AplicarMigracionesAlIniciar"))
+    && bool.TryParse(app.Configuration["GestionDeBecas:AplicarMigracionesAlIniciar"], out var aplicarMigraciones)
+    && aplicarMigraciones)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();

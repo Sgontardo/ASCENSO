@@ -35,9 +35,9 @@ Referencias: `design.md` (decisiones 1 a 8), `docs/ddd/area-5/06`, `08`, `10`, `
 
 ## 6. Prueba conjunta en Docker Compose y validación del change
 
-- [ ] 6.1 Levantar en Docker Compose `postgres`, `keycloak`, `programas` y el servicio del Área 5 con `EVENTOS_DESTINOS` apuntando al receptor de Gestión de la Beca
-- [ ] 6.2 Probar junto con Área 3 el **Caso 1 (programa con compromiso obligatorio)**: aceptar oferta en Programas → verificar beca `Otorgada` con el mismo `becaId` en Gestión de la Beca → aprobar compromiso en Programas → verificar beca `Activa` y eventos `BecaOtorgada` / `BecaActivada`
-- [ ] 6.3 Probar junto con Área 3 el **Caso 2 (programa sin compromiso obligatorio)**: aceptar oferta en Programas → verificar beca `Activa` de inmediato con el mismo `becaId` y ambos eventos registrados
+- [x] 6.1 Levantar en Docker Compose `postgres`, `keycloak`, `programas` y el servicio del Área 5 con `EVENTOS_DESTINOS` apuntando al receptor de Gestión de la Beca
+- [x] 6.2 Probar junto con Área 3 el **Caso 1 (programa con compromiso obligatorio)**: aceptar oferta en Programas → verificar beca `Otorgada` con el mismo `becaId` en Gestión de la Beca → aprobar compromiso en Programas → verificar beca `Activa` y eventos `BecaOtorgada` / `BecaActivada`
+- [x] 6.3 Probar junto con Área 3 el **Caso 2 (programa sin compromiso obligatorio)**: aceptar oferta en Programas → verificar beca `Activa` de inmediato con el mismo `becaId` y ambos eventos registrados
 - [x] 6.4 Ejecutar `dotnet test src/GestionDeBecas/Ascenso.GestionDeBecas.sln` en verde y `openspec validate area5-primera-etapa-receptor-otorgamiento --strict`
 
 ## Workflow follow-up
