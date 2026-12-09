@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddSingleton<TraductorDeEventosDeOutbox>();
         services.AddScoped<DespachadorDeOutbox>();
         services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient);
+        services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas, http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
         services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
