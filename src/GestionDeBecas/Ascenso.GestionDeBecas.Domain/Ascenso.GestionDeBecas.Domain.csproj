@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Dominio puro: sin referencias a EF Core, MediatR, ASP.NET ni librerías externas. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ascenso.GestionDeBecas.Infrastructure" />
+    <InternalsVisibleTo Include="Ascenso.GestionDeBecas.Domain.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,69 @@
+using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Infrastructure.Calendario;
+using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Hangfire;
+using Hangfire.PostgreSql;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Ascenso.GestionDeBecas.Infrastructure;
+
+public static class DependencyInjection
+{
+    public const string EsquemaHangfire = "hangfire_gestion_becas";
+
+    public static IServiceCollection AddGestionDeBecasInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuracion)
+    {
+        services.RemoveAll<OpcionesDeGestionDeBecas>();
+        services.AddSingleton(sp =>
+        {
+            var cfg = sp.GetRequiredService<IConfiguration>();
+            var moneda = cfg["GestionDeBecas:MonedaPorDefecto"];
+            return string.IsNullOrWhiteSpace(moneda)
+                ? new OpcionesDeGestionDeBecas()
+                : new OpcionesDeGestionDeBecas { MonedaPorDefecto = moneda.Trim().ToUpperInvariant() };
+        });
+
+        services.AddDbContext<GestionDeBecasDbContext>((sp, options) =>
+        {
+            var cfg = sp.GetRequiredService<IConfiguration>();
+            options.UseNpgsql(CadenaDeConexion.Resolver(cfg)).UseSnakeCaseNamingConvention();
+        });
+
+        services.TryAddSingleton<IReloj, RelojDelSistema>();
+        services.AddScoped<IBecaRepository, BecaRepository>();
+        services.AddScoped<IBecasQueries, BecasQueries>();
+        services.AddScoped<IBitacoraDeAuditoria, BitacoraDeAuditoria>();
+        services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
+        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+
+        services.AddSingleton<TraductorDeEventosDeOutbox>();
+        services.AddScoped<DespachadorDeOutbox>();
+        services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient);
+
+        services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
+        services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
+
+        if (bool.TryParse(configuracion["Hangfire:Habilitado"], out var hangfireHabilitado) && hangfireHabilitado)
+        {
+            var cadenaDeConexion = CadenaDeConexion.Resolver(configuracion);
+            services.AddHangfire(cfg => cfg
+                .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings()
+                .UsePostgreSqlStorage(
+                    c => c.UseNpgsqlConnection(cadenaDeConexion),
+                    new PostgreSqlStorageOptions { SchemaName = EsquemaHangfire }));
+
+            services.AddHangfireServer(opts => opts.SchedulePollingInterval = TimeSpan.FromSeconds(5));
+            services.AddHostedService<ProgramadorDeOutboxHostedService>();
+        }
+
+        return services;
+    }
+}
