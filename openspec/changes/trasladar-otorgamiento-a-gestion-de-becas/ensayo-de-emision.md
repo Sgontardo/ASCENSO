@@ -23,6 +23,8 @@ La copia conserva identificadores, estados y referencias a documentos. La import
 
 Al repetir el ensayo con un respaldo restaurado de Programas, el lote persistido incluyó dos ofertas aceptadas, dos emitidas, una rechazada, cinco reservas, un compromiso aprobado y una versión. La lectura desde otra conexión coincidió con la instantánea y la reversión dejó el lote vacío. El inventario no detectó referencias incoherentes. Encontró seis mensajes pendientes en Programas: tres `OfertaEmitida` cuyo último intento falló al resolver `postulacion:8080`, y dos `OfertaAceptada` y un `CompromisoAprobado` que registraron configuración o credenciales faltantes de `PROGRAMAS_GESTION_BECAS`. Hay que conciliar su entrega por identificador con cada consumidor antes de habilitar el nuevo escritor.
 
+Al levantar Postulaciones y configurar la cuenta local de Programas en Keycloak, el outbox entregó automáticamente una de las dos aceptaciones. La otra quedó pendiente porque Gestión no pudo resolver el periodo académico y devolvió 503. El compromiso relacionado quedó pendiente porque la beca aún no existía en Gestión. Las tres emisiones antiguas recibieron 404 de Postulaciones. Se conservaron los cinco mensajes pendientes para su conciliación.
+
 ## Ensayo con un escritor por vez
 
 En el programa de prueba `ba3a167e-4383-41f3-86e6-d2756e89aade`, Gestión de la Beca registró la emisión de ensayo `3fdf9dfa-da14-48e1-9054-92a017ec0441`. El clon de Programas retomó la escritura después de la compensación y quedó con una oferta. En la base de Gestión, la emisión de ensayo quedó `Compensada`, con su bitácora histórica y el mensaje pendiente retirado.
