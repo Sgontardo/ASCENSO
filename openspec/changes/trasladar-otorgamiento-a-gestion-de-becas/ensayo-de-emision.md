@@ -1,0 +1,22 @@
+# Ensayo de emisión y reversión en Compose
+
+Gestión de la Beca usó una base PostgreSQL aparte. El solicitante y el servicio de Gestión de la Beca obtuvieron JWT de Keycloak para sus llamadas. Se creó un programa sintético de 2.000 con dos cupos.
+
+| Operación | Resultado observado |
+|---|---|
+| Emitir por 500 | Gestión confirmó la reserva `0a976454-a846-44ad-b262-ee45756471fe`. |
+| Reintentar la emisión | Devolvió la misma reserva y mantuvo 500 comprometidos. |
+| Emitir otra oferta para la misma postulación | La segunda reserva se compensó y el programa mantuvo un solo cupo ocupado. |
+| Revertir y repetir la reversión | Quedaron 2.000 disponibles, 0 comprometidos y los dos cupos libres. Las dos reservas quedaron Liberadas. |
+
+La prueba ejercitó la reversión presupuestaria de la ruta aislada. El ensayo del corte de las rutas públicas y de la migración histórica sigue abierto.
+
+En una segunda ejecución, un proxy de prueba retuvo la primera respuesta después de confirmar la reserva remota. Gestión devolvió 503 y Programas mantuvo 500 comprometidos. El reintento confirmó la misma reserva y la reversión repuso los 2.000 y los dos cupos.
+
+En una tercera ejecución, Hangfire recuperó la emisión sin otro PUT. También recuperó una compensación cuya respuesta se perdió después de liberar la reserva. Entre ambos intentos se revirtió la oferta ganadora. La oferta duplicada permaneció compensada, con 0 comprometidos, 2.000 disponibles y dos cupos libres.
+
+## Copia temporal de datos
+
+El [ensayo de datos](ensayar-datos.py) importó en una transacción temporal 5 ofertas, 5 reservas, 1 compromiso aprobado y 1 versión de su documento. Comparó las filas completas, comprobó las referencias y verificó que la reversión eliminara las tablas temporales. El SHA-256 de la instantánea sintética fue `36906b43b5884e83158b3fe982d9a9a6f57e503b9475e72a1c0c65bd3b58574c`.
+
+La copia conserva identificadores, estados y referencias a documentos. La importación en las tablas definitivas y el cambio de las rutas públicas quedan pendientes.

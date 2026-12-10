@@ -38,6 +38,7 @@ public class OfertasController : ControllerBase
     /// no detiene las demás. Devuelve cuántas se emitieron y cuáles no, con su motivo.
     /// </summary>
     [HttpPost("ofertas")]
+    [EscrituraDeOtorgamiento]
     [ProducesResponseType(typeof(ResultadoDeEmisionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Emitir(Guid id, [FromBody] EmitirOfertasRequest request, CancellationToken ct)
