@@ -126,6 +126,7 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: programas-api     # cliente del servicio en el realm (Área 7)
+      AREA7_CALENDARIO_URL: http://administracion:8080
       # Emisor de los tokens de las pantallas (el navegador entra por localhost); los servicios usan keycloak:8080.
       PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}

@@ -20,3 +20,7 @@ En una tercera ejecución, Hangfire recuperó la emisión sin otro PUT. También
 El [ensayo de datos](ensayar-datos.py) importó en una transacción temporal 5 ofertas, 5 reservas, 1 compromiso aprobado y 1 versión de su documento. Comparó las filas completas, comprobó las referencias y verificó que la reversión eliminara las tablas temporales. El SHA-256 de la instantánea sintética fue `36906b43b5884e83158b3fe982d9a9a6f57e503b9475e72a1c0c65bd3b58574c`.
 
 La copia conserva identificadores, estados y referencias a documentos. La importación en las tablas definitivas y el cambio de las rutas públicas quedan pendientes.
+
+## Ensayo con un escritor por vez
+
+En el programa de prueba `ba3a167e-4383-41f3-86e6-d2756e89aade`, Gestión de la Beca registró la emisión de ensayo `3fdf9dfa-da14-48e1-9054-92a017ec0441`. El clon de Programas retomó la escritura después de la compensación y quedó con una oferta. En la base de Gestión, la emisión de ensayo quedó `Compensada`, con su bitácora histórica y el mensaje pendiente retirado.

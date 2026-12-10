@@ -50,14 +50,14 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
-        builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", EmisorPublico);
+        builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", _emisorPublico ?? string.Empty);
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
         builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
-                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = EmisorInterno };
+                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
             }));
     }

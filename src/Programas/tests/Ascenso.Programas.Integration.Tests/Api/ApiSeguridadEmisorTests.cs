@@ -34,7 +34,7 @@ public class ApiSeguridadEmisorTests
     {
         using var api = Api();
 
-        var respuesta = await api.ConToken(ApiDePrueba.Token("Direccion", emisor: ApiDePrueba.EmisorInterno)).GetAsync(Bandeja);
+        var respuesta = await api.ConToken(ApiDePrueba.Token("Direccion", emisor: ApiDePrueba.Emisor)).GetAsync(Bandeja);
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -55,7 +55,7 @@ public class ApiSeguridadEmisorTests
     {
         using var api = Api(conEmisorPublico: false);
 
-        var interno = await api.ConToken(ApiDePrueba.Token("Direccion", emisor: ApiDePrueba.EmisorInterno)).GetAsync(Bandeja);
+        var interno = await api.ConToken(ApiDePrueba.Token("Direccion", emisor: ApiDePrueba.Emisor)).GetAsync(Bandeja);
         var publico = await api.ConToken(ApiDePrueba.Token("Direccion", emisor: ApiDePrueba.EmisorPublico)).GetAsync(Bandeja);
 
         interno.StatusCode.Should().Be(HttpStatusCode.OK);
