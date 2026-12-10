@@ -92,6 +92,139 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         (await sinSesion.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Theory]
+    [InlineData("BecaConcluida", false)]
+    [InlineData("BecaRevocada", false)]
+    [InlineData("BecaConcluida", true)]
+    [InlineData("BecaRevocada", true)]
+    public async Task PagoDevolucionYFinDeLaBeca_TrasladanOLiberanElSaldoUnaSolaVez(string finalizacion, bool renovada)
+    {
+        var oferta = await OfertaEmitidaAsync();
+        using var postulante = Postulante(oferta);
+        using var aceptada = await postulante.PostAsync($"/api/programas/ofertas/{oferta.OfertaId}/aceptacion", null);
+        aceptada.EnsureSuccessStatusCode();
+        var becaId = (await Json(aceptada)).GetProperty("becaId").GetGuid();
+        var desembolsoId = Guid.NewGuid();
+        using var integracion = _api.Cliente("Integracion", con2FA: false);
+        using var direccion = _api.Cliente("Direccion");
+        var ruta = $"/api/programas/{oferta.ProgramaId}/reservas";
+        Guid? periodoAcademicoId = renovada ? Guid.NewGuid() : null;
+        var renovacionId = Guid.NewGuid();
+        if (renovada)
+        {
+            var solicitudDeRenovacion = new
+            {
+                origen = "Renovacion", origenId = renovacionId, periodoAcademicoId,
+                monto = 900m, operacionId = Guid.NewGuid(), becaDeRenovacionId = becaId
+            };
+            using var reserva = await integracion.PostAsJsonAsync(ruta, solicitudDeRenovacion);
+            reserva.StatusCode.Should().Be(HttpStatusCode.Created);
+            using var repetida = await integracion.PostAsJsonAsync(ruta, solicitudDeRenovacion);
+            repetida.StatusCode.Should().Be(HttpStatusCode.Created);
+            (await Json(repetida)).GetProperty("reservaId").GetGuid().Should().Be((await Json(reserva)).GetProperty("reservaId").GetGuid());
+            using var diferente = await integracion.PostAsJsonAsync(ruta, solicitudDeRenovacion with { monto = 901m });
+            diferente.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        var inicial = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+
+        async Task Recibir(string tipo, Guid id, object contenido, string origen = "Ascenso.Desembolsos")
+        {
+            using var respuesta = await integracion.PostAsJsonAsync("/internos/eventos", new
+            {
+                eventoId = id, tipo, origen, ocurridoEn = DateTimeOffset.UtcNow, contenido
+            });
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        var pago = new { becaId, desembolsoId, monto = 600m, moneda = "USD", periodoAcademicoId };
+        await Recibir("DesembolsoPagado", Guid.NewGuid(), pago);
+        await Recibir("DesembolsoPagado", Guid.NewGuid(), pago);
+        var pagado = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+        pagado.GetProperty("desembolsado").GetDecimal().Should().Be(600m);
+        pagado.GetProperty("comprometido").GetDecimal().Should().Be(inicial.GetProperty("comprometido").GetDecimal() - 600m);
+
+        var devolucionId = Guid.NewGuid();
+        var devolucion = new { becaId, desembolsoId, montoDevuelto = 150m, moneda = "USD", periodoAcademicoId };
+        await Recibir("DesembolsoDevuelto", devolucionId, devolucion);
+        await Recibir("DesembolsoDevuelto", devolucionId, devolucion);
+        var devuelto = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+        devuelto.GetProperty("desembolsado").GetDecimal().Should().Be(450m);
+        devuelto.GetProperty("comprometido").GetDecimal().Should().Be(inicial.GetProperty("comprometido").GetDecimal() - 450m);
+        devuelto.GetProperty("disponible").GetDecimal().Should().Be(inicial.GetProperty("disponible").GetDecimal());
+        devuelto.GetProperty("cupoDisponible").GetInt32().Should().Be(inicial.GetProperty("cupoDisponible").GetInt32());
+
+        await Recibir(finalizacion, Guid.NewGuid(), new { becaId }, "Ascenso.GestionDeBecas");
+        await Recibir(finalizacion, Guid.NewGuid(), new { becaId }, "Ascenso.GestionDeBecas");
+        var cerrada = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+        cerrada.GetProperty("comprometido").GetDecimal().Should().Be(0m);
+        cerrada.GetProperty("desembolsado").GetDecimal().Should().Be(450m);
+        cerrada.GetProperty("disponible").GetDecimal().Should().Be(4_550m);
+        cerrada.GetProperty("cupoDisponible").GetInt32().Should().Be(2);
+        var reservas = cerrada.GetProperty("reservas").EnumerateArray().ToArray();
+        reservas.Should().OnlyContain(r => r.GetProperty("estado").GetString() == "Liberada");
+        reservas.Single(r => r.GetProperty("origenId").GetGuid() == (renovada ? renovacionId : becaId))
+            .GetProperty("montoDesembolsado").GetDecimal().Should().Be(450m);
+    }
+
+    /// <summary>
+    /// Un movimiento que Programas no puede asentar nunca (beca ya finalizada, beca sin reserva, otra moneda o devolución
+    /// de un pago no asentado) se confirma al emisor, conserva los saldos y queda en la bitácora para conciliación.
+    /// Así el outbox de Desembolsos no lo reintenta sin fin ni bloquea a los demás destinos.
+    /// </summary>
+    [Theory]
+    [InlineData("PagoTrasRevocar")]
+    [InlineData("BecaSinReserva")]
+    [InlineData("OtraMoneda")]
+    [InlineData("DevolucionSinPago")]
+    public async Task MovimientoNoContabilizable_SeConfirmaYQuedaPendienteDeConciliacion(string caso)
+    {
+        var oferta = await OfertaEmitidaAsync();
+        using var postulante = Postulante(oferta);
+        using var aceptada = await postulante.PostAsync($"/api/programas/ofertas/{oferta.OfertaId}/aceptacion", null);
+        aceptada.EnsureSuccessStatusCode();
+        var becaId = (await Json(aceptada)).GetProperty("becaId").GetGuid();
+        using var integracion = _api.Cliente("Integracion", con2FA: false);
+        using var direccion = _api.Cliente("Direccion");
+        var ruta = $"/api/programas/{oferta.ProgramaId}/reservas";
+
+        async Task Recibir(string tipo, Guid id, object contenido, string origen = "Ascenso.Desembolsos")
+        {
+            using var respuesta = await integracion.PostAsJsonAsync("/internos/eventos", new
+            {
+                eventoId = id, tipo, origen, ocurridoEn = DateTimeOffset.UtcNow, contenido
+            });
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        if (caso == "PagoTrasRevocar")
+            await Recibir("BecaRevocada", Guid.NewGuid(), new { becaId }, "Ascenso.GestionDeBecas");
+        var antes = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+
+        var desembolsoId = Guid.NewGuid();
+        var eventoId = Guid.NewGuid();
+        var (tipo, contenido) = caso switch
+        {
+            "BecaSinReserva" => ("DesembolsoPagado", (object)new { becaId = Guid.NewGuid(), desembolsoId, monto = 600m, moneda = "USD" }),
+            "OtraMoneda" => ("DesembolsoPagado", new { becaId, desembolsoId, monto = 600m, moneda = "VES" }),
+            "DevolucionSinPago" => ("DesembolsoDevuelto", new { becaId, desembolsoId, montoDevuelto = 150m, moneda = "USD" }),
+            _ => ("DesembolsoPagado", new { becaId, desembolsoId, monto = 600m, moneda = "USD" })
+        };
+        await Recibir(tipo, eventoId, contenido);
+        await Recibir(tipo, eventoId, contenido);
+
+        var despues = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+        foreach (var cifra in new[] { "comprometido", "desembolsado", "disponible" })
+            despues.GetProperty(cifra).GetDecimal().Should().Be(antes.GetProperty(cifra).GetDecimal());
+        despues.GetProperty("cupoDisponible").GetInt32().Should().Be(antes.GetProperty("cupoDisponible").GetInt32());
+
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        var pendientes = await db.Bitacora.AsNoTracking()
+            .Where(b => b.Evento == "DesembolsoPendienteDeConciliacion")
+            .ToListAsync();
+        pendientes.Where(b => b.Datos != null && b.Datos.Contains(desembolsoId.ToString())).Should().ContainSingle();
+    }
+
     [Fact]
     public async Task CA351_AceptarSinCompromiso_OfertaAceptada_BecarioYEventoParaElArea5()
     {

@@ -95,7 +95,7 @@ public static class ResultExtensions
             "Reserva.MontoInvalido" or "Reserva.OrigenInvalido" or "Reserva.OrigenRequerido" or "Reserva.PeriodoRequerido"
                 => StatusCodes.Status400BadRequest,
             "Reserva.NoEncontrada" => StatusCodes.Status404NotFound,
-            "Reserva.OrigenYaReservado" or "Reserva.NoVigenteParaOferta" => StatusCodes.Status409Conflict,
+            "Reserva.OrigenYaReservado" or "Reserva.NoVigenteParaOferta" or "Reserva.OperacionEnConflicto" => StatusCodes.Status409Conflict,
             // HU-34/HU-35: oferta inexistente → 404; ajena → 403; ya respondida u oferta vigente repetida → 409; motivo largo → 400.
             "Oferta.NoEncontrada" => StatusCodes.Status404NotFound,
             // HU-37: compromiso inexistente o ajeno → 404; archivo inválido → 400; en revisión o aprobado → 409; Firebase → 503.

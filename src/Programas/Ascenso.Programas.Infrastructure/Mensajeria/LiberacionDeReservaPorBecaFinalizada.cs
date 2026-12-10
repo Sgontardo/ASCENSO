@@ -10,11 +10,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Programas.Infrastructure.Mensajeria;
 
-/// <summary>HU-33 FA-4: libera la reserva de la beca dentro de la transacción del receptor.</summary>
-public sealed class LiberacionDeReservaPorBecaRevocada(
-    BecasDbContext db, IProgramaRepository programas, IReloj reloj, IPublisher publisher) : IManejadorDeEventoDeIntegracion
+/// <summary>Libera el saldo pendiente de la reserva de una beca finalizada dentro de la transacción del receptor.</summary>
+internal sealed class LiberacionDeReservaPorBecaFinalizada(
+    string tipo, BecasDbContext db, IProgramaRepository programas, IReloj reloj, IPublisher publisher) : IManejadorDeEventoDeIntegracion
 {
-    public string Tipo => "BecaRevocada";
+    internal static IReadOnlyList<string> Tipos { get; } = ["BecaRevocada", "BecaConcluida"];
+    public string Tipo => tipo;
 
     public async Task ManejarAsync(JsonElement contenido, CancellationToken ct)
     {
@@ -29,11 +30,15 @@ public sealed class LiberacionDeReservaPorBecaRevocada(
         var programa = await programas.ObtenerParaReservarAsync(programaId.Value, ct);
         if (programa is null) return;
 
-        // La revocación es definitiva. La beca identifica la operación aunque cambie el ID del mensaje.
-        var liberacion = programa.Liberar(becaId, becaId, reloj.Ahora);
-        if (liberacion.EsFallo) return;
+        var ahora = reloj.Ahora;
+        foreach (var reserva in programa.Reservas.Where(r => r.EstaVigente && r.CorrespondeABeca(becaId)).ToArray())
+        {
+            // El ID de la reserva identifica la liberación terminal, incluso si cambia el ID del mensaje.
+            var liberacion = programa.Liberar(reserva.OrigenId, reserva.Id, ahora);
+            if (liberacion.EsFallo) throw new InvalidOperationException(liberacion.Error.Codigo);
+        }
 
         await PublicadorDeEventosDeDominio.PublicarAsync(publisher, UsuarioSistema.Instancia, programa,
-            "Liberación de presupuesto y cupo por revocación de la beca (HU-33 FA-4).", ct);
+            $"Liberación de presupuesto y cupo por {Tipo}.", ct);
     }
 }

@@ -215,8 +215,10 @@ public sealed class ResolucionDeDesembolsoApiTests : IDisposable
         bitacoraDev.ActorId.Should().Be(sujetoFinanzas.Valor);
         bitacoraDev.DatosJson.Should().Contain("Cuenta inexistente").And.Contain("DEV-API-300");
 
-        (await db.Outbox.AnyAsync(o => o.Id == bitacoraDev.Id && o.TipoEvento == nameof(DesembolsoDevuelto)))
-            .Should().BeTrue();
+        var devueltoEnOutbox = await db.Outbox.AsNoTracking()
+            .SingleAsync(o => o.Id == bitacoraDev.Id && o.TipoEvento == nameof(DesembolsoDevuelto));
+        using var evento = JsonDocument.Parse(devueltoEnOutbox.PayloadJson);
+        evento.RootElement.GetProperty("periodo").GetString().Should().Be("2026-1");
         (await db.Bitacora.AnyAsync(b => b.BecarioId == esc.Becario.Valor && b.Evento == nameof(DesembolsoReprogramado)))
             .Should().BeTrue();
     }
