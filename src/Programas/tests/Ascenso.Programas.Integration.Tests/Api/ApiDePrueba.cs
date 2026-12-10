@@ -22,15 +22,9 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 /// </summary>
 public sealed class ApiDePrueba : WebApplicationFactory<Program>
 {
-    /// <summary>Emisor interno del realm: el que ven los servicios dentro de la red de Compose.</summary>
-    public const string EmisorInterno = "http://keycloak.prueba/realms/ascenso";
-
-    /// <summary>Alías del emisor interno que usan las pruebas anteriores.</summary>
-    public const string Emisor = EmisorInterno;
-
-    /// <summary>Emisor público del navegador (el que trae el token del portal), distinto del interno.</summary>
+    public const string Emisor = "http://keycloak.prueba/realms/ascenso";
+    /// <summary>Emisor con el que el navegador obtiene el token (URL pública de Keycloak en Docker Compose).</summary>
     public const string EmisorPublico = "http://localhost:8080/realms/ascenso";
-
     public const string Audiencia = "programas-api";
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
@@ -56,8 +50,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
-        if (_emisorPublico is not null)
-            builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", _emisorPublico);
+        builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", EmisorPublico);
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
         builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
