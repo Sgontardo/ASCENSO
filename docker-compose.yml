@@ -70,15 +70,26 @@ services:
   # Cada servicio recibe las variables comunes de .env y sobreescribe su base de datos (POSTGRES_DB).
   # Mientras un servicio no tenga Dockerfile, se corre con `dotnet run` contra este PostgreSQL y este Keycloak.
 
-  # postulacion:          # Área 1 · :5001 · /api/postulacion
-  #   build: ./src/Postulaciones
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_postulacion
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5001:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  postulacion:            # Área 1 · :5001
+    build: ./src/Postulaciones
+    container_name: ascenso-postulacion
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Postulaciones__AplicarMigracionesAlIniciar: "true"
+      Postulaciones__UsarAdaptadoresSimulados: ${Postulaciones__UsarAdaptadoresSimulados:-true}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_postulacion
+      KEYCLOAK_AUTHORITY: http://keycloak:8080/realms/${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-postulaciones-api}
+      POSTULACIONES_KEYCLOAK_ISSUER: ${POSTULACIONES_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
+      AREA3_PROGRAMAS_URL: http://programas:8080/api/programas
+      AREA7_CALENDARIO_URL: http://administracion:8080
+      Hangfire__Habilitado: "true"
+    ports: ["${POSTULACIONES_PORT:-5001}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
 
   evaluacion:             # Área 2 · :5002 · /api/evaluacion
     build: ./src/Evaluacion

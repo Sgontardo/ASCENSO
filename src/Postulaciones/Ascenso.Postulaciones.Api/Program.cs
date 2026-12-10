@@ -6,13 +6,15 @@ using Ascenso.Postulaciones.Infrastructure;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(
     builder.Configuration,
-    usarAdaptadoresSimulados: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"),
+    usarAdaptadoresSimulados: builder.Environment.IsEnvironment("Testing") ||
+        (builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Postulaciones:UsarAdaptadoresSimulados", true)),
     permitirClaveDeCifradoEfimera: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"));
 
 builder.Services.AddSeguridadKeycloak(builder.Configuration);
@@ -49,12 +51,19 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+
+    if (app.Configuration.GetValue<bool>("Postulaciones:AplicarMigracionesAlIniciar"))
+    {
+        await using var alcance = app.Services.CreateAsyncScope();
+        await alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>().Database.MigrateAsync();
+    }
 }
 
 app.UseAuthentication();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/salud", () => Results.Ok(new { estado = "ok" })).AllowAnonymous();
 
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
