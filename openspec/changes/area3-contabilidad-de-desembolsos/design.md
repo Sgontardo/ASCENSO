@@ -2,7 +2,13 @@
 
 El destino dedicado usa `DESEMBOLSOS_PROGRAMAS_EVENTOS_URL`. El cliente de Keycloak se configura con `DESEMBOLSOS_PROGRAMAS_CLIENT_ID` y `DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET`, el rol `Integracion` y la audiencia `programas-api`.
 
-Programas bloquea el agregado al contabilizar un pago en USD, usa el `desembolsoId` como identidad del pago y el `eventoId` como identidad de la devolución. El asiento, el historial, la actualización de la vista de presupuesto y el registro de recepción se confirman en la misma transacción. La devolución debe referenciar un pago de la misma reserva. Si el pago todavía falta, se devuelve un error para que el outbox reintente.
+Programas bloquea el agregado al contabilizar un pago en USD, usa el `desembolsoId` como identidad del pago y el `eventoId` como identidad de la devolución. El asiento, el historial, la actualización de la vista de presupuesto y el registro de recepción se confirman en la misma transacción. La devolución debe referenciar un pago de la misma reserva.
+
+## Movimientos pendientes de conciliación
+
+Un movimiento que Programas nunca podrá asentar no se rechaza. Esto incluye un pago confirmado después de concluir o revocar la beca, una beca sin reserva identificable, una moneda distinta de USD, un código de periodo que no existe en Calendario, varias reservas aplicables sin periodo y la devolución de un pago que no se asentó. Programas confirma la recepción sin modificar los saldos y registra en la bitácora la entrada `DesembolsoPendienteDeConciliacion`, con el evento, la beca, el desembolso, el monto y el motivo. La deduplicación por `eventoId` evita registrarlo dos veces. Solo los fallos transitorios, como la base de datos o Calendario no disponibles, devuelven error para que el outbox reintente.
+
+En Desembolsos, el publicador entrega primero a Programas. Si Programas falla por red, 5xx, 401, 403, 408 o 429, propaga el error antes de publicar a los demás destinos, de modo que el reintento no los duplique. Ante cualquier otro rechazo 4xx registra el error y publica igual a los demás destinos, entre ellos el Área 6. La URL de Programas se excluye de `EVENTOS_DESTINOS` sin distinguir la barra final ni las mayúsculas del host.
 
 Revocar o concluir libera el cupo y el saldo pendiente. Si llega una devolución después de la liberación, el dominio la descuenta de desembolsado y la devuelve a disponible. Los eventos anteriores al cambio que ya se marcaron como procesados requieren reconciliación antes de una puesta en marcha con datos históricos.
 

@@ -16,6 +16,7 @@ using Ascenso.Programas.Infrastructure.Mensajeria;
 using Hangfire;
 using Hangfire.PostgreSql;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Ascenso.Programas.Infrastructure.Auditing;
 using Ascenso.Programas.Infrastructure.Notifications;
@@ -87,7 +88,8 @@ public static class DependencyInjection
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 new ContabilidadDeDesembolsos(tipo, sp.GetRequiredService<BecasDbContext>(),
                     sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IPublisher>(),
-                    sp.GetRequiredService<PeriodosParaDesembolsosHttp>()));
+                    sp.GetRequiredService<PeriodosParaDesembolsosHttp>(), sp.GetRequiredService<IBitacora>(),
+                    sp.GetRequiredService<IReloj>(), sp.GetRequiredService<ILogger<ContabilidadDeDesembolsos>>()));
         foreach (var tipo in ManejadorDelHistorial.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));

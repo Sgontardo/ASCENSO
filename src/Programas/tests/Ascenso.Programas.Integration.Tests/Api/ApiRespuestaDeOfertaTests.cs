@@ -166,6 +166,65 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
             .GetProperty("montoDesembolsado").GetDecimal().Should().Be(450m);
     }
 
+    /// <summary>
+    /// Un movimiento que Programas no puede asentar nunca (beca ya finalizada, beca sin reserva, otra moneda o devolución
+    /// de un pago no asentado) se confirma al emisor, conserva los saldos y queda en la bitácora para conciliación.
+    /// Así el outbox de Desembolsos no lo reintenta sin fin ni bloquea a los demás destinos.
+    /// </summary>
+    [Theory]
+    [InlineData("PagoTrasRevocar")]
+    [InlineData("BecaSinReserva")]
+    [InlineData("OtraMoneda")]
+    [InlineData("DevolucionSinPago")]
+    public async Task MovimientoNoContabilizable_SeConfirmaYQuedaPendienteDeConciliacion(string caso)
+    {
+        var oferta = await OfertaEmitidaAsync();
+        using var postulante = Postulante(oferta);
+        using var aceptada = await postulante.PostAsync($"/api/programas/ofertas/{oferta.OfertaId}/aceptacion", null);
+        aceptada.EnsureSuccessStatusCode();
+        var becaId = (await Json(aceptada)).GetProperty("becaId").GetGuid();
+        using var integracion = _api.Cliente("Integracion", con2FA: false);
+        using var direccion = _api.Cliente("Direccion");
+        var ruta = $"/api/programas/{oferta.ProgramaId}/reservas";
+
+        async Task Recibir(string tipo, Guid id, object contenido, string origen = "Ascenso.Desembolsos")
+        {
+            using var respuesta = await integracion.PostAsJsonAsync("/internos/eventos", new
+            {
+                eventoId = id, tipo, origen, ocurridoEn = DateTimeOffset.UtcNow, contenido
+            });
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+        if (caso == "PagoTrasRevocar")
+            await Recibir("BecaRevocada", Guid.NewGuid(), new { becaId }, "Ascenso.GestionDeBecas");
+        var antes = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+
+        var desembolsoId = Guid.NewGuid();
+        var eventoId = Guid.NewGuid();
+        var (tipo, contenido) = caso switch
+        {
+            "BecaSinReserva" => ("DesembolsoPagado", (object)new { becaId = Guid.NewGuid(), desembolsoId, monto = 600m, moneda = "USD" }),
+            "OtraMoneda" => ("DesembolsoPagado", new { becaId, desembolsoId, monto = 600m, moneda = "VES" }),
+            "DevolucionSinPago" => ("DesembolsoDevuelto", new { becaId, desembolsoId, montoDevuelto = 150m, moneda = "USD" }),
+            _ => ("DesembolsoPagado", new { becaId, desembolsoId, monto = 600m, moneda = "USD" })
+        };
+        await Recibir(tipo, eventoId, contenido);
+        await Recibir(tipo, eventoId, contenido);
+
+        var despues = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+        foreach (var cifra in new[] { "comprometido", "desembolsado", "disponible" })
+            despues.GetProperty(cifra).GetDecimal().Should().Be(antes.GetProperty(cifra).GetDecimal());
+        despues.GetProperty("cupoDisponible").GetInt32().Should().Be(antes.GetProperty("cupoDisponible").GetInt32());
+
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        var pendientes = await db.Bitacora.AsNoTracking()
+            .Where(b => b.Evento == "DesembolsoPendienteDeConciliacion")
+            .ToListAsync();
+        pendientes.Where(b => b.Datos != null && b.Datos.Contains(desembolsoId.ToString())).Should().ContainSingle();
+    }
+
     [Fact]
     public async Task CA351_AceptarSinCompromiso_OfertaAceptada_BecarioYEventoParaElArea5()
     {

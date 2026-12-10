@@ -1,14 +1,22 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ascenso.Desembolsos.Domain.Calendario;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Desembolsos.Infrastructure.Mensajeria;
 
+/// <summary>
+/// Entrega con JWT de servicio los movimientos financieros a Programas y luego publica a los demás destinos (Área 6).
+/// Un fallo transitorio de Programas (red, 5xx, 401/403, 408, 429) se propaga antes de tocar los demás destinos para que
+/// el reintento del outbox no los duplique. Un rechazo permanente (otro 4xx) se registra y no bloquea a los demás.
+/// </summary>
 internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, IHttpClientFactory clientes,
-    IConfiguration configuracion, Uri destino) : IPublicadorDeIntegracion
+    IConfiguration configuracion, Uri destino, ILogger<PublicadorParaProgramas> logger) : IPublicadorDeIntegracion
 {
     internal const string NombreCliente = "EventosDeDesembolsosParaProgramas";
     private const string ClaveDestino = "DESEMBOLSOS_PROGRAMAS_EVENTOS_URL";
@@ -23,17 +31,41 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
         return uri;
     }
 
+    /// <summary>Compara dos URL de receptor sin distinguir mayúsculas en esquema y host ni la barra final.</summary>
+    internal static bool EsMismoDestino(Uri destino, Uri otro) =>
+        string.Equals(destino.Scheme, otro.Scheme, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(destino.Host, otro.Host, StringComparison.OrdinalIgnoreCase)
+        && destino.Port == otro.Port
+        && string.Equals(destino.AbsolutePath.TrimEnd('/'), otro.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal);
+
     public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
     {
         if (mensaje.TipoEvento is nameof(DesembolsoPagado) or nameof(DesembolsoDevuelto))
         {
             using var cliente = clientes.CreateClient(NombreCliente);
             cliente.DefaultRequestHeaders.Authorization = await ObtenerToken(cliente, ct);
-            await new PublicadorDeIntegracionHttp(cliente, [destino]).Publicar(mensaje, ct);
+            using var contenido = JsonDocument.Parse(mensaje.PayloadJson);
+            using var respuesta = await cliente.PostAsJsonAsync(destino, new
+            {
+                eventoId = mensaje.Id,
+                tipo = mensaje.TipoEvento,
+                origen = "Ascenso.Desembolsos",
+                ocurridoEn = mensaje.CreadoEn,
+                contenido = contenido.RootElement
+            }, ct);
+            if (EsTransitorio(respuesta.StatusCode))
+                respuesta.EnsureSuccessStatusCode();
+            else if (!respuesta.IsSuccessStatusCode)
+                logger.LogError("Programas rechazó {Tipo} {EventoId} con {Estado}; no se reintenta y se publica a los demás destinos",
+                    mensaje.TipoEvento, mensaje.Id, (int)respuesta.StatusCode);
         }
 
         await general.Publicar(mensaje, ct);
     }
+
+    private static bool EsTransitorio(HttpStatusCode estado) =>
+        (int)estado >= 500 || estado is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests;
 
     private async Task<AuthenticationHeaderValue> ObtenerToken(HttpClient cliente, CancellationToken ct)
     {

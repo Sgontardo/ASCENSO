@@ -24,7 +24,9 @@ public static class MensajeriaExtensions
             configuracion[PublicadorDeIntegracionHttp.ClaveDestinos],
             configuracion[ClaveDestinoDeEventos]);
         var destinoProgramas = PublicadorParaProgramas.DestinoDesde(configuracion);
-        var destinos = destinosConfigurados.Where(uri => uri != destinoProgramas).ToArray();
+        var destinos = destinosConfigurados
+            .Where(uri => destinoProgramas is null || !PublicadorParaProgramas.EsMismoDestino(uri, destinoProgramas))
+            .ToArray();
         if (destinos.Length > 0)
             services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
         if (destinoProgramas is not null)
@@ -40,7 +42,8 @@ public static class MensajeriaExtensions
             IPublicadorDeIntegracion general = destinos.Length == 0
                 ? new PublicadorDeIntegracionEnLog(sp.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
                 : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
-            return destinoProgramas is null ? general : new PublicadorParaProgramas(general, clientes, configuracion, destinoProgramas);
+            return destinoProgramas is null ? general : new PublicadorParaProgramas(general, clientes, configuracion, destinoProgramas,
+                    sp.GetRequiredService<ILogger<PublicadorParaProgramas>>());
         });
 
         if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))

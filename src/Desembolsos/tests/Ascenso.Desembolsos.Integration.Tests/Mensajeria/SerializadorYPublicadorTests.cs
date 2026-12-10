@@ -121,19 +121,77 @@ public class SerializadorYPublicadorTests
         }
     }
 
-    private sealed class ProgramasFalso : HttpMessageHandler
+    /// <summary>
+    /// Un rechazo permanente de Programas no bloquea a los demás destinos (Área 6). Un fallo transitorio o de
+    /// autenticación se propaga antes de entregar a los demás, para que el reintento no los duplique.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, false)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, false)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, true)]
+    [InlineData(HttpStatusCode.Unauthorized, true)]
+    [InlineData(HttpStatusCode.TooManyRequests, true)]
+    public async Task Un_rechazo_de_Programas_solo_reintenta_si_es_transitorio(HttpStatusCode respuesta, bool reintenta)
+    {
+        const string general = "https://comunicaciones.prueba/internos/eventos";
+        var (publicador, programas, otros, proveedor) = Publicador(
+            "https://programas.prueba/internos/eventos", $"{general};https://programas.prueba/internos/eventos/", respuesta);
+        using var _ = proveedor;
+        var mensaje = Mensaje();
+        mensaje.TipoEvento = "DesembolsoPagado";
+
+        var accion = () => publicador.Publicar(mensaje);
+
+        if (reintenta)
+        {
+            await accion.Should().ThrowAsync<HttpRequestException>();
+            otros.Eventos.Should().BeEmpty();
+        }
+        else
+        {
+            await accion.Should().NotThrowAsync();
+            otros.Eventos.Should().ContainSingle();
+        }
+        programas.Eventos.Should().ContainSingle();
+        otros.Destinos.Where(d => d != general).Should().BeEmpty();
+    }
+
+    private static (IPublicadorDeIntegracion, ProgramasFalso, ProgramasFalso, ServiceProvider) Publicador(
+        string destinoProgramas, string destinos, HttpStatusCode respuestaDeProgramas)
+    {
+        var configuracion = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["KEYCLOAK_URL"] = "https://identidad.prueba",
+            ["DESEMBOLSOS_PROGRAMAS_EVENTOS_URL"] = destinoProgramas,
+            ["DESEMBOLSOS_PROGRAMAS_CLIENT_ID"] = "desembolsos",
+            ["DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET"] = "secreto-de-prueba",
+            ["EVENTOS_DESTINOS"] = destinos
+        }).Build();
+        var programas = new ProgramasFalso(respuestaDeProgramas);
+        var otros = new ProgramasFalso(HttpStatusCode.OK, exigeToken: false);
+        var servicios = new ServiceCollection().AddLogging().AgregarMensajeria(configuracion, "sin-base");
+        servicios.AddHttpClient("EventosDeDesembolsosParaProgramas").ConfigurePrimaryHttpMessageHandler(() => programas);
+        servicios.AddHttpClient(nameof(PublicadorDeIntegracionHttp)).ConfigurePrimaryHttpMessageHandler(() => otros);
+        var proveedor = servicios.BuildServiceProvider();
+        return (proveedor.CreateScope().ServiceProvider.GetRequiredService<IPublicadorDeIntegracion>(), programas, otros, proveedor);
+    }
+
+    private sealed class ProgramasFalso(HttpStatusCode respuesta = HttpStatusCode.OK, bool exigeToken = true) : HttpMessageHandler
     {
         internal List<JsonElement> Eventos { get; } = [];
+        internal List<string> Destinos { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (request.RequestUri!.Host == "identidad.prueba")
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = "servicio" }) };
 
-            request.RequestUri.AbsolutePath.Should().Be("/internos/eventos");
-            request.Headers.Authorization?.Parameter.Should().Be("servicio");
+            request.RequestUri.AbsolutePath.TrimEnd('/').Should().Be("/internos/eventos");
+            if (exigeToken)
+                request.Headers.Authorization?.Parameter.Should().Be("servicio");
+            Destinos.Add(request.RequestUri.AbsoluteUri);
             Eventos.Add(await request.Content!.ReadFromJsonAsync<JsonElement>(ct));
-            return new HttpResponseMessage(HttpStatusCode.OK);
+            return new HttpResponseMessage(respuesta);
         }
     }
 }

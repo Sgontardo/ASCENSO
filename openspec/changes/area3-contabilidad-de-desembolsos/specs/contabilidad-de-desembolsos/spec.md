@@ -31,9 +31,33 @@ Programas MUST vincular la reserva de renovación a su beca y aplicar el desembo
 #### Scenario: Movimiento sin periodo con más de una reserva
 
 - **WHEN** Programas recibe un nuevo pago sin periodo y existen varias reservas de la beca
-- **THEN** conserva los saldos y devuelve un error para su reconciliación
+- **THEN** conserva los saldos, confirma la recepción y registra el movimiento como pendiente de conciliación
 
 #### Scenario: Finalización de la beca renovada
 
 - **WHEN** Programas recibe la revocación o conclusión de la beca
 - **THEN** libera el saldo pendiente de cada reserva vinculada y restituye el cupo de la reserva que lo ocupaba
+
+### Requirement: Movimientos que no pueden contabilizarse
+
+Programas MUST confirmar la recepción de un movimiento de Desembolsos que nunca podrá asentar, conservar los saldos y registrarlo en la bitácora como `DesembolsoPendienteDeConciliacion`. Desembolsos MUST seguir entregando el evento a sus demás destinos cuando Programas lo rechaza de forma permanente.
+
+#### Scenario: Pago después de finalizar la beca
+
+- **WHEN** Programas recibe un pago de una beca cuya reserva ya se liberó por revocación o conclusión
+- **THEN** responde con éxito, no modifica comprometido, desembolsado, disponible ni cupo, y registra una sola entrada de conciliación aunque el evento llegue dos veces
+
+#### Scenario: Beca sin reserva, otra moneda o devolución sin pago
+
+- **WHEN** el pago corresponde a una beca sin reserva en Programas, llega en una moneda distinta de USD, o la devolución referencia un pago no asentado
+- **THEN** Programas confirma la recepción, conserva los saldos y registra el motivo para conciliación
+
+#### Scenario: Rechazo permanente de Programas
+
+- **WHEN** Programas responde a Desembolsos con un 4xx que no es 401, 403, 408 ni 429
+- **THEN** Desembolsos registra el rechazo, entrega el evento a los demás destinos y no lo reintenta
+
+#### Scenario: Fallo transitorio de Programas
+
+- **WHEN** Programas no responde, responde 5xx, 401, 403, 408 o 429
+- **THEN** Desembolsos no entrega todavía a los demás destinos y el outbox reintenta el mensaje completo
