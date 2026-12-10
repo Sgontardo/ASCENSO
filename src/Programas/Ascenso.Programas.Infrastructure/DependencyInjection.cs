@@ -44,6 +44,9 @@ public static class DependencyInjection
         services.AddScoped<IProgramaDeBecaRepository, ProgramaDeBecaRepository>();
         services.AddHttpClient(PostulacionesParaOtorgamientoHttp.NombreCliente);
         services.AddScoped<IPostulacionesParaOtorgamiento, PostulacionesParaOtorgamientoHttp>();
+        services.AddHttpClient(ConsultaDeSeleccionHttp.NombreCliente, cliente => cliente.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ConsultaDeSeleccionHttp>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IBitacora, BitacoraWriter>();
         services.AddSingleton<INotificador, NotificadorAdapter>();

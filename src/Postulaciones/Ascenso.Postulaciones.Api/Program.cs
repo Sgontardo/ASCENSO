@@ -6,6 +6,7 @@ using Ascenso.Postulaciones.Infrastructure;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,14 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment() &&
+    builder.Configuration.GetValue<bool>("Postulaciones:AplicarMigracionesAlIniciar"))
+{
+    await using var alcance = app.Services.CreateAsyncScope();
+    var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+    await db.Database.MigrateAsync();
+}
 
 app.UseExceptionHandler(errorApp =>
 {
@@ -55,6 +64,7 @@ app.UseAuthentication();
 app.UseMiddleware<ContextoDeUsuarioMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/salud", () => Results.Ok()).AllowAnonymous();
 
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {

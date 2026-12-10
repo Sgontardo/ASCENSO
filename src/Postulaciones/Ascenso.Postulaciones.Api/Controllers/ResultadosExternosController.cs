@@ -1,4 +1,5 @@
 using Ascenso.Postulaciones.Api.Seguridad;
+using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Application.Postulaciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,17 @@ public sealed class ResultadosExternosController(IResultadosExternos resultados,
             datos.PostulacionId, datos.ProgramaId, datos.CicloId, datos.PostulanteId,
             evento.Tipo == ResultadoExterno.OfertaEmitida ? datos.OfertaId : null), ct);
         return NoContent();
+    }
+
+    [HttpGet("integracion/postulaciones/{id:guid}/datos-de-seleccion")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> DatosDeSeleccion(Guid id, [FromServices] IExpedientesDeEvaluacion expedientes,
+        CancellationToken ct)
+    {
+        if (configuracion["POSTULACIONES_PROGRAMAS_CLIENT_ID"] is not { Length: > 0 } cliente
+            || !User.HasClaim("azp", cliente)) return Forbid();
+        var datos = await expedientes.ObtenerDatosDeSeleccionAsync(id, ct);
+        return datos is null ? NotFound() : Ok(datos);
     }
 
     public sealed record SobreDeResultado(Guid EventoId, string Tipo, DateTimeOffset OcurridoEn, ContenidoDelResultado? Contenido);

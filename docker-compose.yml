@@ -70,15 +70,20 @@ services:
   # Cada servicio recibe las variables comunes de .env y sobreescribe su base de datos (POSTGRES_DB).
   # Mientras un servicio no tenga Dockerfile, se corre con `dotnet run` contra este PostgreSQL y este Keycloak.
 
-  # postulacion:          # Área 1 · :5001 · /api/postulacion
-  #   build: ./src/Postulaciones
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_postulacion
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5001:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  postulacion:            # Área 1 · :5001
+    build: ./src/Postulaciones
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Postulaciones__AplicarMigracionesAlIniciar: "true"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_postulacion
+      KEYCLOAK_AUTHORITY: http://keycloak:8080/realms/${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCE: ascenso-postulaciones
+      Hangfire__Habilitado: "true"
+    ports: ["${POSTULACIONES_PORT:-5001}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
 
   evaluacion:             # Área 2 · :5002 · /api/evaluacion
     build: ./src/Evaluacion
