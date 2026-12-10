@@ -35,9 +35,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 5.3 Ejecutar `openspec validate hu12-consultar-estado-postulacion --strict`.
 
 - [x] Cubrir los sobres vigentes de Programas y Evaluación, el acceso por cuenta y perfil y la desaparición de acciones después del cambio de estado o del vencimiento.
-- [ ] Verificar el intercambio de eventos entre servicios desplegados con cuentas reales de Keycloak.
+- [x] Verificar el cliente autorizado y el rechazo de un cliente ajeno con un proveedor OIDC simulado. En PostgreSQL de prueba, verificar la recepción idempotente de los resultados de Evaluación y Programas.
+- Validación de despliegue diferida para Postulaciones, Evaluación y Programas. Repetir el envío de resultados con las cuentas de servicio del entorno compartido.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu12-consultar-estado-postulacion` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu12-consultar-estado-postulacion --yes`.
+- [x] Integrar `feature/hu12-consultar-estado-postulacion` en `develop` (PR #134).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu12-consultar-estado-postulacion`.

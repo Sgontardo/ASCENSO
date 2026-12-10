@@ -37,9 +37,11 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 5.3 Ejecutar `openspec validate hu09-reemplazar-documento-rechazado --strict`.
 
 - [x] Probar la primera carga con una reapertura simulada, el rechazo fuera de ella y el aviso en el outbox.
-- [ ] Verificar la entrega del aviso con Comunicaciones y la reapertura de punta a punta con HU-11.
+- [x] Verificar que Comunicaciones avisa al Coordinador al recibir un reemplazo o una primera carga en la reapertura y omite las cargas y reemplazos ordinarios. Usar directorio y correo simulados.
+- [x] Verificar con HU-11 la reapertura, la carga del reemplazo, el historial de versiones y la reevaluación al vencer el plazo propio.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu09-reemplazar-documento-rechazado` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu09-reemplazar-documento-rechazado --yes`.
+- [x] Integrar `feature/hu09-reemplazar-documento-rechazado` en `develop` (PR #131).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu09-reemplazar-documento-rechazado`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.

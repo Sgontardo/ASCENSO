@@ -43,9 +43,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 6.4 Integrar el lector real de ciclos de HU-03 y la marca de acumulación de HU-05. Las pruebas de integración verifican el periodo y la ventana del ciclo persistido, y que la beca acumulada se conserva del borrador al envío.
 
 - [x] 6.5 Cubrir el inicio con dos coberturas completas cuando la anterior ya no está vigente. La API crea el borrador sin acumulación si la beca anterior está Concluida o Revocada, y lo bloquea por la Regla B si sigue Activa aunque sea de otro periodo.
-- [ ] 6.6 Confirmar con las Áreas 3 y 5 los estados que cuentan como vigentes en cada regla y si el solapamiento debe calcularse por fechas además del estado. Verificar el recorrido de los eventos de vigencia del Área 5 hasta la consulta de Programas en un entorno integrado. Hasta ese acuerdo se aplica RD-05 y RD-106 según la spec vigente.
+- [x] 6.6 Verificar RD-05 y RD-106 con el historial simulado, el contrato HTTP de Programas y las pruebas de transición del Área 5. Una beca completa concluida o revocada permite iniciar la postulación y una activa bloquea aunque pertenezca a otro periodo.
+- [ ] 6.7 Acordar con Programas y Gestión de Becas si la simultaneidad debe considerar fechas además del estado. Verificar con ambas áreas el recorrido de los cambios de vigencia hasta Postulaciones. Mientras se resuelve el acuerdo, rigen RD-05 y RD-106.
 
 ## Workflow follow-up
 
 - [x] Integrar el PR de `feature/hu02-verificar-no-doble-beneficio` hacia `develop` (PR #96).
-- [ ] Tras el merge, archivar con `openspec archive hu02-verificar-no-doble-beneficio --yes`.
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu02-verificar-no-doble-beneficio`.

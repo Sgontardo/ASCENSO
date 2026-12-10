@@ -36,9 +36,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 - [x] Probar ambos órdenes de cierre y retiro, y la reanudación con un único resumen que incluye las transiciones previas a la interrupción.
 
-- [ ] Verificar la entrega de las notificaciones con Comunicaciones en un entorno integrado.
+- [x] Verificar con Comunicaciones el aviso al titular con su plazo y el resumen único al Coordinador, incluidos los casos de cero expedientes y ausencia de envíos. Usar directorio y correo simulados.
 
 ## Workflow follow-up
 
-- [ ] Abrir el PR de `feature/hu07-pasar-a-verificacion-al-cierre` hacia `develop`; el merge lo hace Sergio.
-- [ ] Tras el merge, archivar con `openspec archive hu07-pasar-a-verificacion-al-cierre --yes`.
+- [x] Integrar `feature/hu07-pasar-a-verificacion-al-cierre` en `develop` (PR #128).
+- Archivado a cargo del Área 1 una vez integrado este cierre: `openspec archive hu07-pasar-a-verificacion-al-cierre`.
+- Validación de despliegue diferida para Postulaciones y Comunicaciones. Configurar el destino de eventos y el directorio de destinatarios del entorno, y confirmar la entrega por SMTP. Las pruebas de cierre usan un directorio y un proveedor de correo simulados.

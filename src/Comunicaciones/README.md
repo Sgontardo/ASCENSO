@@ -16,9 +16,15 @@ PostgreSQL, bitácora local y outbox despachado por Hangfire con el sobre común
 
 Cada evento de otra área que entra por `POST /internos/eventos` queda en `eventos_recibidos`; un trabajo de Hangfire
 (cada minuto) lo traduce con `CatalogoDeNotificaciones` (la capa anticorrupción con los nombres y campos reales de los
-eventos de las Áreas 2, 3, 4 y 7) y crea una notificación por destinatario, una sola vez por evento.
+eventos de las Áreas 1, 2, 3, 4 y 7) y crea una notificación por destinatario, una sola vez por evento.
 Incluye `AccesosDenegadosRepetidos` de Administración (HU-77 CA-77.5): aviso a la Dirección cuando un usuario acumula 10
 accesos denegados en 10 minutos, sin datos de la persona.
+
+**Postulaciones (Área 1).** Los avisos cubren recepción, cierre, rechazo y subsanación documental, resultado de completitud,
+reapertura, admisión por anulación y retiro. Para recibirlos, configura `POSTULACIONES_EVENTOS_DESTINO_URL` en el servicio
+de Postulaciones con la URL completa de `POST /internos/eventos` de Comunicaciones y habilita su despachador de outbox.
+La prueba con cuentas de desarrollo usa `DirectorioSimulado` para asociar el `personaId` de la postulación con
+la cuenta y el correo del postulante.
 
 | | |
 |---|---|
