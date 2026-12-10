@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import type { ApiDeIdentidad } from "@/features/identidad/api/identidadApi";
 import type {
+  CatalogoDePermisosDto,
   MisPermisosDto,
   ProgramaResumido,
   TipoDeUsuarioDto,
@@ -130,6 +131,29 @@ export const EVALUADORA_DESACTIVADA: UsuarioDto = {
   motivoDeDesactivacion: "Fin del ciclo",
 };
 
+export const CATALOGO: CatalogoDePermisosDto = {
+  permisos: [
+    "VerificarPostulaciones",
+    "GestionarComite",
+    "EvaluarPostulaciones",
+    "EmitirRanking",
+    "RegistrarDesembolsos",
+    "ExportarReportes",
+    "GestionarUsuarios",
+    "GestionarTiposDeUsuario",
+  ],
+  incompatibles: [{ a: "EvaluarPostulaciones", b: "EmitirRanking" }],
+};
+
+export const TIPO_ASISTENTE: TipoDeUsuarioDto = {
+  codigo: "AsistenteDePrograma",
+  nombre: "Asistente de programa",
+  esBase: false,
+  requiereSegundoFactor: true,
+  permisos: ["VerificarPostulaciones"],
+  usuariosActivos: 3,
+};
+
 /** Permisos de la sesión (HU-77); por defecto los de la Dirección para las pantallas de identidad. */
 export function misPermisos(
   permisos: string[] = ["GestionarUsuarios", "GestionarTiposDeUsuario"],
@@ -157,6 +181,16 @@ export function apiFalsa(sobrescrituras: Partial<ApiDeIdentidad> = {}): ApiDeIde
     restablecerSegundoFactor: vi.fn().mockResolvedValue(undefined),
     listarTiposDeUsuario: vi.fn().mockResolvedValue(TIPOS_BASE),
     listarProgramas: vi.fn().mockResolvedValue(PROGRAMAS),
+    obtenerCatalogoDePermisos: vi.fn().mockResolvedValue(CATALOGO),
+    crearTipoDeUsuario: vi.fn().mockResolvedValue(TIPO_ASISTENTE),
+    previsualizarPermisos: vi.fn().mockResolvedValue({
+      codigo: "Coordinador",
+      usuariosAfectados: 12,
+      agregados: ["ExportarReportes"],
+      quitados: [],
+    }),
+    cambiarPermisos: vi.fn().mockResolvedValue(undefined),
+    eliminarTipoDeUsuario: vi.fn().mockResolvedValue(undefined),
     obtenerMisPermisos: vi.fn().mockResolvedValue(misPermisos()),
     ...sobrescrituras,
   };

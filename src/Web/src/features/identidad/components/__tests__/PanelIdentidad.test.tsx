@@ -19,7 +19,7 @@ describe("PanelIdentidad", () => {
     );
   });
 
-  it("la gestión de usuarios solo aparece para la Dirección", () => {
+  it("la gestión de usuarios y de tipos solo aparece para la Dirección", () => {
     const { unmount } = render(
       <ConSesion usuario={usuarioCon(["Direccion"])}>
         <PanelIdentidad />
@@ -29,6 +29,10 @@ describe("PanelIdentidad", () => {
       "href",
       "/identidad/usuarios",
     );
+    expect(screen.getByRole("link", { name: /Tipos de usuario y permisos/ })).toHaveAttribute(
+      "href",
+      "/identidad/tipos-de-usuario",
+    );
     unmount();
 
     render(
@@ -37,5 +41,6 @@ describe("PanelIdentidad", () => {
       </ConSesion>,
     );
     expect(screen.queryByRole("link", { name: /Usuarios internos/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Tipos de usuario/ })).toBeNull();
   });
 });
