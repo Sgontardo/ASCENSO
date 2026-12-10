@@ -131,7 +131,7 @@ public sealed class ObtenerEvaluadoresDisponiblesHandler
         var cicloDePostulacion = await _catalogoDeCiclos.ObtenerDelPrograma(q.CicloId, q.ProgramaId, ct); // RD-46
         if (cicloDePostulacion.EsFallo)
             return cicloDePostulacion.Error;
-        var (cicloId, programaId, _) = cicloDePostulacion.Valor;
+        var (cicloId, programaId, _, _) = cicloDePostulacion.Valor;
 
         var postulacionId = new PostulacionId(q.PostulacionId);
         var postulacion = (await _postulaciones.ObtenerEnEvaluacion(cicloId, ct))

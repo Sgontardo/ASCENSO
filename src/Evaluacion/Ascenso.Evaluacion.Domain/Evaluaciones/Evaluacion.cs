@@ -95,13 +95,16 @@ public sealed class Evaluacion : RaizDeAgregado
     /// </summary>
     public static Evaluacion Asignar(
         CicloId cicloId, ProgramaId programaId, PostulacionId postulacionId, PostulanteId postulanteId,
-        UsuarioId evaluadorId, FechaLimite fechaLimite, DateTimeOffset ahora)
+        UsuarioId evaluadorId, FechaLimite fechaLimite, DateTimeOffset ahora, Guid? loteId = null)
     {
         var evaluacion = new Evaluacion(EvaluacionId.Nuevo(), cicloId, programaId, postulacionId, postulanteId,
             evaluadorId, EstadoEvaluacion.Asignada) { AsignadaEn = ahora };
 
         evaluacion.Registrar(new EvaluadorAsignado(
-            evaluacion.Id, programaId, cicloId, postulacionId, evaluadorId, fechaLimite.Valor, ahora));
+            evaluacion.Id, programaId, cicloId, postulacionId, evaluadorId, fechaLimite.Valor, ahora)
+        {
+            LoteId = loteId
+        });
         return evaluacion;
     }
 

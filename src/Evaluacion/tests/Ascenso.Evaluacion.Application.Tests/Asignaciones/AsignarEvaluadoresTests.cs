@@ -53,6 +53,22 @@ public class AsignarEvaluadoresTests
     }
 
     [Fact]
+    public async Task AsignacionEnLote_TodosLosEvaluadorAsignadoCompartenElMismoLoteId()
+    {
+        var resultado = await Handler().Handle(Comando(Limite,
+            Para(_e.P1, null, _e.Ana, _e.Luis), Para(_e.P2, null, _e.Ana, _e.Luis)), default);
+
+        resultado.EsExito.Should().BeTrue();
+        var asignaciones = _e.Agregadas
+            .SelectMany(ev => ev.EventosPendientes.OfType<EvaluadorAsignado>()).ToList();
+
+        asignaciones.Should().HaveCount(4);
+        var lotes = asignaciones.Select(a => a.LoteId).Distinct().ToList();
+        lotes.Should().ContainSingle();
+        lotes[0].Should().NotBeNull().And.NotBe(Guid.Empty);
+    }
+
+    [Fact]
     public async Task CA_16_5_LaPrimeraAsignacion_CongelaLaRubrica_YAbreElPeriodo()
     {
         await Handler().Handle(Comando(Limite, Para(_e.P1, null, _e.Ana, _e.Luis)), default);

@@ -92,7 +92,10 @@ services:
       POSTGRES_DB: ascenso_evaluacion
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
-      KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-evaluacion-api}   # cliente del servicio en el realm (Área 7)
+      KEYCLOAK_AUDIENCIA: evaluacion-api   # fijo: evita que un .env distinto rompa la validación de audiencia (Área 7)
+      AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080/api}   # condiciones de otorgamiento (HU-20)
+      AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}   # conflictos del Coordinador (HU-22)
+      EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       Hangfire__Habilitado: "true"          # despacho del outbox sobre la misma base del servicio
     ports: ["${EVALUACION_PORT:-5002}:8080"]   # EVALUACION_PORT en .env si el 5002 está ocupado en tu máquina
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }

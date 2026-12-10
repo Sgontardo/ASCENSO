@@ -14,7 +14,10 @@ public sealed record PostulacionEnEvaluacion(
     string NombreDelPostulante,
     DateTimeOffset RecibidaEn,
     string Universidad = "",
-    string Carrera = "");
+    string Carrera = "",
+    string Identificacion = "",
+    Guid? UniversidadId = null,
+    Guid? CarreraId = null);
 
 /// <summary>
 /// Puerto de salida hacia el contexto de Postulaciones (Área 1), con capa anticorrupción (D-A2-08, decisión 36 de 18).

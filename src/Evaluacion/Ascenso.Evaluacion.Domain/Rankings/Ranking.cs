@@ -20,7 +20,10 @@ public sealed class PosicionEnRanking
         Puntaje puntajeConsolidado,
         Dinero montoEstimado,
         Discrepancia? discrepancia,
-        UbicacionRespectoDelCorte ubicacion)
+        UbicacionRespectoDelCorte ubicacion,
+        string identificacion = "",
+        Guid? universidadId = null,
+        Guid? carreraId = null)
     {
         Posicion = posicion;
         PostulacionId = postulacionId;
@@ -31,6 +34,9 @@ public sealed class PosicionEnRanking
         MontoEstimado = montoEstimado;
         Discrepancia = discrepancia;
         Ubicacion = ubicacion;
+        Identificacion = identificacion;
+        UniversidadId = universidadId;
+        CarreraId = carreraId;
     }
 
     public int Posicion { get; private set; }
@@ -42,6 +48,15 @@ public sealed class PosicionEnRanking
     public Dinero MontoEstimado { get; private set; } = Dinero.Cero;
     public Discrepancia? Discrepancia { get; private set; }
     public UbicacionRespectoDelCorte Ubicacion { get; private set; }
+
+    /// <summary>Identificación del postulante para el otorgamiento (aditivo, HU-20, RF-09).</summary>
+    public string Identificacion { get; private set; } = string.Empty;
+
+    /// <summary>Universidad de destino del otorgamiento (aditivo, HU-20, RF-09); null si Área 1 no la informa.</summary>
+    public Guid? UniversidadId { get; private set; }
+
+    /// <summary>Carrera de destino del otorgamiento (aditivo, HU-20, RF-09); null si Área 1 no la informa.</summary>
+    public Guid? CarreraId { get; private set; }
 
     public bool TieneDiscrepanciaSinResolver => Discrepancia is { Resuelta: false };
 
@@ -57,7 +72,8 @@ public sealed class PosicionEnRanking
 
     internal static PosicionEnRanking Crear(int posicion, ResultadoDeConsolidacion r, UbicacionRespectoDelCorte ubicacion) =>
         new(posicion, r.PostulacionId, r.PostulanteId, r.NombreDelPostulante, r.RecibidaEn,
-            r.PuntajeConsolidado, r.MontoEstimado, r.Discrepancia, ubicacion);
+            r.PuntajeConsolidado, r.MontoEstimado, r.Discrepancia, ubicacion,
+            r.Identificacion, r.UniversidadId, r.CarreraId);
 
     /// <summary>Ubica la posición en el nuevo orden al resolver un caso límite (HU-23 RD-98).</summary>
     internal void Reubicar(int posicion, UbicacionRespectoDelCorte ubicacion)
@@ -145,8 +161,26 @@ public sealed class Ranking : RaizDeAgregado
     public DateTimeOffset ConsolidadoEn { get; private set; }
     public DateTimeOffset? EmitidoEn { get; private set; }
 
+    /// <summary>Periodo académico del ciclo, recibido del Área 1 al emitir (aditivo, HU-20, RF-09).</summary>
+    public Guid? PeriodoAcademicoId { get; private set; }
+
     public IReadOnlyList<PosicionEnRanking> Posiciones => _posiciones.AsReadOnly();
     public IReadOnlyList<CasoLimite> CasosLimite => _casosLimite.AsReadOnly();
+
+    /// <summary>
+    /// Detalle de las seleccionadas con los metadatos que exige el otorgamiento del Área 3 (HU-20, RF-09). Es una
+    /// proyección aditiva de solo lectura: <see cref="RankingEmitido.Seleccionadas"/> sigue siendo la lista de UUIDs.
+    /// </summary>
+    public IReadOnlyList<SeleccionadaParaOtorgamiento> DetalleSeleccionadas =>
+        Seleccionadas.Select(p => new SeleccionadaParaOtorgamiento(
+            p.PostulacionId,
+            p.PostulanteId,
+            p.NombreDelPostulante,
+            p.Identificacion,
+            p.UniversidadId,
+            p.CarreraId,
+            PeriodoAcademicoId,
+            p.Discrepancia is not null)).ToList();
 
     public IReadOnlyList<PosicionEnRanking> Seleccionadas =>
         _posiciones.Where(p => p.Ubicacion == UbicacionRespectoDelCorte.DentroDelCorte).ToList();
@@ -538,7 +572,9 @@ public sealed class Ranking : RaizDeAgregado
         && esperadas.All(propuesta.Contains);
 
     /// <summary>Emite definitivamente el ranking del ciclo (HU-20 pasos 8 a 10, CA-20.5 a CA-20.7, RN-03, RF-29).</summary>
-    public Result Emitir(VigenciaDeListaDeEspera vigencia, UsuarioId coordinadorId, DateTimeOffset ahora)
+    public Result Emitir(
+        VigenciaDeListaDeEspera vigencia, UsuarioId coordinadorId, DateTimeOffset ahora,
+        Guid? periodoAcademicoId = null)
     {
         if (Estado == EstadoRanking.Emitido)
             return RankingErrors.YaEmitido;
@@ -565,6 +601,7 @@ public sealed class Ranking : RaizDeAgregado
         Estado = EstadoRanking.Emitido;
         VigenciaListaDeEspera = vigencia;
         EmitidoEn = ahora;
+        PeriodoAcademicoId = periodoAcademicoId;
 
         var seleccionadas = Seleccionadas.Select(p => p.PostulacionId).ToList();
         var listaDeEspera = ParaListaDeEspera.Select(p => p.PostulacionId).ToList();
@@ -581,7 +618,10 @@ public sealed class Ranking : RaizDeAgregado
             listaDeEspera,
             rechazadas,
             vigencia.Hasta,
-            ahora));
+            ahora)
+        {
+            DetalleSeleccionadas = DetalleSeleccionadas
+        });
 
         if (PuntajeMinimoAplicado is { } minimo)
         {

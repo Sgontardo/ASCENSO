@@ -29,13 +29,18 @@ internal sealed class CatalogoDePostulacionesHttp : ICatalogoDePostulaciones
             .Select(p => new PostulacionEnEvaluacion(
                 new PostulacionId(p.Id), new PostulanteId(p.PostulanteId), new CicloId(p.CicloId),
                 new ProgramaId(p.ProgramaId), p.NombreDelPostulante ?? string.Empty, p.RecibidaEn.ToUniversalTime(),
-                p.Universidad ?? string.Empty, p.Carrera ?? string.Empty))
+                p.Universidad ?? string.Empty, p.Carrera ?? string.Empty,
+                string.IsNullOrWhiteSpace(p.Identificacion)
+                    ? p.NombreDelPostulante ?? string.Empty
+                    : p.Identificacion,
+                p.UniversidadId, p.CarreraId))
             .ToList();
     }
 
     private sealed record PostulacionDelArea1(
         Guid Id, Guid PostulanteId, Guid CicloId, Guid ProgramaId, string? NombreDelPostulante, DateTimeOffset RecibidaEn,
-        string? Universidad, string? Carrera);
+        string? Universidad, string? Carrera, string? Identificacion = null, Guid? UniversidadId = null,
+        Guid? CarreraId = null);
 }
 
 /// <summary>
@@ -63,7 +68,10 @@ internal sealed class CatalogoDePostulacionesSimulado : ICatalogoDePostulaciones
             p["NombreDelPostulante"] ?? string.Empty,
             DateTimeOffset.Parse(p["RecibidaEn"]!, CultureInfo.InvariantCulture).ToUniversalTime(),
             p["Universidad"] ?? string.Empty,
-            p["Carrera"] ?? string.Empty)));
+            p["Carrera"] ?? string.Empty,
+            p["Identificacion"] ?? p["NombreDelPostulante"] ?? string.Empty,
+            Guid.TryParse(p["UniversidadId"], out var universidad) ? universidad : null,
+            Guid.TryParse(p["CarreraId"], out var carrera) ? carrera : null)));
 
     public Task<IReadOnlyList<PostulacionEnEvaluacion>> ObtenerEnEvaluacion(
         CicloId cicloId, CancellationToken ct = default) =>

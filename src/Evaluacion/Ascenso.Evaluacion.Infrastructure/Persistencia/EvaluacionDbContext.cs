@@ -261,10 +261,12 @@ public sealed class EvaluacionDbContext : DbContext
         ranking.Property(r => r.Estado).HasConversion<string>().HasMaxLength(20);
         ranking.Property(r => r.PuntajeMinimoAplicado).HasPrecision(5, 2);
         ranking.Property(r => r.Alerta).HasMaxLength(500);
+        ranking.Property(r => r.PeriodoAcademicoId).HasColumnName("periodo_academico_id");
         ranking.Property<uint>(Version).IsRowVersion();
 
         ranking.Ignore(r => r.EventosPendientes);
         ranking.Ignore(r => r.Seleccionadas);
+        ranking.Ignore(r => r.DetalleSeleccionadas);
         ranking.Ignore(r => r.ParaListaDeEspera);
         ranking.Ignore(r => r.BajoPuntajeMinimo);
         ranking.Ignore(r => r.PuedeEmitirse);
@@ -297,6 +299,10 @@ public sealed class EvaluacionDbContext : DbContext
             pos.Property(p => p.PostulacionId).HasColumnName("postulacion_id").ValueGeneratedNever();
             pos.Property(p => p.PostulanteId).HasColumnName("postulante_id");
             pos.Property(p => p.NombreDelPostulante).HasMaxLength(200).IsRequired();
+            pos.Property(p => p.Identificacion).HasColumnName("identificacion").HasMaxLength(100)
+                .HasDefaultValue(string.Empty);
+            pos.Property(p => p.UniversidadId).HasColumnName("universidad_id");
+            pos.Property(p => p.CarreraId).HasColumnName("carrera_id");
             pos.Property(p => p.PuntajeConsolidado).HasPrecision(5, 2)
                 .HasConversion(p => p.Valor, v => Puntaje.Crear(v).Valor);
             pos.Property(p => p.MontoEstimado).HasPrecision(12, 2)
@@ -391,6 +397,7 @@ public sealed class EvaluacionDbContext : DbContext
         lista.Property(l => l.EstaCerrada).HasColumnName("esta_cerrada");
         lista.Property(l => l.ConformadaEn).HasColumnName("conformada_en");
         lista.Property(l => l.CerradaEn).HasColumnName("cerrada_en");
+        lista.Property(l => l.PeriodoAcademicoId).HasColumnName("periodo_academico_id");
         lista.Property<uint>(Version).IsRowVersion();
 
         lista.Ignore(l => l.EventosPendientes);
@@ -405,6 +412,10 @@ public sealed class EvaluacionDbContext : DbContext
             entrada.Property(e => e.PostulanteId).HasColumnName("postulante_id");
             entrada.Property(e => e.NombreDelPostulante).HasColumnName("nombre_del_postulante")
                 .HasMaxLength(200).IsRequired();
+            entrada.Property(e => e.Identificacion).HasColumnName("identificacion").HasMaxLength(100)
+                .HasDefaultValue(string.Empty);
+            entrada.Property(e => e.UniversidadId).HasColumnName("universidad_id");
+            entrada.Property(e => e.CarreraId).HasColumnName("carrera_id");
             entrada.Property(e => e.Posicion).HasColumnName("posicion");
             entrada.Property(e => e.PuntajeConsolidado).HasColumnName("puntaje_consolidado").HasPrecision(5, 2)
                 .HasConversion(p => p.Valor, v => Puntaje.Crear(v).Valor);

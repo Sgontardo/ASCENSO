@@ -16,12 +16,14 @@ public sealed class ListaDeEspera : RaizDeAgregado
     private ListaDeEspera() { } // EF Core
 
     private ListaDeEspera(
-        CicloId cicloId, ProgramaId programaId, VigenciaDeListaDeEspera vigencia, DateTimeOffset conformadaEn)
+        CicloId cicloId, ProgramaId programaId, VigenciaDeListaDeEspera vigencia, DateTimeOffset conformadaEn,
+        Guid? periodoAcademicoId = null)
     {
         CicloId = cicloId;
         ProgramaId = programaId;
         Vigencia = vigencia;
         ConformadaEn = conformadaEn;
+        PeriodoAcademicoId = periodoAcademicoId;
     }
 
     public CicloId CicloId { get; private set; }
@@ -30,6 +32,9 @@ public sealed class ListaDeEspera : RaizDeAgregado
     public bool EstaCerrada { get; private set; }
     public DateTimeOffset ConformadaEn { get; private set; }
     public DateTimeOffset? CerradaEn { get; private set; }
+
+    /// <summary>Periodo académico del ciclo para el otorgamiento (aditivo, HU-24, RF-10).</summary>
+    public Guid? PeriodoAcademicoId { get; private set; }
 
     /// <summary>Entradas de la lista en el orden de su posición, incluidas las ya <c>Llamada</c> (RD-104).</summary>
     public IReadOnlyList<EntradaDeListaDeEspera> Entradas => _entradas.AsReadOnly();
@@ -45,7 +50,8 @@ public sealed class ListaDeEspera : RaizDeAgregado
             return ListaDeEsperaErrors.RankingNoEmitido;
 
         var lista = new ListaDeEspera(
-            rankingEmitido.CicloId, rankingEmitido.ProgramaId, rankingEmitido.VigenciaListaDeEspera, ahora);
+            rankingEmitido.CicloId, rankingEmitido.ProgramaId, rankingEmitido.VigenciaListaDeEspera, ahora,
+            rankingEmitido.PeriodoAcademicoId);
 
         foreach (var posicion in rankingEmitido.ParaListaDeEspera.OrderBy(p => p.Posicion))
         {
@@ -55,7 +61,10 @@ public sealed class ListaDeEspera : RaizDeAgregado
                 posicion.NombreDelPostulante,
                 lista._entradas.Count + 1,
                 posicion.PuntajeConsolidado,
-                posicion.MontoEstimado));
+                posicion.MontoEstimado,
+                posicion.Identificacion,
+                posicion.UniversidadId,
+                posicion.CarreraId));
         }
 
         lista.Registrar(new ListaDeEsperaConformada(
@@ -120,7 +129,13 @@ public sealed class ListaDeEspera : RaizDeAgregado
             elegida.MontoEstimado.Valor,
             montoLiberado.Valor,
             motivo,
-            ahora));
+            ahora)
+        {
+            Identificacion = elegida.Identificacion,
+            UniversidadId = elegida.UniversidadId,
+            CarreraId = elegida.CarreraId,
+            PeriodoAcademicoId = PeriodoAcademicoId
+        });
 
         return (ResultadoDePropuesta.PropuestaEmitida, elegida);
     }

@@ -17,6 +17,7 @@ public class CatalogoDeCiclosTests
 {
     private static readonly Guid Ciclo = Guid.NewGuid();
     private static readonly Guid Programa = Guid.NewGuid();
+    private static readonly Guid Periodo = Guid.NewGuid();
 
     /// <summary>Servidor del Área 1 simulado: conoce un solo ciclo y guarda las solicitudes recibidas.</summary>
     private sealed class Area1Simulada : HttpMessageHandler
@@ -30,7 +31,7 @@ public class CatalogoDeCiclosTests
                 ? new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        $$"""{"id":"{{Ciclo}}","programaId":"{{Programa}}","apertura":"2026-11-10T04:00:00-04:00","nombre":"2026-2027"}""",
+                        $$"""{"id":"{{Ciclo}}","programaId":"{{Programa}}","apertura":"2026-11-10T04:00:00-04:00","nombre":"2026-2027","periodoAcademicoId":"{{Periodo}}"}""",
                         Encoding.UTF8, "application/json")
                 }
                 : new HttpResponseMessage(HttpStatusCode.NotFound));
@@ -52,9 +53,34 @@ public class CatalogoDeCiclosTests
         var ciclo = await catalogo.Obtener(new CicloId(Ciclo));
 
         ciclo.Should().Be(new CicloDePostulacion(
-            new CicloId(Ciclo), new ProgramaId(Programa), new DateTimeOffset(2026, 11, 10, 8, 0, 0, TimeSpan.Zero)));
-        ciclo!.Apertura.Offset.Should().Be(TimeSpan.Zero);
+            new CicloId(Ciclo), new ProgramaId(Programa),
+            new DateTimeOffset(2026, 11, 10, 8, 0, 0, TimeSpan.Zero), Periodo));
+        ciclo!.PeriodoAcademicoId.Should().Be(Periodo);
+        ciclo.Apertura.Offset.Should().Be(TimeSpan.Zero);
         servidor.Solicitudes.Should().ContainSingle().Which.Method.Should().Be(HttpMethod.Get);
+    }
+
+    [Fact]
+    public async Task Http_SinPeriodoAcademico_DevuelveElPeriodoNulo()
+    {
+        var servidor = new HttpMessageHandlerSinPeriodo();
+        var catalogo = new CatalogoDeCiclosHttp(
+            new HttpClient(servidor) { BaseAddress = new Uri("http://area1.local/api/postulaciones/") });
+
+        var ciclo = await catalogo.Obtener(new CicloId(Ciclo));
+
+        ciclo!.PeriodoAcademicoId.Should().BeNull();
+    }
+
+    private sealed class HttpMessageHandlerSinPeriodo : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $$"""{"id":"{{Ciclo}}","programaId":"{{Programa}}","apertura":"2026-11-10T04:00:00-04:00"}""",
+                    Encoding.UTF8, "application/json")
+            });
     }
 
     [Fact]
@@ -72,13 +98,15 @@ public class CatalogoDeCiclosTests
         {
             ["CatalogoDeCiclosSimulado:Ciclos:0:Id"] = Ciclo.ToString(),
             ["CatalogoDeCiclosSimulado:Ciclos:0:ProgramaId"] = Programa.ToString(),
-            ["CatalogoDeCiclosSimulado:Ciclos:0:Apertura"] = "2026-11-10T08:00:00Z"
+            ["CatalogoDeCiclosSimulado:Ciclos:0:Apertura"] = "2026-11-10T08:00:00Z",
+            ["CatalogoDeCiclosSimulado:Ciclos:0:PeriodoAcademicoId"] = Periodo.ToString()
         }).Build();
         var catalogo = CatalogoDeCiclosSimulado.Desde(configuracion);
 
         var ciclo = await catalogo.Obtener(new CicloId(Ciclo));
 
         ciclo!.ProgramaId.Should().Be(new ProgramaId(Programa));
+        ciclo.PeriodoAcademicoId.Should().Be(Periodo);
         ciclo.Apertura.Should().Be(new DateTimeOffset(2026, 11, 10, 8, 0, 0, TimeSpan.Zero));
         (await catalogo.Obtener(CicloId.Nuevo())).Should().BeNull();
     }
