@@ -49,14 +49,24 @@ BEGIN
         WHERE oferta.clase = 'ofertas'
             AND (reserva.id IS NULL
                 OR reserva.datos->>'programa_id' IS DISTINCT FROM oferta.datos->>'programa_id'
+                OR reserva.datos->>'oferta_original_id' IS DISTINCT FROM oferta.id::text
                 OR (oferta.datos->>'estado' = 'Aceptada'
-                    AND reserva.datos->>'origen_id' IS DISTINCT FROM oferta.datos->>'beca_id'))
+                    AND (oferta.datos->>'beca_id' IS NULL
+                        OR reserva.datos->>'origen' IS DISTINCT FROM 'Beca'
+                        OR reserva.datos->>'origen_id' IS DISTINCT FROM oferta.datos->>'beca_id'))
+                OR (oferta.datos->>'estado' = 'Emitida'
+                    AND (reserva.datos->>'origen' IS DISTINCT FROM 'Oferta'
+                        OR reserva.datos->>'estado' IS DISTINCT FROM 'Vigente'))
+                OR (oferta.datos->>'estado' IN ('Rechazada', 'Expirada')
+                    AND reserva.datos->>'estado' IS DISTINCT FROM 'Liberada'))
     ) OR EXISTS (
         SELECT FROM registros AS compromiso
         LEFT JOIN registros AS oferta ON oferta.clase = 'ofertas'
             AND oferta.id = (compromiso.datos->>'oferta_id')::uuid
         WHERE compromiso.clase = 'compromisos'
-            AND (oferta.id IS NULL OR oferta.datos->>'beca_id' IS DISTINCT FROM compromiso.datos->>'beca_id')
+            AND (oferta.id IS NULL
+                OR oferta.datos->>'beca_id' IS DISTINCT FROM compromiso.datos->>'beca_id'
+                OR oferta.datos->>'programa_id' IS DISTINCT FROM compromiso.datos->>'programa_id')
     ) OR EXISTS (
         SELECT FROM registros AS version
         LEFT JOIN registros AS compromiso ON compromiso.clase = 'compromisos'

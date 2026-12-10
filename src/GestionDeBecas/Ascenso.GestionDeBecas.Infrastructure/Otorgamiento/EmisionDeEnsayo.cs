@@ -18,7 +18,11 @@ public sealed record SolicitudDeEmision(Guid ProgramaId, Guid PostulacionId, Gui
     decimal Monto, string CartaReferencia, DatosDePublicacion? Publicacion = null);
 
 public sealed record DatosDePublicacion(Guid CicloId, Guid PostulanteId, Guid UniversidadId, Guid CarreraId,
-    int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default);
+    int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default,
+    DatosDeCartaDeEnsayo? Carta = null);
+
+public sealed record DatosDeCartaDeEnsayo(string NombreDelPostulante, string Identificacion, string Programa,
+    string Universidad, string Carrera, string Cobertura, IReadOnlyList<string> Condiciones);
 
 public sealed record ResultadoDeEmision(Guid OfertaId, Guid? ReservaId, string Estado);
 public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAcademicoId, decimal Monto);
@@ -98,7 +102,8 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             var intento = await BloquearAsync(ofertaId, ct);
-            if (intento.Solicitud != solicitud) return null;
+            if (intento.Solicitud with { Publicacion = null } != solicitud with { Publicacion = null }
+                || intento.DatosPublicacion != publicacion) return null;
 
             if (intento.Estado == "Pendiente")
             {
@@ -136,6 +141,11 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
         if (intento.Estado is not ("Revirtiendo" or "Compensando")) return new(ofertaId, intento.ReservaId, intento.Estado);
 
         await LiberarAsync(ofertaId, intento, ct);
+        if (intento.Solicitud.Publicacion?.Carta is not null)
+        {
+            using var respuesta = await EnviarRutaAsync(HttpMethod.Delete, RutaCarta(intento), null, ct);
+            respuesta.EnsureSuccessStatusCode();
+        }
         await CambiarEstadoAsync(ofertaId, "Compensada", ct);
         await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
             .ExecuteDeleteAsync(ct);
@@ -174,13 +184,26 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
     private async Task RegistrarPublicacionAsync(Intento intento, CancellationToken ct)
     {
         if (intento.Solicitud.Publicacion is not { } datos) return;
+        var referencia = intento.CartaReferencia;
+        if (datos.Carta is { } carta)
+        {
+            using var respuesta = await EnviarRutaAsync(HttpMethod.Put, RutaCarta(intento), new
+            {
+                carta.NombreDelPostulante, carta.Identificacion, carta.Programa, carta.Universidad, carta.Carrera,
+                carta.Cobertura, carta.Condiciones, montoPorPeriodo = intento.Monto, datos.DuracionEnPeriodos,
+                datos.ExigeCompromiso, datos.FechaLimiteDeRespuesta
+            }, ct);
+            respuesta.EnsureSuccessStatusCode();
+            referencia = (await respuesta.Content.ReadFromJsonAsync<CartaGuardada>(ct))?.Ruta
+                ?? throw new HttpRequestException("Programas no devolvió la ruta de la carta.");
+        }
         var ahora = reloj.Ahora;
         var contenido = JsonSerializer.Serialize(new
         {
             intento.OfertaId, intento.ProgramaId, datos.CicloId, intento.PostulacionId, datos.PostulanteId,
             datos.UniversidadId, datos.CarreraId, intento.PeriodoAcademicoId, montoPorPeriodo = intento.Monto,
             datos.DuracionEnPeriodos, datos.ExigeCompromiso, datos.FechaLimiteDeRespuesta,
-            carta = intento.CartaReferencia, datos.Origen
+            carta = referencia, datos.Origen
         }, Json);
         db.Bitacora.Add(new BitacoraFila
         {
@@ -235,7 +258,13 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
         respuesta.EnsureSuccessStatusCode();
     }
 
-    private async Task<HttpResponseMessage> EnviarAsync(Guid programaId, string ruta, object datos, CancellationToken ct)
+    private Task<HttpResponseMessage> EnviarAsync(Guid programaId, string ruta, object datos, CancellationToken ct)
+        => EnviarRutaAsync(HttpMethod.Post, $"/api/programas/{programaId}/reservas{ruta}", datos, ct);
+
+    private static string RutaCarta(Intento intento)
+        => $"/internos/ensayo/programas/{intento.ProgramaId}/cartas/{intento.OfertaId}";
+
+    private async Task<HttpResponseMessage> EnviarRutaAsync(HttpMethod metodo, string ruta, object? datos, CancellationToken ct)
     {
         using var cliente = clientes.CreateClient(ClienteHttp);
         var programas = ResolverUrl("GESTION_BECAS_PRESUPUESTO_URL");
@@ -253,9 +282,9 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
         var token = await autenticada.Content.ReadFromJsonAsync<Token>(ct);
         if (string.IsNullOrWhiteSpace(token?.Valor)) throw new HttpRequestException("Keycloak no devolvió un token.");
 
-        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"{programas}/api/programas/{programaId}/reservas{ruta}")
+        using var peticion = new HttpRequestMessage(metodo, $"{programas}{ruta}")
         {
-            Content = JsonContent.Create(datos)
+            Content = datos is null ? null : JsonContent.Create(datos)
         };
         peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Valor);
         return await cliente.SendAsync(peticion, ct);
@@ -267,6 +296,7 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
             ? uri.AbsoluteUri.TrimEnd('/') : throw new HttpRequestException($"Falta una URL válida en {clave}.");
 
     private sealed record Reserva(Guid ReservaId);
+    private sealed record CartaGuardada(string Ruta);
     private sealed record Token([property: JsonPropertyName("access_token")] string Valor);
     private sealed record Intento(Guid OfertaId, Guid ProgramaId, Guid PostulacionId, Guid PeriodoAcademicoId, decimal Monto,
         string CartaReferencia, Guid OperacionReservaId, Guid OperacionLiberacionId, Guid? ReservaId, string Estado, string? DatosPublicacion)

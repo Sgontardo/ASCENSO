@@ -36,4 +36,10 @@ WHERE enviado_en IS NULL
 GROUP BY tipo
 ORDER BY tipo;
 
+SELECT id AS evento_id, tipo, correlacion, ocurrido_en, intentos, ultimo_error
+FROM programas.outbox
+WHERE enviado_en IS NULL
+  AND tipo IN ('OfertaEmitida', 'OfertaAceptada', 'OfertaRechazada', 'OfertaExpirada', 'CompromisoAprobado', 'CompromisoRechazado')
+ORDER BY ocurrido_en, id;
+
 COMMIT;

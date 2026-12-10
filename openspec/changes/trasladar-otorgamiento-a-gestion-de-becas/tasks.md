@@ -10,6 +10,7 @@
 - [x] 2.2.1 Recuperar automáticamente en el ensayo una emisión sin respuesta y una compensación sin respuesta, incluso si la oferta ganadora se revierte antes del reintento.
 - [x] 2.3.1 Registrar la referencia a la carta, la bitácora y `OfertaEmitida` en el outbox en la misma transacción de confirmación en la ruta de ensayo. Mantener la entrega deshabilitada antes del corte.
 - [ ] 2.3.2 Integrar las reglas completas de emisión, generación y almacenamiento de la carta, y la entrega autenticada a los consumidores desde el escritor definitivo.
+  - [x] Verificar en Compose la generación del PDF de ensayo mediante una cuenta de servicio de Keycloak, la referencia en bitácora y outbox, el reintento y el borrado del archivo al revertir la reserva.
 
 ## 3. Ensayo de traslado
 
