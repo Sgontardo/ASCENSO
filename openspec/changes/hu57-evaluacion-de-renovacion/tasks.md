@@ -31,3 +31,7 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `09`, `10`, `11`, `12`, `13`. P
 
 - Revisar el código y hacer el merge de `feature/hu57-evaluacion-de-renovacion`.
 - `openspec archive hu57-evaluacion-de-renovacion`.
+## Avance de la aprobación
+
+- [x] Implementar la transición del agregado con reserva confirmada, permanencia, promedio mínimo y ausencia de consecuencias pendientes. Persistir la decisión y guardar `RenovacionAprobada` y `BecaRenovada` en el outbox con bitácora.
+- [ ] Conectar la aprobación a la evaluación académica, al alcance autorizado del coordinador y al flujo definitivo de reservas.

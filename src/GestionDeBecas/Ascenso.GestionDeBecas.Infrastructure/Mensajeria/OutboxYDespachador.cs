@@ -79,6 +79,21 @@ public sealed class TraductorDeEventosDeOutbox
                     e.VersionDeEstado,
                     e.Instante,
                 }),
+            BecaRenovada e => (nameof(BecaRenovada), e.BecaId.ToString(), new
+            {
+                e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.UniversidadId, e.Periodo, e.PeriodoAcademicoId,
+                MontoAprobadoDelPeriodo = e.MontoAprobadoDelPeriodo.Monto, Moneda = e.MontoAprobadoDelPeriodo.Moneda,
+                e.CompromisoExigido, e.VersionDeEstado, e.Instante
+            }),
+            RenovacionSolicitada e => (nameof(RenovacionSolicitada), e.RenovacionId.ToString(), new
+            {
+                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId,
+                MontoSolicitado = e.MontoSolicitado.Monto, Moneda = e.MontoSolicitado.Moneda, e.Instante
+            }),
+            RenovacionAprobada e => (nameof(RenovacionAprobada), e.RenovacionId.ToString(), new
+            {
+                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId, e.Instante
+            }),
             _ => (evento.GetType().Name, null, (object)evento),
         };
 

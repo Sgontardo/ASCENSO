@@ -11,7 +11,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
     public async Task<Beca?> ObtenerPorIdAsync(BecaId becaId, CancellationToken ct = default)
     {
         var fila = await db.Becas.SingleOrDefaultAsync(x => x.Id == becaId.Valor, ct);
-        return fila is null ? null : MapearADominio(fila);
+        return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
     public async Task<Beca?> ObtenerPorIdConBloqueoAsync(BecaId becaId, CancellationToken ct = default)
@@ -20,13 +20,13 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             .FromSqlInterpolated($"SELECT *, xmin FROM becas WHERE id = {becaId.Valor} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
 
-        return fila is null ? null : MapearADominio(fila);
+        return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
     public async Task<Beca?> ObtenerPorOfertaIdAsync(OfertaId ofertaId, CancellationToken ct = default)
     {
         var fila = await db.Becas.SingleOrDefaultAsync(x => x.OfertaId == ofertaId.Valor, ct);
-        return fila is null ? null : MapearADominio(fila);
+        return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
     public async Task GuardarAsync(Beca beca, CancellationToken ct = default)
@@ -35,6 +35,27 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         db.RegistrarAgregado(beca);
 
         var existente = await db.Becas.FindAsync([beca.Id.Valor], ct);
+        foreach (var renovacion in beca.Renovaciones)
+        {
+            var fila = await db.Renovaciones.FindAsync([renovacion.Id], ct);
+            if (fila is null)
+            {
+                db.Renovaciones.Add(new RenovacionFila
+                {
+                    Id = renovacion.Id, BecaId = beca.Id.Valor, PeriodoAcademicoId = renovacion.PeriodoAcademicoId,
+                    Periodo = renovacion.Periodo.Codigo, Monto = renovacion.Monto.Monto, Moneda = renovacion.Monto.Moneda,
+                    ReservaId = renovacion.ReservaId, Estado = renovacion.Estado.ToString()
+                });
+            }
+            else
+            {
+                if (fila.BecaId != beca.Id.Valor)
+                    throw new InvalidOperationException("El identificador de renovación pertenece a otra beca.");
+                fila.ReservaId = renovacion.ReservaId;
+                fila.Estado = renovacion.Estado.ToString();
+            }
+        }
+
         if (existente is null)
         {
             db.Becas.Add(new BecaFila
@@ -69,7 +90,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         existente.VersionDeEstado = beca.VersionDeEstado;
     }
 
-    private static Beca MapearADominio(BecaFila f)
+    private async Task<Beca> MapearADominioAsync(BecaFila f, CancellationToken ct)
     {
         var estado = Enum.Parse<EstadoBeca>(f.Estado, ignoreCase: false);
         var periodo = PeriodoAcademico.Crear(f.PeriodoActual).Valor;
@@ -88,7 +109,11 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             f.DuracionEnPeriodos,
             f.CompromisoExigido);
 
-        return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado);
+        var filas = await db.Renovaciones.Where(r => r.BecaId == f.Id).ToListAsync(ct);
+        var renovaciones = filas.Select(r => new Renovacion(r.Id, r.PeriodoAcademicoId,
+            PeriodoAcademico.Crear(r.Periodo).Valor, Dinero.Crear(r.Monto, r.Moneda).Valor, r.ReservaId,
+            Enum.Parse<EstadoDeRenovacion>(r.Estado)));
+        return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado, renovaciones);
     }
 }
 

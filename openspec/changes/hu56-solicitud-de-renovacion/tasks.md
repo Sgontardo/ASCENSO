@@ -6,6 +6,7 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `08`, `10`, `11`, `12`, `13`. P
 
 - [ ] 1.1 Escribir las pruebas de `VentanaDeRenovacion` y `ResultadoDeReserva`; implementar y verificar
 - [ ] 1.2 Escribir las pruebas de `Beca.SolicitarRenovacion`: CA-56.1 a CA-56.4, duplicada, desde Renovada, Suspendida, la reserva nace `ReservaSolicitada`; implementar y verificar
+  - [x] Persistir y rehidratar la solicitud para una beca activa, con validación de ventana y deduplicación por periodo. Verificar el registro de `RenovacionSolicitada` mediante la unidad de trabajo.
 - [ ] 1.3 Escribir las pruebas de `Beca.RegistrarResultadoDeReserva` (`Reservado`, `SinReserva`, idempotente, `MontoPendienteDeCalcular`); implementar y verificar
 
 ## 2. Aplicación

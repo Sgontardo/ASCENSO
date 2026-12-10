@@ -3,6 +3,8 @@ using System.Net;
 using System.Text.Json;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Otorgamiento;
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
+using Ascenso.GestionDeBecas.Domain.Comun;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using MediatR;
@@ -16,6 +18,63 @@ namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
 {
     private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task Renovacion_se_rehidrata_y_su_aprobacion_persiste_beca_bitacora_y_outbox()
+    {
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync();
+        var id = Guid.NewGuid();
+        var persona = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        var renovacionId = Guid.NewGuid();
+        var periodoId = Guid.NewGuid();
+        var ahora = DateTimeOffset.UtcNow;
+        var decision = ContextoDeDecision.Crear(persona, "Becario", ahora, "Solicitar renovación").Valor;
+        var ventana = new VentanaDeRenovacion(new ProgramaId(programa), periodoId,
+            PeriodoAcademico.Crear("2026-2").Valor, ahora.AddDays(-1), ahora.AddDays(1));
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var servicios = scope.ServiceProvider;
+            var otorgamiento = await servicios.GetRequiredService<ISender>().Send(new ProcesarOfertaAceptada(
+                Guid.NewGuid(), id, Guid.NewGuid(), Guid.NewGuid(), persona, null, programa, Guid.NewGuid(),
+                Guid.NewGuid(), "2026-1", 1200m, "USD", 4, false));
+            otorgamiento.EsExito.Should().BeTrue();
+            var repositorio = servicios.GetRequiredService<IBecaRepository>();
+            var unidad = servicios.GetRequiredService<IUnidadDeTrabajo>();
+            await unidad.IniciarTransaccionAsync();
+            var beca = (await repositorio.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
+            beca.SolicitarRenovacion(renovacionId, ventana, Dinero.Crear(900, "USD").Valor, decision)
+                .EsExito.Should().BeTrue();
+            await repositorio.GuardarAsync(beca);
+            await unidad.ConfirmarAsync();
+        }
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var servicios = scope.ServiceProvider;
+            var repositorio = servicios.GetRequiredService<IBecaRepository>();
+            var unidad = servicios.GetRequiredService<IUnidadDeTrabajo>();
+            await unidad.IniciarTransaccionAsync();
+            var beca = (await repositorio.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
+            var renovacion = beca.BuscarRenovacion(renovacionId)!;
+            renovacion.ConfirmarReserva(Guid.NewGuid()).EsExito.Should().BeTrue();
+            var aprobacion = ContextoDeDecision.Crear(Guid.NewGuid(), "Coordinador", ahora, "Aprobar renovación").Valor;
+            beca.AprobarRenovacion(renovacion, true, 16, 15, false, aprobacion).EsExito.Should().BeTrue();
+            await repositorio.GuardarAsync(beca);
+            await unidad.ConfirmarAsync();
+        }
+
+        await using var verificacion = baseDatos.CrearScope();
+        var db = verificacion.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        (await db.Becas.SingleAsync()).Estado.Should().Be("Renovada");
+        (await db.Renovaciones.SingleAsync()).Estado.Should().Be("Aprobada");
+        (await db.Bitacora.CountAsync(e => e.TipoDeEvento == "RenovacionAprobada")).Should().Be(1);
+        var evento = await db.OutboxMensajes.SingleAsync(e => e.Tipo == "BecaRenovada");
+        using var contenido = JsonDocument.Parse(evento.Contenido);
+        contenido.RootElement.GetProperty("periodoAcademicoId").GetGuid().Should().Be(periodoId);
+        contenido.RootElement.GetProperty("montoAprobadoDelPeriodo").GetDecimal().Should().Be(900);
+    }
 
     [Fact]
     public async Task ConfirmarAsync_escribe_beca_evento_procesado_bitacora_y_outbox_en_la_misma_transaccion()
