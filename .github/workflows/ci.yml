@@ -98,8 +98,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # LayoutProps/PageProps son tipos globales que Next genera en .next/types; sin build previo no existen.
       - name: Verificación de tipos
-        run: npx tsc --noEmit
+        run: |
+          npx next typegen
+          npx tsc --noEmit
 
       - name: Pruebas
         run: npm test
