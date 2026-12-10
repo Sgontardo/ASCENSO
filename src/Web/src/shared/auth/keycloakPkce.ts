@@ -20,9 +20,20 @@ function sinBarraFinal(valor: string): string {
   return valor.replace(/\/+$/, "");
 }
 
+/**
+ * Entorno público del cliente. Next incrusta en el bundle únicamente los accesos estáticos
+ * `process.env.NEXT_PUBLIC_*`; leer `process.env` completo (acceso dinámico) deja la configuración
+ * vacía en el navegador y el login real no puede iniciarse.
+ */
+const ENTORNO_KEYCLOAK: Record<string, string | undefined> = {
+  NEXT_PUBLIC_KEYCLOAK_URL: process.env.NEXT_PUBLIC_KEYCLOAK_URL,
+  NEXT_PUBLIC_KEYCLOAK_REALM: process.env.NEXT_PUBLIC_KEYCLOAK_REALM,
+  NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID,
+};
+
 /** Configuración del cliente público de Keycloak desde las variables NEXT_PUBLIC_KEYCLOAK_*. */
 export function configuracionKeycloakDesdeEntorno(
-  entorno: Record<string, string | undefined> = process.env,
+  entorno: Record<string, string | undefined> = ENTORNO_KEYCLOAK,
 ): ConfiguracionKeycloak | null {
   const url = entorno.NEXT_PUBLIC_KEYCLOAK_URL?.trim();
   const realm = entorno.NEXT_PUBLIC_KEYCLOAK_REALM?.trim();
