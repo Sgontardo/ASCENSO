@@ -22,6 +22,12 @@ public static class ConfiguracionDeSeguridad
                 "Falta la configuración de Keycloak para validar los JWT: defina KEYCLOAK_URL, KEYCLOAK_REALM y " +
                 "KEYCLOAK_AUDIENCIA (o KEYCLOAK_CLIENT_ID). Ver .env.example.");
 
+        // En Compose el contenedor consulta Keycloak por la red interna (http://keycloak:8080), pero el navegador
+        // obtiene el token con el emisor público (http://localhost:8080). Se aceptan ambos emisores exactos;
+        // la firma, la audiencia y el vencimiento se siguen validando contra el JWKS de Authority.
+        var emisorInterno = $"{url}/realms/{realm}";
+        var emisorPublico = (configuracion["PROGRAMAS_KEYCLOAK_ISSUER"] ?? configuracion["KEYCLOAK_ISSUER"])?.TrimEnd('/');
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(opciones =>
             {
@@ -29,6 +35,10 @@ public static class ConfiguracionDeSeguridad
                 opciones.Audience = audiencia;
                 opciones.RequireHttpsMetadata = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                 opciones.MapInboundClaims = false; // conservar "sub" y "amr" tal como vienen
+                if (!string.IsNullOrWhiteSpace(emisorPublico))
+                    opciones.TokenValidationParameters.ValidIssuers = new[] { emisorInterno, emisorPublico }
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
                 opciones.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sujeto;
                 opciones.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
                 opciones.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };

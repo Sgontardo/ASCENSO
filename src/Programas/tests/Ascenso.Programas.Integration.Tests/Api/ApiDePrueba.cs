@@ -22,13 +22,32 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 /// </summary>
 public sealed class ApiDePrueba : WebApplicationFactory<Program>
 {
-    public const string Emisor = "http://keycloak.prueba/realms/ascenso";
+    /// <summary>Emisor interno del realm: el que ven los servicios dentro de la red de Compose.</summary>
+    public const string EmisorInterno = "http://keycloak.prueba/realms/ascenso";
+
+    /// <summary>Alías del emisor interno que usan las pruebas anteriores.</summary>
+    public const string Emisor = EmisorInterno;
+
+    /// <summary>Emisor público del navegador (el que trae el token del portal), distinto del interno.</summary>
+    public const string EmisorPublico = "http://localhost:8080/realms/ascenso";
+
     public const string Audiencia = "programas-api";
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
     private readonly BaseDeDatosFixture _bd;
+    private readonly string? _emisorPublico;
 
-    public ApiDePrueba(BaseDeDatosFixture bd) => _bd = bd;
+    /// <summary>API con <c>PROGRAMAS_KEYCLOAK_ISSUER</c> configurado con el emisor público (despliegue en Compose).</summary>
+    public ApiDePrueba(BaseDeDatosFixture bd) : this(bd, EmisorPublico) { }
+
+    /// <summary>API sin <c>PROGRAMAS_KEYCLOAK_ISSUER</c>: solo se acepta el emisor interno del realm.</summary>
+    public static ApiDePrueba SinEmisorPublico(BaseDeDatosFixture bd) => new(bd, null);
+
+    private ApiDePrueba(BaseDeDatosFixture bd, string? emisorPublico)
+    {
+        _bd = bd;
+        _emisorPublico = emisorPublico;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -37,15 +56,16 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
+        if (_emisorPublico is not null)
+            builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", _emisorPublico);
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
         builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
-                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
+                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = EmisorInterno };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
-                opciones.TokenValidationParameters.ValidIssuer = Emisor;
             }));
     }
 

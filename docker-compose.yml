@@ -104,6 +104,8 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: evaluacion-api   # fijo: evita que un .env distinto rompa la validación de audiencia (Área 7)
+      # El navegador obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      EVALUACION_KEYCLOAK_ISSUER: ${EVALUACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080/api}   # condiciones de otorgamiento (HU-20)
       AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}   # conflictos del Coordinador (HU-22)
       EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
@@ -124,6 +126,8 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: programas-api     # cliente del servicio en el realm (Área 7)
+      # El navegador obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}
       Hangfire__Habilitado: "true"
     ports: ["${PROGRAMAS_PORT:-5003}:8080"]   # PROGRAMAS_PORT en .env si el 5003 está ocupado en tu máquina
@@ -222,6 +226,36 @@ services:
   #   env_file: .env
   #   ports: ["5000:8080"]
   #   depends_on: [postulacion, evaluacion, programas, desembolsos, seguimiento, comunicaciones, reporteria, administracion]
+
+  web:                    # Portal (React + Next.js) · :3000 · rewrites /api/postulaciones y /api/programas
+    build:
+      context: ./src/Web
+      dockerfile: Dockerfile
+      # NEXT_PUBLIC_* se incrusta en el bundle del navegador y las rewrites se resuelven al construir:
+      # un cambio de estos valores exige reconstruir la imagen (docker compose build web).
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${EVALUACION_PORT:-5002}}
+        NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:-http://localhost:${KEYCLOAK_PORT:-8080}}
+        NEXT_PUBLIC_KEYCLOAK_REALM: ${NEXT_PUBLIC_KEYCLOAK_REALM:-ascenso}
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-ascenso-web}
+        NEXT_PUBLIC_AUTH_MODO: ${NEXT_PUBLIC_AUTH_MODO:-real}
+        NEXT_PUBLIC_EVALUACION_PROGRAMA_DEFECTO: ${NEXT_PUBLIC_EVALUACION_PROGRAMA_DEFECTO:-}
+        NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO: ${NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO:-}
+        POSTULACIONES_API_URL: http://postulacion:8080
+        PROGRAMAS_API_URL: http://programas:8080
+    container_name: ascenso-web
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      POSTULACIONES_API_URL: http://postulacion:8080
+      PROGRAMAS_API_URL: http://programas:8080
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      postulacion: { condition: service_started }
+      evaluacion: { condition: service_started }
+      programas: { condition: service_started }
+      keycloak: { condition: service_started }
+    restart: unless-stopped
 
 volumes:
   postgres-datos:
