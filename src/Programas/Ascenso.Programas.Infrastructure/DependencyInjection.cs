@@ -32,6 +32,8 @@ namespace Ascenso.Programas.Infrastructure;
 
 public static class DependencyInjection
 {
+    public static bool EscrituraDeOtorgamientoPausada(IConfiguration configuracion)
+        => bool.TryParse(configuracion["Otorgamiento:EscrituraPausada"], out var pausada) && pausada;
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -274,10 +276,13 @@ public sealed class TrabajoAlertarCompromisosVencidos
 {
     public const string Id = "programas-alertar-compromisos-vencidos";
     private readonly AlertaDeCompromisosVencidos _alerta;
+    private readonly IConfiguration _configuracion;
 
-    public TrabajoAlertarCompromisosVencidos(AlertaDeCompromisosVencidos alerta) => _alerta = alerta;
+    public TrabajoAlertarCompromisosVencidos(AlertaDeCompromisosVencidos alerta, IConfiguration configuracion)
+        => (_alerta, _configuracion) = (alerta, configuracion);
 
-    public Task Ejecutar() => _alerta.AlertarAsync(CancellationToken.None);
+    public Task Ejecutar() => DependencyInjection.EscrituraDeOtorgamientoPausada(_configuracion)
+        ? Task.CompletedTask : _alerta.AlertarAsync(CancellationToken.None);
 }
 
 /// <summary>HU-36: trabajo de Hangfire que expira las ofertas Emitidas con la fecha límite vencida.</summary>
@@ -285,10 +290,13 @@ public sealed class TrabajoExpirarOfertas
 {
     public const string Id = "programas-expirar-ofertas";
     private readonly ExpiracionDeOfertas _expiracion;
+    private readonly IConfiguration _configuracion;
 
-    public TrabajoExpirarOfertas(ExpiracionDeOfertas expiracion) => _expiracion = expiracion;
+    public TrabajoExpirarOfertas(ExpiracionDeOfertas expiracion, IConfiguration configuracion)
+        => (_expiracion, _configuracion) = (expiracion, configuracion);
 
-    public Task Ejecutar() => _expiracion.ExpirarVencidasAsync(CancellationToken.None);
+    public Task Ejecutar() => DependencyInjection.EscrituraDeOtorgamientoPausada(_configuracion)
+        ? Task.CompletedTask : _expiracion.ExpirarVencidasAsync(CancellationToken.None);
 }
 
 public sealed class TrabajoVencerConvenios

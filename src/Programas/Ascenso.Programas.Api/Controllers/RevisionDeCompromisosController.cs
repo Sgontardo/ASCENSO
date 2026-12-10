@@ -40,6 +40,7 @@ public class RevisionDeCompromisosController : ControllerBase
 
     /// <summary>Pasos 3–5: aprueba; el Área 5 activa la beca y se habilitan los desembolsos.</summary>
     [HttpPost("{id:guid}/aprobacion")]
+    [EscrituraDeOtorgamiento]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -53,6 +54,7 @@ public class RevisionDeCompromisosController : ControllerBase
 
     /// <summary>FA-1: rechaza con motivo obligatorio; los desembolsos siguen bloqueados.</summary>
     [HttpPost("{id:guid}/rechazo")]
+    [EscrituraDeOtorgamiento]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

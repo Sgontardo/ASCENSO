@@ -1,0 +1,273 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json;
+using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+
+namespace Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
+
+public sealed record SolicitudDeEmision(Guid ProgramaId, Guid PostulacionId, Guid PeriodoAcademicoId,
+    decimal Monto, string CartaReferencia, DatosDePublicacion? Publicacion = null);
+
+public sealed record DatosDePublicacion(Guid CicloId, Guid PostulanteId, Guid UniversidadId, Guid CarreraId,
+    int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default);
+
+public sealed record ResultadoDeEmision(Guid OfertaId, Guid? ReservaId, string Estado);
+public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAcademicoId, decimal Monto);
+
+public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
+    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger)
+{
+    internal const string ClienteHttp = "PresupuestoDeEnsayo";
+    internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
+    internal const string EventoDeEmision = "OfertaEmitida";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<Guid?> ReservarRenovacionAsync(Guid renovacionId, SolicitudDeReservaDeRenovacion solicitud, CancellationToken ct)
+    {
+        var beca = await db.Becas.AsNoTracking().SingleOrDefaultAsync(b => b.Id == solicitud.BecaId, ct);
+        if (beca is null || beca.Estado is not ("Activa" or "Renovada") ||
+            beca.PeriodoAcademicoId == solicitud.PeriodoAcademicoId)
+            return null;
+
+        using var respuesta = await EnviarAsync(beca.ProgramaId, "", new
+        {
+            origen = "Renovacion", origenId = renovacionId, solicitud.PeriodoAcademicoId, solicitud.Monto,
+            becaDeRenovacionId = solicitud.BecaId, operacionId = renovacionId
+        }, ct);
+        if (respuesta.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.Conflict)
+            return null;
+
+        respuesta.EnsureSuccessStatusCode();
+        var reserva = await respuesta.Content.ReadFromJsonAsync<Reserva>(ct);
+        return reserva is { ReservaId: var id } && id != Guid.Empty
+            ? id : throw new HttpRequestException("Programas no devolvió un identificador de reserva de renovación.");
+    }
+
+    public async Task RecuperarPendientesAsync(CancellationToken ct)
+    {
+        if (!ambiente.IsDevelopment() || !configuracion.GetValue<bool>("Otorgamiento:EnsayoHabilitado"))
+            return;
+
+        var pendientes = await db.Database.SqlQuery<Intento>($"""
+            SELECT * FROM intentos_de_emision
+            WHERE estado IN ('Pendiente', 'PorCompensar', 'Compensando', 'Revirtiendo')
+            ORDER BY oferta_id
+            """).ToListAsync(ct);
+        foreach (var pendiente in pendientes)
+        {
+            try
+            {
+                if (pendiente.Estado is "Compensando" or "Revirtiendo")
+                    await FinalizarLiberacionAsync(pendiente.OfertaId, ct);
+                else
+                    await EjecutarAsync(pendiente.OfertaId, pendiente.Solicitud, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Sigue pendiente la recuperación de la oferta de ensayo {OfertaId}", pendiente.OfertaId);
+            }
+        }
+    }
+
+    public async Task<ResultadoDeEmision?> EjecutarAsync(Guid ofertaId, SolicitudDeEmision solicitud, CancellationToken ct)
+    {
+        var publicacion = solicitud.Publicacion is null ? null : JsonSerializer.Serialize(solicitud.Publicacion, Json);
+        // Confirma la identidad de la operación antes de que Programas pueda reservar.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO intentos_de_emision (oferta_id, programa_id, postulacion_id, periodo_academico_id, monto,
+                carta_referencia, operacion_reserva_id, operacion_liberacion_id, estado, datos_publicacion)
+            VALUES ({ofertaId}, {solicitud.ProgramaId}, {solicitud.PostulacionId}, {solicitud.PeriodoAcademicoId},
+                {solicitud.Monto}, {solicitud.CartaReferencia}, {Guid.NewGuid()}, {Guid.NewGuid()}, 'Pendiente', {publicacion})
+            ON CONFLICT (oferta_id) DO NOTHING
+            """, ct);
+
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            var intento = await BloquearAsync(ofertaId, ct);
+            if (intento.Solicitud != solicitud) return null;
+
+            if (intento.Estado == "Pendiente")
+            {
+                var reservaId = await ReservarAsync(ofertaId, intento, ct);
+                var estado = reservaId is null ? "SinReserva" : "PorCompensar";
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE intentos_de_emision SET reserva_id = {reservaId}, estado = {estado}
+                    WHERE oferta_id = {ofertaId}
+                    """, ct);
+            }
+
+            await tx.CommitAsync(ct);
+        }
+
+        var resultado = await ConfirmarORegistrarCompensacionAsync(ofertaId, ct);
+        return resultado.Estado == "Compensando"
+            ? await FinalizarLiberacionAsync(ofertaId, ct) ?? resultado
+            : resultado;
+    }
+
+    public async Task<ResultadoDeEmision?> RevertirAsync(Guid ofertaId, CancellationToken ct)
+    {
+        // Una vez iniciada la reversión, ningún reintento puede confirmar ni publicar esta oferta de ensayo.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE intentos_de_emision SET estado = 'Revirtiendo' WHERE oferta_id = {ofertaId} AND estado = 'Emitida'
+            """, ct);
+        return await FinalizarLiberacionAsync(ofertaId, ct);
+    }
+
+    private async Task<ResultadoDeEmision?> FinalizarLiberacionAsync(Guid ofertaId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var intento = await ObtenerConBloqueoAsync(ofertaId, ct);
+        if (intento is null) return null;
+        if (intento.Estado is not ("Revirtiendo" or "Compensando")) return new(ofertaId, intento.ReservaId, intento.Estado);
+
+        await LiberarAsync(ofertaId, intento, ct);
+        await CambiarEstadoAsync(ofertaId, "Compensada", ct);
+        await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
+            .ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(ofertaId, intento.ReservaId, "Compensada");
+    }
+
+    private async Task<ResultadoDeEmision> ConfirmarORegistrarCompensacionAsync(Guid ofertaId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var intento = await BloquearAsync(ofertaId, ct);
+        if (intento.Estado != "PorCompensar")
+            return new(ofertaId, intento.ReservaId, intento.Estado);
+
+        const string punto = "confirmar_emision";
+        await tx.CreateSavepointAsync(punto, ct);
+        var estado = "Emitida";
+        try
+        {
+            await CambiarEstadoAsync(ofertaId, estado, ct);
+            await RegistrarPublicacionAsync(intento, ct);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation
+            && ex.ConstraintName == "ux_intentos_emision_postulacion")
+        {
+            // La decisión se confirma antes de liberar. Una reversión de la oferta ganadora no puede resucitar la perdedora.
+            await tx.RollbackToSavepointAsync(punto, ct);
+            estado = "Compensando";
+            await CambiarEstadoAsync(ofertaId, estado, ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return new(ofertaId, intento.ReservaId, estado);
+    }
+
+    private async Task RegistrarPublicacionAsync(Intento intento, CancellationToken ct)
+    {
+        if (intento.Solicitud.Publicacion is not { } datos) return;
+        var ahora = reloj.Ahora;
+        var contenido = JsonSerializer.Serialize(new
+        {
+            intento.OfertaId, intento.ProgramaId, datos.CicloId, intento.PostulacionId, datos.PostulanteId,
+            datos.UniversidadId, datos.CarreraId, intento.PeriodoAcademicoId, montoPorPeriodo = intento.Monto,
+            datos.DuracionEnPeriodos, datos.ExigeCompromiso, datos.FechaLimiteDeRespuesta,
+            carta = intento.CartaReferencia, datos.Origen
+        }, Json);
+        db.Bitacora.Add(new BitacoraFila
+        {
+            Id = Guid.NewGuid(), EventoId = intento.OfertaId, AgregadoId = intento.OfertaId,
+            TipoDeEvento = EventoDeEmision, ActorId = datos.ActorId, ActorRol = "Integracion",
+            Justificacion = "Emisión desde la ruta de ensayo.",
+            OcurridoEn = ahora, RegistradoEn = ahora, Datos = contenido
+        });
+        db.OutboxMensajes.Add(new OutboxMensajeFila
+        {
+            Id = intento.OfertaId, Tipo = EventoDeEmision, Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
+            OcurridoEn = ahora, CreadoEn = ahora, Correlacion = datos.CicloId.ToString(), Contenido = contenido
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    private Task<int> CambiarEstadoAsync(Guid ofertaId, string estado, CancellationToken ct)
+        => db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE intentos_de_emision SET estado = {estado} WHERE oferta_id = {ofertaId}", ct);
+
+    private async Task<Intento> BloquearAsync(Guid ofertaId, CancellationToken ct)
+        => await ObtenerConBloqueoAsync(ofertaId, ct)
+            ?? throw new InvalidOperationException("Falta el intento de emisión.");
+
+    private async Task<Intento?> ObtenerConBloqueoAsync(Guid ofertaId, CancellationToken ct)
+    {
+        // Materializar antes de Single evita que EF componga una subconsulta para el FOR UPDATE.
+        var filas = await db.Database.SqlQuery<Intento>($"""
+            SELECT * FROM intentos_de_emision WHERE oferta_id = {ofertaId} FOR UPDATE
+            """).ToListAsync(ct);
+        return filas.SingleOrDefault();
+    }
+
+    private async Task<Guid?> ReservarAsync(Guid ofertaId, Intento intento, CancellationToken ct)
+    {
+        using var respuesta = await EnviarAsync(intento.ProgramaId, "", new
+        {
+            origen = "Oferta", origenId = ofertaId, intento.PeriodoAcademicoId, intento.Monto,
+            operacionId = intento.OperacionReservaId
+        }, ct);
+        if (respuesta.StatusCode == HttpStatusCode.UnprocessableEntity) return null;
+        respuesta.EnsureSuccessStatusCode();
+        var reserva = await respuesta.Content.ReadFromJsonAsync<Reserva>(ct);
+        return reserva is { ReservaId: var id } && id != Guid.Empty
+            ? id : throw new HttpRequestException("Programas no devolvió un identificador de reserva.");
+    }
+
+    private async Task LiberarAsync(Guid ofertaId, Intento intento, CancellationToken ct)
+    {
+        using var respuesta = await EnviarAsync(intento.ProgramaId, $"/{ofertaId}/liberacion",
+            new { operacionId = intento.OperacionLiberacionId, repetirMontoConfirmado = true }, ct);
+        respuesta.EnsureSuccessStatusCode();
+    }
+
+    private async Task<HttpResponseMessage> EnviarAsync(Guid programaId, string ruta, object datos, CancellationToken ct)
+    {
+        using var cliente = clientes.CreateClient(ClienteHttp);
+        var programas = ResolverUrl("GESTION_BECAS_PRESUPUESTO_URL");
+        var keycloak = ResolverUrl("KEYCLOAK_URL");
+        var realm = Uri.EscapeDataString(configuracion["KEYCLOAK_REALM"] ?? "ascenso");
+        var id = configuracion["GESTION_BECAS_PRESUPUESTO_CLIENT_ID"];
+        var secreto = configuracion["GESTION_BECAS_PRESUPUESTO_CLIENT_SECRET"];
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secreto))
+            throw new HttpRequestException("Faltan las credenciales de presupuesto de Gestión de la Beca.");
+
+        using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["client_id"] = id, ["client_secret"] = secreto, ["grant_type"] = "client_credentials" });
+        using var autenticada = await cliente.PostAsync($"{keycloak}/realms/{realm}/protocol/openid-connect/token", credenciales, ct);
+        autenticada.EnsureSuccessStatusCode();
+        var token = await autenticada.Content.ReadFromJsonAsync<Token>(ct);
+        if (string.IsNullOrWhiteSpace(token?.Valor)) throw new HttpRequestException("Keycloak no devolvió un token.");
+
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"{programas}/api/programas/{programaId}/reservas{ruta}")
+        {
+            Content = JsonContent.Create(datos)
+        };
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Valor);
+        return await cliente.SendAsync(peticion, ct);
+    }
+
+    private string ResolverUrl(string clave) =>
+        Uri.TryCreate(configuracion[clave], UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0
+            ? uri.AbsoluteUri.TrimEnd('/') : throw new HttpRequestException($"Falta una URL válida en {clave}.");
+
+    private sealed record Reserva(Guid ReservaId);
+    private sealed record Token([property: JsonPropertyName("access_token")] string Valor);
+    private sealed record Intento(Guid OfertaId, Guid ProgramaId, Guid PostulacionId, Guid PeriodoAcademicoId, decimal Monto,
+        string CartaReferencia, Guid OperacionReservaId, Guid OperacionLiberacionId, Guid? ReservaId, string Estado, string? DatosPublicacion)
+    {
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public SolicitudDeEmision Solicitud => new(ProgramaId, PostulacionId, PeriodoAcademicoId, Monto, CartaReferencia,
+            DatosPublicacion is null ? null : JsonSerializer.Deserialize<DatosDePublicacion>(DatosPublicacion, Json));
+    }
+}

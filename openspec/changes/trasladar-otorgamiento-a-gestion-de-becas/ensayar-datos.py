@@ -1,0 +1,154 @@
+"""Contrasta una instantánea de Otorgamiento con una importación temporal en PostgreSQL."""
+
+import argparse
+import base64
+import hashlib
+import json
+import subprocess
+import uuid
+
+
+EXPORTAR = """
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT jsonb_build_object(
+    'ofertas', COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)
+        FROM programas.ofertas_de_beca AS o), '[]'::jsonb),
+    'compromisos', COALESCE((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id)
+        FROM programas.compromisos_del_becario AS c), '[]'::jsonb),
+    'versiones', COALESCE((SELECT jsonb_agg(to_jsonb(v) ORDER BY v.id)
+        FROM programas.versiones_del_compromiso AS v), '[]'::jsonb),
+    'reservas', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
+        FROM programas.reservas_de_presupuesto AS r
+        WHERE EXISTS (SELECT FROM programas.ofertas_de_beca AS o WHERE o.reserva_id = r.id)), '[]'::jsonb));
+COMMIT;
+"""
+
+IMPORTAR = r"""
+BEGIN;
+CREATE TEMP TABLE entrada (codificada text);
+INSERT INTO entrada VALUES ('{carga}');
+CREATE TEMP TABLE registros (
+    clase text NOT NULL,
+    id uuid NOT NULL,
+    datos jsonb NOT NULL,
+    PRIMARY KEY (clase, id)
+);
+WITH instantanea AS (
+    SELECT convert_from(decode(codificada, 'base64'), 'UTF8')::jsonb AS datos FROM entrada
+)
+INSERT INTO registros
+SELECT grupo.key, (fila->>'id')::uuid, fila
+FROM instantanea, jsonb_each(datos) AS grupo, jsonb_array_elements(grupo.value) AS fila;
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT FROM registros AS oferta
+        LEFT JOIN registros AS reserva ON reserva.clase = 'reservas'
+            AND reserva.id = (oferta.datos->>'reserva_id')::uuid
+        WHERE oferta.clase = 'ofertas'
+            AND (reserva.id IS NULL
+                OR reserva.datos->>'programa_id' IS DISTINCT FROM oferta.datos->>'programa_id'
+                OR (oferta.datos->>'estado' = 'Aceptada'
+                    AND reserva.datos->>'origen_id' IS DISTINCT FROM oferta.datos->>'beca_id'))
+    ) OR EXISTS (
+        SELECT FROM registros AS compromiso
+        LEFT JOIN registros AS oferta ON oferta.clase = 'ofertas'
+            AND oferta.id = (compromiso.datos->>'oferta_id')::uuid
+        WHERE compromiso.clase = 'compromisos'
+            AND (oferta.id IS NULL OR oferta.datos->>'beca_id' IS DISTINCT FROM compromiso.datos->>'beca_id')
+    ) OR EXISTS (
+        SELECT FROM registros AS version
+        LEFT JOIN registros AS compromiso ON compromiso.clase = 'compromisos'
+            AND compromiso.id = (version.datos->>'compromiso_id')::uuid
+        WHERE version.clase = 'versiones' AND compromiso.id IS NULL
+    ) THEN
+        RAISE EXCEPTION 'La copia contiene referencias incoherentes de Otorgamiento';
+    END IF;
+END $$;
+
+SELECT jsonb_build_object(
+    'ofertas', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'ofertas'), '[]'::jsonb),
+    'compromisos', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'compromisos'), '[]'::jsonb),
+    'versiones', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'versiones'), '[]'::jsonb),
+    'reservas', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'reservas'), '[]'::jsonb))
+FROM registros;
+ROLLBACK;
+SELECT jsonb_build_object('reversionComprobada', to_regclass('pg_temp.registros') IS NULL);
+"""
+
+
+def consultar(usuario, base, sql):
+    comando = [
+        "docker", "compose", "exec", "-T", "-e", "PGCLIENTENCODING=UTF8", "postgres",
+        "psql", "-XqAt", "--set=ON_ERROR_STOP=1", "--username", usuario, "--dbname", base,
+    ]
+    respuesta = subprocess.run(comando, input=sql.encode("utf-8"), capture_output=True)
+    if respuesta.returncode:
+        raise RuntimeError(respuesta.stderr.decode("utf-8", errors="replace").strip())
+    return [json.loads(linea) for linea in respuesta.stdout.decode("utf-8").splitlines() if linea.strip()]
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--usuario", required=True)
+    cli.add_argument("--origen", required=True)
+    cli.add_argument("--destino", required=True)
+    cli.add_argument("--persistir-ensayo", action="store_true",
+                     help="Confirma la copia en el esquema de ensayo y verifica su reversión desde otra conexión.")
+    args = cli.parse_args()
+    if args.origen == args.destino:
+        cli.error("Usa dos bases distintas para el ensayo.")
+    if args.persistir_ensayo and "_ensayo" not in args.destino:
+        cli.error("La prueba con confirmación debe usar una base de ensayo.")
+
+    [origen] = consultar(args.usuario, args.origen, EXPORTAR)
+    contenido = json.dumps(origen, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    carga = base64.b64encode(contenido).decode("ascii")
+    sql = IMPORTAR.replace("{carga}", carga)
+    if args.persistir_ensayo:
+        copia, reversion = importar_y_revertir(args.usuario, args.destino, sql)
+    else:
+        copia, reversion = consultar(args.usuario, args.destino, sql)
+    if copia != origen or not reversion["reversionComprobada"]:
+        raise RuntimeError("La copia difiere de la instantánea o la reversión dejó tablas temporales.")
+    print(json.dumps({
+        "filas": {clase: len(filas) for clase, filas in origen.items()},
+        "sha256": hashlib.sha256(contenido).hexdigest(),
+        **reversion,
+    }, ensure_ascii=False, indent=2))
+
+
+def importar_y_revertir(usuario, base, sql):
+    lote = uuid.uuid4()
+    guardar = f"""
+    CREATE SCHEMA IF NOT EXISTS ensayo_importacion;
+    CREATE TABLE IF NOT EXISTS ensayo_importacion.registros (
+        lote uuid NOT NULL, clase text NOT NULL, id uuid NOT NULL, datos jsonb NOT NULL,
+        PRIMARY KEY (lote, clase, id)
+    );
+    INSERT INTO ensayo_importacion.registros SELECT '{lote}', clase, id, datos FROM registros;
+    COMMIT;
+    """
+    consultar(usuario, base, sql.split("ROLLBACK;", 1)[0] + guardar)
+    lectura = """
+    SELECT jsonb_build_object(
+        'ofertas', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'ofertas'), '[]'::jsonb),
+        'compromisos', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'compromisos'), '[]'::jsonb),
+        'versiones', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'versiones'), '[]'::jsonb),
+        'reservas', COALESCE(jsonb_agg(datos ORDER BY id) FILTER (WHERE clase = 'reservas'), '[]'::jsonb))
+    FROM ensayo_importacion.registros WHERE lote = '{lote}';
+    """
+    try:
+        [copia] = consultar(usuario, base, lectura.replace("{lote}", str(lote)))
+    finally:
+        consultar(usuario, base, f"DELETE FROM ensayo_importacion.registros WHERE lote = '{lote}';")
+    [reversion] = consultar(usuario, base, f"""
+        SELECT jsonb_build_object('reversionComprobada', NOT EXISTS (
+            SELECT FROM ensayo_importacion.registros WHERE lote = '{lote}'));
+        """)
+    return copia, reversion
+
+
+if __name__ == "__main__":
+    main()

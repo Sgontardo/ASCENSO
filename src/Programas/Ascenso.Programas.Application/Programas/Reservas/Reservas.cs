@@ -2,6 +2,7 @@ using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Events;
 using Ascenso.Programas.Application.Programas.Abstractions;
+using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Programas.Events;
 using Ascenso.Programas.Domain.Programas.Reservas;
@@ -76,7 +77,7 @@ public sealed class ReservarPresupuestoValidator : AbstractValidator<ReservarPre
 public sealed record ReservaLiberadaDto(decimal MontoLiberado, decimal Disponible, int CupoDisponible);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Integracion)]
-public sealed record LiberarReservaCommand(Guid ProgramaId, Guid OrigenId, Guid OperacionId)
+public sealed record LiberarReservaCommand(Guid ProgramaId, Guid OrigenId, Guid OperacionId, bool RepetirMontoConfirmado = false)
     : IRequest<Result<ReservaLiberadaDto>>, ICommand;
 
 public sealed class LiberarReservaHandler : IRequestHandler<LiberarReservaCommand, Result<ReservaLiberadaDto>>
@@ -99,7 +100,7 @@ public sealed class LiberarReservaHandler : IRequestHandler<LiberarReservaComman
         var programa = await _programas.ObtenerParaReservarAsync(cmd.ProgramaId, ct);
         if (programa is null) return Result.Failure<ReservaLiberadaDto>(ProgramaErrors.NoEncontrado);
 
-        var liberado = programa.Liberar(cmd.OrigenId, cmd.OperacionId, _reloj.Ahora);
+        var liberado = programa.Liberar(cmd.OrigenId, cmd.OperacionId, _reloj.Ahora, cmd.RepetirMontoConfirmado);
         if (liberado.EsFallo) return Result.Failure<ReservaLiberadaDto>(liberado.Error);
 
         await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, _actual, programa,
@@ -118,6 +119,31 @@ public sealed class LiberarReservaValidator : AbstractValidator<LiberarReservaCo
     }
 }
 
+[RequiereTipoDeUsuario(TiposDeUsuario.Integracion)]
+public sealed record VincularReservaABecaCommand(Guid ProgramaId, Guid ReservaId, Guid OfertaId, Guid BecaId)
+    : IRequest<Result>, ICommand;
+
+public sealed class VincularReservaABecaHandler(IProgramaRepository programas, IVistaDePresupuesto vista, IReloj reloj,
+    IBitacora bitacora, IUsuarioActual usuario)
+    : IRequestHandler<VincularReservaABecaCommand, Result>
+{
+    public async Task<Result> Handle(VincularReservaABecaCommand cmd, CancellationToken ct)
+    {
+        var programa = await programas.ObtenerParaReservarAsync(cmd.ProgramaId, ct);
+        if (programa is null) return Result.Failure(ProgramaErrors.NoEncontrado);
+        var version = programa.VersionDeRevision;
+        var resultado = programa.VincularReservaABeca(cmd.ReservaId, cmd.OfertaId, cmd.BecaId);
+        if (resultado.EsExito && programa.VersionDeRevision != version)
+        {
+            var ahora = reloj.Ahora;
+            await vista.ProyectarAsync(cmd.ProgramaId, ahora, ct);
+            await bitacora.RegistrarAsync(new BitacoraEntry("ReservaVinculadaABeca", usuario.UsuarioId, usuario.Rol, ahora,
+                cmd.ProgramaId, "Vinculación de la reserva de la oferta aceptada.", new { cmd.ReservaId, cmd.OfertaId, cmd.BecaId }), ct);
+        }
+        return resultado;
+    }
+}
+
 // ── Consulta (cifras y reservas del programa) ──────────────────────────────────
 
 public sealed record ReservaDto(
@@ -131,6 +157,26 @@ public sealed record ReservaDto(
     string Estado,
     DateTimeOffset ReservadaEn,
     DateTimeOffset? LiberadaEn);
+
+public sealed record ResultadoDeOperacionDeReservaDto(Guid ReservaId, Guid OrigenId, string Origen,
+    string Estado, Guid PeriodoAcademicoId, decimal Monto, Guid? OfertaOriginalId);
+
+[RequiereTipoDeUsuario(TiposDeUsuario.Integracion)]
+public sealed record ConsultarOperacionDeReserva(Guid ProgramaId, Guid OperacionId)
+    : IRequest<Result<ResultadoDeOperacionDeReservaDto>>;
+
+public sealed class ConsultarOperacionDeReservaHandler(IProgramaRepository programas)
+    : IRequestHandler<ConsultarOperacionDeReserva, Result<ResultadoDeOperacionDeReservaDto>>
+{
+    public async Task<Result<ResultadoDeOperacionDeReservaDto>> Handle(ConsultarOperacionDeReserva consulta, CancellationToken ct)
+    {
+        var programa = await programas.ObtenerPorIdAsync(consulta.ProgramaId, ct);
+        var reserva = programa?.Reservas.SingleOrDefault(r => r.OperacionId == consulta.OperacionId);
+        if (reserva is null) return Result.Failure<ResultadoDeOperacionDeReservaDto>(ReservaErrors.NoEncontrada);
+        return Result.Success(new ResultadoDeOperacionDeReservaDto(reserva.Id, reserva.OrigenId, reserva.Origen.ToString(),
+            reserva.Estado.ToString(), reserva.PeriodoAcademicoId, reserva.MontoReservado.Valor, reserva.OfertaOriginalId));
+    }
+}
 
 public sealed record ReservasDelProgramaDto(
     Guid ProgramaId,
