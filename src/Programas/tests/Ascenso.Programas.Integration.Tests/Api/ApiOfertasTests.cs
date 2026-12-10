@@ -7,6 +7,7 @@ using Ascenso.Programas.Domain.Universidades;
 using Ascenso.Programas.Infrastructure.Persistence;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
 using Ascenso.Programas.Integration.Tests.Apoyo;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,10 +72,16 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
 
     private static Guid IdDe(object seleccionada) => (Guid)seleccionada.GetType().GetProperty("postulacionId")!.GetValue(seleccionada)!;
 
-    [Fact]
-    public async Task RankingEmitidoDeEvaluacion_ConIdsEnLaSeleccion_FallaYNoLlenaLaBandeja()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SeleccionDeEvaluacion_SinDatosAcademicos_ReintentaHastaObtenerLosDatos(bool desdeListaDeEspera)
     {
         var escenario = await EscenarioAsync();
+        var eventoId = Guid.NewGuid();
+        var cicloId = Guid.NewGuid();
+        var postulacionId = Guid.NewGuid();
+        var postulanteId = Guid.NewGuid();
         // Cuerpo capturado del publicador HTTP y SerializadorDeEventos de Evaluación (7caba17)
         // con un evento de prueba. Solo se sustituyen los IDs que corresponden al escenario local.
         var json = """
@@ -100,8 +107,18 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
               }
             }
             """
+            .Replace("96b227a4-2206-4bce-8fce-d4757ad59014", eventoId.ToString())
+            .Replace("773f1031-3ab0-4493-9961-043155f36d5b", cicloId.ToString())
+            .Replace("6b54736b-7aca-4df4-8976-4fb9af155c60", postulacionId.ToString())
             .Replace("670491ec-cc8e-4697-8910-9acab62ca84e", escenario.Programa.Id.ToString())
             .Replace("22893f69-9146-43ce-9347-86a2360a48fa", escenario.Programa.CoordinadorId.ToString());
+        if (desdeListaDeEspera)
+            json = JsonSerializer.Serialize(new
+            {
+                eventoId, tipo = "PostulanteDeListaDeEsperaPropuesto", origen = "Ascenso.Evaluacion",
+                ocurridoEn = DateTimeOffset.UtcNow, correlacion = "hu24-lista-de-espera",
+                contenido = new { cicloId, programaId = escenario.Programa.Id, postulacionId, postulanteId, nombreDelPostulante = "Ana Pérez" }
+            });
         using var cuerpo = new StringContent(json, Encoding.UTF8, "application/json");
         using var integracion = _api.Cliente("Integracion", con2FA: false);
 
@@ -110,8 +127,6 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
         using var respuesta = await integracion.PostAsync("/internos/eventos", cuerpo);
         var detalle = await respuesta.Content.ReadAsStringAsync();
         respuesta.StatusCode.Should().Be(HttpStatusCode.InternalServerError, "el receptor devolvió {0}", detalle);
-        detalle.Should().Contain("ManejadorDeSeleccionadas.GuardarAsync");
-        detalle.Should().Contain("Object").And.Contain("String");
 
         using var coordinador = Coordinador(escenario);
         var bandeja = await coordinador.GetFromJsonAsync<JsonElement>(
@@ -120,8 +135,50 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
 
         using var scope = _api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
-        (await db.EventosProcesados.AnyAsync(e => e.EventoId == Guid.Parse("96b227a4-2206-4bce-8fce-d4757ad59014")))
-            .Should().BeFalse();
+        (await db.EventosProcesados.AnyAsync(e => e.EventoId == eventoId)).Should().BeFalse();
+
+        var datos = new
+        {
+            cicloId, postulacionId,
+            programaId = escenario.Programa.Id,
+            postulanteId,
+            universidadId = escenario.Universidad.Id,
+            carreraId = escenario.Carrera,
+            periodoAcademicoId = escenario.Periodo,
+            identificacion = "V-12345678"
+        };
+        using var proveedor = _api.WithWebHostBuilder(builder => builder
+            .UseSetting("AREA1_CICLOS_URL", "https://postulaciones.prueba")
+            .UseSetting("PROGRAMAS_POSTULACIONES_CLIENT_ID", "programas-prueba")
+            .UseSetting("PROGRAMAS_POSTULACIONES_CLIENT_SECRET", "valor-de-prueba")
+            .ConfigureTestServices(services => services.AddHttpClient("DatosDeSeleccion")
+                .ConfigurePrimaryHttpMessageHandler(() => new PostulacionesDeSeleccionDePrueba(postulacionId, datos))));
+        using var cliente = proveedor.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token("Integracion", con2FA: false));
+        using var reintento = new StringContent(json, Encoding.UTF8, "application/json");
+        using var recibida = await cliente.PostAsync("/internos/eventos", reintento);
+        recibida.EnsureSuccessStatusCode();
+        var actualizada = await coordinador.GetFromJsonAsync<JsonElement>(
+            $"/api/programas/{escenario.Programa.Id}/postulaciones-seleccionadas");
+        var seleccionada = Assert.Single(actualizada.EnumerateArray());
+        Assert.Equal(postulacionId, seleccionada.GetProperty("postulacionId").GetGuid());
+        Assert.Equal(desdeListaDeEspera ? "Ana Pérez" : datos.identificacion,
+            seleccionada.GetProperty("nombreDelPostulante").GetString());
+        (await db.EventosProcesados.AnyAsync(e => e.EventoId == eventoId)).Should().BeTrue();
+    }
+
+    private sealed class PostulacionesDeSeleccionDePrueba(Guid postulacionId, object datos) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken ct)
+        {
+            if (solicitud.Method == HttpMethod.Post)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = JsonContent.Create(new { access_token = "token-de-prueba" }) });
+
+            Assert.Equal($"/integracion/postulaciones/{postulacionId}/datos-de-seleccion", solicitud.RequestUri!.AbsolutePath);
+            Assert.Equal("token-de-prueba", solicitud.Headers.Authorization?.Parameter);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(datos) });
+        }
     }
 
     [Fact]

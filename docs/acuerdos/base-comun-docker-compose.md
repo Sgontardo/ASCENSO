@@ -47,6 +47,8 @@ La consola de Keycloak queda en http://localhost:8080 con el usuario administrad
 
 | Servicio | Estado | Puerto en tu máquina |
 |---|---|---|
+| `postulacion` (Área 1) | Activo: Dockerfile, migraciones, Hangfire, `/salud` | `POSTULACIONES_PORT` (5001 por defecto) |
+| `evaluacion` (Área 2) | Activo: Dockerfile, migraciones, Hangfire, `/salud` | `EVALUACION_PORT` (5002 por defecto) |
 | `programas` (Área 3) | Activo: Dockerfile, migraciones, Hangfire, `/salud` | `PROGRAMAS_PORT` (5003 por defecto) |
 | `comunicaciones` (Área 6) | Activo: esqueleto con receptor de eventos, outbox, Hangfire, `/salud` | `COMUNICACIONES_PORT` (5006) |
 | `reporteria` (Área 6) | Activo: esqueleto con receptor de eventos, outbox, Hangfire, `/salud` | `REPORTERIA_PORT` (5008) |
@@ -54,7 +56,19 @@ La consola de Keycloak queda en http://localhost:8080 con el usuario administrad
 
 El Área 6 se despliega en dos servicios (Comunicaciones, y Reportería y Cumplimiento) y el Área 7 en uno (Administración). Si tu volumen de PostgreSQL es anterior a la base `ascenso_reporteria`, no hace falta borrarlo: el servicio la crea al aplicar sus migraciones en desarrollo.
 
-`docker compose up -d --build` construye y levanta Programas junto con PostgreSQL y Keycloak. Si algún puerto está ocupado en tu máquina (otro proyecto en Docker, un PostgreSQL instalado), cámbialo en `.env`: `POSTGRES_PORT`, `KEYCLOAK_PORT`, `PROGRAMAS_PORT`. Dentro del compose los servicios siguen usando sus puertos internos.
+`docker compose up -d --build postgres keycloak postulacion evaluacion programas` levanta los servicios del flujo de ranking y ofertas. Si otro proyecto ocupa un puerto, configura los puertos del host en `.env`. Dentro de Compose se siguen usando los nombres de servicio y sus puertos internos.
+
+### Cuentas de servicio para el flujo de ranking y ofertas
+
+En el realm `ascenso`, crea un cliente confidencial por conexión, activa su cuenta de servicio, asigna el rol indicado y agrega un mapper de audiencia al access token. Guarda el identificador y el secreto en las variables locales con el prefijo de la tabla.
+
+| Conexión | Prefijo para `_CLIENT_ID` y `_CLIENT_SECRET` | Rol de la cuenta | Audiencia | Destino |
+|---|---|---|---|---|
+| Evaluación → Programas | `EVALUACION_PROGRAMAS` | `Integracion` | `programas-api` | `EVALUACION_PROGRAMAS_EVENTOS_URL=http://programas:8080/internos/eventos` |
+| Programas → Postulaciones | `PROGRAMAS_POSTULACIONES` | `ServicioInterno` | `ascenso-postulaciones` | `AREA1_CICLOS_URL=http://postulacion:8080` |
+| Programas → Evaluación | `PROGRAMAS_EVALUACION` | `Integracion` | `evaluacion-api` | `PROGRAMAS_EVALUACION_EVENTOS_URL=http://evaluacion:8080/internos/eventos` |
+
+Configura `POSTULACIONES_PROGRAMAS_CLIENT_ID` con el identificador del cliente Programas → Postulaciones. Usa valores estables para `PROGRAMAS_CLAVE_CIFRADO` y `POSTULACIONES_CLAVE_CIFRADO` al conservar el volumen de desarrollo. En la cuenta del coordinador de Evaluación, el token debe incluir 2FA y el identificador del programa en el claim `programas`.
 
 Cada servicio sobreescribe en el compose lo que es solo suyo: su base (`POSTGRES_DB`), su audiencia de Keycloak (`KEYCLOAK_AUDIENCIA`) y el puerto interno de PostgreSQL. Lo común (usuario y contraseña de PostgreSQL, realm, destinos de eventos) sale de `.env`.
 
