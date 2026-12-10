@@ -18,13 +18,13 @@ public sealed record SobreDeEvento(
     JsonElement Contenido);
 
 /// <summary>
-/// Reacción del Área 3 a un evento de otro servicio, por su <c>tipo</c>. Hoy no hay ninguna: los eventos que consume
-/// el Área 3 (RankingEmitido, BecaRevocada, DesembolsoPagado…) llegan con la HU-33 y siguientes (design decisión 8).
+/// Reacción del Área 3 a un evento de otro servicio, por su <c>tipo</c>.
 /// </summary>
 public interface IManejadorDeEventoDeIntegracion
 {
     string Tipo { get; }
     Task ManejarAsync(JsonElement contenido, CancellationToken ct);
+    Task ManejarSobreAsync(SobreDeEvento sobre, CancellationToken ct) => ManejarAsync(sobre.Contenido, ct);
 }
 
 /// <summary>
@@ -61,7 +61,7 @@ public sealed class ReceptorDeEventos
 
         if (_manejadores.TryGetValue(sobre.Tipo, out var manejadores))
             foreach (var manejador in manejadores)
-                await manejador.ManejarAsync(sobre.Contenido, ct);
+                await manejador.ManejarSobreAsync(sobre, ct);
         else
             _logger.LogInformation("[{Correlacion}] Evento {Tipo} de {Origen} sin manejador en Programas; se registra y se ignora",
                 sobre.Correlacion, sobre.Tipo, sobre.Origen);

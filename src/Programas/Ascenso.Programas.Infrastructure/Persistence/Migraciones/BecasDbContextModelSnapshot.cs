@@ -522,6 +522,10 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
 
             modelBuilder.Entity("Ascenso.Programas.Domain.Programas.Reservas.ReservaDePresupuesto", b =>
                 {
+                    b.Property<Guid?>("BecaDeRenovacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_de_renovacion_id");
+
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");

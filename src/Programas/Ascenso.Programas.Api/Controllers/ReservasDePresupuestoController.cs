@@ -38,7 +38,7 @@ public class ReservasDePresupuestoController : ControllerBase
             return Problem(title: "Validacion.Error", detail: "El origen debe ser Oferta o Renovacion.", statusCode: StatusCodes.Status400BadRequest);
 
         var resultado = await _sender.Send(new ReservarPresupuestoCommand(id, origen, request.OrigenId, request.PeriodoAcademicoId,
-            request.Monto, request.OperacionId), ct);
+            request.Monto, request.OperacionId, request.BecaDeRenovacionId), ct);
         if (resultado.EsFallo) return resultado.ToProblemDetails();
 
         var r = resultado.Valor;
@@ -87,7 +87,8 @@ public class ReservasDePresupuestoController : ControllerBase
 }
 
 /// <summary>HU-33: cuerpo de la reserva. <c>Origen</c>: "Oferta" o "Renovacion".</summary>
-public sealed record ReservarPresupuestoRequest(string? Origen, Guid OrigenId, Guid PeriodoAcademicoId, decimal Monto, Guid OperacionId);
+public sealed record ReservarPresupuestoRequest(string? Origen, Guid OrigenId, Guid PeriodoAcademicoId, decimal Monto, Guid OperacionId,
+    Guid? BecaDeRenovacionId = null);
 
 public sealed record LiberarReservaRequest(Guid OperacionId);
 

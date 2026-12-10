@@ -16,6 +16,7 @@ using Ascenso.Programas.Infrastructure.Mensajeria;
 using Hangfire;
 using Hangfire.PostgreSql;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Ascenso.Programas.Infrastructure.Auditing;
 using Ascenso.Programas.Infrastructure.Notifications;
@@ -44,6 +45,11 @@ public static class DependencyInjection
         services.AddScoped<IProgramaDeBecaRepository, ProgramaDeBecaRepository>();
         services.AddHttpClient(PostulacionesParaOtorgamientoHttp.NombreCliente);
         services.AddScoped<IPostulacionesParaOtorgamiento, PostulacionesParaOtorgamientoHttp>();
+        services.AddHttpClient(ConsultaDeSeleccionHttp.NombreCliente, cliente => cliente.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ConsultaDeSeleccionHttp>();
+        services.AddHttpClient<PeriodosParaDesembolsosHttp>(cliente => cliente.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IBitacora, BitacoraWriter>();
         services.AddSingleton<INotificador, NotificadorAdapter>();
@@ -74,7 +80,16 @@ public static class DependencyInjection
         services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
         services.AddScoped<IHistorialDeBecas, HistorialDeBecasRepository>();
         services.AddScoped<IBeneficiosParaPostular, BeneficiosParaPostularReader>();
-        services.AddScoped<IManejadorDeEventoDeIntegracion, LiberacionDeReservaPorBecaRevocada>();
+        foreach (var tipo in LiberacionDeReservaPorBecaFinalizada.Tipos)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                new LiberacionDeReservaPorBecaFinalizada(tipo, sp.GetRequiredService<BecasDbContext>(),
+                    sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IReloj>(), sp.GetRequiredService<IPublisher>()));
+        foreach (var tipo in ContabilidadDeDesembolsos.Tipos)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                new ContabilidadDeDesembolsos(tipo, sp.GetRequiredService<BecasDbContext>(),
+                    sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IPublisher>(),
+                    sp.GetRequiredService<PeriodosParaDesembolsosHttp>(), sp.GetRequiredService<IBitacora>(),
+                    sp.GetRequiredService<IReloj>(), sp.GetRequiredService<ILogger<ContabilidadDeDesembolsos>>()));
         foreach (var tipo in ManejadorDelHistorial.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));
