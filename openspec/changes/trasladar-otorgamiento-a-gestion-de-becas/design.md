@@ -1,0 +1,47 @@
+## Propiedad de datos y contratos
+
+| Dato o comando | Dueño objetivo |
+|---|---|
+| Emitir, aceptar, rechazar y expirar oferta. Cargar, aprobar y rechazar compromiso. | Gestión de la Beca |
+| Historial de la beca y estado vigente | Gestión de la Beca. Se conserva la lectura actual de Programas durante la transición hasta que los consumidores migren. |
+| Presupuesto, fondos, cupo, reserva y vínculo de reserva a beca | Programas |
+| Ranking, selección y lista de espera | Evaluación. Durante la coexistencia se mantiene la ruta de entrega comprobada a Programas. |
+
+Mantener en los sobres existentes el `cicloId`, `programaId`, `ofertaId`, `postulacionId`, `postulanteId` y los demás campos consumidos por Evaluación, Postulaciones y Gestión de la Beca. Conservar `montoLiberado` incluso cuando sea cero. Los eventos de aceptación y compromiso aprobado comparten exactamente el mismo `becaId`. Mantener `universidadId` en `OfertaAceptada`. Una operación que ya confirmó Programas conserva su identidad en el outbox al despacharse durante la transición.
+
+### Superficie del corte
+
+| Caso actual en Programas | Entrada y verificación |
+|---|---|
+| Bandeja y emisión | `GET /api/programas/{id}/postulaciones-seleccionadas` y `POST /api/programas/{id}/ofertas`. Evaluación y Postulaciones consumen la emisión. |
+| Consulta, carta y respuesta | `GET /api/programas/ofertas/{id}`, `GET .../carta`, `POST .../aceptacion` y `POST .../rechazo`. Preservar la autorización del titular. |
+| Compromiso | `GET /api/programas/becas/{becaId}/compromiso`, `GET .../documento`, `POST .../versiones` y `GET .../habilita-desembolsos`. Preservar las versiones y sus referencias. |
+| Revisión de compromiso | Bandeja, descarga de versiones, aprobación y rechazo bajo `/api/programas/compromisos`. Preservar el alcance del coordinador y la auditoría. |
+| Historial y beneficios | `GET /api/programas/historial` y `POST /api/programas/beneficios-para-postular`. Verificar paridad de lectura y compatibilidad con Postulaciones. |
+| Hangfire | `TrabajoExpirarOfertas` y `TrabajoAlertarCompromisosVencidos`. Pausar sus registros en el escritor anterior y conciliar sus ejecuciones pendientes antes de habilitarlos en el nuevo. |
+
+## Presupuesto remoto
+
+Gestión registra una intención durable con `ofertaId`, `postulacionId` y una clave de reserva por operación antes de llamar a Programas. Si la respuesta se pierde, repite el mismo cuerpo con la misma clave o verifica la reserva por origen. Solo confirma la oferta y su outbox con reserva efectiva y carta persistida. Ante un fallo local posterior a la reserva, registra y reintenta una liberación compensatoria con una clave propia. La reconciliación distingue un guardado local confirmado de uno fallido antes de liberar.
+
+Al aceptar, Programas vincula la reserva existente a la beca idempotentemente, con el mismo `reservaId`, `ofertaId` y `becaId` en todos los intentos. El rechazo y la expiración usan el saldo realmente liberado por Programas. El evento se publica después de obtener ese resultado. Aceptar, rechazar y expirar se excluyen sobre la misma oferta.
+
+El contrato de vinculación usa `PUT /api/programas/{programaId}/reservas/{reservaId}/vinculo-beca` con `ofertaId` y `becaId`. Una repetición idéntica responde 204 y un vínculo diferente responde 409. `GET /api/programas/{programaId}/reservas/operaciones/{operacionId}` permite comprobar la reserva, su estado y el origen tras una respuesta incierta. La liberación admite `repetirMontoConfirmado: true` para recuperar el importe de la misma operación si hubo timeout. Estas operaciones requieren JWT de integración.
+
+### Ensayo aislado de emisión
+
+En Development, una cuenta de servicio designada puede usar `PUT /internos/ensayo/otorgamiento/ofertas/{ofertaId}` y revertir con `DELETE` en la misma ruta. La ruta requiere habilitación explícita. Gestión guarda el intento antes de llamar a Programas y bloquea la fila para serializar ejecuciones con el mismo identificador. Una restricción local impide dos emisiones para la misma postulación y programa. Si otra emisión ocupa esa clave, el intento perdedor libera la reserva confirmada. La reversión persiste su obligación antes de enviar la liberación.
+
+Con los datos de publicación, el ensayo guarda la referencia de carta, una fila de bitácora con el actor autenticado y un mensaje `OfertaEmitida` con el contrato vigente, en la transacción que confirma el intento. El despachador mantiene ese mensaje pendiente hasta que exista el flujo de corte. La reversión elimina el mensaje pendiente y deja la bitácora histórica. La emisión pública, la generación de carta y los compromisos requieren la implementación completa antes de conmutar rutas.
+
+La ruta de ensayo de renovación consulta la beca activa en Gestión de la Beca y solicita a Programas una reserva por periodo. Usa el identificador de renovación como clave de idempotencia y transmite `becaDeRenovacionId`. Esta ruta prueba la reserva. La aprobación y los demás estados de la renovación corresponden al flujo de negocio definitivo.
+
+## Corte y reversión
+
+Ensayar con un respaldo restaurado. Pausar los comandos de Otorgamiento y sus trabajos en el escritor anterior, preservar el avance del outbox y capturar un punto de corte. Migrar ofertas, compromisos, referencias a documentos, estados e identificadores, preservando las reservas en Programas. Comparar filas por identificador, invariantes de estado, sumas comprometidas y desembolsadas, cupos y referencias huérfanas. Conmutar las rutas y los trabajos solo después de esa comparación.
+
+El [inventario de Programas](inventario-programas.sql) obtiene los conteos, las anomalías de referencias, los saldos y el outbox en una única instantánea de solo lectura. Las filas pendientes del outbox se contrastan con los tipos que tienen destino configurado y se preservan al transferir la operación.
+
+Programas ofrece `Otorgamiento__EscrituraPausada` para cerrar nuevas escrituras de ofertas y compromisos y saltar los trabajos programados correspondientes, conservando lecturas y el despacho de eventos ya confirmados. Antes de obtener la instantánea se deben drenar las solicitudes y trabajos que hubieran empezado antes de la pausa.
+
+Probar la reversión con el escritor nuevo detenido. Si hubo escrituras después del corte, aplicar primero su diferencia y reconciliar eventos y operaciones de presupuesto. Reanudar el escritor anterior cuando conserve las mismas identidades y estados. Las pruebas del corte incluyen aceptación con y sin compromiso, rechazo, expiración, lista de espera y reintento de la misma operación.

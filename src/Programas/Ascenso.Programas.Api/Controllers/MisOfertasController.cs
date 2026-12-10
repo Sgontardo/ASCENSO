@@ -38,6 +38,7 @@ public class MisOfertasController : ControllerBase
 
     /// <summary>Pasos 3–8: acepta la oferta (antes de la fecha límite y sin doble beneficio).</summary>
     [HttpPost("aceptacion")]
+    [EscrituraDeOtorgamiento]
     [ProducesResponseType(typeof(AceptacionDeOfertaDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -51,6 +52,7 @@ public class MisOfertasController : ControllerBase
 
     /// <summary>FA-2: rechaza la oferta con un motivo opcional; se libera la reserva.</summary>
     [HttpPost("rechazo")]
+    [EscrituraDeOtorgamiento]
     [ProducesResponseType(typeof(RechazoDeOfertaDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

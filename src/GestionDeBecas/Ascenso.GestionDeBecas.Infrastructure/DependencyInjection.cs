@@ -1,6 +1,7 @@
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Infrastructure.Calendario;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -50,6 +51,9 @@ public static class DependencyInjection
 
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
         services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
+        services.AddScoped<EmisionDeEnsayo>();
+        services.AddHttpClient(EmisionDeEnsayo.ClienteHttp, http => http.Timeout = TimeSpan.FromSeconds(8))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         if (bool.TryParse(configuracion["Hangfire:Habilitado"], out var hangfireHabilitado) && hangfireHabilitado)
         {

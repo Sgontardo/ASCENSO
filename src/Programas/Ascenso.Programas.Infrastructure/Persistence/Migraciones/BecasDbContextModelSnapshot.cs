@@ -550,6 +550,11 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto_reservado");
 
+                    b.Property<decimal?>("MontoLiberadoOriginal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_liberado_original");
+
                     b.Property<bool>("OcupaCupo")
                         .HasColumnType("boolean")
                         .HasColumnName("ocupa_cupo");
@@ -561,6 +566,10 @@ namespace Ascenso.Programas.Infrastructure.Persistence.Migraciones
                     b.Property<Guid>("OperacionId")
                         .HasColumnType("uuid")
                         .HasColumnName("operacion_id");
+
+                    b.Property<Guid?>("OfertaOriginalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oferta_original_id");
 
                     b.Property<string>("Origen")
                         .IsRequired()

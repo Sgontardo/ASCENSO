@@ -42,6 +42,7 @@ public class CompromisoDelBecarioController : ControllerBase
 
     /// <summary>Pasos 3–5: carga el compromiso firmado (PDF, JPG o PNG, hasta 10 MB).</summary>
     [HttpPost("versiones")]
+    [EscrituraDeOtorgamiento]
     [Authorize(Policy = ClaimsDeAscenso.PoliticaBecario)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(11 * 1024 * 1024)]

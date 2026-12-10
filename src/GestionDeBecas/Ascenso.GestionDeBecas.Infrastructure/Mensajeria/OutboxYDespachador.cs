@@ -6,6 +6,7 @@ using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.Eventos;
 using Ascenso.GestionDeBecas.Domain.Comun;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -118,7 +119,8 @@ public sealed class DespachadorDeOutbox(
             .FromSqlInterpolated(
                 $"""
                 SELECT * FROM outbox_mensajes
-                WHERE procesado_en IS NULL AND ({hayDestinosGenerales} OR tipo = {nameof(BecaActivada)})
+                WHERE procesado_en IS NULL AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
+                    AND ({hayDestinosGenerales} OR tipo = {nameof(BecaActivada)})
                 ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
@@ -253,7 +255,8 @@ public sealed class DespachadorDeOutbox(
 }
 
 /// <summary>Registra en Hangfire la tarea recurrente que despacha el outbox cuando Hangfire está habilitado.</summary>
-internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recurringJobs) : IHostedService
+internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recurringJobs,
+    IConfiguration configuracion, IHostEnvironment ambiente) : IHostedService
 {
     public const string IdTrabajoRecurrente = "gestion-becas-despachar-outbox";
 
@@ -263,6 +266,12 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
             IdTrabajoRecurrente,
             d => d.DespacharPendientesAsync(CancellationToken.None),
             "*/15 * * * * *");
+
+        if (ambiente.IsDevelopment() && configuracion.GetValue<bool>("Otorgamiento:EnsayoHabilitado"))
+            recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeRecuperacion,
+                emision => emision.RecuperarPendientesAsync(CancellationToken.None), Cron.Minutely());
+        else
+            recurringJobs.RemoveIfExists(EmisionDeEnsayo.TrabajoDeRecuperacion);
 
         return Task.CompletedTask;
     }

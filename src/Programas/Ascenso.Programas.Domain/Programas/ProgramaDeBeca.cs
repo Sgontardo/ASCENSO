@@ -520,16 +520,17 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// <summary>HU-35: vincula a la beca la misma reserva vigente de la oferta, con su presupuesto y cupo.</summary>
     public Result VincularReservaABeca(Guid reservaId, Guid ofertaId, Guid becaId)
     {
-        var reserva = _reservas.FirstOrDefault(r => r.Id == reservaId && r.Origen == OrigenDeReserva.Oferta
-                                                   && r.OrigenId == ofertaId && r.EstaVigente);
-        if (reserva is null)
-            return Result.Failure(ReservaErrors.NoVigenteParaOferta);
-        if (becaId == Guid.Empty)
+        if (ofertaId == Guid.Empty || becaId == Guid.Empty)
             return Result.Failure(ReservaErrors.OrigenRequerido);
+        var reserva = _reservas.FirstOrDefault(r => r.Id == reservaId);
+        if (reserva?.Origen == OrigenDeReserva.Beca && reserva.OrigenId == becaId && reserva.OfertaOriginalId == ofertaId)
+            return Result.Success();
+        if (reserva is null || reserva.Origen != OrigenDeReserva.Oferta || reserva.OrigenId != ofertaId || !reserva.EstaVigente)
+            return Result.Failure(ReservaErrors.NoVigenteParaOferta);
         if (_reservas.Any(r => r.EstaVigente && r.OrigenId == becaId))
             return Result.Failure(ReservaErrors.OrigenYaReservado);
 
-        reserva.VincularABeca(becaId);
+        reserva.VincularABeca(ofertaId, becaId);
         RegistrarCambio();
         return Result.Success();
     }
@@ -538,11 +539,18 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// HU-33 FA-4 (CA-33.5): libera lo no desembolsado de la reserva del origen y su cupo. Si ya estaba liberada,
     /// devuelve 0 sin otro evento (CA-36.4). Un reintento de la misma operación conserva cualquier reserva posterior.
     /// </summary>
-    public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora)
+    public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora, bool repetirMontoConfirmado = false)
     {
         var reservas = _reservas.Where(r => r.OrigenId == origenId).ToList();
         if (reservas.Count == 0) return Result.Failure<decimal>(ReservaErrors.NoEncontrada);
-        if (reservas.Any(r => r.OperacionDeLiberacionId == operacionId)) return Result.Success(0m);
+        var liberadaEnEstaOperacion = reservas.Find(r => r.OperacionDeLiberacionId == operacionId);
+        if (liberadaEnEstaOperacion is not null)
+        {
+            if (!repetirMontoConfirmado) return Result.Success(0m);
+            return liberadaEnEstaOperacion.MontoLiberadoOriginal is decimal monto
+                ? Result.Success(monto)
+                : Result.Failure<decimal>(ReservaErrors.ResultadoDeLiberacionNoDisponible);
+        }
 
         var vigente = reservas.FirstOrDefault(r => r.EstaVigente);
         if (vigente is null) return Result.Success(0m);
