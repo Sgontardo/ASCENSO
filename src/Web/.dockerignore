@@ -1,0 +1,16 @@
+# Contexto de construcción del portal (src/Web). Lo que no debe entrar en la imagen ni en la caché del build.
+node_modules
+.next
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Configuración local y secretos: nunca se copian al contenedor.
+.env*
+!.env.example
+
+# Metadatos del repositorio
+.git
+.gitignore
+README.md
+AGENTS.md

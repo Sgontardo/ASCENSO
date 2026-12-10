@@ -29,8 +29,19 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
     private readonly BaseDeDatosFixture _bd;
+    private readonly string? _emisorPublico;
 
-    public ApiDePrueba(BaseDeDatosFixture bd) => _bd = bd;
+    /// <summary>API con <c>PROGRAMAS_KEYCLOAK_ISSUER</c> configurado con el emisor público (despliegue en Compose).</summary>
+    public ApiDePrueba(BaseDeDatosFixture bd) : this(bd, EmisorPublico) { }
+
+    /// <summary>API sin <c>PROGRAMAS_KEYCLOAK_ISSUER</c>: solo se acepta el emisor interno del realm.</summary>
+    public static ApiDePrueba SinEmisorPublico(BaseDeDatosFixture bd) => new(bd, null);
+
+    private ApiDePrueba(BaseDeDatosFixture bd, string? emisorPublico)
+    {
+        _bd = bd;
+        _emisorPublico = emisorPublico;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -46,9 +57,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
-                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
+                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = EmisorInterno };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
-                opciones.TokenValidationParameters.ValidIssuer = Emisor;
             }));
     }
 
