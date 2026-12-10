@@ -90,5 +90,12 @@ U = upstream (influye) · D = downstream (se adapta) · OHS = servicio abierto �
 
 ## 5. Decisión de despliegue (resumen)
 
-Los contextos se describen como **módulos de un monolito modular** (un proceso, una base de datos con un esquema por contexto), cada uno con arquitectura hexagonal; se comunican por eventos en proceso con *outbox* y por puertos de consulta. Detalle en [18](18-arquitectura-hexagonal-y-antipatrones.md).
-⚠️ `CLAUDE.md` exige **microservicios**; ver la inconsistencia anotada en [19](19-decisiones-y-supuestos.md) §2.
+El 2026-12-06 el equipo decidió desplegar los contextos de las Áreas 6 y 7 en **tres microservicios**, cada uno hexagonal y con su propia base. Los contextos y sus relaciones de este documento no cambian; solo cambia que se comunican por eventos de integración (outbox) y APIs internas en lugar de eventos en proceso.
+
+| Microservicio | Bounded contexts | HU | Puerto local | Base |
+|---|---|---|---|---|
+| Comunicaciones (`src/Comunicaciones`) | Comunicaciones | HU-62 a HU-66 | 5006 | `ascenso_comunicaciones` |
+| Reportería y Cumplimiento (`src/Reporteria`) | Reportería e Indicadores, Auditoría y Cumplimiento, panel de indicadores (Área 7) | HU-67 a HU-72, HU-80 | 5008 | `ascenso_reporteria` |
+| Administración (`src/Administracion`) | Identidad y Acceso, Calendario Académico (Área 7) | HU-73 a HU-79 | 5007 | `ascenso_identidad` |
+
+Detalle en [18](18-arquitectura-hexagonal-y-antipatrones.md).
