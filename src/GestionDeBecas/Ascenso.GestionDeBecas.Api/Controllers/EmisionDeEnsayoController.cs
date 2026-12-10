@@ -82,8 +82,7 @@ public sealed class EmisionDeEnsayoController(EmisionDeEnsayo emision, IConfigur
         }
     }
 
-    private bool EnsayoAutorizado() => ambiente.IsDevelopment()
-        && configuracion.GetValue<bool>("Otorgamiento:EnsayoHabilitado")
+    private bool EnsayoAutorizado() => EmisionDeEnsayo.Habilitado(configuracion, ambiente)
         && configuracion["OTORGAMIENTO_ENSAYO_CLIENT_ID"] is { Length: > 0 } cliente
         && User.HasClaim("azp", cliente);
 

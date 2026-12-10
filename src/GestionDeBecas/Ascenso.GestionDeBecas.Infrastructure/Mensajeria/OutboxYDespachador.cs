@@ -267,7 +267,7 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
             d => d.DespacharPendientesAsync(CancellationToken.None),
             "*/15 * * * * *");
 
-        if (ambiente.IsDevelopment() && configuracion.GetValue<bool>("Otorgamiento:EnsayoHabilitado"))
+        if (EmisionDeEnsayo.Habilitado(configuracion, ambiente))
             recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeRecuperacion,
                 emision => emision.RecuperarPendientesAsync(CancellationToken.None), Cron.Minutely());
         else

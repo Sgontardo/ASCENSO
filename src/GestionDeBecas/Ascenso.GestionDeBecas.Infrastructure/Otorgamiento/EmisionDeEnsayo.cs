@@ -31,6 +31,11 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
     internal const string EventoDeEmision = "OfertaEmitida";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    public static bool Habilitado(IConfiguration configuracion, IHostEnvironment ambiente)
+        => ambiente.IsDevelopment()
+            && bool.TryParse(configuracion["Otorgamiento:EnsayoHabilitado"], out var habilitado)
+            && habilitado;
+
     public async Task<Guid?> ReservarRenovacionAsync(Guid renovacionId, SolicitudDeReservaDeRenovacion solicitud, CancellationToken ct)
     {
         var beca = await db.Becas.AsNoTracking().SingleOrDefaultAsync(b => b.Id == solicitud.BecaId, ct);
@@ -54,7 +59,7 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
 
     public async Task RecuperarPendientesAsync(CancellationToken ct)
     {
-        if (!ambiente.IsDevelopment() || !configuracion.GetValue<bool>("Otorgamiento:EnsayoHabilitado"))
+        if (!Habilitado(configuracion, ambiente))
             return;
 
         var pendientes = await db.Database.SqlQuery<Intento>($"""
