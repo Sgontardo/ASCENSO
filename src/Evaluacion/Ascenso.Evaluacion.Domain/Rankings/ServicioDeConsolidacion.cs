@@ -48,7 +48,10 @@ public sealed class ServicioDeConsolidacion
                 consolidado,
                 p.MontoEstimado,
                 discrepancia,
-                p.PuntajesEnviados.Select(x => x.Valor).ToList()));
+                p.PuntajesEnviados.Select(x => x.Valor).ToList(),
+                p.Identificacion,
+                p.UniversidadId,
+                p.CarreraId));
         }
 
         // Orden determinístico: mayor puntaje primero, luego fecha de recepción ascendente y PostulacionId (RD-83).

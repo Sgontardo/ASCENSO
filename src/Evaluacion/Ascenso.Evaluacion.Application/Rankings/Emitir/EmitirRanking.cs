@@ -72,7 +72,7 @@ public sealed class EmitirRankingHandler : IRequestHandler<EmitirRanking, Result
         if (ranking is null)
             return RankingErrors.NoEncontrado;
 
-        var emision = ranking.Emitir(vigencia.Valor, _usuario.Id, ahora);
+        var emision = ranking.Emitir(vigencia.Valor, _usuario.Id, ahora, cicloDePostulacion.Valor.PeriodoAcademicoId);
         if (emision.EsFallo)
             return emision.Error;
 

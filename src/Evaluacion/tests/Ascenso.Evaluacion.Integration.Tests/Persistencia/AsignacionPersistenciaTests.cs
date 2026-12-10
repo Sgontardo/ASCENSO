@@ -302,6 +302,35 @@ public class AsignacionPersistenciaTests
     }
 
     [Fact]
+    public async Task LaAsignacionEnLote_ComparteElMismoLoteIdEnBitacoraYOutbox()
+    {
+        await using var e = await Preparar();
+        var p1 = _bd.Postulaciones.Registrar(e.Ciclo, e.Programa);
+        var p2 = _bd.Postulaciones.Registrar(e.Ciclo, e.Programa);
+
+        var (resultado, _) = await Asignar(e, Limite,
+            Para(p1, null, e.Ana, e.Luis), Para(p2, null, e.Ana, e.Luis));
+
+        resultado.EsExito.Should().BeTrue();
+        var bitacora = (await BitacoraDe(e)).Where(b => b.Evento == nameof(EvaluadorAsignado)).ToList();
+        bitacora.Should().HaveCount(4);
+        var lotesDeBitacora = bitacora
+            .Select(b => JsonDocument.Parse(b.Datos).RootElement.GetProperty("loteId").GetGuid())
+            .Distinct().ToList();
+        lotesDeBitacora.Should().ContainSingle();
+        var lote = lotesDeBitacora[0];
+        lote.Should().NotBe(Guid.Empty);
+
+        await using var consulta = e.Servicios.CreateAsyncScope();
+        var ids = bitacora.Select(b => b.EventoId).ToList();
+        var mensajes = await consulta.ServiceProvider.GetRequiredService<EvaluacionDbContext>()
+            .Outbox.AsNoTracking().Where(o => ids.Contains(o.Id)).ToListAsync();
+        mensajes.Should().HaveCount(4);
+        mensajes.Select(m => JsonDocument.Parse(m.Contenido).RootElement.GetProperty("loteId").GetGuid())
+            .Distinct().Should().ContainSingle().Which.Should().Be(lote);
+    }
+
+    [Fact]
     public async Task CA_16_3_LaExcepcion_QuedaEnBitacoraConLaJustificacion()
     {
         await using var e = await Preparar();

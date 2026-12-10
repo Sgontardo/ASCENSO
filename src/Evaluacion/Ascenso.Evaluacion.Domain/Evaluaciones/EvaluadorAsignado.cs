@@ -13,4 +13,11 @@ public sealed record EvaluadorAsignado(
     PostulacionId PostulacionId,
     UsuarioId EvaluadorId,
     DateTimeOffset FechaLimite,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn)
+{
+    /// <summary>
+    /// Identificador del lote de asignación (HU-16, HU-64, RF-07, RF-29). Comunicaciones agrupa con él los avisos
+    /// del comité sin depender de ventanas de tiempo. Es aditivo: los eventos históricos quedan con <c>null</c>.
+    /// </summary>
+    public Guid? LoteId { get; init; }
+}

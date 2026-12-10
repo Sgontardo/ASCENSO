@@ -33,10 +33,12 @@ public interface ICicloDeEvaluacionRepository
 }
 
 /// <summary>
-/// Ciclo de postulación del Área 1 (HU-03) tal como lo necesita este contexto: existencia, programa y
-/// fecha de apertura. Lo traduce el adaptador del puerto <see cref="ICatalogoDeCiclos"/>.
+/// Ciclo de postulación del Área 1 (HU-03) tal como lo necesita este contexto: existencia, programa, fecha de
+/// apertura y periodo académico (aditivo, HU-20 para el otorgamiento). Lo traduce el adaptador del puerto
+/// <see cref="ICatalogoDeCiclos"/>.
 /// </summary>
-public sealed record CicloDePostulacion(CicloId CicloId, ProgramaId ProgramaId, DateTimeOffset Apertura);
+public sealed record CicloDePostulacion(
+    CicloId CicloId, ProgramaId ProgramaId, DateTimeOffset Apertura, Guid? PeriodoAcademicoId = null);
 
 /// <summary>
 /// Puerto de salida hacia el contexto de Postulaciones (Área 1), con capa anticorrupción (D-A2-08).

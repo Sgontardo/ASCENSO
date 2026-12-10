@@ -60,7 +60,8 @@ public sealed class ServicioDeAsignacion
         IReadOnlyCollection<Evaluacion> evaluacionesDeLaPostulacion,
         IReadOnlySet<UsuarioId> conflictos,
         UsuarioId coordinadorId,
-        DateTimeOffset ahora)
+        DateTimeOffset ahora,
+        Guid? loteId = null)
     {
         if (ciclo.Periodo.EstaCerrado)
             return CicloErrors.PeriodoDeRevisionCerrado;
@@ -97,7 +98,7 @@ public sealed class ServicioDeAsignacion
         var fechaLimite = ciclo.Periodo.FechaLimite!;
         return nuevos
             .Select(evaluador => Evaluacion.Asignar(ciclo.Id, ciclo.ProgramaId, solicitud.PostulacionId,
-                solicitud.PostulanteId, evaluador, fechaLimite, ahora))
+                solicitud.PostulanteId, evaluador, fechaLimite, ahora, loteId))
             .ToList();
     }
 

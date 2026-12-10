@@ -27,10 +27,12 @@ internal sealed class CatalogoDeCiclosHttp : ICatalogoDeCiclos
 
         var ciclo = await respuesta.Content.ReadFromJsonAsync<CicloDelArea1>(cancellationToken: ct)
                     ?? throw new InvalidOperationException("El Área 1 devolvió un ciclo vacío.");
-        return new CicloDePostulacion(new CicloId(ciclo.Id), new ProgramaId(ciclo.ProgramaId), ciclo.Apertura.ToUniversalTime());
+        return new CicloDePostulacion(
+            new CicloId(ciclo.Id), new ProgramaId(ciclo.ProgramaId), ciclo.Apertura.ToUniversalTime(),
+            ciclo.PeriodoAcademicoId);
     }
 
-    private sealed record CicloDelArea1(Guid Id, Guid ProgramaId, DateTimeOffset Apertura);
+    private sealed record CicloDelArea1(Guid Id, Guid ProgramaId, DateTimeOffset Apertura, Guid? PeriodoAcademicoId = null);
 }
 
 /// <summary>
@@ -52,7 +54,8 @@ internal sealed class CatalogoDeCiclosSimulado : ICatalogoDeCiclos
         configuracion.GetSection(SeccionCiclos).GetChildren().Select(c => new CicloDePostulacion(
             new CicloId(Guid.Parse(c["Id"]!)),
             new ProgramaId(Guid.Parse(c["ProgramaId"]!)),
-            DateTimeOffset.Parse(c["Apertura"]!, CultureInfo.InvariantCulture).ToUniversalTime())));
+            DateTimeOffset.Parse(c["Apertura"]!, CultureInfo.InvariantCulture).ToUniversalTime(),
+            Guid.TryParse(c["PeriodoAcademicoId"], out var periodo) ? periodo : null)));
 
     public Task<CicloDePostulacion?> Obtener(CicloId cicloId, CancellationToken ct = default) =>
         Task.FromResult(_ciclos.GetValueOrDefault(cicloId));

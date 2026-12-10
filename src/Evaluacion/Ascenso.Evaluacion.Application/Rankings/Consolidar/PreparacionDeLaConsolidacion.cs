@@ -80,7 +80,8 @@ public sealed class PreparacionDeLaConsolidacion
                 .ToList();
 
             entradas.Add(new PostulacionAConsolidar(
-                p.PostulacionId, p.PostulanteId, p.NombreDelPostulante, p.RecibidaEn, monto, puntajes));
+                p.PostulacionId, p.PostulanteId, p.NombreDelPostulante, p.RecibidaEn, monto, puntajes,
+                p.Identificacion, p.UniversidadId, p.CarreraId));
         }
 
         return Result.Exito<IReadOnlyList<PostulacionAConsolidar>>(entradas);

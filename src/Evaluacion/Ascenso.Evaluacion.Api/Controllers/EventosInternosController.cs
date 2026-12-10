@@ -65,7 +65,12 @@ public sealed class EventosInternosController : ControllerBase
                 if (!TryLeerLiberacion(sobre.Contenido, out var cicloId, out var montoLiberado))
                     return SobreInvalido($"El evento {sobre.Tipo} requiere cicloId y montoLiberado en contenido.");
                 if (montoLiberado == 0m && (sobre.Tipo is OfertaRechazada or OfertaExpirada))
+                {
+                    _logger.LogInformation(
+                        "Evento {Tipo} ({EventoId}) ignorado por Ascenso.Evaluacion: montoLiberado es 0 " +
+                        "(sin nueva liberación de cupo)", sobre.Tipo, sobre.EventoId);
                     return SobreIgnorado(sobre);
+                }
                 return (await _sender.Send(new ProponerSiguienteAlLiberarseCupo(
                     sobre.EventoId.Value, cicloId, montoLiberado, MotivoDe(sobre.Tipo)), ct)).ARespuesta();
 
@@ -107,6 +112,7 @@ public sealed class EventosInternosController : ControllerBase
             return false;
 
         return raiz.TryGetProperty("cicloId", out var ciclo) && ciclo.TryGetGuid(out cicloId)
+               && cicloId != Guid.Empty
                && raiz.TryGetProperty("montoLiberado", out var monto) && monto.TryGetDecimal(out montoLiberado);
     }
 
@@ -118,8 +124,10 @@ public sealed class EventosInternosController : ControllerBase
             return false;
 
         return raiz.TryGetProperty("cicloId", out var ciclo) && ciclo.TryGetGuid(out cicloId)
+               && cicloId != Guid.Empty
                && raiz.TryGetProperty("postulacionId", out var postulacion)
-               && postulacion.TryGetGuid(out postulacionId);
+               && postulacion.TryGetGuid(out postulacionId)
+               && postulacionId != Guid.Empty;
     }
 
     private ObjectResult SobreInvalido(string detalle) => Problem(

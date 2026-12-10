@@ -20,6 +20,8 @@ public class CatalogoDePostulacionesTests
     private static readonly Guid Programa = Guid.NewGuid();
     private static readonly Guid Postulacion = Guid.NewGuid();
     private static readonly Guid Postulante = Guid.NewGuid();
+    private static readonly Guid Universidad = Guid.NewGuid();
+    private static readonly Guid Carrera = Guid.NewGuid();
 
     /// <summary>Servidor del Área 1 simulado: devuelve una postulación del ciclo y una de otro ciclo.</summary>
     private sealed class Area1Simulada : HttpMessageHandler
@@ -57,10 +59,56 @@ public class CatalogoDePostulacionesTests
         postulaciones.Should().ContainSingle().Which.Should().Be(new PostulacionEnEvaluacion(
             new PostulacionId(Postulacion), new PostulanteId(Postulante), new CicloId(Ciclo), new ProgramaId(Programa),
             "María Rodríguez", new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero),
-            "UCAB", "Ingeniería Informática"));
+            "UCAB", "Ingeniería Informática", "María Rodríguez"));
         postulaciones[0].RecibidaEn.Offset.Should().Be(TimeSpan.Zero);
         servidor.Solicitudes.Should().ContainSingle().Which.PathAndQuery
             .Should().Be($"/api/postulaciones/ciclos/{Ciclo}/postulaciones?estado=EnEvaluacion");
+    }
+
+    [Fact]
+    public async Task Http_LosIdentificadoresAcademicosOpcionales_LleganCuandoElArea1LosDevuelve()
+    {
+        var json = $$"""
+            {"id":"{{Postulacion}}","postulanteId":"{{Postulante}}","cicloId":"{{Ciclo}}","programaId":"{{Programa}}",
+             "nombreDelPostulante":"María Rodríguez","recibidaEn":"2026-11-12T09:00:00Z",
+             "identificacion":"V-12345678","universidadId":"{{Universidad}}","carreraId":"{{Carrera}}"}
+            """;
+        var servidor = new ServidorDeUnaPostulacion(json);
+        var catalogo = new CatalogoDePostulacionesHttp(
+            new HttpClient(servidor) { BaseAddress = new Uri("http://area1.local/api/postulaciones/") });
+
+        var postulacion = (await catalogo.ObtenerEnEvaluacion(new CicloId(Ciclo))).Should().ContainSingle().Subject;
+
+        postulacion.Identificacion.Should().Be("V-12345678");
+        postulacion.UniversidadId.Should().Be(Universidad);
+        postulacion.CarreraId.Should().Be(Carrera);
+    }
+
+    [Fact]
+    public async Task Http_SinIdentificacion_UsaElNombreDelPostulanteComoRespaldo()
+    {
+        var json = $$"""
+            {"id":"{{Postulacion}}","postulanteId":"{{Postulante}}","cicloId":"{{Ciclo}}","programaId":"{{Programa}}",
+             "nombreDelPostulante":"V-12345678","recibidaEn":"2026-11-12T09:00:00Z"}
+            """;
+        var servidor = new ServidorDeUnaPostulacion(json);
+        var catalogo = new CatalogoDePostulacionesHttp(
+            new HttpClient(servidor) { BaseAddress = new Uri("http://area1.local/api/postulaciones/") });
+
+        var postulacion = (await catalogo.ObtenerEnEvaluacion(new CicloId(Ciclo))).Should().ContainSingle().Subject;
+
+        postulacion.Identificacion.Should().Be("V-12345678");
+        postulacion.UniversidadId.Should().BeNull();
+        postulacion.CarreraId.Should().BeNull();
+    }
+
+    private sealed class ServidorDeUnaPostulacion(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($"[{json}]", Encoding.UTF8, "application/json")
+            });
     }
 
     [Fact]
@@ -75,13 +123,17 @@ public class CatalogoDePostulacionesTests
             ["CatalogoDePostulacionesSimulado:Postulaciones:0:NombreDelPostulante"] = "María Rodríguez",
             ["CatalogoDePostulacionesSimulado:Postulaciones:0:RecibidaEn"] = "2026-11-12T09:00:00Z",
             ["CatalogoDePostulacionesSimulado:Postulaciones:0:Universidad"] = "UCAB",
-            ["CatalogoDePostulacionesSimulado:Postulaciones:0:Carrera"] = "Ingeniería Informática"
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:Carrera"] = "Ingeniería Informática",
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:Identificacion"] = "V-12345678",
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:UniversidadId"] = Universidad.ToString(),
+            ["CatalogoDePostulacionesSimulado:Postulaciones:0:CarreraId"] = Carrera.ToString()
         }).Build();
         var catalogo = CatalogoDePostulacionesSimulado.Desde(configuracion);
 
         (await catalogo.ObtenerEnEvaluacion(new CicloId(Ciclo))).Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new { NombreDelPostulante = "María Rodríguez", Universidad = "UCAB",
-                Carrera = "Ingeniería Informática" });
+                Carrera = "Ingeniería Informática", Identificacion = "V-12345678", UniversidadId = (Guid?)Universidad,
+                CarreraId = (Guid?)Carrera });
         (await catalogo.ObtenerEnEvaluacion(new CicloId(OtroCiclo))).Should().BeEmpty();
     }
 

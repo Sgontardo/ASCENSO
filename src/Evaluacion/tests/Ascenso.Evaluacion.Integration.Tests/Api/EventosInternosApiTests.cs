@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ascenso.Evaluacion.Api.Controllers;
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Application.ListasDeEspera;
 using Ascenso.Evaluacion.Domain.Ciclos;
@@ -8,7 +9,11 @@ using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Integration.Tests.Apoyo;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
 
 namespace Ascenso.Evaluacion.Integration.Tests.Api;
 
@@ -150,6 +155,81 @@ public sealed class EventosInternosApiTests : IDisposable
             contenido = new { cicloId = _ciclo.Valor }
         });
         ofertaSinPostulacion.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("OfertaRechazada")]
+    [InlineData("OfertaExpirada")]
+    public async Task CierreDeOfertaConCicloVacio_Responde400(string tipo)
+    {
+        var respuesta = await _integracion.PostAsJsonAsync(Ruta, new
+        {
+            eventoId = Guid.NewGuid(),
+            tipo,
+            origen = "Ascenso.Programas",
+            ocurridoEn = DateTimeOffset.UtcNow,
+            correlacion = "corr-1",
+            contenido = new { cicloId = Guid.Empty, montoLiberado = 0m }
+        });
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OfertaEmitidaConIdentificadorVacio_Responde400(bool cicloVacio)
+    {
+        var respuesta = await _integracion.PostAsJsonAsync(Ruta, new
+        {
+            eventoId = Guid.NewGuid(),
+            tipo = "OfertaEmitida",
+            origen = "Ascenso.Programas",
+            ocurridoEn = DateTimeOffset.UtcNow,
+            correlacion = "corr-1",
+            contenido = new
+            {
+                cicloId = cicloVacio ? Guid.Empty : _ciclo.Valor,
+                postulacionId = cicloVacio ? Guid.NewGuid() : Guid.Empty
+            }
+        });
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("OfertaRechazada")]
+    [InlineData("OfertaExpirada")]
+    public async Task CierreSinNuevaLiberacion_DejaRegistroInformativoConTipoYEventoId(string tipo)
+    {
+        var eventoId = Guid.NewGuid();
+        var registro = new RegistroCapturado();
+        var controlador = new EventosInternosController(Substitute.For<ISender>(), registro);
+        var sobre = new SobreRecibido(
+            eventoId, tipo, "Ascenso.Programas", DateTimeOffset.UtcNow, "corr-1",
+            JsonDocument.Parse($$"""{"cicloId":"{{_ciclo.Valor}}","montoLiberado":0}""").RootElement);
+
+        var resultado = await controlador.Recibir(sobre, default);
+
+        resultado.Should().BeOfType<OkObjectResult>();
+        registro.Entradas.Should().ContainSingle(e =>
+            e.Nivel == LogLevel.Information
+            && e.Mensaje.Contains(tipo)
+            && e.Mensaje.Contains(eventoId.ToString()));
+    }
+
+    private sealed class RegistroCapturado : ILogger<EventosInternosController>
+    {
+        public List<(LogLevel Nivel, string Mensaje)> Entradas { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Entradas.Add((logLevel, formatter(state, exception)));
     }
 
     [Fact]

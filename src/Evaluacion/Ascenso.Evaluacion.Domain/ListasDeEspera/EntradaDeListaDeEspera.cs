@@ -18,7 +18,10 @@ public sealed class EntradaDeListaDeEspera
         string nombreDelPostulante,
         int posicion,
         Puntaje puntajeConsolidado,
-        Dinero montoEstimado)
+        Dinero montoEstimado,
+        string identificacion = "",
+        Guid? universidadId = null,
+        Guid? carreraId = null)
     {
         PostulacionId = postulacionId;
         PostulanteId = postulanteId;
@@ -27,6 +30,9 @@ public sealed class EntradaDeListaDeEspera
         PuntajeConsolidado = puntajeConsolidado;
         MontoEstimado = montoEstimado;
         Estado = EstadoDeEntradaEnListaDeEspera.EnEspera;
+        Identificacion = identificacion;
+        UniversidadId = universidadId;
+        CarreraId = carreraId;
     }
 
     public PostulacionId PostulacionId { get; private set; }
@@ -39,6 +45,15 @@ public sealed class EntradaDeListaDeEspera
     public DateTimeOffset? PropuestaEn { get; private set; }
     public Dinero? MontoLiberadoPropuesta { get; private set; }
     public DateTimeOffset? LlamadaEn { get; private set; }
+
+    /// <summary>Identificación del postulante para el otorgamiento (aditivo, HU-24, RF-10).</summary>
+    public string Identificacion { get; private set; } = string.Empty;
+
+    /// <summary>Universidad de destino del otorgamiento (aditivo, HU-24, RF-10).</summary>
+    public Guid? UniversidadId { get; private set; }
+
+    /// <summary>Carrera de destino del otorgamiento (aditivo, HU-24, RF-10).</summary>
+    public Guid? CarreraId { get; private set; }
 
     /// <summary>Marca la entrada como propuesta sin emitir oferta alguna (HU-24 CA-24.3, RD-103).</summary>
     internal void Proponer(DateTimeOffset ahora, Dinero montoLiberado)
