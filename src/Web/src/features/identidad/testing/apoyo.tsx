@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 import type { ReactNode } from "react";
 
+import type { ApiDeIdentidad } from "@/features/identidad/api/identidadApi";
+import type { ProgramaResumido, TipoDeUsuarioDto, UsuarioDto } from "@/features/identidad/tipos";
 import { ContextoDeSesion } from "@/shared/auth/AuthContext";
 import type { EstadoDeSesion, ModoAuth, RolAscenso, UsuarioSesion } from "@/shared/auth/tipos";
 
@@ -49,4 +51,91 @@ export function ConSesion({
   return (
     <ContextoDeSesion.Provider value={valor ?? sesion(usuario)}>{children}</ContextoDeSesion.Provider>
   );
+}
+
+// ── Fixtures de usuarios y tipos (HU-75 / HU-76) ────────────────────────────────────────────────
+
+export const TIPOS_BASE: TipoDeUsuarioDto[] = [
+  {
+    codigo: "Coordinador",
+    nombre: "Coordinador de programa",
+    esBase: true,
+    requiereSegundoFactor: true,
+    permisos: ["VerificarPostulaciones", "GestionarComite"],
+    usuariosActivos: 1,
+  },
+  {
+    codigo: "MiembroDelComite",
+    nombre: "Miembro del comité evaluador",
+    esBase: true,
+    requiereSegundoFactor: true,
+    permisos: ["EvaluarPostulaciones"],
+    usuariosActivos: 0,
+  },
+  {
+    codigo: "AdministradorFinanciero",
+    nombre: "Administrador financiero",
+    esBase: true,
+    requiereSegundoFactor: true,
+    permisos: ["RegistrarDesembolsos"],
+    usuariosActivos: 0,
+  },
+  {
+    codigo: "Direccion",
+    nombre: "Dirección",
+    esBase: true,
+    requiereSegundoFactor: true,
+    permisos: ["GestionarUsuarios", "EmitirRanking"],
+    usuariosActivos: 1,
+  },
+];
+
+export const PROGRAMAS: ProgramaResumido[] = [
+  { programaId: PROGRAMA_A, nombre: "Ingeniería para el desarrollo" },
+  { programaId: PROGRAMA_B, nombre: "Becas de Medicina" },
+];
+
+export const COORDINADOR_ACTIVO: UsuarioDto = {
+  id: USUARIO_UNO,
+  correo: "carlos@fundacion.org",
+  nombre: "Carlos Coordinador",
+  clase: "Interno",
+  tipo: "Coordinador",
+  alcance: "Programas",
+  programas: [PROGRAMA_A],
+  institucion: null,
+  estado: "Activo",
+  creadoEn: "2026-11-01T10:00:00Z",
+  desactivadoEn: null,
+  motivoDeDesactivacion: null,
+};
+
+export const EVALUADORA_DESACTIVADA: UsuarioDto = {
+  id: USUARIO_DOS,
+  correo: "eva@universidad.edu",
+  nombre: "Eva Externa",
+  clase: "EvaluadorExterno",
+  tipo: "MiembroDelComite",
+  alcance: "ComitesDe",
+  programas: [PROGRAMA_B],
+  institucion: "Universidad Central",
+  estado: "Desactivado",
+  creadoEn: "2026-10-01T10:00:00Z",
+  desactivadoEn: "2026-11-20T10:00:00Z",
+  motivoDeDesactivacion: "Fin del ciclo",
+};
+
+/** API del Área 7 con respuestas controlables por prueba; cada método puede sobreescribirse. */
+export function apiFalsa(sobrescrituras: Partial<ApiDeIdentidad> = {}): ApiDeIdentidad {
+  return {
+    listarUsuarios: vi.fn().mockResolvedValue([COORDINADOR_ACTIVO, EVALUADORA_DESACTIVADA]),
+    crearUsuario: vi.fn().mockResolvedValue(COORDINADOR_ACTIVO),
+    cambiarTipoYAlcance: vi.fn().mockResolvedValue(undefined),
+    desactivarUsuario: vi.fn().mockResolvedValue(undefined),
+    reactivarUsuario: vi.fn().mockResolvedValue(undefined),
+    restablecerSegundoFactor: vi.fn().mockResolvedValue(undefined),
+    listarTiposDeUsuario: vi.fn().mockResolvedValue(TIPOS_BASE),
+    listarProgramas: vi.fn().mockResolvedValue(PROGRAMAS),
+    ...sobrescrituras,
+  };
 }
