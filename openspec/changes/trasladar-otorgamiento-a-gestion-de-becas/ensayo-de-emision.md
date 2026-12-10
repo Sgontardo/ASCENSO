@@ -25,6 +25,12 @@ Al repetir el ensayo con un respaldo restaurado de Programas, el lote persistido
 
 Al levantar Postulaciones y configurar la cuenta local de Programas en Keycloak, el outbox entregó automáticamente una de las dos aceptaciones. La otra quedó pendiente porque Gestión no pudo resolver el periodo académico y devolvió 503. El compromiso relacionado quedó pendiente porque la beca aún no existía en Gestión. Las tres emisiones antiguas recibieron 404 de Postulaciones. Se conservaron los cinco mensajes pendientes para su conciliación.
 
+Se verificó que los tres programas correspondían a ensayos, que las tres postulaciones no existían en Postulaciones y que el periodo de la aceptación tampoco existía en Calendario. Los cinco mensajes sintéticos se archivaron íntegros en `conciliacion_de_ensayo.eventos` de la base local, con su motivo. El outbox quedó sin pendientes de esos tipos. El archivo conserva el identificador, la carga y los metadatos originales para una eventual restauración y mantiene el campo de envío sin confirmar.
+
+Con `--exigir-outbox-conciliado`, el importador rechazó el respaldo anterior y aceptó el respaldo conciliado. En el esquema de ensayo verificó las mismas cinco ofertas, cinco reservas, un compromiso y una versión, y revirtió el lote. La opción consulta el outbox y las filas en la misma instantánea.
+
 ## Ensayo con un escritor por vez
 
 En el programa de prueba `ba3a167e-4383-41f3-86e6-d2756e89aade`, Gestión de la Beca registró la emisión de ensayo `3fdf9dfa-da14-48e1-9054-92a017ec0441`. El clon de Programas retomó la escritura después de la compensación y quedó con una oferta. En la base de Gestión, la emisión de ensayo quedó `Compensada`, con su bitácora histórica y el mensaje pendiente retirado.
+
+Se repitió en Compose el ensayo de emisión con carta, compensación y reanudación de Programas. En la copia conciliada también se verificó que repetir una reserva de renovación de 100 conserva su identificador y que repetirla con 101 devuelve 409. El productor de solicitudes y aprobaciones de renovación sigue pendiente en HU-56 y HU-57.

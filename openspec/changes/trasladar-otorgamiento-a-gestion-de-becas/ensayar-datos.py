@@ -20,6 +20,12 @@ SELECT jsonb_build_object(
     'reservas', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
         FROM programas.reservas_de_presupuesto AS r
         WHERE EXISTS (SELECT FROM programas.ofertas_de_beca AS o WHERE o.reserva_id = r.id)), '[]'::jsonb));
+SELECT jsonb_build_object('pendientes', COALESCE(jsonb_agg(jsonb_build_object(
+    'id', id, 'tipo', tipo) ORDER BY ocurrido_en, id), '[]'::jsonb))
+FROM programas.outbox
+WHERE enviado_en IS NULL
+  AND tipo IN ('OfertaEmitida', 'OfertaAceptada', 'OfertaRechazada', 'OfertaExpirada',
+               'CompromisoAprobado', 'CompromisoRechazado');
 COMMIT;
 """
 
@@ -106,13 +112,17 @@ def main():
     cli.add_argument("--destino", required=True)
     cli.add_argument("--persistir-ensayo", action="store_true",
                      help="Confirma la copia en el esquema de ensayo y verifica su reversión desde otra conexión.")
+    cli.add_argument("--exigir-outbox-conciliado", action="store_true",
+                     help="Detiene la copia si quedan mensajes de Otorgamiento pendientes en el origen.")
     args = cli.parse_args()
     if args.origen == args.destino:
         cli.error("Usa dos bases distintas para el ensayo.")
     if args.persistir_ensayo and "_ensayo" not in args.destino:
         cli.error("La prueba con confirmación debe usar una base de ensayo.")
 
-    [origen] = consultar(args.usuario, args.origen, EXPORTAR)
+    origen, outbox = consultar(args.usuario, args.origen, EXPORTAR)
+    if args.exigir_outbox_conciliado and outbox["pendientes"]:
+        cli.error(f"El origen conserva eventos pendientes de Otorgamiento: {outbox['pendientes']}")
     contenido = json.dumps(origen, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     carga = base64.b64encode(contenido).decode("ascii")
     sql = IMPORTAR.replace("{carga}", carga)
@@ -125,6 +135,7 @@ def main():
     print(json.dumps({
         "filas": {clase: len(filas) for clase, filas in origen.items()},
         "sha256": hashlib.sha256(contenido).hexdigest(),
+        "eventosPendientes": len(outbox["pendientes"]),
         **reversion,
     }, ensure_ascii=False, indent=2))
 
