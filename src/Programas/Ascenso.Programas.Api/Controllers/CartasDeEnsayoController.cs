@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Programas.Api.Controllers;
 
 [ApiController]
+[ApiExplorerSettings(IgnoreApi = true)]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaReservasDePresupuesto)]
 [Route("internos/ensayo/programas/{programaId:guid}/cartas/{ofertaId:guid}")]
 public sealed class CartasDeEnsayoController(IGeneradorDeCartaDeOtorgamiento generador, IAlmacenDeDocumentos almacen,
