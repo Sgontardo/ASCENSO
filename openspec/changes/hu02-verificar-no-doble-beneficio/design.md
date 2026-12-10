@@ -74,6 +74,6 @@ Sin cambios de esquema; solo nuevas entradas de bitácora.
 
 ## Open Questions
 
-- Confirmar con el cliente cuáles estados de beca bloquean en cada regla y si dos coberturas completas sin vigencia simultánea bloquean. El PRD usa «activa» y «simultáneas»; RD-05 y RD-106 son supuestos por confirmar con Programas y Becas.
+- La decisión de la Regla B usa la vigencia que informa Programas en el momento de la consulta, según RD-05 y RD-106. Una cobertura completa que sigue vigente bloquea incluso si su periodo difiere del ciclo destino. Si el cliente requiere comparar intervalos de fechas además del estado, deberá acordarse un cambio de regla y del contrato de beneficios con Programas y Gestión de Becas.
 
 - Si el Área 5 expone la consulta por identificación o por `PersonaId`; se asume identificación normalizada (RD-102).

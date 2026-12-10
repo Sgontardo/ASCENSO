@@ -44,7 +44,8 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 
 - [x] 6.5 Cubrir el inicio con dos coberturas completas cuando la anterior ya no está vigente. La API crea el borrador sin acumulación si la beca anterior está Concluida o Revocada, y lo bloquea por la Regla B si sigue Activa aunque sea de otro periodo.
 - [x] 6.6 Verificar RD-05 y RD-106 con el historial simulado, el contrato HTTP de Programas y las pruebas de transición del Área 5. Una beca completa concluida o revocada permite iniciar la postulación y una activa bloquea aunque pertenezca a otro periodo.
-- [ ] 6.7 Acordar con Programas y Gestión de Becas si la simultaneidad debe considerar fechas además del estado. Verificar con ambas áreas el recorrido de los cambios de vigencia hasta Postulaciones. Mientras se resuelve el acuerdo, rigen RD-05 y RD-106.
+- [x] 6.7 Verificar el recorrido de los cambios de vigencia con las APIs reales de Programas y Postulaciones, PostgreSQL en Docker y el emisor del Área 5 simulado. Los eventos de activación, suspensión y reactivación mantienen el bloqueo de la Regla B; conclusión y revocación permiten continuar sin acumulación. Repetir el envío de cada evento comprueba su deduplicación.
+- Validación de despliegue diferida para Gestión de Becas, Programas y Postulaciones. Repetir el recorrido con los emisores y las cuentas de servicio del entorno compartido habilitados.
 
 ## Workflow follow-up
 
