@@ -42,10 +42,10 @@ En cada grupo, las pruebas se escriben **antes** que el código (TDD: rojo → v
 - [x] 6.2 Ejecutar `dotnet test src/Postulaciones/Ascenso.Postulaciones.sln`.
 - [x] 6.3 Ejecutar `openspec validate hu08-verificar-documentos-postulacion --strict`.
 
-- [ ] Acordar con el equipo de HU-79 quién asume la revisión y cómo se configura el acceso de esa persona al expediente.
 - [x] Probar la recepción idempotente del conflicto con el sobre común del Área 7 y el sobre anterior. La API bloquea al coordinador en conflicto y rechaza clientes fuera de la lista autorizada.
 - [x] Verificar que Comunicaciones entrega al postulante el aviso con documento, motivo y plazo utilizando correo y directorio simulados.
 - Validación de despliegue diferida para Administración, Evaluación y Postulaciones. Configurar el destino del evento de conflicto y las cuentas autorizadas, y comprobar el bloqueo desde ambos emisores.
+- Seguimiento con HU-79 a cargo de Administración y Postulaciones. Verificar que la reasignación definida por HU-79 se refleje en los permisos y la bandeja de la persona que asume la revisión. El escenario FA-4 de HU-08 cubre el bloqueo del coordinador en conflicto.
 
 ## Workflow follow-up
 
