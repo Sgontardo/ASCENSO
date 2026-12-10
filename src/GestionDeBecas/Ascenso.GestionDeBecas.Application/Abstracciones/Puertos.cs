@@ -29,6 +29,8 @@ public interface IBecasQueries
 {
     Task<EstadoDeBecaParaPagosDto?> ObtenerEstadoParaPagosAsync(BecaId becaId, CancellationToken ct = default);
     Task<DetalleDeBecaDto?> ObtenerDetalleAsync(BecaId becaId, CancellationToken ct = default);
+    Task<RenovacionesDeBecaDto?> ObtenerRenovacionesDelTitularAsync(BecaId becaId, PersonaId titular,
+        CancellationToken ct = default);
 }
 
 /// <summary>

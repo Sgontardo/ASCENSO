@@ -120,6 +120,19 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
 /// <summary>Consultas de lectura sin seguimiento ni bloqueo sobre <c>becas</c> (design.md §6).</summary>
 public sealed class BecasQueries(GestionDeBecasDbContext db) : IBecasQueries
 {
+    public async Task<RenovacionesDeBecaDto?> ObtenerRenovacionesDelTitularAsync(BecaId becaId, PersonaId titular,
+        CancellationToken ct = default)
+    {
+        return await db.Becas.AsNoTracking()
+            .Where(b => b.Id == becaId.Valor && b.PersonaId == titular.Valor)
+            .Select(b => new RenovacionesDeBecaDto(b.Id, b.Estado, b.DuracionEnPeriodos - b.PeriodosCubiertos,
+                db.Renovaciones.Where(r => r.BecaId == b.Id)
+                    .OrderByDescending(r => r.Periodo).ThenBy(r => r.Id)
+                    .Select(r => new RenovacionDto(r.Id, r.PeriodoAcademicoId, r.Periodo, r.Monto, r.Moneda, r.Estado))
+                    .ToList()))
+            .SingleOrDefaultAsync(ct);
+    }
+
     public async Task<EstadoDeBecaParaPagosDto?> ObtenerEstadoParaPagosAsync(BecaId becaId, CancellationToken ct = default)
     {
         return await db.Becas

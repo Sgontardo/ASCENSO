@@ -28,6 +28,52 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         new(Encoding.UTF8.GetBytes("clave-simetrica-de-prueba-para-jwt-area5-32bytes!"));
 
     [Fact]
+    public async Task Renovaciones_se_muestran_solo_al_becario_titular()
+    {
+        await using var host = await CrearHostAsync();
+        var titular = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var renovacionId = Guid.NewGuid();
+        var ruta = $"/api/seguimiento/becas/{becaId}/renovaciones";
+        using var consulta = host.CreateClient();
+        using var integracion = host.crearClienteIntegracion();
+        var aceptacion = new
+        {
+            eventoId = Guid.NewGuid(), tipo = "OfertaAceptada",
+            contenido = new
+            {
+                becaId, ofertaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = titular,
+                programaId = Guid.NewGuid(), universidadId = Guid.NewGuid(), periodoAcademicoId = Guid.NewGuid(),
+                periodo = "2026-1", montoPorPeriodo = 900m, duracionEnPeriodos = 4, exigeCompromiso = false
+            }
+        };
+        (await integracion.PostAsJsonAsync("/internos/eventos", aceptacion)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            db.Renovaciones.Add(new RenovacionFila
+            {
+                Id = renovacionId, BecaId = becaId, PeriodoAcademicoId = Guid.NewGuid(), Periodo = "2026-2",
+                Monto = 850, Moneda = "USD", Estado = "PendienteDeEvaluacion"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        (await consulta.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        consulta.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Postulante", titular));
+        (await consulta.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        consulta.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Becario"));
+        (await consulta.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        consulta.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Becario", titular));
+        using var respuesta = await consulta.GetAsync(ruta);
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var datos = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        datos.GetProperty("periodosRestantes").GetInt32().Should().Be(3);
+        datos.GetProperty("solicitudes")[0].GetProperty("id").GetGuid().Should().Be(renovacionId);
+        datos.GetProperty("solicitudes")[0].GetProperty("estado").GetString().Should().Be("PendienteDeEvaluacion");
+    }
+
+    [Fact]
     public async Task Salud_responde_200_sin_autenticacion()
     {
         await using var host = await CrearHostAsync();
@@ -442,15 +488,15 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         }
 
         var cs = new NpgsqlConnectionStringBuilder(postgres.CadenaBase) { Database = nombreDb }.ConnectionString;
-        return new FabricaApiPrueba(cs, EmitirJwt, simuladorCalendario);
+        return new FabricaApiPrueba(cs, rol => EmitirJwt(rol), simuladorCalendario);
     }
 
-    private static string EmitirJwt(string rolRealm)
+    private static string EmitirJwt(string rolRealm, Guid? sujeto = null)
     {
         var realmAccessJson = JsonSerializer.Serialize(new { roles = new[] { rolRealm } });
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString()),
+            new Claim(JwtRegisteredClaimNames.Sub, (sujeto ?? Guid.NewGuid()).ToString()),
             new Claim("realm_access", realmAccessJson, JsonClaimValueTypes.Json),
         };
 

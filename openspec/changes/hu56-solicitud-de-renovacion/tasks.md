@@ -24,6 +24,7 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `08`, `10`, `11`, `12`, `13`. P
 ## 4. API y autorización
 
 - [ ] 4.1 Implementar los endpoints de la decisión 4 con la política `Becario`; verificar de punta a punta CA-56.1 a CA-56.5
+  - [x] Exponer la consulta de renovaciones persistidas por beca. Verificar la autorización del titular y el rechazo de solicitudes anónimas, roles ajenos y otros becarios.
 
 ## 5. Verificación de la HU
 
