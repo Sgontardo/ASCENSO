@@ -1,0 +1,116 @@
+# Spec Delta
+
+## Purpose
+
+Aprovisiona de forma reproducible el realm de Keycloak de ASCENSO: claims de autorización del portal,
+clientes de servicio autenticados y usuarios de demostración, sin secretos ni credenciales
+versionadas en el repositorio.
+
+## ADDED Requirements
+
+### Requirement: Aprovisionamiento reproducible del realm de Keycloak
+
+El proyecto SHALL versionar la configuración compartida del realm `ascenso` y SHALL proveer un
+procedimiento idempotente para aprovisionar sus elementos de demostración, sin usuarios con
+contraseñas, secretos ni estados OTP en el repositorio.
+
+#### Scenario: Aprovisionamiento desde un Keycloak vacío
+
+- **WHEN** se importa `deploy/keycloak/realm-ascenso.json` en un Keycloak sin el realm y se ejecuta el
+  script de aprovisionamiento
+- **THEN** el realm queda con los mappers, clientes y usuarios demo esperados
+- **AND** la verificación del aprovisionamiento termina en verde
+
+#### Scenario: Segunda ejecución idempotente
+
+- **WHEN** se ejecuta de nuevo el script sobre un realm ya aprovisionado
+- **THEN** no se duplican usuarios ni clientes
+- **AND** los roles, atributos y secretos existentes se conservan
+
+### Requirement: Claims de programa y jefatura del portal
+
+El cliente `ascenso-web` SHALL incluir en el token el claim `programas` como arreglo de UUID y el
+claim `es_jefatura_del_comite` como booleano cuando el usuario tenga los atributos correspondientes.
+
+#### Scenario: Coordinador con programas a cargo
+
+- **WHEN** un usuario con rol `Coordinador` y atributo `programas` inicia sesión con PKCE y completa
+  el segundo factor
+- **THEN** el access token contiene `programas` como arreglo y `amr` con `otp`
+- **AND** `Ascenso.Evaluacion.Api` acepta el token en un endpoint de coordinador
+
+#### Scenario: Usuario sin programas configurados
+
+- **WHEN** un usuario sin atributo `programas` inicia sesión
+- **THEN** el token no incluye programas
+- **AND** las operaciones que exigen un programa a cargo se rechazan sin exponer datos
+
+#### Scenario: Jefatura del comité
+
+- **WHEN** un usuario con `es_jefatura_del_comite` inicia sesión
+- **THEN** el token incluye el claim booleano
+- **AND** el portal habilita la vista de Jefatura del comité
+
+### Requirement: Clientes de servicio autenticados sin secretos versionados
+
+El realm SHALL definir los clientes confidenciales de servicio con cuenta habilitada, rol de realm y
+mapper de audiencia. Los secretos SHALL generarse en tiempo de ejecución y SHALL NOT versionarse.
+
+#### Scenario: Token de servicio de Evaluación hacia Programas
+
+- **WHEN** Evaluación solicita un token `client_credentials` con el cliente `evaluacion-programas`
+- **THEN** el token contiene el rol `Integracion` y la audiencia `programas-api`
+- **AND** Programas acepta la llamada autenticada
+
+#### Scenario: Importación sin secretos
+
+- **WHEN** Keycloak importa `realm-ascenso.json` con los clientes de servicio y sin campo `secret`
+- **THEN** el realm queda válido
+- **AND** el secreto se obtiene después con el script de aprovisionamiento
+
+### Requirement: Usuarios de demostración sin credenciales versionadas
+
+El script de aprovisionamiento SHALL crear o actualizar los usuarios de demostración con sus roles,
+atributos y acciones requeridas, recibiendo las contraseñas en tiempo de ejecución y sin persistirlas
+en el repositorio.
+
+#### Scenario: Usuarios de los Flujos 1–3
+
+- **WHEN** se ejecuta el script con una contraseña temporal
+- **THEN** `coordinador.demo` tiene rol `Coordinador` y atributo `programas`
+- **AND** los evaluadores tienen rol `MiembroDelComite` y atributo `tipoDeMiembro`
+- **AND** los usuarios de personal tienen `CONFIGURE_TOTP` como acción requerida
+- **AND** el repositorio no contiene contraseñas ni estados OTP
+
+#### Scenario: Reejecución sin duplicados
+
+- **WHEN** se ejecuta otra vez el script de aprovisionamiento
+- **THEN** los usuarios y clientes existentes se actualizan sin duplicarse
+- **AND** las contraseñas y estados OTP existentes no se sobreescriben sin aviso
+
+### Requirement: Verificación del aprovisionamiento
+
+El proyecto SHALL incluir una verificación que falle con código distinto de cero cuando falte un
+mapper, cliente, rol, atributo o usuario esperado.
+
+#### Scenario: Verificación en verde
+
+- **WHEN** se ejecuta la verificación sobre un realm aprovisionado
+- **THEN** termina con código 0 y sin faltantes
+
+#### Scenario: Verificación en rojo
+
+- **WHEN** se ejecuta la verificación sobre un realm al que le falta el mapper `programas`
+- **THEN** termina con código distinto de cero e informa el elemento faltante
+
+### Requirement: Límites de alcance y seguridad del aprovisionamiento
+
+El change SHALL limitarse a la configuración de Keycloak, scripts y documentación. SHALL NOT modificar
+código de microservicios, Dockerfiles de Postulaciones o Web, ni incluir secretos, contraseñas o
+estados OTP en el repositorio.
+
+#### Scenario: Revisión del diff
+
+- **WHEN** se revisa el diff del change implementado
+- **THEN** solo aparecen `deploy/keycloak/`, `docs/operacion/` y `.env.example`
+- **AND** no hay secretos, contraseñas ni cambios de código de microservicios
