@@ -29,7 +29,8 @@ public sealed record SolicitudDeReserva(
     Guid OrigenId,
     Guid PeriodoAcademicoId,
     decimal Monto,
-    Guid OperacionId);
+    Guid OperacionId,
+    Guid? BecaDeRenovacionId = null);
 
 /// <summary>Movimiento aplicado. Una devolución identifica el pago cuyo saldo revierte.</summary>
 public sealed record MovimientoDeDesembolso(Guid OperacionId, Guid ReservaId, decimal Monto, Guid? PagoOriginalId);
@@ -63,6 +64,7 @@ public sealed class ReservaDePresupuesto
     public Guid ProgramaId { get; private set; }
     public OrigenDeReserva Origen { get; private set; }
     public Guid OrigenId { get; private set; }
+    public Guid? BecaDeRenovacionId { get; private set; }
     public Guid PeriodoAcademicoId { get; private set; }
     public Dinero MontoReservado { get; private set; } = null!;
     public Dinero MontoDesembolsado { get; private set; } = null!;
@@ -86,6 +88,7 @@ public sealed class ReservaDePresupuesto
         ProgramaId = programaId,
         Origen = solicitud.Origen,
         OrigenId = solicitud.OrigenId,
+        BecaDeRenovacionId = solicitud.BecaDeRenovacionId,
         PeriodoAcademicoId = solicitud.PeriodoAcademicoId,
         MontoReservado = monto,
         MontoDesembolsado = Dinero.Crear(0m).Valor,
@@ -100,6 +103,10 @@ public sealed class ReservaDePresupuesto
         Origen = OrigenDeReserva.Beca;
         OrigenId = becaId;
     }
+
+    public bool CorrespondeABeca(Guid becaId) =>
+        (Origen == OrigenDeReserva.Beca && OrigenId == becaId)
+        || (Origen == OrigenDeReserva.Renovacion && BecaDeRenovacionId == becaId);
 
     internal void AplicarMovimientoDeDesembolso(decimal diferencia)
         => MontoDesembolsado = Dinero.CrearNoNegativo(MontoDesembolsado.Valor + diferencia).Valor;

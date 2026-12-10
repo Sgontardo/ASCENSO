@@ -162,7 +162,8 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
 
         Registrar(new DesembolsoPagado(
             BecaId, BecarioId, desembolso.Id, pago.Monto.Monto, pago.Monto.Moneda, pago.Referencia,
-            pago.Destinatario.Tipo.ToString(), pago.Destinatario.Id, pago.CuentaDestinoEnmascarada, actor, ahora));
+            pago.Destinatario.Tipo.ToString(), pago.Destinatario.Id, pago.CuentaDestinoEnmascarada, actor, ahora,
+            FormattableString.Invariant($"{Periodo.Anio:D4}-{Periodo.Numero}")));
         if (restante is not null)
             RegistrarDesembolsoProgramado(restante, ahora);
 
@@ -230,7 +231,8 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
 
         Registrar(new DesembolsoDevuelto(
             BecaId, BecarioId, desembolso.Id, montoDevuelto.Monto, montoDevuelto.Moneda,
-            fecha, motivo.Valor, devolucion.Referencia, AccionesDeNotificacion.VerificarDatosDePago, ahora));
+            fecha, motivo.Valor, devolucion.Referencia, AccionesDeNotificacion.VerificarDatosDePago, ahora,
+            FormattableString.Invariant($"{Periodo.Anio:D4}-{Periodo.Numero}")));
         return desembolso;
     }
 

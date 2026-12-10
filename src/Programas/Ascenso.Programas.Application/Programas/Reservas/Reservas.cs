@@ -24,7 +24,7 @@ public sealed record ReservarPresupuestoCommand(
     Guid OrigenId,
     Guid PeriodoAcademicoId,
     decimal Monto,
-    Guid OperacionId) : IRequest<Result<ResultadoDeReserva>>, ICommand;
+    Guid OperacionId, Guid? BecaDeRenovacionId = null) : IRequest<Result<ResultadoDeReserva>>, ICommand;
 
 public sealed class ReservarPresupuestoHandler : IRequestHandler<ReservarPresupuestoCommand, Result<ResultadoDeReserva>>
 {
@@ -48,7 +48,8 @@ public sealed class ReservarPresupuestoHandler : IRequestHandler<ReservarPresupu
         if (programa is null) return Result.Failure<ResultadoDeReserva>(ProgramaErrors.NoEncontrado);
 
         var resultado = programa.Reservar(
-            new SolicitudDeReserva(cmd.Origen, cmd.OrigenId, cmd.PeriodoAcademicoId, cmd.Monto, cmd.OperacionId), _reloj.Ahora);
+            new SolicitudDeReserva(cmd.Origen, cmd.OrigenId, cmd.PeriodoAcademicoId, cmd.Monto, cmd.OperacionId,
+                cmd.BecaDeRenovacionId), _reloj.Ahora);
         if (resultado.EsFallo) return resultado;
 
         // Aceptada o rechazada, el evento se confirma (bitácora y outbox; design decisión 2).

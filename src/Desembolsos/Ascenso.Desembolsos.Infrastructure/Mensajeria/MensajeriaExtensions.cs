@@ -3,6 +3,7 @@ using Hangfire.PostgreSql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Desembolsos.Infrastructure.Mensajeria;
 
@@ -19,21 +20,28 @@ public static class MensajeriaExtensions
         services.AddScoped<INotificadorDeIncidenciasAlBecario, NotificadorDeIncidenciasEnLog>();
         services.AddScoped<IManejadorDeOutbox, ManejadorOutboxDeIncidenciaDePago>();
 
-        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(
+        var destinosConfigurados = PublicadorDeIntegracionHttp.DestinosDesde(
             configuracion[PublicadorDeIntegracionHttp.ClaveDestinos],
             configuracion[ClaveDestinoDeEventos]);
-        if (destinos.Count == 0)
-        {
-            services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
-        }
-        else
-        {
+        var destinoProgramas = PublicadorParaProgramas.DestinoDesde(configuracion);
+        var destinos = destinosConfigurados.Where(uri => uri != destinoProgramas).ToArray();
+        if (destinos.Length > 0)
             services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
-            services.AddScoped<IPublicadorDeIntegracion>(sp =>
-                new PublicadorDeIntegracionHttp(
-                    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)),
-                    destinos));
-        }
+        if (destinoProgramas is not null)
+            services.AddHttpClient(PublicadorParaProgramas.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(15))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+        services.AddScoped<IPublicadorDeIntegracion>(sp =>
+        {
+            if (destinos.Length == 0 && destinoProgramas is null)
+                return new PublicadorDeIntegracionEnLog(sp.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>());
+
+            var clientes = sp.GetRequiredService<IHttpClientFactory>();
+            IPublicadorDeIntegracion general = destinos.Length == 0
+                ? new PublicadorDeIntegracionEnLog(sp.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
+                : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
+            return destinoProgramas is null ? general : new PublicadorParaProgramas(general, clientes, configuracion, destinoProgramas);
+        });
 
         if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))
             return services;

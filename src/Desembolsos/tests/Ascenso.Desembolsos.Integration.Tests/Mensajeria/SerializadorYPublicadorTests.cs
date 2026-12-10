@@ -1,9 +1,12 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Domain.DatosDePago;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ascenso.Desembolsos.Integration.Tests.Mensajeria;
 
@@ -82,5 +85,55 @@ public class SerializadorYPublicadorTests
         var accion = () => publicador.Publicar(Mensaje());
 
         await accion.Should().ThrowAsync<HttpRequestException>();
+    }
+
+    [Theory]
+    [InlineData("DesembolsoPagado", 1)]
+    [InlineData("DesembolsoDevuelto", 1)]
+    [InlineData("DatosDePagoRegistrados", 0)]
+    public async Task El_publicador_destina_solo_movimientos_financieros_a_Programas_con_JWT(string tipo, int entregas)
+    {
+        const string destino = "https://programas.prueba/internos/eventos";
+        var configuracion = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["KEYCLOAK_URL"] = "https://identidad.prueba",
+            ["DESEMBOLSOS_PROGRAMAS_EVENTOS_URL"] = destino,
+            ["DESEMBOLSOS_PROGRAMAS_CLIENT_ID"] = "desembolsos",
+            ["DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET"] = "secreto-de-prueba",
+            ["EVENTOS_DESTINOS"] = destino
+        }).Build();
+        var manejador = new ProgramasFalso();
+        var servicios = new ServiceCollection().AddLogging().AgregarMensajeria(configuracion, "sin-base");
+        servicios.AddHttpClient("EventosDeDesembolsosParaProgramas").ConfigurePrimaryHttpMessageHandler(() => manejador);
+        using var proveedor = servicios.BuildServiceProvider();
+        using var alcance = proveedor.CreateScope();
+        var publicador = alcance.ServiceProvider.GetRequiredService<IPublicadorDeIntegracion>();
+        var mensaje = Mensaje();
+        mensaje.TipoEvento = tipo;
+
+        await publicador.Publicar(mensaje);
+
+        manejador.Eventos.Should().HaveCount(entregas);
+        foreach (var evento in manejador.Eventos)
+        {
+            evento.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
+            evento.GetProperty("tipo").GetString().Should().Be(tipo);
+        }
+    }
+
+    private sealed class ProgramasFalso : HttpMessageHandler
+    {
+        internal List<JsonElement> Eventos { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.Host == "identidad.prueba")
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = "servicio" }) };
+
+            request.RequestUri.AbsolutePath.Should().Be("/internos/eventos");
+            request.Headers.Authorization?.Parameter.Should().Be("servicio");
+            Eventos.Add(await request.Content!.ReadFromJsonAsync<JsonElement>(ct));
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 }

@@ -201,6 +201,8 @@ public sealed class ConfirmacionDeDesembolsoApiTests : IDisposable
         var outbox = await db.Outbox.AsNoTracking().SingleAsync(o => o.Id == bitacora.Id);
         outbox.TipoEvento.Should().Be(nameof(DesembolsoPagado));
         outbox.PayloadJson.Should().Contain("300").And.Contain("REF-API-001").And.NotContain(Cuenta1234);
+        using var evento = JsonDocument.Parse(outbox.PayloadJson);
+        evento.RootElement.GetProperty("periodo").GetString().Should().Be("2026-1");
     }
 
     // ---------- CA-41.6: datos de pago vigentes al confirmar ----------
