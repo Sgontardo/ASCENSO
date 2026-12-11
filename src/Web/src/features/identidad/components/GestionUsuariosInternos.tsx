@@ -13,6 +13,7 @@ import { Tabla, type ColumnaTabla } from "@/shared/ui/Tabla";
 import { useApiDeIdentidad, type ApiDeIdentidad } from "../api/identidadApi";
 import {
   ETIQUETAS_DE_ALCANCE,
+  PERMISOS,
   type AltaDeUsuario,
   type EstadoDeUsuario,
   type ProgramaResumido,
@@ -21,6 +22,7 @@ import {
 } from "../tipos";
 import { esSegundoFactorRequerido, mensajeDeError } from "../utils/errores";
 import { useCargaInicial } from "../utils/useCargaInicial";
+import { usePermisosDeLaSesion } from "../utils/usePermisosDeLaSesion";
 import { FormularioDeUsuario } from "./FormularioDeUsuario";
 import { VerificacionEnDosPasosRequerida } from "./VerificacionEnDosPasosRequerida";
 
@@ -37,6 +39,8 @@ type Dialogo =
 export function GestionUsuariosInternos({ api: apiInyectada }: { api?: ApiDeIdentidad }) {
   const apiDeSesion = useApiDeIdentidad();
   const api = apiInyectada ?? apiDeSesion;
+  // HU-77: los botones de gestión solo aparecen con el permiso; el servidor lo verifica igual en cada operación.
+  const puedeGestionar = usePermisosDeLaSesion(api).tiene(PERMISOS.GestionarUsuarios);
 
   const [usuarios, setUsuarios] = useState<UsuarioDto[]>([]);
   const [tipos, setTipos] = useState<TipoDeUsuarioDto[]>([]);
@@ -219,7 +223,9 @@ export function GestionUsuariosInternos({ api: apiInyectada }: { api?: ApiDeIden
         </div>
       ),
     },
-    {
+  ];
+  if (puedeGestionar)
+    columnas.push({
       clave: "acciones",
       encabezado: "Acciones",
       alineacion: "derecha",
@@ -241,8 +247,7 @@ export function GestionUsuariosInternos({ api: apiInyectada }: { api?: ApiDeIden
             Reactivar
           </Boton>
         ),
-    },
-  ];
+    });
 
   return (
     <section className="flex flex-col gap-6">
@@ -255,7 +260,7 @@ export function GestionUsuariosInternos({ api: apiInyectada }: { api?: ApiDeIden
             no se borran: se desactivan para conservar el historial de sus decisiones.
           </p>
         </div>
-        <Boton onClick={() => abrir({ clase: "alta" })}>Nuevo usuario</Boton>
+        {puedeGestionar && <Boton onClick={() => abrir({ clase: "alta" })}>Nuevo usuario</Boton>}
       </header>
 
       {aviso && <Alerta tono="exito">{aviso}</Alerta>}

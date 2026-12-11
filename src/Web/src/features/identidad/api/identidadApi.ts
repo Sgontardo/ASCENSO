@@ -9,6 +9,7 @@ import type {
   AltaDeUsuario,
   CambioDeTipoYAlcance,
   FiltrosDeUsuarios,
+  MisPermisosDto,
   ProgramaResumido,
   TipoDeUsuarioDto,
   UsuarioDto,
@@ -26,6 +27,8 @@ export interface ApiDeIdentidad {
   restablecerSegundoFactor(usuarioId: string): Promise<void>;
   listarTiposDeUsuario(): Promise<TipoDeUsuarioDto[]>;
   listarProgramas(): Promise<ProgramaResumido[]>;
+  // HU-77
+  obtenerMisPermisos(): Promise<MisPermisosDto>;
 }
 
 const USUARIOS = "/api/identidad/usuarios";
@@ -66,6 +69,8 @@ export function crearIdentidadApi(
       });
       return lista.map(({ programaId, nombre }) => ({ programaId, nombre }));
     },
+    obtenerMisPermisos: () =>
+      administracion.obtener<MisPermisosDto>("/api/identidad/mis-permisos", { cache: "no-store" }),
   };
 }
 

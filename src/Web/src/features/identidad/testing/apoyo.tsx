@@ -2,7 +2,12 @@ import { vi } from "vitest";
 import type { ReactNode } from "react";
 
 import type { ApiDeIdentidad } from "@/features/identidad/api/identidadApi";
-import type { ProgramaResumido, TipoDeUsuarioDto, UsuarioDto } from "@/features/identidad/tipos";
+import type {
+  MisPermisosDto,
+  ProgramaResumido,
+  TipoDeUsuarioDto,
+  UsuarioDto,
+} from "@/features/identidad/tipos";
 import { ContextoDeSesion } from "@/shared/auth/AuthContext";
 import type { EstadoDeSesion, ModoAuth, RolAscenso, UsuarioSesion } from "@/shared/auth/tipos";
 
@@ -125,6 +130,22 @@ export const EVALUADORA_DESACTIVADA: UsuarioDto = {
   motivoDeDesactivacion: "Fin del ciclo",
 };
 
+/** Permisos de la sesión (HU-77); por defecto los de la Dirección para las pantallas de identidad. */
+export function misPermisos(
+  permisos: string[] = ["GestionarUsuarios", "GestionarTiposDeUsuario"],
+): MisPermisosDto {
+  return {
+    usuarioId: "u-direccion",
+    clase: "Interno",
+    activo: true,
+    tipo: "Direccion",
+    requiereSegundoFactor: true,
+    permisos,
+    alcance: "Todos",
+    programas: [],
+  };
+}
+
 /** API del Área 7 con respuestas controlables por prueba; cada método puede sobreescribirse. */
 export function apiFalsa(sobrescrituras: Partial<ApiDeIdentidad> = {}): ApiDeIdentidad {
   return {
@@ -136,6 +157,7 @@ export function apiFalsa(sobrescrituras: Partial<ApiDeIdentidad> = {}): ApiDeIde
     restablecerSegundoFactor: vi.fn().mockResolvedValue(undefined),
     listarTiposDeUsuario: vi.fn().mockResolvedValue(TIPOS_BASE),
     listarProgramas: vi.fn().mockResolvedValue(PROGRAMAS),
+    obtenerMisPermisos: vi.fn().mockResolvedValue(misPermisos()),
     ...sobrescrituras,
   };
 }

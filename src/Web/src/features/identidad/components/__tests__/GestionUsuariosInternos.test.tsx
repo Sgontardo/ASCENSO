@@ -10,6 +10,7 @@ import {
   USUARIO_DOS,
   USUARIO_UNO,
   apiFalsa,
+  misPermisos,
 } from "@/features/identidad/testing/apoyo";
 import { ErrorDeApi } from "@/shared/api/errores";
 
@@ -266,6 +267,38 @@ describe("GestionUsuariosInternos — HU-75", () => {
     expect(await screen.findByText("Carlos Coordinador")).toBeInTheDocument();
     expect(screen.getByText(/no se pudo cargar la lista de programas/i)).toBeInTheDocument();
     expect(screen.getByText(PROGRAMA_A)).toBeInTheDocument();
+  });
+
+  it("HU-77: sin el permiso GestionarUsuarios no muestra los botones de gestión", async () => {
+    renderizar(apiFalsa({ obtenerMisPermisos: vi.fn().mockResolvedValue(misPermisos([])) }));
+    await filaDe("Carlos Coordinador");
+
+    expect(screen.queryByRole("button", { name: "Nuevo usuario" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cambiar tipo o alcance" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Desactivar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reactivar" })).toBeNull();
+  });
+
+  it("HU-77: con el permiso muestra los botones de gestión", async () => {
+    renderizar();
+    await filaDe("Carlos Coordinador");
+
+    expect(await screen.findByRole("button", { name: "Nuevo usuario" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reactivar" })).toBeInTheDocument();
+  });
+
+  it("HU-77 FA-2: si el servidor niega la operación muestra el mensaje uniforme", async () => {
+    renderizar(
+      apiFalsa({
+        listarUsuarios: vi
+          .fn()
+          .mockRejectedValue(
+            new ErrorDeApi(403, "General.AccesoDenegado", "No tiene permiso para esta operación."),
+          ),
+      }),
+    );
+
+    expect(await screen.findByText("No tiene permiso para esta operación.")).toBeInTheDocument();
   });
 });
 

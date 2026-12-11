@@ -68,3 +68,14 @@ describe("crearIdentidadApi — usuarios internos (HU-75)", () => {
     expect(fetch.mock.calls[0][0]).toBe("http://adm/programas/presupuesto");
   });
 });
+
+describe("crearIdentidadApi — permisos de la sesión (HU-77)", () => {
+  it("consulta los permisos de la sesión para ocultar los botones", async () => {
+    const mios = { tipo: "Direccion", permisos: ["GestionarUsuarios"], alcance: "Todos", programas: [] };
+    const { fetch, cliente } = clienteQueResponde(mios);
+    const api = crearIdentidadApi(cliente, cliente);
+
+    await expect(api.obtenerMisPermisos()).resolves.toMatchObject({ permisos: ["GestionarUsuarios"] });
+    expect(fetch.mock.calls[0][0]).toBe("http://adm/api/identidad/mis-permisos");
+  });
+});

@@ -80,3 +80,26 @@ export const ETIQUETAS_DE_ALCANCE: Record<TipoDeAlcance, string> = {
   Programas: "Programas seleccionados",
   ComitesDe: "Comités de programas",
 };
+
+// ── HU-77 · permisos de la sesión ─────────────────────────────────────────────────────────────
+
+/** Permisos con que el portal decide qué botones mostrar en las pantallas de identidad. */
+export const PERMISOS = {
+  GestionarUsuarios: "GestionarUsuarios",
+  GestionarTiposDeUsuario: "GestionarTiposDeUsuario",
+} as const;
+
+/** Clase de quien abrió la sesión, tal como la decide el servicio de autorización. */
+export type ClaseDeSujeto = "Interno" | "EvaluadorExterno" | "Postulante" | "Becario";
+
+/** `GET /api/identidad/mis-permisos`: permisos y alcance de la sesión actual. */
+export interface MisPermisosDto {
+  usuarioId: string;
+  clase: ClaseDeSujeto;
+  activo: boolean;
+  tipo: string | null;
+  requiereSegundoFactor: boolean;
+  permisos: string[];
+  alcance: TipoDeAlcance;
+  programas: string[];
+}
