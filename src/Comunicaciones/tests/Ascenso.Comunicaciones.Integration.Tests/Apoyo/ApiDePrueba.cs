@@ -68,7 +68,6 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("Notificaciones:MaximoDeIntentos", "1");
         builder.UseSetting("DirectorioDeDestinatarios:UsarSimulado", "true");
-        builder.UseSetting("DirectorioDeSuspensiones:UsarSimulado", "true");
         builder.UseSetting("DirectorioSimulado:Contactos:0:Id", PostulanteConCorreo.ToString());
         builder.UseSetting("DirectorioSimulado:Contactos:0:Nombre", "Postulante de prueba");
         builder.UseSetting("DirectorioSimulado:Contactos:0:Correo", "postulante@prueba.test");

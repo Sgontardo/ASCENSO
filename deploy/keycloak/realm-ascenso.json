@@ -327,15 +327,6 @@
       ]
     },
     {
-      "clientId": "comunicaciones-directorio",
-      "enabled": true,
-      "protocol": "openid-connect",
-      "publicClient": false,
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true
-    },
-    {
       "clientId": "gestion-becas-desembolsos",
       "enabled": true,
       "publicClient": false,
@@ -513,12 +504,6 @@
     ]
   },
   "users": [
-    {
-      "username": "service-account-comunicaciones-directorio",
-      "enabled": true,
-      "serviceAccountClientId": "comunicaciones-directorio",
-      "clientRoles": {"realm-management": ["view-users", "view-realm"]}
-    },
     {
       "username": "service-account-gestion-becas-desembolsos",
       "enabled": true,

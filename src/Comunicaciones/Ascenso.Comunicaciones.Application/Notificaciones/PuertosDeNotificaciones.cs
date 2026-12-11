@@ -62,8 +62,6 @@ public interface IDirectorioDeDestinatarios
     Task<Result<IReadOnlyList<DestinatarioResuelto>>> ResolverAsync(DestinatarioSolicitado destinatario, CancellationToken ct = default);
 }
 
-public interface IDirectorioDeSuspensiones : IDirectorioDeDestinatarios { }
-
 /// <summary>Canales adicionales que el programa tiene activados (FA-3), por ejemplo SMS.</summary>
 public interface ICanalesDelPrograma
 {

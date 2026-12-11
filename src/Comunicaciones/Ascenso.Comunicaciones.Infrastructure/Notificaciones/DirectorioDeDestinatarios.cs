@@ -14,7 +14,7 @@ namespace Ascenso.Comunicaciones.Infrastructure.Notificaciones;
 /// coordinador del programa; estos deben estar también en <c>Contactos</c> para tener nombre y correo.</item>
 /// </list>
 /// </summary>
-internal sealed class DirectorioDeDestinatariosSimulado : IDirectorioDeSuspensiones
+internal sealed class DirectorioDeDestinatariosSimulado : IDirectorioDeDestinatarios
 {
     public const string ClaveUsar = "DirectorioDeDestinatarios:UsarSimulado";
     public const string Seccion = "DirectorioSimulado";

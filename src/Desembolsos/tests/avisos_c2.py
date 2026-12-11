@@ -76,14 +76,19 @@ def ejecutar():
         recursos.callback(permisos.server_close)
         recursos.callback(permisos.shutdown)
         sql("postgres", "CREATE DATABASE avisos")
-        directorio = solicitar(admin_url + "clients?clientId=comunicaciones-directorio", admin)[0]["id"]
-        clave_directorio = solicitar(admin_url + "clients/" + directorio + "/client-secret", admin)["value"]
-        lector = token("ascenso", client_id="comunicaciones-directorio", client_secret=clave_directorio,
-                       grant_type="client_credentials")
-        miembros = solicitar(admin_url + "roles/AdministradorFinanciero/users?first=0&max=100", lector)
-        assert cuenta_finanzas in {u["id"] for u in miembros if u["enabled"]}
-        api("Comunicaciones", "avisos", c, {"KEYCLOAK_AUDIENCIA":"comunicaciones-api",
-            "Hangfire__Habilitado":"true", "COMUNICACIONES_DIRECTORIO_CLIENT_SECRET":clave_directorio})
+        api("Comunicaciones", "avisos", c, {
+            "KEYCLOAK_AUDIENCIA": "comunicaciones-api",
+            "Hangfire__Habilitado": "true",
+            "DirectorioDeDestinatarios__UsarSimulado": "true",
+            "DirectorioSimulado__Contactos__0__Id": becario,
+            "DirectorioSimulado__Contactos__0__CuentaId": cuenta_becario,
+            "DirectorioSimulado__Contactos__0__Nombre": "Becario HU45",
+            "DirectorioSimulado__Contactos__0__Correo": "becario@example.test",
+            "DirectorioSimulado__Contactos__1__Id": cuenta_finanzas,
+            "DirectorioSimulado__Contactos__1__Nombre": "Finanzas HU45",
+            "DirectorioSimulado__Contactos__1__Correo": "finanzas@example.test",
+            "DirectorioSimulado__Roles__AdministradorFinanciero__0": cuenta_finanzas,
+        })
         solicitar(c+"/internos/eventos", integracion(), dict(eventoId=nuevo(), tipo="BecarioHabilitado",
             origen="Ascenso.Programas", contenido=dict(becarioId=becario, usuarioId=cuenta_becario)))
         api("Desembolsos", "pagos", d, {"Hangfire__Habilitado":"true", "EVENTOS_DESTINOS":c+"/internos/eventos"})
