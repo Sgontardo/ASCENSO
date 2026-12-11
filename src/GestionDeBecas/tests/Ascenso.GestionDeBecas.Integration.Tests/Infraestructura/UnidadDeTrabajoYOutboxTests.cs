@@ -6,11 +6,14 @@ using Ascenso.GestionDeBecas.Application.Otorgamiento;
 using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
 using Ascenso.GestionDeBecas.Domain.Comun;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using NSubstitute;
 
 namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 
@@ -415,6 +418,66 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
         enviado.ProcesadoEn.Should().NotBeNull();
         enviado.Intentos.Should().Be(2);
         enviado.UltimoError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Evaluacion_recibe_solo_vencimiento_y_reemplazo_de_ensayo_con_Jwt()
+    {
+        const string destino = "https://evaluacion.test/internos/eventos";
+        var ambiente = Substitute.For<IHostEnvironment>();
+        ambiente.EnvironmentName = Environments.Production;
+        var sobres = new List<SobreDeEvento>();
+        using var handler = new HttpCapturadorHandler(async (peticion, ct) =>
+        {
+            if (peticion.RequestUri!.Host == "keycloak.test")
+            {
+                (await peticion.Content!.ReadAsStringAsync(ct)).Should().Contain("client_id=gestion-evaluacion");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"access_token":"jwt-evaluacion"}""")
+                };
+            }
+
+            peticion.RequestUri.AbsoluteUri.Should().Be(destino);
+            peticion.Headers.Authorization?.ToString().Should().Be("Bearer jwt-evaluacion");
+            sobres.Add(JsonSerializer.Deserialize<SobreDeEvento>(await peticion.Content!.ReadAsStringAsync(ct), JsonWeb)!);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            services =>
+            {
+                services.AddSingleton(ambiente);
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas).ConfigurePrimaryHttpMessageHandler(() => handler);
+            },
+            new Dictionary<string, string?>
+            {
+                ["Otorgamiento:EnsayoHabilitado"] = "true",
+                ["GESTION_BECAS_EVALUACION_EVENTOS_URL"] = destino,
+                ["GESTION_BECAS_EVALUACION_CLIENT_ID"] = "gestion-evaluacion",
+                ["GESTION_BECAS_EVALUACION_CLIENT_SECRET"] = Guid.NewGuid().ToString("N"),
+                ["KEYCLOAK_URL"] = "https://keycloak.test",
+                ["KEYCLOAK_REALM"] = "ascenso"
+            });
+        await using var scope = baseDatos.CrearScope();
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        void Encolar(string tipo, string origen) => db.OutboxMensajes.Add(new OutboxMensajeFila
+        {
+            Id = Guid.NewGuid(), Tipo = tipo, Origen = origen, Contenido = "{}",
+            OcurridoEn = DateTimeOffset.UtcNow, CreadoEn = DateTimeOffset.UtcNow
+        });
+        Encolar("OfertaExpirada", EmisionDeEnsayo.OrigenRespuestasDeEnsayo);
+        Encolar("OfertaEmitida", EmisionDeEnsayo.OrigenRespuestasDeEnsayo);
+        Encolar("OfertaAceptada", EmisionDeEnsayo.OrigenRespuestasDeEnsayo);
+        Encolar("OfertaEmitida", TraductorDeEventosDeOutbox.OrigenDelServicio);
+        await db.SaveChangesAsync();
+
+        var despachador = scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        ambiente.EnvironmentName = Environments.Development;
+        (await despachador.DespacharPendientesAsync()).Should().Be(2);
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        sobres.Select(s => s.Tipo).Should().BeEquivalentTo(["OfertaExpirada", "OfertaEmitida"]);
+        (await db.OutboxMensajes.CountAsync(m => m.ProcesadoEn == null)).Should().Be(2);
     }
 
     private sealed class BitacoraConFalloSimulado : IBitacoraDeAuditoria

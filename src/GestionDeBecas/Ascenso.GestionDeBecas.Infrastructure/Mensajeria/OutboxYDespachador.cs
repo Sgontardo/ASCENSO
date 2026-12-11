@@ -110,11 +110,13 @@ public sealed class DespachadorDeOutbox(
     IHttpClientFactory httpClientFactory,
     IConfiguration configuracion,
     IReloj reloj,
-    ILogger<DespachadorDeOutbox> logger)
+    ILogger<DespachadorDeOutbox> logger,
+    IHostEnvironment? ambiente = null)
 {
     public const string NombreHttpClient = "OutboxEventos";
     public const string NombreHttpClientProgramas = "OutboxProgramas";
     private const string PrefijoProgramas = "GESTION_BECAS_PROGRAMAS";
+    private const string PrefijoEvaluacion = "GESTION_BECAS_EVALUACION";
     private const int TamanoDeLote = 25;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -122,10 +124,14 @@ public sealed class DespachadorDeOutbox(
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
-        var destinoProgramas = ResolverDestinoProgramas();
-        var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas).ToArray();
+        var destinoProgramas = ResolverDestino(PrefijoProgramas);
+        var destinoEvaluacion = ambiente is not null && EmisionDeEnsayo.Habilitado(configuracion, ambiente)
+            ? ResolverDestino(PrefijoEvaluacion) : null;
+        var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas && uri != destinoEvaluacion).ToArray();
         var hayDestinosGenerales = destinos.Length > 0;
-        if (!hayDestinosGenerales && destinoProgramas is null)
+        var hayDestinoProgramas = destinoProgramas is not null;
+        var hayDestinoEvaluacion = destinoEvaluacion is not null;
+        if (!hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion)
             return 0;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -134,9 +140,13 @@ public sealed class DespachadorDeOutbox(
             .FromSqlInterpolated(
                 $"""
                 SELECT * FROM outbox_mensajes
-                WHERE procesado_en IS NULL AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
-                    AND origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
-                    AND ({hayDestinosGenerales} OR tipo = {nameof(BecaActivada)})
+                WHERE procesado_en IS NULL AND (
+                    (origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
+                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida'))
+                    OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
+                        AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
+                        AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = {nameof(BecaActivada)})))
+                )
                 ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
@@ -165,16 +175,19 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (destinoProgramas is not null && mensaje.Tipo == nameof(BecaActivada))
-                    await EntregarAProgramasAsync(destinoProgramas, sobre, ct);
-
-                foreach (var destino in destinos)
+                if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo)
+                    await EntregarConJwtAsync(destinoEvaluacion!, PrefijoEvaluacion, sobre, ct);
+                else
                 {
-                    using var respuesta = await cliente.PostAsJsonAsync(destino, sobre, Json, ct);
-                    if (!respuesta.IsSuccessStatusCode)
+                    if (destinoProgramas is not null && mensaje.Tipo == nameof(BecaActivada))
+                        await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
+
+                    foreach (var destino in destinos)
                     {
-                        throw new HttpRequestException(
-                            $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
+                        using var respuesta = await cliente.PostAsJsonAsync(destino, sobre, Json, ct);
+                        if (!respuesta.IsSuccessStatusCode)
+                            throw new HttpRequestException(
+                                $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
                     }
                 }
 
@@ -199,25 +212,25 @@ public sealed class DespachadorDeOutbox(
         return entregados;
     }
 
-    private Uri? ResolverDestinoProgramas()
+    private Uri? ResolverDestino(string prefijo)
     {
-        var url = configuracion[$"{PrefijoProgramas}_EVENTOS_URL"];
+        var url = configuracion[$"{prefijo}_EVENTOS_URL"];
         if (string.IsNullOrWhiteSpace(url))
             return null;
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var destino)
             || destino.Scheme is not ("http" or "https") || destino.UserInfo.Length != 0)
-            throw new InvalidOperationException($"{PrefijoProgramas}_EVENTOS_URL debe ser una URL HTTP o HTTPS sin credenciales.");
+            throw new InvalidOperationException($"{prefijo}_EVENTOS_URL debe ser una URL HTTP o HTTPS sin credenciales.");
         return destino;
     }
 
-    private async Task EntregarAProgramasAsync(Uri destino, SobreDeEvento sobre, CancellationToken ct)
+    private async Task EntregarConJwtAsync(Uri destino, string prefijo, SobreDeEvento sobre, CancellationToken ct)
     {
         var keycloak = configuracion["KEYCLOAK_URL"];
         var realm = configuracion["KEYCLOAK_REALM"];
-        var clienteId = configuracion[$"{PrefijoProgramas}_CLIENT_ID"];
-        var secreto = configuracion[$"{PrefijoProgramas}_CLIENT_SECRET"];
+        var clienteId = configuracion[$"{prefijo}_CLIENT_ID"];
+        var secreto = configuracion[$"{prefijo}_CLIENT_SECRET"];
         if (new[] { keycloak, realm, clienteId, secreto }.Any(string.IsNullOrWhiteSpace))
-            throw new HttpRequestException($"Falta la configuración de Keycloak o las credenciales de {PrefijoProgramas}.");
+            throw new HttpRequestException($"Falta la configuración de Keycloak o las credenciales de {prefijo}.");
 
         using var cliente = httpClientFactory.CreateClient(NombreHttpClientProgramas);
         using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -231,7 +244,7 @@ public sealed class DespachadorDeOutbox(
         respuestaToken.EnsureSuccessStatusCode();
         var token = await respuestaToken.Content.ReadFromJsonAsync<TokenDeServicio>(ct);
         if (string.IsNullOrWhiteSpace(token?.AccessToken))
-            throw new HttpRequestException("Keycloak no devolvió el token para entregar BecaActivada.");
+            throw new HttpRequestException($"Keycloak no devolvió el token para entregar {sobre.Tipo}.");
 
         using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino)
         {

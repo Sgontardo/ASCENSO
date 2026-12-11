@@ -162,6 +162,13 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
                     var respuesta = await ObtenerRespuestaAsync(ofertaId, ct);
                     if (oferta.Estado != "Emitida" || respuesta is not null)
                         return new(ofertaId, intento.ReservaId, oferta.Estado);
+                    var entregas = await db.Database.SqlQuery<int>($"""
+                        SELECT intentos AS "Value" FROM outbox_mensajes WHERE id = {ofertaId} FOR UPDATE
+                        """).ToListAsync(ct);
+                    if (entregas.SingleOrDefault() > 0)
+                        return new(ofertaId, intento.ReservaId, oferta.Estado);
+                    await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision)
+                        .ExecuteDeleteAsync(ct);
                     await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ofertas_de_beca WHERE id = {ofertaId}", ct);
                 }
                 await CambiarEstadoAsync(ofertaId, "Revirtiendo", ct);
@@ -273,7 +280,8 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         });
         db.OutboxMensajes.Add(new OutboxMensajeFila
         {
-            Id = intento.OfertaId, Tipo = EventoDeEmision, Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
+            Id = intento.OfertaId, Tipo = EventoDeEmision,
+            Origen = datos.OfertaExpiradaId.HasValue ? OrigenRespuestasDeEnsayo : TraductorDeEventosDeOutbox.OrigenDelServicio,
             OcurridoEn = ahora, CreadoEn = ahora, Correlacion = datos.CicloId.ToString(), Contenido = contenido
         });
         await db.SaveChangesAsync(ct);
