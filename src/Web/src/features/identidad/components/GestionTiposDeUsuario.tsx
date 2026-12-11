@@ -9,14 +9,16 @@ import { Modal } from "@/shared/ui/Modal";
 import { Tabla, type ColumnaTabla } from "@/shared/ui/Tabla";
 
 import { useApiDeIdentidad, type ApiDeIdentidad } from "../api/identidadApi";
-import type {
-  CatalogoDePermisosDto,
-  TipoDeUsuarioDto,
-  VistaPreviaDePermisosDto,
+import {
+  PERMISOS,
+  type CatalogoDePermisosDto,
+  type TipoDeUsuarioDto,
+  type VistaPreviaDePermisosDto,
 } from "../tipos";
 import { esSegundoFactorRequerido, mensajeDeError } from "../utils/errores";
 import { etiquetaDePermiso } from "../utils/permisos";
 import { useCargaInicial } from "../utils/useCargaInicial";
+import { usePermisosDeLaSesion } from "../utils/usePermisosDeLaSesion";
 import { EditorDeTipoDeUsuario } from "./EditorDeTipoDeUsuario";
 import { VerificacionEnDosPasosRequerida } from "./VerificacionEnDosPasosRequerida";
 
@@ -31,6 +33,8 @@ type Dialogo =
 export function GestionTiposDeUsuario({ api: apiInyectada }: { api?: ApiDeIdentidad }) {
   const apiDeSesion = useApiDeIdentidad();
   const api = apiInyectada ?? apiDeSesion;
+  // HU-77: los botones de gestión solo aparecen con el permiso; el servidor lo verifica igual en cada operación.
+  const puedeGestionar = usePermisosDeLaSesion(api).tiene(PERMISOS.GestionarTiposDeUsuario);
 
   const [tipos, setTipos] = useState<TipoDeUsuarioDto[]>([]);
   const [catalogo, setCatalogo] = useState<CatalogoDePermisosDto>(CATALOGO_VACIO);
@@ -163,7 +167,9 @@ export function GestionTiposDeUsuario({ api: apiInyectada }: { api?: ApiDeIdenti
       alineacion: "centro",
       render: (t) => t.usuariosActivos,
     },
-    {
+  ];
+  if (puedeGestionar)
+    columnas.push({
       clave: "acciones",
       encabezado: "Acciones",
       alineacion: "derecha",
@@ -179,8 +185,7 @@ export function GestionTiposDeUsuario({ api: apiInyectada }: { api?: ApiDeIdenti
           )}
         </div>
       ),
-    },
-  ];
+    });
 
   const propuesta = dialogo?.clase === "edicion" ? dialogo.propuesta : undefined;
 
@@ -195,7 +200,7 @@ export function GestionTiposDeUsuario({ api: apiInyectada }: { api?: ApiDeIdenti
             siguiente operación de cada usuario.
           </p>
         </div>
-        <Boton onClick={() => abrir({ clase: "alta" })}>Nuevo tipo</Boton>
+        {puedeGestionar && <Boton onClick={() => abrir({ clase: "alta" })}>Nuevo tipo</Boton>}
       </header>
 
       {aviso && <Alerta tono="exito">{aviso}</Alerta>}

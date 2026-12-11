@@ -8,6 +8,7 @@ import {
   TIPOS_BASE,
   TIPO_ASISTENTE,
   apiFalsa,
+  misPermisos,
 } from "@/features/identidad/testing/apoyo";
 import { ErrorDeApi } from "@/shared/api/errores";
 
@@ -172,4 +173,19 @@ describe("GestionTiposDeUsuario — HU-76", () => {
       await screen.findByRole("heading", { name: "Verificación en dos pasos requerida" }),
     ).toBeInTheDocument();
   });
+
+  it("HU-77: sin el permiso GestionarTiposDeUsuario no muestra los botones de gestión", async () => {
+    renderizar(
+      apiFalsa({
+        listarTiposDeUsuario: vi.fn().mockResolvedValue([...TIPOS_BASE, TIPO_ASISTENTE]),
+        obtenerMisPermisos: vi.fn().mockResolvedValue(misPermisos([])),
+      }),
+    );
+    await filaDe("Asistente de programa");
+
+    expect(screen.queryByRole("button", { name: "Nuevo tipo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar permisos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Eliminar" })).toBeNull();
+  });
 });
+
