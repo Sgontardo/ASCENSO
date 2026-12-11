@@ -47,6 +47,11 @@ services:
       KC_DB_USERNAME: ${POSTGRES_USER}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KC_HEALTH_ENABLED: "true"
+      # Dirección pública de Keycloak: con ella firma los tokens (iss) y arma los enlaces de los correos, aunque lo llame
+      # un servicio por el nombre interno keycloak:8080. BACKCHANNEL_DYNAMIC deja que los servicios sigan usando ese
+      # nombre interno para el token, el JWKS y la API de administración. En otro entorno, su URL pública real.
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:${KEYCLOAK_PORT:-8080}}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Correo del realm ascenso (enlaces de verificación y recuperación, HU-73); el realm los lee como ${KC_SMTP_*}
       KC_SMTP_HOST: ${KC_SMTP_HOST:-}
       KC_SMTP_PORT: ${KC_SMTP_PORT:-25}
@@ -62,6 +67,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  mailpit:
+    # Solo desarrollo: servidor de correo que atrapa todo lo que envía Keycloak (verificación, recuperación, invitaciones)
+    # y lo muestra en http://localhost:8025. Para usarlo: KC_SMTP_HOST=mailpit y KC_SMTP_PORT=1025 en .env.
+    image: axllent/mailpit:v1.21
+    container_name: ascenso-mailpit
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
     restart: unless-stopped
 
   # ── Microservicios ────────────────────────────────────────────────────────
