@@ -4,8 +4,8 @@ Referencias: `design.md` y `docs/ddd/area-5/05`, `06`, `07`, `10`, `11`, `12`, `
 
 ## 1. Dominio: `Beca`
 
-- [ ] 1.1 Escribir las pruebas de `Beca.Suspender`: desde `Activa` y `Renovada`, motivo, acción esperada y fecha de revisión futura o indefinida, una sola suspensión vigente, estados no permitidos, evento con versión; implementar y verificar
-- [ ] 1.2 Escribir las pruebas de `Beca.Revocar`: desde cada estado activo, motivo y causa obligatorios, `ComprobanteOtp` inválido, resuelve la suspensión vigente, irreversible; implementar y verificar
+- [ ] 1.1 Reutilizar Beca.Suspender de HU-45 y verificar su aplicación desde la confirmación de una consecuencia
+- [ ] 1.2 Reutilizar Beca.Revocar de HU-48 y verificar su aplicación desde la confirmación de una consecuencia con OTP
 
 ## 2. Dominio: `SeguimientoAcademico`
 

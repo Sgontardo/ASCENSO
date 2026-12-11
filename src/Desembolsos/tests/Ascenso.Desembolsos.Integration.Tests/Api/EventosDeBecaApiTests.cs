@@ -1,4 +1,5 @@
 using System.Net;
+using Ascenso.Desembolsos.Infrastructure.Persistencia;
 using System.Net.Http.Json;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Integration.Tests.Infraestructura;
@@ -13,6 +14,60 @@ public class EventosDeBecaApiTests
     private readonly PostgresFixture _pg;
 
     public EventosDeBecaApiTests(PostgresFixture pg) => _pg = pg;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Pendiente_sobrevive_al_reinicio_y_se_aplica_una_vez(bool fallaAlGuardar)
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var evento = Guid.NewGuid();
+        var dbInicio = _pg.CrearContexto();
+        await using var db = dbInicio;
+        var sobre = new
+        {
+            eventoId = evento, tipo = "BecaSuspendida", origen = "Ascenso.GestionDeBecas",
+            ocurridoEn = DateTimeOffset.UtcNow, contenido = new
+            {
+                becaId = beca, becarioId = becario, personaId = Guid.NewGuid(), programaId = Guid.NewGuid(),
+                suspensionId = Guid.NewGuid(), tipo = "PorIncumplimientoORevision", motivo = "Revisión",
+                accionEsperada = "Entregar informe", revisionIndefinida = true, versionDeEstado = 3,
+                versionFinancieraAnterior = 2, instante = DateTimeOffset.UtcNow
+            }
+        };
+        await using (var antes = new ApiDePrueba(_pg))
+        {
+            using var http = antes.ConToken(TokenDeIntegracion());
+            (await http.PostAsJsonAsync("/internos/eventos", Sobre(Guid.NewGuid(), "BecaOtorgada",
+                Otorgada(beca, becario)), Ct)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            if (fallaAlGuardar)
+            {
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE desembolsos.suspensiones_pendientes ADD CONSTRAINT prueba_pendiente CHECK (false) NOT VALID", Ct);
+                try
+                {
+                    var respuesta = await http.PostAsJsonAsync("/internos/eventos", sobre, Ct);
+                    ((int)respuesta.StatusCode).Should().BeGreaterThanOrEqualTo(500);
+                    (await db.Set<SuspensionPendienteFila>().AnyAsync(x => x.EventoId == evento)).Should().BeFalse();
+                }
+                finally
+                {
+                    await db.Database.ExecuteSqlRawAsync("ALTER TABLE desembolsos.suspensiones_pendientes DROP CONSTRAINT prueba_pendiente", Ct);
+                }
+            }
+            (await http.PostAsJsonAsync("/internos/eventos", sobre, Ct)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await db.Set<SuspensionPendienteFila>().CountAsync(x => x.EventoId == evento)).Should().Be(1);
+            (await db.EventosProcesados.AnyAsync(x => x.EventoId == evento)).Should().BeFalse();
+        }
+        await using var despues = new ApiDePrueba(_pg);
+        using var reintento = despues.ConToken(TokenDeIntegracion());
+        (await reintento.PostAsJsonAsync("/internos/eventos", Sobre(Guid.NewGuid(), "BecaActivada", Activada(beca, 2)), Ct))
+            .StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await reintento.PostAsJsonAsync("/internos/eventos", sobre, Ct)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await db.Set<SuspensionPendienteFila>().AnyAsync(x => x.EventoId == evento)).Should().BeFalse();
+        (await db.EventosProcesados.CountAsync(x => x.EventoId == evento)).Should().Be(1);
+        (await db.BecasParaPagos.AsNoTracking().SingleAsync(x => x.BecaId == beca)).VersionFinanciera.Should().Be(3);
+    }
 
     private static string TokenDeIntegracion() =>
         ApiDePrueba.Token(UsuarioId.Nuevo(), new[] { "Integracion" }, null, identificacion: null, segundoFactor: false);
@@ -96,7 +151,7 @@ public class EventosDeBecaApiTests
         using var http = api.ConToken(TokenDeIntegracion());
 
         var respuesta = await http.PostAsJsonAsync(
-            "/internos/eventos", Sobre(Guid.NewGuid(), "BecaSuspendida", new { becaId = Guid.NewGuid() }), Ct);
+            "/internos/eventos", Sobre(Guid.NewGuid(), "OtroEvento", new { becaId = Guid.NewGuid() }), Ct);
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.Accepted);
     }

@@ -33,11 +33,12 @@ internal sealed class ManejadoresDeNotificaciones :
     private readonly IUsuarioActual _usuario;
     private readonly IReloj _reloj;
     private readonly CreadorDeNotificaciones _creador;
+    private readonly CreadorDeNotificaciones _avisosDeSuspension;
 
     public ManejadoresDeNotificaciones(
         CatalogoDeNotificaciones catalogo, INotificacionesRepository notificaciones, IDirectorioDeDestinatarios directorio,
         ICanalesDelPrograma canalesDelPrograma, IEnumerable<ICanalDeEnvio> canales, IPoliticaDeReintentos reintentos,
-        IUsuarioActual usuario, IReloj reloj)
+        IUsuarioActual usuario, IReloj reloj, IDirectorioDeSuspensiones? directorioDeSuspensiones = null)
     {
         _catalogo = catalogo;
         _notificaciones = notificaciones;
@@ -48,27 +49,32 @@ internal sealed class ManejadoresDeNotificaciones :
         _usuario = usuario;
         _reloj = reloj;
         _creador = new CreadorDeNotificaciones(notificaciones, directorio, canalesDelPrograma, reloj);
+        _avisosDeSuspension = new(notificaciones, directorioDeSuspensiones ?? directorio, canalesDelPrograma, reloj);
     }
 
     public async Task<Result<int>> Handle(NotificarHito comando, CancellationToken ct)
     {
         IReadOnlyList<SolicitudDeNotificacion> solicitudes;
+        var hechoId = comando.EventoId;
         try
         {
             solicitudes = _catalogo.Traducir(comando.Tipo, comando.Contenido);
+            if (CatalogoDeNotificaciones.EsAvisoDeSuspension(comando.Tipo))
+                hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("suspensionId");
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException)
         {
             return Error.Validacion(ex.Message); // evento ilegible: no se reintenta
         }
 
-        var evento = new ReferenciaDeEvento(comando.EventoId, comando.Tipo, comando.OcurridoEn);
+        var evento = new ReferenciaDeEvento(hechoId, comando.Tipo, comando.OcurridoEn);
         var creadas = new HashSet<(UsuarioId, string)>();
         var sinCorreo = new List<(Guid ProgramaId, string Nombre)>();
 
         foreach (var solicitud in solicitudes)
         {
-            var creada = await _creador.CrearAsync(solicitud, evento, creadas, ct);
+            var creador = CatalogoDeNotificaciones.EsAvisoDeSuspension(solicitud.Tipo) ? _avisosDeSuspension : _creador;
+            var creada = await creador.CrearAsync(solicitud, evento, creadas, ct);
             if (creada.EsFallo)
                 return creada.Error;
             sinCorreo.AddRange(creada.Valor);

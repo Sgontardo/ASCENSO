@@ -129,8 +129,19 @@ public sealed class ConciliacionDePagoFila
     public bool Pendiente { get; set; }
 }
 
+public sealed class SuspensionPendienteFila
+{
+    public Guid EventoId { get; set; }
+    public Guid BecaId { get; set; }
+    public long VersionDeEstado { get; set; }
+    public string Contenido { get; set; } = string.Empty;
+    public string Diagnostico { get; set; } = "HU45.PredecesorPendiente";
+}
+
 public sealed class BecaParaPagosFila
 {
+    public long? VersionFinanciera { get; set; }
+    public string? Suspension { get; set; }
     public Guid BecaId { get; set; }
     public Guid BecarioId { get; set; }
     public Guid ProgramaId { get; set; }

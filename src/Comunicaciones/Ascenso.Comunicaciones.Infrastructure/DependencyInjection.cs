@@ -54,6 +54,11 @@ public static class DependencyInjection
     /// <summary>Notificaciones de hitos (HU-62): repositorio, lectura, directorio, canales y envío en segundo plano.</summary>
     private static void AgregarNotificaciones(IServiceCollection services, IConfiguration configuracion)
     {
+        if (configuracion.GetValue<bool>(DirectorioDeDestinatariosSimulado.ClaveUsar)
+            && configuracion.GetValue<bool>("DirectorioDeSuspensiones:UsarSimulado"))
+            services.AddSingleton<IDirectorioDeSuspensiones, DirectorioDeDestinatariosSimulado>();
+        else
+            services.AddHttpClient<IDirectorioDeSuspensiones, DirectorioDeSuspensionesKeycloak>();
         services.AddScoped<INotificacionesRepository, NotificacionesRepository>();
         services.AddScoped<ILecturaDeNotificaciones, LecturaDeNotificaciones>();
         services.AddSingleton<IPoliticaDeReintentos, PoliticaDeReintentos>();

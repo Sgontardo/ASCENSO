@@ -159,8 +159,7 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
 
                             b1.Property<string>("QueOcurrio")
                                 .IsRequired()
-                                .HasMaxLength(1000)
-                                .HasColumnType("character varying(1000)")
+                                .HasColumnType("text")
                                 .HasColumnName("que_ocurrio");
 
                             b1.ComplexProperty<Dictionary<string, object>>("Accion", "Ascenso.Comunicaciones.Domain.Notificaciones.Notificacion.Contenido#ContenidoDeNotificacion.Accion#AccionEsperada", b2 =>
@@ -169,8 +168,7 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
 
                                     b2.Property<string>("Descripcion")
                                         .IsRequired()
-                                        .HasMaxLength(300)
-                                        .HasColumnType("character varying(300)")
+                                        .HasColumnType("text")
                                         .HasColumnName("accion_esperada");
 
                                     b2.Property<DateTimeOffset?>("FechaLimite")

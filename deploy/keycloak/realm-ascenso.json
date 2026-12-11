@@ -281,6 +281,30 @@
       ]
     },
     {
+      "clientId": "comunicaciones-directorio",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "gestion-becas-desembolsos",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{
+        "name": "audiencia desembolsos",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "desembolsos-api", "access.token.claim": "true"}
+      }]
+    },
+    {
       "clientId": "administracion-admin",
       "name": "Administración: cuenta de servicio para gestionar cuentas",
       "enabled": true,
@@ -319,6 +343,18 @@
     ]
   },
   "users": [
+    {
+      "username": "service-account-comunicaciones-directorio",
+      "enabled": true,
+      "serviceAccountClientId": "comunicaciones-directorio",
+      "clientRoles": {"realm-management": ["view-users", "view-realm"]}
+    },
+    {
+      "username": "service-account-gestion-becas-desembolsos",
+      "enabled": true,
+      "serviceAccountClientId": "gestion-becas-desembolsos",
+      "realmRoles": ["Integracion"]
+    },
     {
       "username": "service-account-administracion-admin",
       "enabled": true,

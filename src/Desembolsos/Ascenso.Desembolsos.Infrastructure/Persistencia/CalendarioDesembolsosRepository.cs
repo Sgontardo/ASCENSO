@@ -103,6 +103,20 @@ public sealed class CalendarioDesembolsosRepository
         return Reconstituir(fila, desembolsos);
     }
 
+    internal async Task<IReadOnlyList<CalendarioDeDesembolsos>> BloquearPorBecaAsync(BecaId id, CancellationToken ct)
+    {
+        var filas = await _db.Calendarios.FromSqlInterpolated(
+            $"SELECT *, xmin FROM desembolsos.calendarios_de_desembolsos WHERE beca_id = {id.Valor} ORDER BY calendario_id FOR UPDATE")
+            .ToListAsync(ct);
+        var resultado = new List<CalendarioDeDesembolsos>();
+        foreach (var fila in filas)
+        {
+            var hijos = await _db.Desembolsos.Where(d => d.CalendarioId == fila.CalendarioId).ToListAsync(ct);
+            resultado.Add(Reconstituir(fila, hijos));
+        }
+        return resultado;
+    }
+
     public Task AgregarAsync(CalendarioDeDesembolsos calendario, CancellationToken ct)
     {
         var ahora = _reloj.Ahora;

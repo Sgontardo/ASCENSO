@@ -7,7 +7,7 @@ namespace Ascenso.Desembolsos.Infrastructure.Eventos;
 
 /// <summary>Sobre común de los eventos de integración (el mismo que publica este servicio).</summary>
 public sealed record SobreDeEvento(
-    Guid EventoId, string? Tipo, string? Origen, DateTimeOffset? OcurridoEn, string? Correlacion, JsonElement Contenido);
+    Guid EventoId, string? Tipo, string? Origen, DateTimeOffset? OcurridoEn, string? Correlacion, JsonElement Contenido, SobreDeEvento[]? BaseFinanciera = null);
 
 /// <summary>
 /// Único lugar que conoce los payloads del Área 5. Si el contrato cambia, solo cambia esta clase.
@@ -56,11 +56,35 @@ public sealed class BecaEventosAdapter
 
         return Result.Exito<AplicarEventoDeBeca?>(new AplicarEventoDeBeca(
             sobre.EventoId, tipo.Value, c.BecaId, c.BecarioId, c.ProgramaId, c.UniversidadId,
-            c.Periodo, c.MontoAprobadoDelPeriodo.Value, _moneda,
+            c.Periodo, c.MontoAprobadoDelPeriodo.Value, c.Moneda ?? _moneda,
             c.CompromisoExigido ?? false, c.VersionDeEstado.Value));
     }
 
+    public Result<AplicarSuspensionDeBeca> Suspension(SobreDeEvento sobre)
+    {
+        if (sobre.Origen != "Ascenso.GestionDeBecas" || sobre.EventoId == Guid.Empty || sobre.OcurridoEn is null)
+            return Error.Validacion("Sobre de suspensión inválido.");
+        try
+        {
+            var c = sobre.Contenido.Deserialize<ContenidoSuspension>(Json);
+            if (c is null || c.BecaId == Guid.Empty || c.BecarioId == Guid.Empty || c.PersonaId == Guid.Empty ||
+                c.ProgramaId == Guid.Empty || c.RevisionIndefinida is null)
+                return Error.Validacion("Contenido de suspensión incompleto.");
+            return new AplicarSuspensionDeBeca(sobre.EventoId, new BecaId(c.BecaId), c.VersionDeEstado,
+                c.VersionFinancieraAnterior, c.Instante, new(c.SuspensionId, c.Tipo, c.Motivo, c.AccionEsperada,
+                    c.FechaDeRevision, c.RevisionIndefinida.Value));
+        }
+        catch (JsonException)
+        {
+            return Error.Validacion("Contenido de suspensión inválido.");
+        }
+    }
+
+    private sealed record ContenidoSuspension(Guid BecaId, Guid BecarioId, Guid PersonaId, Guid ProgramaId,
+        Guid SuspensionId, string Tipo, string Motivo, string AccionEsperada, DateOnly? FechaDeRevision,
+        bool? RevisionIndefinida, long VersionDeEstado, long VersionFinancieraAnterior, DateTimeOffset Instante);
+
     private sealed record ContenidoDeBeca(
         Guid BecaId, Guid? BecarioId, Guid? ProgramaId, Guid? UniversidadId, string? Periodo,
-        decimal? MontoAprobadoDelPeriodo, bool? CompromisoExigido, long? VersionDeEstado);
+        decimal? MontoAprobadoDelPeriodo, bool? CompromisoExigido, long? VersionDeEstado, string? Moneda);
 }

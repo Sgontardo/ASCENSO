@@ -16,11 +16,22 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
 
     public async Task<Beca?> ObtenerPorIdConBloqueoAsync(BecaId becaId, CancellationToken ct = default)
     {
-        var fila = await db.Becas
-            .FromSqlInterpolated($"SELECT *, xmin FROM becas WHERE id = {becaId.Valor} FOR UPDATE")
+        var fila = await BloquearFilaAsync(becaId, ct);
+        return fila is null ? null : MapearADominio(fila);
+    }
+
+    private Task<BecaFila?> BloquearFilaAsync(BecaId becaId, CancellationToken ct) =>
+        db.Becas.FromSqlInterpolated($"SELECT *, xmin FROM becas WHERE id = {becaId.Valor} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
 
-        return fila is null ? null : MapearADominio(fila);
+    public async Task<Result<Beca>> ObtenerParaSuspensionAsync(BecaId becaId, CancellationToken ct)
+    {
+        var fila = await BloquearFilaAsync(becaId, ct);
+        if (fila is null)
+            return Error.NoEncontrado("No se encontró la beca.");
+        if (fila.PersonaId == Guid.Empty || fila.ProgramaId == Guid.Empty)
+            return Error.AccesoDenegado;
+        return MapearADominio(fila);
     }
 
     public async Task<Beca?> ObtenerPorOfertaIdAsync(OfertaId ofertaId, CancellationToken ct = default)
@@ -37,7 +48,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         var existente = await db.Becas.FindAsync([beca.Id.Valor], ct);
         if (existente is null)
         {
-            db.Becas.Add(new BecaFila
+            existente = new BecaFila
             {
                 Id = beca.Id.Valor,
                 OfertaId = beca.OfertaId.Valor,
@@ -45,18 +56,10 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
                 PersonaId = beca.PersonaId.Valor,
                 ProgramaId = beca.ProgramaId.Valor,
                 UniversidadId = beca.UniversidadId.Valor,
-                PeriodoActual = beca.PeriodoActual.Codigo,
-                PeriodoAcademicoId = beca.PeriodoAcademicoId,
-                MontoAprobadoDelPeriodo = beca.MontoAprobadoDelPeriodo.Monto,
-                Moneda = beca.MontoAprobadoDelPeriodo.Moneda,
                 DuracionEnPeriodos = beca.DuracionEnPeriodos,
                 CompromisoExigido = beca.CompromisoExigido,
-                CompromisoAprobado = beca.CompromisoAprobado,
-                Estado = beca.Estado.ToString(),
-                PeriodosCubiertos = beca.PeriodosCubiertos,
-                VersionDeEstado = beca.VersionDeEstado,
-            });
-            return;
+            };
+            db.Becas.Add(existente);
         }
 
         existente.PeriodoActual = beca.PeriodoActual.Codigo;
@@ -66,6 +69,17 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         existente.CompromisoAprobado = beca.CompromisoAprobado;
         existente.Estado = beca.Estado.ToString();
         existente.PeriodosCubiertos = beca.PeriodosCubiertos;
+        existente.VersionFinanciera = beca.VersionFinanciera;
+        if (beca.SuspensionVigente is { } suspension)
+        {
+            existente.SuspensionId = suspension.Id;
+            existente.TipoSuspension = suspension.Tipo.ToString();
+            existente.MotivoSuspension = suspension.Motivo;
+            existente.AccionEsperada = suspension.AccionEsperada;
+            existente.FechaDeRevision = suspension.FechaDeRevision;
+            existente.ActorSuspension = suspension.Decision.ActorId;
+            existente.SuspendidaEn = suspension.Decision.Instante.ToUniversalTime();
+        }
         existente.VersionDeEstado = beca.VersionDeEstado;
     }
 
@@ -88,7 +102,13 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             f.DuracionEnPeriodos,
             f.CompromisoExigido);
 
-        return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado);
+        var suspension = f.SuspensionId is Guid id
+            ? new Suspension(id, Enum.Parse<TipoDeSuspension>(f.TipoSuspension!), f.MotivoSuspension!,
+                f.AccionEsperada!, f.FechaDeRevision, ContextoDeDecision.Crear(f.ActorSuspension!.Value,
+                    "Coordinador", f.SuspendidaEn!.Value, f.MotivoSuspension).Valor)
+            : null;
+        return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado,
+            f.VersionFinanciera, suspension);
     }
 }
 

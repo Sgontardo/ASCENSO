@@ -19,6 +19,21 @@ public static class BecaErrors
     public static readonly Error DuracionInvalida =
         new("Beca.DuracionInvalida", "La duración de la beca debe ser de al menos un periodo académico.");
 
+    public static readonly Error BaseFinancieraAmbigua =
+        Error.Conflicto("Base financiera sin verificar. Recupere la base y reintente.");
+
+    public static readonly Error TipoDeSuspensionInvalido =
+        new("Beca.TipoDeSuspensionInvalido", "El tipo de suspensión no es válido.");
+
+    public static readonly Error MotivoDeSuspensionRequerido =
+        new("Beca.MotivoDeSuspensionRequerido", "La suspensión requiere un motivo.");
+
+    public static readonly Error AccionEsperadaRequerida =
+        new("Beca.AccionEsperadaRequerida", "La suspensión requiere una acción esperada.");
+
+    public static readonly Error FechaDeRevisionInvalida =
+        new("Beca.FechaDeRevisionInvalida", "Indique una fecha de revisión futura o marque la revisión como indefinida.");
+
     public static Error EstadoFinal(EstadoBeca estado) =>
         new("Beca.EstadoFinal", $"La beca se encuentra en el estado final '{estado}' y no admite modificaciones.");
 

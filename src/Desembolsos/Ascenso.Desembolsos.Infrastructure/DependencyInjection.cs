@@ -26,6 +26,8 @@ public static class DependencyInjection
         services.AddScoped<RegistroDeAgregados>();
         services.AddScoped<IDatosDePagoRepository, DatosDePagoRepository>();
         services.AddScoped<IDatosDePagoQueries, DatosDePagoQueries>();
+        services.AddScoped<Ascenso.Desembolsos.Application.Calendario.ProcesadorDeSuspensiones>();
+        services.AddScoped<IRepositorioDeSuspensiones, RepositorioDeSuspensiones>();
         services.AddScoped<CalendarioDesembolsosRepository>();
         services.AddScoped<ICalendarioDesembolsosRepository>(
             sp => sp.GetRequiredService<CalendarioDesembolsosRepository>());

@@ -20,7 +20,7 @@ using Npgsql;
 namespace Ascenso.GestionDeBecas.Integration.Tests.Api;
 
 [Collection(ColeccionPostgres.Nombre)]
-public class GestionDeBecasApiTests(PostgresFixture postgres)
+public partial class GestionDeBecasApiTests(PostgresFixture postgres)
 {
     private const string IssuerPrueba = "http://keycloak-test/realms/ascenso";
     private const string AudienciaPrueba = "gestion-becas-api";
@@ -442,17 +442,19 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         }
 
         var cs = new NpgsqlConnectionStringBuilder(postgres.CadenaBase) { Database = nombreDb }.ConnectionString;
-        return new FabricaApiPrueba(cs, EmitirJwt, simuladorCalendario);
+        return new FabricaApiPrueba(cs, rol => EmitirJwt(rol), simuladorCalendario);
     }
 
-    private static string EmitirJwt(string rolRealm)
+    private static string EmitirJwt(string rolRealm, bool otp = false, Guid? sujeto = null)
     {
         var realmAccessJson = JsonSerializer.Serialize(new { roles = new[] { rolRealm } });
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString()),
+            new Claim(JwtRegisteredClaimNames.Sub, (sujeto ?? Guid.NewGuid()).ToString()),
             new Claim("realm_access", realmAccessJson, JsonClaimValueTypes.Json),
         };
+
+        if (otp) claims.Add(new Claim("amr", "otp"));
 
         var credenciales = new SigningCredentials(ClaveFirma, SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(

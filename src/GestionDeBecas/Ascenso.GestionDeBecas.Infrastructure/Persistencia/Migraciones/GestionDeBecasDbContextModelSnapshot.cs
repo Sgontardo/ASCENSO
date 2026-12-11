@@ -29,6 +29,14 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AccionEsperada")
+                        .HasColumnType("text")
+                        .HasColumnName("accion_esperada");
+
+                    b.Property<Guid?>("ActorSuspension")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_suspension");
+
                     b.Property<Guid>("BecarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("becario_id");
@@ -51,6 +59,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(32)")
                         .HasColumnName("estado");
 
+                    b.Property<DateOnly?>("FechaDeRevision")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_de_revision");
+
                     b.Property<string>("Moneda")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -61,6 +73,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto_aprobado_del_periodo");
+
+                    b.Property<string>("MotivoSuspension")
+                        .HasColumnType("text")
+                        .HasColumnName("motivo_suspension");
 
                     b.Property<Guid>("OfertaId")
                         .HasColumnType("uuid")
@@ -88,6 +104,18 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
 
+                    b.Property<DateTimeOffset?>("SuspendidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspendida_en");
+
+                    b.Property<Guid?>("SuspensionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspension_id");
+
+                    b.Property<string>("TipoSuspension")
+                        .HasColumnType("text")
+                        .HasColumnName("tipo_suspension");
+
                     b.Property<Guid>("UniversidadId")
                         .HasColumnType("uuid")
                         .HasColumnName("universidad_id");
@@ -95,6 +123,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.Property<long>("VersionDeEstado")
                         .HasColumnType("bigint")
                         .HasColumnName("version_de_estado");
+
+                    b.Property<long?>("VersionFinanciera")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_financiera");
 
                     b.Property<uint>("Xmin")
                         .IsConcurrencyToken()

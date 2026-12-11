@@ -35,6 +35,7 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
         (valor ?? string.Empty)
             .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(u => new Uri(u, UriKind.Absolute))
+            .Distinct()
             .ToList();
 
     public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
