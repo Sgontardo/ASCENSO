@@ -107,8 +107,10 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
         Assert.False(await db.Outbox.AnyAsync(o => o.ProgramaId == _programa && o.Nombre == "DocumentoAprobado"));
     }
 
-    [Fact]
-    public async Task ElConflictoFiltraLaBandejaYBloqueaElAccesoDirecto()
+    [Theory]
+    [InlineData(false, "evaluacion-prueba")]
+    [InlineData(true, "administracion-prueba")]
+    public async Task ElConflictoFiltraLaBandejaYBloqueaElAccesoDirecto(bool sobreComun, string servicio)
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);
@@ -124,12 +126,16 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
         Token(cliente, Guid.NewGuid(), "Coordinador", segundoFactor: true);
         Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync(ruta)).StatusCode);
 
-        var evento = new { eventoId = Guid.NewGuid(), nombre = "ConflictoDeInteresDeclarado", version = 1,
-            ocurridoEn = _reloj.AhoraUtc, datos = new { evaluadorId = _coordinador, postulanteId = postulacion.PostulanteId } };
+        var eventoId = Guid.NewGuid();
+        object evento = sobreComun
+            ? new { eventoId, tipo = "ConflictoDeInteresDeclarado", origen = "Ascenso.Administracion", ocurridoEn = _reloj.AhoraUtc,
+                contenido = new { declaranteId = _coordinador, postulanteId = postulacion.PostulanteId } }
+            : new { eventoId, nombre = "ConflictoDeInteresDeclarado", version = 1, ocurridoEn = _reloj.AhoraUtc,
+                datos = new { evaluadorId = _coordinador, postulanteId = postulacion.PostulanteId } };
         const string eventos = "/integracion/eventos/conflictos-de-interes";
         Token(cliente, Guid.NewGuid(), "ServicioInterno", servicio: "otro-cliente");
         Assert.Equal(HttpStatusCode.Forbidden, (await cliente.PostAsJsonAsync(eventos, evento)).StatusCode);
-        Token(cliente, Guid.NewGuid(), "ServicioInterno", servicio: "evaluacion-prueba");
+        Token(cliente, Guid.NewGuid(), "ServicioInterno", servicio: servicio);
         Assert.Equal(HttpStatusCode.NoContent, (await cliente.PostAsJsonAsync(eventos, evento)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await cliente.PostAsJsonAsync(eventos, evento)).StatusCode);
         Assert.Equal(1, await db.ConflictosDeInteres.CountAsync(c => c.DeclaranteId == _coordinador));
@@ -325,7 +331,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     private void Configurar(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["POSTULACIONES_CONFLICTOS_CLIENTES"] = "evaluacion-prueba",
+            new Dictionary<string, string?> { ["POSTULACIONES_CONFLICTOS_CLIENTES"] = "evaluacion-prueba,administracion-prueba",
                 ["POSTULACIONES_EVALUACION_CLIENT_ID"] = "evaluacion-prueba" }));
         builder.ConfigureTestServices(s =>
         {

@@ -63,6 +63,20 @@ internal sealed class ExpedientesDeEvaluacion(PostulacionesDbContext db, ICifrad
         return new ExpedienteParaEvaluacion(datos, documentos);
     }
 
+    public async Task<DatosDeSeleccion?> ObtenerDatosDeSeleccionAsync(Guid id, CancellationToken ct)
+    {
+        var fila = await (from p in db.Postulaciones.AsNoTracking()
+                          join copia in db.CopiasDePerfil on p.Id equals copia.PostulacionId
+                          join ciclo in db.Ciclos on p.CicloId equals ciclo.Id
+                          where p.Id == id && p.RecibidaEn != null
+                          select new { p.Id, p.PostulanteId, p.CicloId, p.ProgramaId,
+                              ciclo.PeriodoAcademicoId, copia.CopiaCifrada }).SingleOrDefaultAsync(ct);
+        if (fila is null) return null;
+        var perfil = LeerPerfil(fila.CopiaCifrada);
+        return new(fila.Id, fila.PostulanteId, fila.CicloId, fila.ProgramaId, perfil.UniversidadId,
+            perfil.CarreraId, fila.PeriodoAcademicoId, Identificacion(perfil));
+    }
+
     private IQueryable<Fila> Expedientes() =>
         from p in db.Postulaciones.AsNoTracking()
         join copia in db.CopiasDePerfil on p.Id equals copia.PostulacionId

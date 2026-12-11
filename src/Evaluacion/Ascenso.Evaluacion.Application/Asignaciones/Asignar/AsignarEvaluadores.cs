@@ -108,11 +108,12 @@ public sealed class AsignarEvaluadoresHandler : IRequestHandler<AsignarEvaluador
             .ToLookup(e => e.PostulacionId);
 
         var nuevas = new List<Evaluacion>();
+        var loteId = Guid.NewGuid();
         foreach (var solicitud in solicitudes.Valor)
         {
             var conflictos = await _evaluaciones.MiembrosConConflictoCon(solicitud.PostulanteId, ciclo.Id, ct); // RD-52
             var asignadas = _servicio.Asignar(solicitud, comite, ciclo, existentes[solicitud.PostulacionId].ToList(),
-                conflictos, _usuario.Id, ahora);
+                conflictos, _usuario.Id, ahora, loteId);
             if (asignadas.EsFallo)
                 return AsignacionErrors.EnPostulacion(solicitud.PostulacionId, asignadas.Error); // RD-49
 

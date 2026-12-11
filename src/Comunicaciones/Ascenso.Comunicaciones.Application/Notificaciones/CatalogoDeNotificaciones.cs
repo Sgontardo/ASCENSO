@@ -28,6 +28,7 @@ public sealed class CatalogoDeNotificaciones
 
     public CatalogoDeNotificaciones()
     {
+        AgregarHitosDePostulaciones();
         Agregar(BecaSuspendida, "Suspensión de su beca", e =>
         {
             var revision = e.Booleano("revisionIndefinida") ? "Revisión indefinida."
@@ -306,6 +307,94 @@ public sealed class CatalogoDeNotificaciones
         _entradas[TipoDestinatarioSinCorreo] = ("Destinatario sin correo", _ => Array.Empty<SolicitudDeNotificacion>());
     }
 
+    private void AgregarHitosDePostulaciones()
+    {
+        Agregar("PostulacionRecibida", "Postulación recibida", e => new[]
+        {
+            Para(e, TitularDePostulacion(e), $"Recibimos su postulación {e.Texto("numero")}.",
+                e.Texto("proximoPaso"), null, Expediente(e))
+        });
+        Agregar("PostulacionEnVerificacion", "Postulación en verificación", e => new[]
+        {
+            Para(e, TitularDePostulacion(e), "Su postulación está en verificación documental.",
+                "Consulte su expediente y corrija los documentos que se le indiquen", e.Fecha("fechaLimiteSubsanacion"), Expediente(e))
+        });
+        Agregar("CicloDePostulacionCerrado", "Cierre del ciclo de postulación", e => new[]
+        {
+            Para(e, ResponsableDePostulacion(e), e.Booleano("sinEnvios")
+                ? "El ciclo cerró sin postulaciones enviadas."
+                : $"El ciclo cerró con {e.Entero("totalEnVerificacion")} postulaciones en verificación.",
+                null, null, BandejaDeVerificacion)
+        });
+        Agregar("DocumentoRechazado", "Documento por corregir", e => new[]
+        {
+            Para(e, TitularDePostulacion(e), $"Se rechazó {e.Texto("nombreDocumento")}. Motivo: {e.Texto("motivo")}",
+                "Cargue una versión corregida", e.Fecha("fechaLimiteSubsanacion"), Expediente(e))
+        });
+        Agregar("DocumentoReemplazado", "Documento subsanado", AvisarSubsanacion);
+        Agregar("DocumentoCargado", "Documento por revisar", AvisarSubsanacion);
+        Agregar("PostulacionEnEvaluacion", "Postulación en evaluación", e =>
+        {
+            var solicitudes = new List<SolicitudDeNotificacion>
+            {
+                Para(e, TitularDePostulacion(e), e.Booleano("porAnulacion")
+                    ? "Su postulación fue admitida a evaluación tras la revisión del resultado."
+                    : "Su postulación pasó a evaluación.", null, null, Expediente(e))
+            };
+            var sinRevisar = e.Textos("documentosSinRevisar");
+            if (sinRevisar.Length > 0)
+                solicitudes.Add(Para(e, ResponsableDePostulacion(e),
+                    $"Documentos que pasaron sin revisión: {string.Join(", ", sinRevisar)}.", null, null, BandejaDeVerificacion));
+            return solicitudes;
+        });
+        Agregar("PostulacionNoElegible", "Postulación no elegible", e => new[]
+        {
+            Para(e, TitularDePostulacion(e), $"Su postulación quedó no elegible. Motivo: {e.Texto("motivo")}.",
+                "Consulte en su expediente los documentos pendientes", null, Expediente(e))
+        });
+        Agregar("CompletitudDelCicloResuelta", "Resumen de verificación documental", e =>
+        {
+            var sinRevisar = e.Lista("documentosSinRevisar").Select(expediente =>
+                $"{expediente.Id("postulacionId")}: {string.Join(", ", expediente.Textos("documentos"))}").ToArray();
+            var resumen = $"Pasaron a evaluación {e.Entero("totalEnEvaluacion")} postulaciones y {e.Entero("totalNoElegible")} quedaron no elegibles.";
+            if (sinRevisar.Length > 0) resumen += $" Documentos que pasaron sin revisión: {string.Join(". ", sinRevisar)}.";
+            return new[] { Para(e, ResponsableDePostulacion(e), resumen, null, null, BandejaDeVerificacion) };
+        });
+        Agregar("ResultadoNoElegibleAnulado", "Subsanación reabierta", e => e.Texto("destino") == "Reabrir"
+            ? new[] { Para(e, TitularDePostulacion(e), "Se reabrió el plazo para corregir sus documentos.",
+                e.Textos("documentos") is { Length: > 0 } pendientes
+                    ? $"Cargue los documentos pendientes: {string.Join(", ", pendientes)}."
+                    : "Consulte su expediente antes del cierre del plazo.",
+                e.Fecha("fechaLimiteSubsanacion"), Expediente(e)) }
+            : Array.Empty<SolicitudDeNotificacion>());
+        Agregar("PostulacionRetirada", "Postulación retirada", e =>
+        {
+            var solicitudes = new List<SolicitudDeNotificacion>
+            {
+                Para(e, TitularDePostulacion(e), "Su postulación fue retirada.", null, null, Expediente(e))
+            };
+            if (e.Booleano("avisarCoordinador"))
+                solicitudes.Add(Para(e, ResponsableDePostulacion(e), "Se retiró una postulación que estaba en verificación.",
+                    null, null, BandejaDeVerificacion));
+            return solicitudes;
+        });
+    }
+
+    private const string BandejaDeVerificacion = "/postulacion/verificacion";
+    private static string Expediente(Lector e) => $"/postulacion/{e.Id("postulacionId")}";
+    private static DestinatarioSolicitado TitularDePostulacion(Lector e) =>
+        DestinatarioSolicitado.Postulante(e.Id("personaId"));
+    private static DestinatarioSolicitado ResponsableDePostulacion(Lector e) => e.IdOpcional("coordinadorId") is Guid id
+        ? DestinatarioSolicitado.Usuario(id) : DestinatarioSolicitado.CoordinadorDe(e.Id("programaId"));
+
+    private static IEnumerable<SolicitudDeNotificacion> AvisarSubsanacion(Lector e)
+    {
+        if (e.IdOpcional("coordinadorId") is Guid coordinador)
+            yield return Para(e, DestinatarioSolicitado.Usuario(coordinador),
+                $"Se cargó {e.Texto("tipo")} para subsanar un expediente.", "Revise el documento",
+                e.FechaOpcional("fechaLimiteSubsanacion"), BandejaDeVerificacion);
+    }
+
     public bool Conoce(string tipo) => _entradas.ContainsKey(tipo) && tipo != TipoDestinatarioSinCorreo;
 
     public string TituloDe(string tipo) =>
@@ -369,6 +458,9 @@ public sealed class CatalogoDeNotificaciones
             var partes = arreglo.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.ToLowerInvariant()).ToList();
             return partes.Count <= 1 ? string.Concat(partes) : string.Join(", ", partes.Take(partes.Count - 1)) + " y " + partes[^1];
         }
+
+        public string[] Textos(string campo) => Campo(campo) is { ValueKind: JsonValueKind.Array } lista
+            ? lista.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToArray() : [];
 
         public int? EnteroOpcional(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor && valor.TryGetInt32(out var n) ? n : null;

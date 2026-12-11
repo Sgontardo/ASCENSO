@@ -38,7 +38,7 @@ public class ReservasDePresupuestoController : ControllerBase
             return Problem(title: "Validacion.Error", detail: "El origen debe ser Oferta o Renovacion.", statusCode: StatusCodes.Status400BadRequest);
 
         var resultado = await _sender.Send(new ReservarPresupuestoCommand(id, origen, request.OrigenId, request.PeriodoAcademicoId,
-            request.Monto, request.OperacionId), ct);
+            request.Monto, request.OperacionId, request.BecaDeRenovacionId), ct);
         if (resultado.EsFallo) return resultado.ToProblemDetails();
 
         var r = resultado.Valor;
@@ -69,7 +69,24 @@ public class ReservasDePresupuestoController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ReservaLiberadaDto>> Liberar(Guid id, Guid origenId, [FromBody] LiberarReservaRequest request, CancellationToken ct)
     {
-        var resultado = await _sender.Send(new LiberarReservaCommand(id, origenId, request.OperacionId), ct);
+        var resultado = await _sender.Send(new LiberarReservaCommand(id, origenId, request.OperacionId, request.RepetirMontoConfirmado), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
+    }
+
+    [HttpPut("{reservaId:guid}/vinculo-beca")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaReservasDePresupuesto)]
+    public async Task<IActionResult> VincularABeca(Guid id, Guid reservaId, [FromBody] VincularReservaRequest solicitud,
+        CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new VincularReservaABecaCommand(id, reservaId, solicitud.OfertaId, solicitud.BecaId), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : NoContent();
+    }
+
+    [HttpGet("operaciones/{operacionId:guid}")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaReservasDePresupuesto)]
+    public async Task<ActionResult<ResultadoDeOperacionDeReservaDto>> ConsultarOperacion(Guid id, Guid operacionId, CancellationToken ct)
+    {
+        var resultado = await _sender.Send(new ConsultarOperacionDeReserva(id, operacionId), ct);
         return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
     }
 
@@ -87,8 +104,10 @@ public class ReservasDePresupuestoController : ControllerBase
 }
 
 /// <summary>HU-33: cuerpo de la reserva. <c>Origen</c>: "Oferta" o "Renovacion".</summary>
-public sealed record ReservarPresupuestoRequest(string? Origen, Guid OrigenId, Guid PeriodoAcademicoId, decimal Monto, Guid OperacionId);
+public sealed record ReservarPresupuestoRequest(string? Origen, Guid OrigenId, Guid PeriodoAcademicoId, decimal Monto, Guid OperacionId,
+    Guid? BecaDeRenovacionId = null);
 
-public sealed record LiberarReservaRequest(Guid OperacionId);
+public sealed record LiberarReservaRequest(Guid OperacionId, bool RepetirMontoConfirmado = false);
+public sealed record VincularReservaRequest(Guid OfertaId, Guid BecaId);
 
 public sealed record ResultadoDeReservaDto(Guid ReservaId, decimal Monto, decimal Disponible, int CupoDisponible);

@@ -16,6 +16,7 @@ using Ascenso.Programas.Infrastructure.Mensajeria;
 using Hangfire;
 using Hangfire.PostgreSql;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Ascenso.Programas.Infrastructure.Auditing;
 using Ascenso.Programas.Infrastructure.Notifications;
@@ -31,6 +32,8 @@ namespace Ascenso.Programas.Infrastructure;
 
 public static class DependencyInjection
 {
+    public static bool EscrituraDeOtorgamientoPausada(IConfiguration configuracion)
+        => bool.TryParse(configuracion["Otorgamiento:EscrituraPausada"], out var pausada) && pausada;
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -44,6 +47,11 @@ public static class DependencyInjection
         services.AddScoped<IProgramaDeBecaRepository, ProgramaDeBecaRepository>();
         services.AddHttpClient(PostulacionesParaOtorgamientoHttp.NombreCliente);
         services.AddScoped<IPostulacionesParaOtorgamiento, PostulacionesParaOtorgamientoHttp>();
+        services.AddHttpClient(ConsultaDeSeleccionHttp.NombreCliente, cliente => cliente.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ConsultaDeSeleccionHttp>();
+        services.AddHttpClient<PeriodosParaDesembolsosHttp>(cliente => cliente.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IBitacora, BitacoraWriter>();
         services.AddSingleton<INotificador, NotificadorAdapter>();
@@ -74,7 +82,16 @@ public static class DependencyInjection
         services.AddScoped<IConflictosDeInteres, ConflictosDeInteresReader>();
         services.AddScoped<IHistorialDeBecas, HistorialDeBecasRepository>();
         services.AddScoped<IBeneficiosParaPostular, BeneficiosParaPostularReader>();
-        services.AddScoped<IManejadorDeEventoDeIntegracion, LiberacionDeReservaPorBecaRevocada>();
+        foreach (var tipo in LiberacionDeReservaPorBecaFinalizada.Tipos)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                new LiberacionDeReservaPorBecaFinalizada(tipo, sp.GetRequiredService<BecasDbContext>(),
+                    sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IReloj>(), sp.GetRequiredService<IPublisher>()));
+        foreach (var tipo in ContabilidadDeDesembolsos.Tipos)
+            services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
+                new ContabilidadDeDesembolsos(tipo, sp.GetRequiredService<BecasDbContext>(),
+                    sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IPublisher>(),
+                    sp.GetRequiredService<PeriodosParaDesembolsosHttp>(), sp.GetRequiredService<IBitacora>(),
+                    sp.GetRequiredService<IReloj>(), sp.GetRequiredService<ILogger<ContabilidadDeDesembolsos>>()));
         foreach (var tipo in ManejadorDelHistorial.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));
@@ -148,13 +165,15 @@ public static class DependencyInjection
                     destinoBecas, prefijoBecas, [nameof(OfertaAceptada), nameof(CompromisoAprobado)]);
             if (destinoEvaluacion is not null)
                 publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
-                    destinoEvaluacion, prefijoEvaluacion, [nameof(OfertaRechazada)]);
+                    destinoEvaluacion, prefijoEvaluacion,
+                    [nameof(OfertaEmitida), nameof(OfertaRechazada), nameof(OfertaExpirada)]);
             if (string.IsNullOrWhiteSpace(basePostulaciones)) return publicador;
             var destino = new Uri(basePostulaciones.TrimEnd('/') + "/integracion/eventos/resultados-postulacion", UriKind.Absolute);
             return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);
         });
 
-        if (!configuracion.GetValue(ClaveHangfireHabilitado, defaultValue: true))
+        if (!string.IsNullOrWhiteSpace(configuracion[ClaveHangfireHabilitado])
+            && !configuracion.GetValue<bool>(ClaveHangfireHabilitado))
             return;
 
         services.AddHangfire(hangfire => hangfire
@@ -257,10 +276,13 @@ public sealed class TrabajoAlertarCompromisosVencidos
 {
     public const string Id = "programas-alertar-compromisos-vencidos";
     private readonly AlertaDeCompromisosVencidos _alerta;
+    private readonly IConfiguration _configuracion;
 
-    public TrabajoAlertarCompromisosVencidos(AlertaDeCompromisosVencidos alerta) => _alerta = alerta;
+    public TrabajoAlertarCompromisosVencidos(AlertaDeCompromisosVencidos alerta, IConfiguration configuracion)
+        => (_alerta, _configuracion) = (alerta, configuracion);
 
-    public Task Ejecutar() => _alerta.AlertarAsync(CancellationToken.None);
+    public Task Ejecutar() => DependencyInjection.EscrituraDeOtorgamientoPausada(_configuracion)
+        ? Task.CompletedTask : _alerta.AlertarAsync(CancellationToken.None);
 }
 
 /// <summary>HU-36: trabajo de Hangfire que expira las ofertas Emitidas con la fecha límite vencida.</summary>
@@ -268,10 +290,13 @@ public sealed class TrabajoExpirarOfertas
 {
     public const string Id = "programas-expirar-ofertas";
     private readonly ExpiracionDeOfertas _expiracion;
+    private readonly IConfiguration _configuracion;
 
-    public TrabajoExpirarOfertas(ExpiracionDeOfertas expiracion) => _expiracion = expiracion;
+    public TrabajoExpirarOfertas(ExpiracionDeOfertas expiracion, IConfiguration configuracion)
+        => (_expiracion, _configuracion) = (expiracion, configuracion);
 
-    public Task Ejecutar() => _expiracion.ExpirarVencidasAsync(CancellationToken.None);
+    public Task Ejecutar() => DependencyInjection.EscrituraDeOtorgamientoPausada(_configuracion)
+        ? Task.CompletedTask : _expiracion.ExpirarVencidasAsync(CancellationToken.None);
 }
 
 public sealed class TrabajoVencerConvenios

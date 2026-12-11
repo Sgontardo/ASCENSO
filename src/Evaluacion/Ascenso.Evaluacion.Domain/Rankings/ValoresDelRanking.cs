@@ -227,7 +227,10 @@ public sealed record PostulacionAConsolidar(
     string NombreDelPostulante,
     DateTimeOffset RecibidaEn,
     Dinero MontoEstimado,
-    IReadOnlyList<Puntaje> PuntajesEnviados);
+    IReadOnlyList<Puntaje> PuntajesEnviados,
+    string Identificacion = "",
+    Guid? UniversidadId = null,
+    Guid? CarreraId = null);
 
 /// <summary>Salida del servicio de consolidación por postulación, ya ordenada para la política de línea de corte.</summary>
 public sealed record ResultadoDeConsolidacion(
@@ -238,4 +241,7 @@ public sealed record ResultadoDeConsolidacion(
     Puntaje PuntajeConsolidado,
     Dinero MontoEstimado,
     Discrepancia? Discrepancia,
-    IReadOnlyList<decimal> PuntajesOriginales);
+    IReadOnlyList<decimal> PuntajesOriginales,
+    string Identificacion = "",
+    Guid? UniversidadId = null,
+    Guid? CarreraId = null);

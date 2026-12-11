@@ -1601,3 +1601,118 @@ El agregado de Programa MUST imputar pagos sobre reservas vigentes de beca hasta
 - **WHEN** se registra una devolución válida después de liberar la reserva
 - **THEN** baja el desembolsado y sube el disponible por el mismo monto
 - **AND** no se restablece el comprometido ni se vuelve a ocupar el cupo
+
+### Requirement: Universidad de la oferta aceptada para Gestión de la Beca
+
+Para HU-35 (RF-16), el servicio Programas MUST incluir en el evento de integración `OfertaAceptada` el `universidadId` de la oferta aceptada, sea obligatorio o no el compromiso. El `becaId` del evento MUST coincidir con el de la aceptación. La aceptación y el registro del evento en el outbox MUST confirmarse en la misma transacción.
+
+#### Scenario: CA-35.1 Oferta exenta de compromiso
+
+- **GIVEN** una oferta Emitida cuya universidad está registrada en la oferta y cuyo programa no exige compromiso
+- **WHEN** el postulante titular acepta la oferta
+- **THEN** `OfertaAceptada` contiene `universidadId`, el `becaId` de la aceptación y `exigeCompromiso` en `false`
+
+#### Scenario: CA-35.2 Oferta con compromiso obligatorio
+
+- **GIVEN** una oferta Emitida cuya universidad está registrada en la oferta y cuyo programa exige compromiso
+- **WHEN** el postulante titular acepta la oferta
+- **THEN** `OfertaAceptada` contiene `universidadId`, el `becaId` de la aceptación y `exigeCompromiso` en `true`
+- **AND** el compromiso queda `Pendiente` para esa misma beca
+
+### Requirement: Entrega autenticada de eventos de otorgamiento a Gestión de Becas
+
+Con el destino dedicado habilitado, Programas MUST enviar `OfertaAceptada` y `CompromisoAprobado` desde su outbox a Gestión de Becas con el JWT de servicio obtenido de Keycloak. El sobre MUST conservar su `eventoId` y contenido. (RF-16, RF-17, HU-35 y HU-38)
+
+#### Scenario: Entrega autenticada de cada evento
+
+- **GIVEN** un evento de aceptación o aprobación y la integración configurada
+- **WHEN** el despachador procesa el evento
+- **THEN** el receptor dedicado recibe el evento con un encabezado Bearer y los demás destinos conservan sus publicaciones
+
+#### Scenario: Destino dedicado repetido en la lista general
+
+- **GIVEN** la URL dedicada también está en `EVENTOS_DESTINOS`
+- **WHEN** el despachador entrega el evento
+- **THEN** esa URL recibe solo la solicitud autenticada
+
+#### Scenario: Fallo al obtener el token o entregar el evento
+
+- **WHEN** Keycloak o el receptor devuelve un error
+- **THEN** el mensaje queda pendiente de reintento con el mismo `eventoId`
+
+### Requirement: Entrega autenticada de rechazos a Evaluación
+
+Con el destino dedicado configurado, Programas MUST entregar `OfertaRechazada` a Evaluación desde su outbox usando un JWT de servicio de Keycloak. MUST conservar el `eventoId`, `cicloId` y `montoLiberado` del rechazo, incluso cuando el monto es cero. (HU-35, RF-16 y HU-24, RF-10)
+
+#### Scenario: La oferta libera su reserva
+
+- **WHEN** se rechaza una oferta y se liberan 1.200
+- **THEN** el trabajo recurrente entrega el evento autenticado y Evaluación propone al primer candidato que cabe en ese importe
+
+#### Scenario: La reserva ya estaba liberada
+
+- **WHEN** se rechaza una oferta cuya reserva ya fue liberada
+- **THEN** el trabajo recurrente entrega el evento autenticado con monto cero y Evaluación conserva la lista
+
+### Requirement: Valor predeterminado del despacho recurrente de Programas
+
+Programas SHALL habilitar Hangfire si falta `Hangfire__Habilitado` o el valor está vacío o solo tiene espacios. Si el valor es `false`, SHALL omitir el registro de los trabajos recurrentes.
+
+#### Scenario: Configuración vacía del entorno local
+
+- **WHEN** Programas arranca con `Hangfire__Habilitado` vacío
+- **THEN** registra el despacho recurrente del outbox sin error de conversión
+
+#### Scenario: Desactivación explícita de Hangfire
+
+- **WHEN** Programas arranca con `Hangfire__Habilitado=false`
+- **THEN** no registra el despacho recurrente
+
+### Requirement: Entrega autenticada del vencimiento de oferta a Evaluación
+
+Cuando el destino autenticado de Evaluación esté configurado, el despachador de Programas SHALL entregar `OfertaExpirada` con el JWT del cliente de servicio de Evaluación y preservar `eventoId`, `cicloId` y `montoLiberado`, incluido cero.
+
+#### Scenario: Vencimiento con reserva vigente
+
+- **WHEN** el trabajo programado expira una oferta y libera 1.200 del ciclo
+- **THEN** el outbox entrega automáticamente a Evaluación un `OfertaExpirada` autenticado con `montoLiberado` de 1.200, y Evaluación propone a la primera postulación elegible dentro del monto
+
+#### Scenario: Vencimiento tras liberar la reserva
+
+- **WHEN** el trabajo programado expira una oferta cuya reserva ya fue liberada
+- **THEN** el outbox entrega automáticamente a Evaluación un `OfertaExpirada` autenticado con `montoLiberado` cero y la lista de espera conserva su estado
+
+### Requirement: Entrega autenticada de la emisión de oferta a Evaluación
+
+Con el destino autenticado de Evaluación habilitado, Programas SHALL entregar automáticamente `OfertaEmitida` desde su outbox con el JWT del cliente de Evaluación, conservando `eventoId`, `ofertaId`, `cicloId` y `postulacionId`. El envío a Postulaciones SHALL conservar su configuración y sus credenciales.
+
+#### Scenario: Emisión de una oferta de reemplazo
+
+- **WHEN** el Coordinador emite una oferta para una postulación en estado `Propuesta` en la lista de espera
+- **THEN** Evaluación recibe `OfertaEmitida` y retira la postulación de las pendientes al pasarla a `Llamada`, preservando las demás entradas
+
+#### Scenario: Envío a dos destinatarios autenticados
+
+- **WHEN** Evaluación y Postulaciones están configurados como destinos
+- **THEN** ambos reciben el mismo `eventoId` mediante el JWT de su cliente y Evaluación recibe una sola entrega por intento
+
+### Requirement: Monto liberado al cerrar una oferta
+
+Programas MUST publicar `cicloId` y `montoLiberado` en `OfertaRechazada` y `OfertaExpirada`. El monto MUST ser el que realmente libera esa operación. El cierre, la bitácora, el outbox y la liberación que corresponda MUST confirmarse en la misma transacción. (HU-35 CA-35.3, HU-36 CA-36.1 y CA-36.4, RF-15, RF-16)
+
+#### Scenario: Rechazo de oferta con reserva vigente
+
+- **GIVEN** una oferta Emitida con reserva vigente
+- **WHEN** el postulante titular la rechaza dentro del plazo
+- **THEN** `OfertaRechazada` contiene el ciclo de la oferta y el importe de su liberación
+
+#### Scenario: Vencimiento de oferta con reserva vigente
+
+- **GIVEN** una oferta que sigue Emitida con plazo vencido y reserva vigente
+- **WHEN** el proceso programado la expira y vuelve a ejecutarse
+- **THEN** se registra un único `OfertaExpirada` con el ciclo y el importe liberado
+
+#### Scenario: Cierre sin nueva liberación
+
+- **WHEN** se cierra una oferta cuya reserva falta o ya está liberada
+- **THEN** el evento de cierre informa un `montoLiberado` de cero

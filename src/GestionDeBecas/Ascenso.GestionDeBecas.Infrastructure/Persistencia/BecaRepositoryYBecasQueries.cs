@@ -11,13 +11,13 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
     public async Task<Beca?> ObtenerPorIdAsync(BecaId becaId, CancellationToken ct = default)
     {
         var fila = await db.Becas.SingleOrDefaultAsync(x => x.Id == becaId.Valor, ct);
-        return fila is null ? null : MapearADominio(fila);
+        return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
     public async Task<Beca?> ObtenerPorIdConBloqueoAsync(BecaId becaId, CancellationToken ct = default)
     {
         var fila = await BloquearFilaAsync(becaId, ct);
-        return fila is null ? null : MapearADominio(fila);
+        return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
     private Task<BecaFila?> BloquearFilaAsync(BecaId becaId, CancellationToken ct) =>
@@ -31,13 +31,13 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             return Error.NoEncontrado("No se encontró la beca.");
         if (fila.PersonaId == Guid.Empty || fila.ProgramaId == Guid.Empty)
             return Error.AccesoDenegado;
-        return MapearADominio(fila);
+        return await MapearADominioAsync(fila, ct);
     }
 
     public async Task<Beca?> ObtenerPorOfertaIdAsync(OfertaId ofertaId, CancellationToken ct = default)
     {
         var fila = await db.Becas.SingleOrDefaultAsync(x => x.OfertaId == ofertaId.Valor, ct);
-        return fila is null ? null : MapearADominio(fila);
+        return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
     public async Task GuardarAsync(Beca beca, CancellationToken ct = default)
@@ -46,6 +46,27 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         db.RegistrarAgregado(beca);
 
         var existente = await db.Becas.FindAsync([beca.Id.Valor], ct);
+        foreach (var renovacion in beca.Renovaciones)
+        {
+            var fila = await db.Renovaciones.FindAsync([renovacion.Id], ct);
+            if (fila is null)
+            {
+                db.Renovaciones.Add(new RenovacionFila
+                {
+                    Id = renovacion.Id, BecaId = beca.Id.Valor, PeriodoAcademicoId = renovacion.PeriodoAcademicoId,
+                    Periodo = renovacion.Periodo.Codigo, Monto = renovacion.Monto.Monto, Moneda = renovacion.Monto.Moneda,
+                    ReservaId = renovacion.ReservaId, Estado = renovacion.Estado.ToString()
+                });
+            }
+            else
+            {
+                if (fila.BecaId != beca.Id.Valor)
+                    throw new InvalidOperationException("El identificador de renovación pertenece a otra beca.");
+                fila.ReservaId = renovacion.ReservaId;
+                fila.Estado = renovacion.Estado.ToString();
+            }
+        }
+
         if (existente is null)
         {
             existente = new BecaFila
@@ -83,7 +104,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         existente.VersionDeEstado = beca.VersionDeEstado;
     }
 
-    private static Beca MapearADominio(BecaFila f)
+    private async Task<Beca> MapearADominioAsync(BecaFila f, CancellationToken ct)
     {
         var estado = Enum.Parse<EstadoBeca>(f.Estado, ignoreCase: false);
         var periodo = PeriodoAcademico.Crear(f.PeriodoActual).Valor;
@@ -107,14 +128,31 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
                 f.AccionEsperada!, f.FechaDeRevision, ContextoDeDecision.Crear(f.ActorSuspension!.Value,
                     "Coordinador", f.SuspendidaEn!.Value, f.MotivoSuspension).Valor)
             : null;
+        var filas = await db.Renovaciones.Where(r => r.BecaId == f.Id).ToListAsync(ct);
+        var renovaciones = filas.Select(r => new Renovacion(r.Id, r.PeriodoAcademicoId,
+            PeriodoAcademico.Crear(r.Periodo).Valor, Dinero.Crear(r.Monto, r.Moneda).Valor, r.ReservaId,
+            Enum.Parse<EstadoDeRenovacion>(r.Estado)));
         return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado,
-            f.VersionFinanciera, suspension);
+            renovaciones, f.VersionFinanciera, suspension);
     }
 }
 
 /// <summary>Consultas de lectura sin seguimiento ni bloqueo sobre <c>becas</c> (design.md §6).</summary>
 public sealed class BecasQueries(GestionDeBecasDbContext db) : IBecasQueries
 {
+    public async Task<RenovacionesDeBecaDto?> ObtenerRenovacionesDelTitularAsync(BecaId becaId, PersonaId titular,
+        CancellationToken ct = default)
+    {
+        return await db.Becas.AsNoTracking()
+            .Where(b => b.Id == becaId.Valor && b.PersonaId == titular.Valor)
+            .Select(b => new RenovacionesDeBecaDto(b.Id, b.Estado, b.DuracionEnPeriodos - b.PeriodosCubiertos,
+                db.Renovaciones.Where(r => r.BecaId == b.Id)
+                    .OrderByDescending(r => r.Periodo).ThenBy(r => r.Id)
+                    .Select(r => new RenovacionDto(r.Id, r.PeriodoAcademicoId, r.Periodo, r.Monto, r.Moneda, r.Estado))
+                    .ToList()))
+            .SingleOrDefaultAsync(ct);
+    }
+
     public async Task<EstadoDeBecaParaPagosDto?> ObtenerEstadoParaPagosAsync(BecaId becaId, CancellationToken ct = default)
     {
         return await db.Becas

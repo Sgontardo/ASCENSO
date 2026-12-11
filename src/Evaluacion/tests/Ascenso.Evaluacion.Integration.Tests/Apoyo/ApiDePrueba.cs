@@ -21,13 +21,32 @@ namespace Ascenso.Evaluacion.Integration.Tests.Apoyo;
 /// </summary>
 public sealed class ApiDePrueba : WebApplicationFactory<Program>
 {
-    public const string Emisor = "http://keycloak.prueba/realms/ascenso";
+    /// <summary>Emisor interno del realm: el que ven los servicios dentro de la red de Compose.</summary>
+    public const string EmisorInterno = "http://keycloak.prueba/realms/ascenso";
+
+    /// <summary>Alías del emisor interno que usan las pruebas anteriores.</summary>
+    public const string Emisor = EmisorInterno;
+
+    /// <summary>Emisor público del navegador (el que trae el token del portal), distinto del interno.</summary>
+    public const string EmisorPublico = "http://localhost:8080/realms/ascenso";
+
     public const string Audiencia = "evaluacion-api";
 
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
     private readonly BaseDeDatosFixture _bd;
+    private readonly string? _emisorPublico;
 
-    public ApiDePrueba(BaseDeDatosFixture bd) => _bd = bd;
+    /// <summary>API con <c>EVALUACION_KEYCLOAK_ISSUER</c> configurado con el emisor público (despliegue en Compose).</summary>
+    public ApiDePrueba(BaseDeDatosFixture bd) : this(bd, EmisorPublico) { }
+
+    /// <summary>API sin <c>EVALUACION_KEYCLOAK_ISSUER</c>: solo se acepta el emisor interno del realm.</summary>
+    public static ApiDePrueba SinEmisorPublico(BaseDeDatosFixture bd) => new(bd, null);
+
+    private ApiDePrueba(BaseDeDatosFixture bd, string? emisorPublico)
+    {
+        _bd = bd;
+        _emisorPublico = emisorPublico;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -36,6 +55,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
+        if (_emisorPublico is not null)
+            builder.UseSetting("EVALUACION_KEYCLOAK_ISSUER", _emisorPublico);
         builder.UseSetting("EVALUACION_RANKING_POSTULACIONES_CLIENT_ID", "postulaciones-prueba");
         builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
         builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
@@ -60,9 +81,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
-                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
+                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = EmisorInterno };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
-                opciones.TokenValidationParameters.ValidIssuer = Emisor;
             });
         });
     }
@@ -70,10 +90,10 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles, programas y amr.</summary>
     public static string Token(
         UsuarioId usuario, IEnumerable<string> roles, IEnumerable<ProgramaId> programas, bool conSegundoFactor = true,
-        string? clienteAutorizado = null) =>
+        string? clienteAutorizado = null, string emisor = Emisor) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = Emisor,
+            Issuer = emisor,
             Audience = Audiencia,
             Expires = DateTime.UtcNow.AddMinutes(10),
             SigningCredentials = new SigningCredentials(Clave, SecurityAlgorithms.HmacSha256),

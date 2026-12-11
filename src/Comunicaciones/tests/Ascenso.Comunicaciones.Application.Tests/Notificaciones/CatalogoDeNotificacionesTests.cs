@@ -9,6 +9,78 @@ public class CatalogoDeNotificacionesTests
 
     private static JsonElement Json(object contenido) => JsonSerializer.SerializeToElement(contenido, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
+    [Theory]
+    [InlineData("PostulacionRecibida", 1, "POS-2026-000001")]
+    [InlineData("PostulacionEnVerificacion", 1, "verificación documental")]
+    [InlineData("CicloDePostulacionCerrado", 1, "0 postulaciones en verificación")]
+    [InlineData("DocumentoRechazado", 1, "Ilegible")]
+    [InlineData("DocumentoReemplazado", 1, "ConstanciaAcademica")]
+    [InlineData("DocumentoCargado", 1, "ConstanciaAcademica")]
+    [InlineData("PostulacionEnEvaluacion", 2, "pasó a evaluación")]
+    [InlineData("PostulacionNoElegible", 1, "Ilegible")]
+    [InlineData("CompletitudDelCicloResuelta", 1, "25 postulaciones")]
+    [InlineData("ResultadoNoElegibleAnulado", 1, "reabrió el plazo")]
+    [InlineData("PostulacionRetirada", 2, "fue retirada")]
+    public void HitosDePostulacionesConElSobreDelArea1(string tipo, int cantidad, string mensaje)
+    {
+        var personaId = Guid.NewGuid();
+        var coordinadorId = Guid.NewGuid();
+        var postulacionId = Guid.NewGuid();
+        var fechaLimiteSubsanacion = DateTimeOffset.UtcNow.AddDays(2);
+        var solicitudes = _catalogo.Traducir(tipo, Json(new
+        {
+            personaId, coordinadorId, postulacionId, programaId = Guid.NewGuid(), fechaLimiteSubsanacion,
+            numero = "POS-2026-000001", proximoPaso = "Verificación documental", totalEnVerificacion = 0,
+            nombreDocumento = "ConstanciaAcademica", motivo = "Ilegible", tipo = "ConstanciaAcademica", destino = "Reabrir",
+            documentos = new[] { "ConstanciaAcademica" }, totalEnEvaluacion = 25, totalNoElegible = 5,
+            documentosSinRevisar = tipo == "CompletitudDelCicloResuelta"
+                ? (object)new[] { new { postulacionId, documentos = new[] { "ConstanciaAcademica" } } }
+                : new[] { "ConstanciaAcademica" }, avisarCoordinador = true
+        }));
+
+        solicitudes.Should().HaveCount(cantidad);
+        solicitudes[0].QueOcurrio.Should().Contain(mensaje);
+        foreach (var solicitud in solicitudes)
+        {
+            if (solicitud.Enlace == "/postulacion/verificacion")
+                solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(coordinadorId));
+            else
+            {
+                solicitud.Enlace.Should().Be($"/postulacion/{postulacionId}");
+                solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Postulante(personaId));
+            }
+        }
+        if (tipo is "DocumentoRechazado" or "PostulacionEnVerificacion" or "ResultadoNoElegibleAnulado")
+            solicitudes[0].FechaLimite.Should().Be(fechaLimiteSubsanacion);
+    }
+
+    [Fact]
+    public void UnaAnulacionQueAdmiteNoDuplicaElAvisoDeEvaluacionYUnaCargaOrdinariaNoAvisa()
+    {
+        _catalogo.Traducir("ResultadoNoElegibleAnulado", Json(new { destino = "Admitir" })).Should().BeEmpty();
+        _catalogo.Traducir("DocumentoCargado", Json(new { coordinadorId = (Guid?)null })).Should().BeEmpty();
+        _catalogo.Traducir("DocumentoReemplazado", Json(new { coordinadorId = (Guid?)null })).Should().BeEmpty();
+        var admision = _catalogo.Traducir("PostulacionEnEvaluacion", Json(new
+        {
+            personaId = Guid.NewGuid(), postulacionId = Guid.NewGuid(), porAnulacion = true
+        })).Should().ContainSingle().Subject;
+        admision.QueOcurrio.Should().Contain("admitida a evaluación");
+    }
+
+    [Fact]
+    public void CierreDistingueSinEnviosDeCeroExpedientesEnVerificacionYElRetiroSoloAvisaSiCorresponde()
+    {
+        var programaId = Guid.NewGuid();
+        var cierre = _catalogo.Traducir("CicloDePostulacionCerrado", Json(new { programaId, sinEnvios = true }))
+            .Should().ContainSingle().Subject;
+        cierre.Destinatario.Should().Be(DestinatarioSolicitado.CoordinadorDe(programaId));
+        cierre.QueOcurrio.Should().Contain("sin postulaciones enviadas");
+        _catalogo.Traducir("PostulacionRetirada", Json(new
+        {
+            programaId, personaId = Guid.NewGuid(), postulacionId = Guid.NewGuid(), avisarCoordinador = false
+        })).Should().ContainSingle();
+    }
+
     [Fact]
     public void HU_77_AccesosDenegadosRepetidos_AvisaALaDireccion()
     {

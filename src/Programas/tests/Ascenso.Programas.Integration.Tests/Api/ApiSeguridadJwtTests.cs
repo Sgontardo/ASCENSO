@@ -44,6 +44,16 @@ public class ApiSeguridadJwtTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task TokenDeLasPantallasConElEmisorPublico_200()
+    {
+        // En Docker Compose el navegador pide el token por localhost:8080 y los servicios por keycloak:8080:
+        // Programas acepta los dos emisores del mismo realm.
+        var token = ApiDePrueba.Token("Direccion", emisor: ApiDePrueba.EmisorPublico);
+
+        (await _api.ConToken(token).GetAsync(Bandeja)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task TokenFirmadoConOtraClave_401()
     {
         var token = ApiDePrueba.Token("Direccion", clave: new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32)));

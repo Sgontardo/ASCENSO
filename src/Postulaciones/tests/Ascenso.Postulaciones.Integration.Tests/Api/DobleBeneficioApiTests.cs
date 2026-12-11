@@ -157,6 +157,51 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
+    public async Task VerificaDeNuevoLaVigenciaCuandoProgramasActualizaElHistorial()
+    {
+        var ciclo = await CrearCicloAsync();
+        var postulante = await CrearPerfilAsync();
+        var periodoAnterior = Guid.NewGuid();
+        var programaAnterior = Guid.NewGuid();
+        string? estadoVigente = "Activa";
+        var beneficiosConsultados = 0;
+        using var http = new HttpClient(new RespuestaHttp(request =>
+        {
+            request.RequestUri!.AbsolutePath.Should().Be("/api/programas/beneficios-para-postular");
+            request.Method.Should().Be(HttpMethod.Post);
+            beneficiosConsultados++;
+            // Programas devuelve la beca mientras está vigente y la retira del historial consultable al concluir.
+            return Task.FromResult(estadoVigente is string estado
+                ? Ok(new[] { new { becaId = BecaId, programaId = programaAnterior, nombrePrograma = "Beca anterior",
+                    periodoAcademicoId = periodoAnterior, esCompleta = true, estado } })
+                : Ok(Array.Empty<object>()));
+        })) { BaseAddress = new Uri("https://programas.example/api/programas/") };
+        using var api = new ApiDePrueba(bd);
+        using var host = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IHistorialDeBecas>(new HistorialDeBecasHttpAdapter(http));
+            services.AddSingleton<IProgramas>(new Programas(true, TipoCobertura.Completa));
+        }));
+        using var cliente = host.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token(postulante.CuentaId.Valor, ["Postulante"]));
+        var ruta = $"/ciclos/{ciclo}/verificacion-doble-beneficio";
+
+        foreach (var estado in new[] { "Activa", "Suspendida" })
+        {
+            estadoVigente = estado;
+            using var bloqueado = await cliente.GetAsync(ruta);
+            bloqueado.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+            var problema = await bloqueado.Content.ReadFromJsonAsync<JsonElement>();
+            problema.GetProperty("errores").GetProperty("regla")[0].GetString().Should().Be("B");
+        }
+
+        estadoVigente = null;
+        var resultado = await cliente.GetFromJsonAsync<VerificacionDobleBeneficioDto>(ruta);
+        resultado.Should().Be(new VerificacionDobleBeneficioDto(true, false, null));
+        beneficiosConsultados.Should().Be(3);
+    }
+
+    [Fact]
     public async Task IntentoBloqueadoPersisteBitacoraConElDetalleDeLaRegla()
     {
         using var api = new ApiDePrueba(bd);
@@ -224,10 +269,10 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
         }
     }
 
-    private sealed class Programas(bool acumula) : IProgramas
+    private sealed class Programas(bool acumula, TipoCobertura cobertura = TipoCobertura.Parcial) : IProgramas
     {
         public Task<ProgramaResumenDto?> ObtenerProgramaAsync(Guid programaId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ProgramaResumenDto?>(new(programaId, "Programa de prueba", TipoCobertura.Parcial, acumula, "Vigente"));
+            Task.FromResult<ProgramaResumenDto?>(new(programaId, "Programa de prueba", cobertura, acumula, "Vigente"));
     }
 
     private static HttpResponseMessage Ok<T>(T contenido) =>

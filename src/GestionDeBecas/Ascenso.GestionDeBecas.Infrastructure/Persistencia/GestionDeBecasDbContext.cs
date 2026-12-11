@@ -9,6 +9,7 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
     private readonly List<RaizDeAgregado> _agregadosModificados = [];
 
     public DbSet<BecaFila> Becas => Set<BecaFila>();
+    public DbSet<RenovacionFila> Renovaciones => Set<RenovacionFila>();
     public DbSet<BitacoraFila> Bitacora => Set<BitacoraFila>();
     public DbSet<OutboxMensajeFila> OutboxMensajes => Set<OutboxMensajeFila>();
     public DbSet<EventoProcesadoFila> EventosProcesados => Set<EventoProcesadoFila>();
@@ -63,6 +64,18 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
 
             b.HasIndex(x => x.OfertaId).IsUnique().HasDatabaseName("ix_becas_oferta_id");
             b.HasIndex(x => x.BecarioId).HasDatabaseName("ix_becas_becario_id");
+        });
+
+        modelBuilder.Entity<RenovacionFila>(r =>
+        {
+            r.ToTable("renovaciones");
+            r.HasKey(x => x.Id);
+            r.HasOne<BecaFila>().WithMany().HasForeignKey(x => x.BecaId).OnDelete(DeleteBehavior.Restrict);
+            r.HasIndex(x => new { x.BecaId, x.PeriodoAcademicoId }).IsUnique();
+            r.Property(x => x.Periodo).HasMaxLength(16);
+            r.Property(x => x.Moneda).HasMaxLength(3);
+            r.Property(x => x.Monto).HasPrecision(18, 2);
+            r.Property(x => x.Estado).HasMaxLength(32);
         });
 
         modelBuilder.Entity<BitacoraFila>(b =>

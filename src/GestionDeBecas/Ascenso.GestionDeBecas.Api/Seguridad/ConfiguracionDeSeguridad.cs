@@ -35,6 +35,7 @@ public static class ConfiguracionDeSeguridad
                     options.Authority = autoridad;
 
                 options.RequireHttpsMetadata = !ambiente.IsDevelopment();
+                options.MapInboundClaims = false;
                 options.TokenValidationParameters.ValidateAudience = audiencias.Length > 0;
                 if (audiencias.Length > 0)
                     options.TokenValidationParameters.ValidAudiences = audiencias;
@@ -44,8 +45,13 @@ public static class ConfiguracionDeSeguridad
 
         services.AddAuthorizationBuilder()
             .AddPolicy("SuspenderBeca", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
-                .RequireClaim("http://schemas.microsoft.com/claims/authnmethodsreferences", "otp")
-                .RequireAssertion(ctx => Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                .RequireAssertion(ctx =>
+                    ctx.User.Claims.Any(c =>
+                        c.Type is "amr" or "http://schemas.microsoft.com/claims/authnmethodsreferences"
+                        && string.Equals(c.Value, "otp", StringComparison.Ordinal))
+                    && Guid.TryParse(
+                        ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                        out var id)
                     && id != Guid.Empty))
             .AddPolicy(PoliticasDeAutorizacion.Integracion, policy =>
             {

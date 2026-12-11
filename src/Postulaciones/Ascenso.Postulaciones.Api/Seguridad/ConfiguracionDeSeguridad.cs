@@ -30,6 +30,7 @@ public static class ConfiguracionDeSeguridad
     {
         var autoridad = configuration["KEYCLOAK_AUTHORITY"] ?? "http://localhost:8080/realms/ascenso";
         var audiencia = configuration["KEYCLOAK_AUDIENCE"] ?? "ascenso-postulaciones";
+        var emisorPublico = configuration["POSTULACIONES_KEYCLOAK_ISSUER"];
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -38,6 +39,8 @@ public static class ConfiguracionDeSeguridad
                 options.Audience = audiencia;
                 options.RequireHttpsMetadata = autoridad.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                 options.MapInboundClaims = false; // conservar "sub", "amr" y "realm_access" tal como vienen
+                if (!string.IsNullOrWhiteSpace(emisorPublico))
+                    options.TokenValidationParameters.ValidIssuer = emisorPublico;
                 options.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sub;
                 options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
                 options.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };

@@ -58,10 +58,12 @@ public sealed class ConflictosDeInteresController(IConflictosDeInteres conflicto
         var clientes = configuracion["POSTULACIONES_CONFLICTOS_CLIENTES"]?
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
         if (!clientes.Any(c => User.HasClaim("azp", c))) return Forbid();
-        if (evento.Nombre != "ConflictoDeInteresDeclarado" || evento.Version != 1 ||
+        var datos = evento.Contenido ?? evento.Datos ?? default;
+        if ((evento.Tipo ?? evento.Nombre) != "ConflictoDeInteresDeclarado" ||
+            (evento.Version ?? (evento.Tipo is null ? 0 : 1)) != 1 ||
             evento.EventoId == Guid.Empty || evento.OcurridoEn == default ||
-            LeerId(evento.Datos, "declaranteId", "evaluadorId", "usuarioId") is not Guid declarante ||
-            (LeerId(evento.Datos, "postulanteId", "personaId") ?? evento.PersonaId) is not Guid persona ||
+            LeerId(datos, "declaranteId", "evaluadorId", "usuarioId") is not Guid declarante ||
+            (LeerId(datos, "postulanteId", "personaId") ?? evento.PersonaId) is not Guid persona ||
             persona == Guid.Empty)
             return BadRequest("Evento de conflicto de interés inválido.");
         await conflictos.RegistrarAsync(evento.EventoId, declarante, persona, evento.OcurridoEn.ToUniversalTime(), ct);
@@ -78,6 +80,7 @@ public sealed class ConflictosDeInteresController(IConflictosDeInteres conflicto
         return null;
     }
 
-    public sealed record EventoDeConflicto(Guid EventoId, string Nombre, int Version, DateTimeOffset OcurridoEn,
-        Guid? PersonaId, JsonElement Datos);
+    // Administración y Evaluación publican tipo/contenido. Se conserva el sobre nombre/datos del Área 1.
+    public sealed record EventoDeConflicto(Guid EventoId, DateTimeOffset OcurridoEn, string? Nombre, int? Version,
+        Guid? PersonaId, JsonElement? Datos, string? Tipo, JsonElement? Contenido);
 }

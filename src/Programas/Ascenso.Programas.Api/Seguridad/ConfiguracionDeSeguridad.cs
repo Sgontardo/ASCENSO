@@ -8,6 +8,8 @@ namespace Ascenso.Programas.Api.Seguridad;
 /// <summary>
 /// Valida en cada solicitud el JWT emitido por Keycloak (KEYCLOAK_URL, KEYCLOAK_REALM y la audiencia
 /// KEYCLOAK_AUDIENCIA, o KEYCLOAK_CLIENT_ID si no se define) y registra las políticas del Área 3 (design decisión 4).
+/// PROGRAMAS_KEYCLOAK_ISSUER (opcional) es el emisor público con el que el navegador obtiene el token cuando difiere
+/// de KEYCLOAK_URL (en Docker Compose: localhost:8080 frente a keycloak:8080); se aceptan ambos emisores del realm.
 /// Copiado de Ascenso.Evaluacion.Api/Seguridad. No hay otra forma de autenticarse: sin token válido, 401.
 /// </summary>
 public static class ConfiguracionDeSeguridad
@@ -22,6 +24,12 @@ public static class ConfiguracionDeSeguridad
                 "Falta la configuración de Keycloak para validar los JWT: defina KEYCLOAK_URL, KEYCLOAK_REALM y " +
                 "KEYCLOAK_AUDIENCIA (o KEYCLOAK_CLIENT_ID). Ver .env.example.");
 
+        // En Compose el contenedor consulta Keycloak por la red interna (http://keycloak:8080), pero el navegador
+        // obtiene el token con el emisor público (http://localhost:8080). Se aceptan ambos emisores exactos;
+        // la firma, la audiencia y el vencimiento se siguen validando contra el JWKS de Authority.
+        var emisorInterno = $"{url}/realms/{realm}";
+        var emisorPublico = (configuracion["PROGRAMAS_KEYCLOAK_ISSUER"] ?? configuracion["KEYCLOAK_ISSUER"])?.TrimEnd('/');
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(opciones =>
             {
@@ -29,6 +37,10 @@ public static class ConfiguracionDeSeguridad
                 opciones.Audience = audiencia;
                 opciones.RequireHttpsMetadata = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                 opciones.MapInboundClaims = false; // conservar "sub" y "amr" tal como vienen
+                var emisorPublico = configuracion["PROGRAMAS_KEYCLOAK_ISSUER"]?.TrimEnd('/');
+                if (!string.IsNullOrWhiteSpace(emisorPublico))
+                    // Las pantallas traen el emisor público; las cuentas de servicio, el interno de KEYCLOAK_URL.
+                    opciones.TokenValidationParameters.ValidIssuers = [$"{url}/realms/{realm}", emisorPublico];
                 opciones.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sujeto;
                 opciones.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
                 opciones.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };

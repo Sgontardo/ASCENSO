@@ -1,6 +1,6 @@
 # ASCENSO · Área 7 · Administración General · Documentación DDD
 
-> **Stack de referencia:** .NET Core + PostgreSQL + ORM (EF Core), Keycloak (OIDC/JWT) detrás de una capa anticorrupción. La autorización se decide en el servidor en cada operación; los eventos de integración se publican después de guardar (outbox). Ver [16](16-consistencia-y-concurrencia.md) y la decisión D-A7-06 de [19](19-decisiones-y-supuestos.md).
+> **Stack de referencia:** .NET Core + PostgreSQL + ORM (EF Core), Keycloak (OIDC/JWT) detrás de una capa anticorrupción. Identidad y Acceso y Calendario viven en el microservicio Administración; el panel, en Reportería y Cumplimiento (D-A7-09). La autorización se decide en el servidor en cada operación; los eventos de integración se publican después de guardar (outbox). Ver [16](16-consistencia-y-concurrencia.md) y la decisión D-A7-06 de [19](19-decisiones-y-supuestos.md).
 
 Esta carpeta contiene el **modelo de dominio** del Área 7, que cubre las capabilities `cuentas-y-autenticacion`, `usuarios-internos`, `tipos-de-usuario`, `control-de-acceso`, `conflictos-de-interes`, `calendario-academico` y `panel-de-indicadores`. El `spec.md` de cada capability dice *qué* debe cumplir el sistema (Requirements y Scenarios). Estos documentos dicen *con qué piezas del dominio* se cumple y *dónde vive cada regla*. Cada `Requirement` debe poder rastrearse a un método de un agregado, un servicio de dominio o un manejador de aplicación (ver [15-casos-de-uso.md](15-casos-de-uso.md)).
 
@@ -50,7 +50,7 @@ docs/ddd/area-7/
 
 ## Cómo usarlo con OpenSpec
 
-Las capabilities del Área 7 se especifican en un change de OpenSpec por historia de usuario (HU-73 a HU-80), cada uno en su rama `feature/huNN-...`; están todavía pendientes de subir. El `design.md` y el `tasks.md` de cada change deben referenciar estos archivos para que la IA los lea durante `/opsx:apply`. El modelo del Área 6 (Comunicaciones, Reportería, Auditoría) está en [`docs/ddd/area-6/`](../area-6/README.md).
+Las capabilities del Área 7 se especifican en un change de OpenSpec por historia de usuario (HU-73 a HU-80), en `openspec/changes/huNN-...`. El código está en `src/Administracion` (HU-73 a HU-79) y `src/Reporteria` (HU-80). El `design.md` y el `tasks.md` de cada change deben referenciar estos archivos para que la IA los lea durante `/opsx:apply`. El modelo del Área 6 (Comunicaciones, Reportería, Auditoría) está en [`docs/ddd/area-6/`](../area-6/README.md).
 
 ## Resumen del modelo
 

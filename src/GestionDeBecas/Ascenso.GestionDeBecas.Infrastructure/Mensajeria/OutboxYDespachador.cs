@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -5,6 +6,7 @@ using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.Eventos;
 using Ascenso.GestionDeBecas.Domain.Comun;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -84,6 +86,21 @@ public sealed class TraductorDeEventosDeOutbox
                     e.VersionDeEstado,
                     e.Instante,
                 }),
+            BecaRenovada e => (nameof(BecaRenovada), e.BecaId.ToString(), new
+            {
+                e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.UniversidadId, e.Periodo, e.PeriodoAcademicoId,
+                MontoAprobadoDelPeriodo = e.MontoAprobadoDelPeriodo.Monto, Moneda = e.MontoAprobadoDelPeriodo.Moneda,
+                e.CompromisoExigido, e.VersionDeEstado, e.Instante
+            }),
+            RenovacionSolicitada e => (nameof(RenovacionSolicitada), e.RenovacionId.ToString(), new
+            {
+                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId,
+                MontoSolicitado = e.MontoSolicitado.Monto, Moneda = e.MontoSolicitado.Moneda, e.Instante
+            }),
+            RenovacionAprobada e => (nameof(RenovacionAprobada), e.RenovacionId.ToString(), new
+            {
+                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId, e.Instante
+            }),
             _ => (evento.GetType().Name, null, (object)evento),
         };
 
@@ -100,9 +117,13 @@ public sealed class DespachadorDeOutbox(
     IHttpClientFactory httpClientFactory,
     IConfiguration configuracion,
     IReloj reloj,
-    ILogger<DespachadorDeOutbox> logger)
+    ILogger<DespachadorDeOutbox> logger,
+    IHostEnvironment? ambiente = null)
 {
     public const string NombreHttpClient = "OutboxEventos";
+    public const string NombreHttpClientProgramas = "OutboxProgramas";
+    private const string PrefijoProgramas = "GESTION_BECAS_PROGRAMAS";
+    private const string PrefijoEvaluacion = "GESTION_BECAS_EVALUACION";
     private const int TamanoDeLote = 25;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -110,15 +131,31 @@ public sealed class DespachadorDeOutbox(
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
-        var destinos = ResolverDestinos(configuracion);
-        if (destinos.Count == 0)
+        var destinoProgramas = ResolverDestino(PrefijoProgramas);
+        var destinoEvaluacion = ambiente is not null && EmisionDeEnsayo.Habilitado(configuracion, ambiente)
+            ? ResolverDestino(PrefijoEvaluacion) : null;
+        var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas && uri != destinoEvaluacion).ToArray();
+        var hayDestinosGenerales = destinos.Length > 0;
+        var hayDestinoProgramas = destinoProgramas is not null;
+        var hayDestinoEvaluacion = destinoEvaluacion is not null;
+        if (!hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion)
             return 0;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var pendientes = await db.OutboxMensajes
             .FromSqlInterpolated(
-                $"SELECT * FROM outbox_mensajes WHERE procesado_en IS NULL ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED")
+                $"""
+                SELECT * FROM outbox_mensajes
+                WHERE procesado_en IS NULL AND (
+                    (origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
+                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida'))
+                    OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
+                        AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
+                        AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = {nameof(BecaActivada)})))
+                )
+                ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                """)
             .ToListAsync(ct);
 
         if (pendientes.Count == 0)
@@ -127,7 +164,7 @@ public sealed class DespachadorDeOutbox(
             return 0;
         }
 
-        var cliente = httpClientFactory.CreateClient(NombreHttpClient);
+        using var cliente = httpClientFactory.CreateClient(NombreHttpClient);
         var entregados = 0;
 
         foreach (var mensaje in pendientes)
@@ -145,24 +182,30 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                foreach (var destino in destinos)
+                if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo)
+                    await EntregarConJwtAsync(destinoEvaluacion!, PrefijoEvaluacion, sobre, ct);
+                else
                 {
-                    using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino);
-                    var entrega = sobre;
-                    if (Uri.TryCreate(configuracion["GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL"], UriKind.Absolute,
-                        out var receptor) && receptor == destino)
+                    if (destinoProgramas is not null && mensaje.Tipo == nameof(BecaActivada))
+                        await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
+
+                    foreach (var destino in destinos)
                     {
-                        solicitud.Headers.Authorization = await CredencialesDeServicio
-                            .ObtenerAsync(cliente, configuracion, "GESTION_BECAS_DESEMBOLSOS", ct);
-                        if (sobre.Tipo == "BecaSuspendida")
-                            entrega = sobre with { BaseFinanciera = await LeerBaseAsync(mensaje.Correlacion, ct) };
-                    }
-                    solicitud.Content = JsonContent.Create(entrega, options: Json);
-                    using var respuesta = await cliente.SendAsync(solicitud, ct);
-                    if (!respuesta.IsSuccessStatusCode)
-                    {
-                        throw new HttpRequestException(
-                            $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
+                        using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino);
+                        var entrega = sobre;
+                        if (Uri.TryCreate(configuracion["GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL"], UriKind.Absolute,
+                            out var receptor) && receptor == destino)
+                        {
+                            solicitud.Headers.Authorization = await CredencialesDeServicio
+                                .ObtenerAsync(cliente, configuracion, "GESTION_BECAS_DESEMBOLSOS", ct);
+                            if (sobre.Tipo == "BecaSuspendida")
+                                entrega = sobre with { BaseFinanciera = await LeerBaseAsync(mensaje.Correlacion, ct) };
+                        }
+                        solicitud.Content = JsonContent.Create(entrega, options: Json);
+                        using var respuesta = await cliente.SendAsync(solicitud, ct);
+                        if (!respuesta.IsSuccessStatusCode)
+                            throw new HttpRequestException(
+                                $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
                     }
                 }
 
@@ -200,6 +243,51 @@ public sealed class DespachadorDeOutbox(
             m.Id, m.Tipo, m.Origen, m.OcurridoEn, m.Correlacion, JsonSerializer.Deserialize<JsonElement>(m.Contenido))).ToArray();
     }
 
+    private Uri? ResolverDestino(string prefijo)
+    {
+        var url = configuracion[$"{prefijo}_EVENTOS_URL"];
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var destino)
+            || destino.Scheme is not ("http" or "https") || destino.UserInfo.Length != 0)
+            throw new InvalidOperationException($"{prefijo}_EVENTOS_URL debe ser una URL HTTP o HTTPS sin credenciales.");
+        return destino;
+    }
+
+    private async Task EntregarConJwtAsync(Uri destino, string prefijo, SobreDeEvento sobre, CancellationToken ct)
+    {
+        var keycloak = configuracion["KEYCLOAK_URL"];
+        var realm = configuracion["KEYCLOAK_REALM"];
+        var clienteId = configuracion[$"{prefijo}_CLIENT_ID"];
+        var secreto = configuracion[$"{prefijo}_CLIENT_SECRET"];
+        if (new[] { keycloak, realm, clienteId, secreto }.Any(string.IsNullOrWhiteSpace))
+            throw new HttpRequestException($"Falta la configuración de Keycloak o las credenciales de {prefijo}.");
+
+        using var cliente = httpClientFactory.CreateClient(NombreHttpClientProgramas);
+        using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = clienteId!,
+            ["client_secret"] = secreto!
+        });
+        using var respuestaToken = await cliente.PostAsync(
+            $"{keycloak!.Trim().TrimEnd('/')}/realms/{Uri.EscapeDataString(realm!)}/protocol/openid-connect/token", credenciales, ct);
+        respuestaToken.EnsureSuccessStatusCode();
+        var token = await respuestaToken.Content.ReadFromJsonAsync<TokenDeServicio>(ct);
+        if (string.IsNullOrWhiteSpace(token?.AccessToken))
+            throw new HttpRequestException($"Keycloak no devolvió el token para entregar {sobre.Tipo}.");
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino)
+        {
+            Content = JsonContent.Create(sobre, options: Json)
+        };
+        solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        using var respuesta = await cliente.SendAsync(solicitud, ct);
+        respuesta.EnsureSuccessStatusCode();
+    }
+
+    private sealed record TokenDeServicio(
+        [property: JsonPropertyName("access_token")] string AccessToken);
     public static IReadOnlyList<Uri> ResolverDestinos(IConfiguration configuracion)
     {
         var crudo = configuracion["EVENTOS_DESTINOS"] ?? configuracion["GestionDeBecas:EventosDestinos"];
@@ -225,7 +313,8 @@ public sealed class DespachadorDeOutbox(
 }
 
 /// <summary>Registra en Hangfire la tarea recurrente que despacha el outbox cuando Hangfire está habilitado.</summary>
-internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recurringJobs) : IHostedService
+internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recurringJobs,
+    IConfiguration configuracion, IHostEnvironment ambiente) : IHostedService
 {
     public const string IdTrabajoRecurrente = "gestion-becas-despachar-outbox";
 
@@ -235,6 +324,12 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
             IdTrabajoRecurrente,
             d => d.DespacharPendientesAsync(CancellationToken.None),
             "*/15 * * * * *");
+
+        if (EmisionDeEnsayo.Habilitado(configuracion, ambiente))
+            recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeRecuperacion,
+                emision => emision.RecuperarPendientesAsync(CancellationToken.None), Cron.Minutely());
+        else
+            recurringJobs.RemoveIfExists(EmisionDeEnsayo.TrabajoDeRecuperacion);
 
         return Task.CompletedTask;
     }

@@ -107,7 +107,7 @@ public partial class GestionDeBecasApiTests
         if (caso == "fallaBitacora")
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE bitacora ADD CHECK (tipo_de_evento <> 'BecaSuspendida')");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            EmitirJwt("Coordinador", caso != "sinOtp", actor));
+            EmitirJwt("Coordinador", sujeto: actor, otp: caso != "sinOtp"));
         var respuesta = await client.PostAsJsonAsync($"/api/seguimiento/becas/{beca}/suspender", new
         {
             motivo = "Revisión", accionEsperada = "Entregar informe",

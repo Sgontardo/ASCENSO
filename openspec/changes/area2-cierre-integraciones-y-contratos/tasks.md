@@ -1,0 +1,43 @@
+# Tasks — Cierre de integraciones y contratos del Área 2 (`Ascenso.Evaluacion`)
+
+En cada grupo, escribir primero las pruebas que fallan (TDD: rojo → verde → refactor). Ejecutar todas las pruebas sobre `src/Evaluacion/Ascenso.Evaluacion.sln`. Evitar parámetros opcionales dentro de expresiones lambda para mantener compatibilidad con `.NET 8` (`CS0854`).
+
+## 1. Autenticación de servicio hacia Programas en `CondicionesDelProgramaHttp`
+
+- [x] 1.1 Escribir primero pruebas con `HttpMessageHandler` simulado verificando que la consulta a `CondicionesDelProgramaHttp` (a través del pipeline con handler de token) solicita `grant_type=client_credentials` usando `EVALUACION_PROGRAMAS_CLIENT_ID`/`EVALUACION_PROGRAMAS_CLIENT_SECRET`, adjunta `Authorization: Bearer <token>` al `POST .../condiciones-de-otorgamiento`, traduce errores de Keycloak o `401`/`403` en `CondicionesNoDisponibles` sin filtrar secretos, y mantiene operativo `CondicionesDelProgramaSimulado` en `Development`; confirmar fallo rojo inicial.
+- [x] 1.2 Implementar la utilidad/handler compartido `AutenticacionDeServicio` en `src/Evaluacion/Ascenso.Evaluacion.Infrastructure/Identidad/AutenticacionDeServicio.cs` (reutilizable junto a `AutenticacionDePostulaciones` con `AllowAutoRedirect = false`) y cablearlo en `DependencyInjection.AgregarCondicionesDelPrograma` para adjuntar el `DelegatingHandler` cuando existan credenciales de Programas; verificar que las pruebas de 1.1 y las existentes de `CondicionesDelPrograma` pasan en verde.
+
+## 2. Publicador autenticado hacia Programas y propagación de conflictos a Postulaciones
+
+- [x] 2.1 Escribir primero pruebas TDD en `src/Evaluacion/tests/Ascenso.Evaluacion.Integration.Tests/Mensajeria/PublicadorDeIntegracionTests.cs` (y pruebas para `ProyectarResultadosHttp`) verificando: `PublicadorDeEventosAutenticados` envía JWT `Bearer` únicamente para `RankingEmitido`, `PostulanteDeListaDeEsperaPropuesto` y `ConflictoDeInteresDeclarado` hacia `EVALUACION_PROGRAMAS_EVENTOS_URL`; deduplica si esa URL aparece también en `EVENTOS_DESTINOS`; conserva `ProcesadoEn == null` e incrementa `Intentos` si falla el token o Programas responde `401`/`5xx`; `ProyectarResultadosHttp` envía `ConflictoDeInteresDeclarado` a `POST integracion/eventos/conflictos-de-interes` autenticado con `AutenticacionDePostulaciones`; confirmar fallo rojo inicial.
+- [x] 2.2 Implementar `PublicadorDeEventosAutenticados` en `src/Evaluacion/Ascenso.Evaluacion.Infrastructure/Mensajeria/PublicadorDeEventosAutenticados.cs`, filtrar la URL autenticada de `EVENTOS_DESTINOS` en `DependencyInjection.AgregarMensajeria`, implementar `IManejadorDeEvento<ConflictoDeInteresDeclarado>` en `src/Evaluacion/Ascenso.Evaluacion.Infrastructure/Postulaciones/ProyectarResultadosHttp.cs` y registrarlo en `AgregarCatalogoDeCiclos`; verificar en verde todas las pruebas de mensajería y outbox.
+
+## 3. Metadatos de otorgamiento en ACL, dominio, migración EF Core y eventos (`RankingEmitido` y `PostulanteDeListaDeEsperaPropuesto`)
+
+- [x] 3.1 Escribir primero pruebas TDD cubriendo: lectura aditiva de `periodoAcademicoId` en `CatalogoDeCiclosTests.cs`; lectura aditiva con y sin `identificacion`/`universidadId`/`carreraId` en `CatalogoDePostulacionesTests.cs` (respaldo de `identificacion` desde `nombreDelPostulante`); preservación de estos campos en `Ranking` (`DetalleSeleccionadas`), `ListaDeEspera` y `PostulanteDeListaDeEsperaPropuesto`; proyección en `PublicadorDeEventosAutenticados` de `RankingEmitido.seleccionadas` como arreglo de objetos `{ postulacionId, postulanteId, nombreDelPostulante, identificacion, universidadId, carreraId, periodoAcademicoId, tieneDiscrepancia }` hacia Programas (con respaldo `Guid.Empty` si faltaran UUIDs opcionales) mientras `evaluacion.outbox` conserva `seleccionadas` como UUIDs; y deserialización retrocompatible de JSON históricos de `RankingEmitido` y `PostulanteDeListaDeEsperaPropuesto` en `SerializadorDeEventos`; confirmar fallo rojo inicial.
+- [x] 3.2 Extender de forma aditiva `CicloDePostulacion` (`PuertosDelCiclo.cs`), `PostulacionEnEvaluacion` (`PuertosDeAsignacion.cs`), `CatalogoDeCiclosHttp`, `CatalogoDePostulacionesHttp`, `PostulacionAConsolidar`/`ResultadoDeConsolidacion`/`PosicionEnRanking`/`Ranking` (`Ranking.cs`, `ValoresDelRanking.cs`), `EntradaDeListaDeEspera`/`ListaDeEspera` (`EntradaDeListaDeEspera.cs`, `ListaDeEspera.cs`), `PreparacionDeLaConsolidacion`, `EmitirRankingHandler`, `RankingEmitido` (`EventosDelRanking.cs`), `PostulanteDeListaDeEsperaPropuesto` (`EventosDeListaDeEspera.cs`), la proyección ACL en `PublicadorDeEventosAutenticados` y el mapeo en `EvaluacionDbContext.cs`; generar la migración EF Core aditiva `MetadatosDeOtorgamientoEnRankingYLista` y verificar en verde las pruebas de dominio, persistencia y serialización.
+
+## 4. `LoteId` en `EvaluadorAsignado` (`HU-16` / `HU-64`)
+
+- [x] 4.1 Escribir primero pruebas TDD en aplicación e integración verificando que `AsignarEvaluadores` con múltiples postulaciones/evaluadores genera un único `LoteId` no vacío compartido por todos los `EvaluadorAsignado` en `evaluacion.bitacora` y `evaluacion.outbox`, y que `SerializadorDeEventos` deserializa sin error un `EvaluadorAsignado` histórico sin `loteId` (`LoteId == null`); confirmar fallo rojo inicial.
+- [x] 4.2 Agregar `public Guid? LoteId { get; init; }` en `src/Evaluacion/Ascenso.Evaluacion.Domain/Evaluaciones/EvaluadorAsignado.cs` y propagarlo desde `AsignarEvaluadoresHandler` → `ServicioDeAsignacion.Asignar` → `Evaluacion.Asignar` mediante parámetro opcional `Guid? loteId = null`; verificar que pasan en verde todas las pruebas de asignación y serialización.
+
+## 5. Endurecimiento de `EventosInternosController` y trazabilidad en log
+
+- [x] 5.1 Escribir primero pruebas TDD en `src/Evaluacion/tests/Ascenso.Evaluacion.Integration.Tests/Api/EventosInternosApiTests.cs` verificando: `OfertaRechazada`/`OfertaExpirada` con `cicloId == Guid.Empty` y `montoLiberado == 0m` responde `400 Bad Request`; `OfertaEmitida` con `postulacionId == Guid.Empty` o `cicloId == Guid.Empty` responde `400 Bad Request`; y cuando se ignora un cierre válido con `montoLiberado == 0m` se emite un registro informativo (`LogInformation`) con tipo y `eventoId`; confirmar fallo rojo inicial.
+- [x] 5.2 Actualizar `TryLeerLiberacion`, `TryLeerOfertaEmitida` y el bloque `montoLiberado == 0m` en `src/Evaluacion/Ascenso.Evaluacion.Api/Controllers/EventosInternosController.cs` agregando `_logger.LogInformation(...)` y validación `!= Guid.Empty`; verificar que pasan en verde `EventosInternosApiTests` y toda la suite de API.
+
+## 6. Configuración de Docker Compose y plantilla `.env.example`
+
+- [x] 6.1 Actualizar el servicio `evaluacion` en `docker-compose.yml` fijando `KEYCLOAK_AUDIENCIA: evaluacion-api` y agregando valores por defecto internos (`AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080/api}`, `AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}`, `EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}`), y documentar en `.env.example` (sin valores ni secretos) `EVALUACION_PROGRAMAS_EVENTOS_URL`, `EVALUACION_PROGRAMAS_CLIENT_ID` y `EVALUACION_PROGRAMAS_CLIENT_SECRET`.
+- [x] 6.2 Verificar `docker compose config` y `docker build -f src/Evaluacion/Dockerfile src/Evaluacion` sin errores ni secretos en el repositorio.
+
+## 7. Verificación integral de Área 2 y cierre E2E de Flujos 1–3
+
+- [x] 7.1 Ejecutar `dotnet test src/Evaluacion/Ascenso.Evaluacion.sln` y `openspec.cmd validate area2-cierre-integraciones-y-contratos --strict`, confirmando 100% de pruebas en verde y validación OpenSpec estricta sin advertencias.
+- [ ] 7.2 Verificar de extremo a extremo contra `Ascenso.Evaluacion.Api` (`:5002`), `src/Web` (`:3000`), PostgreSQL y Keycloak el recorrido completo de Flujo 1 (Comité `HU-14` → Rúbrica `HU-15` → Asignación `HU-16` con `loteId` en `evaluacion.bitacora`/`evaluacion.outbox`), Flujo 2 (Declaración y Conflicto `HU-17` → Borrador/Envío `HU-18` → Cierre de revisión `HU-19`) y Flujo 3 (Consolidación `HU-20` → Discrepancias `HU-21`/`HU-22` → Casos límite `HU-23` → Emisión y Lista de espera `HU-24`/`HU-25`), confirmando los registros de bitácora y la entrega autenticada de `RankingEmitido` y `OfertaRechazada` entre `evaluacion` y `programas` en Compose.
+
+## Workflow follow-up
+
+- Abrir el PR hacia `develop` para revisión (merge a cargo de Sergio).
+- Tras integrar en `develop`, archivar con `openspec.cmd archive area2-cierre-integraciones-y-contratos --yes` (junto con el cierre de las tareas E2E de `flujo1`, `flujo2` y `flujo3` si corresponde).

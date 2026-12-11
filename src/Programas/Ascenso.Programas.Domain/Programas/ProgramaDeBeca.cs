@@ -469,14 +469,30 @@ public sealed class ProgramaDeBeca : AggregateRoot
         if (Estado != EstadoPrograma.Vigente) return Result.Failure<ResultadoDeReserva>(ProgramaErrors.NoVigente);   // INV-PRG-06
 
         var repetida = _reservas.FirstOrDefault(r => r.OperacionId == solicitud.OperacionId);
-        if (repetida is not null)                                                                                    // idempotente
+        if (repetida is not null)
+        {
+            if ((repetida.BecaDeRenovacionId.HasValue || solicitud.BecaDeRenovacionId.HasValue)
+                && (repetida.Origen != solicitud.Origen || repetida.OrigenId != solicitud.OrigenId
+                    || repetida.BecaDeRenovacionId != solicitud.BecaDeRenovacionId
+                    || repetida.PeriodoAcademicoId != solicitud.PeriodoAcademicoId
+                    || repetida.MontoReservado.Valor != solicitud.Monto))
+                return Result.Failure<ResultadoDeReserva>(ReservaErrors.OperacionEnConflicto);
             return Result.Success(ResultadoDeReserva.DeAceptada(repetida.Id, repetida.MontoReservado.Valor, Disponible.Valor, CupoDisponible));
+        }
 
         var monto = Dinero.Crear(solicitud.Monto);
         if (solicitud.Monto <= 0 || monto.EsFallo) return Result.Failure<ResultadoDeReserva>(ReservaErrors.MontoInvalido);
         if (solicitud.Origen == OrigenDeReserva.Beca) return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenInvalido);
         if (solicitud.OrigenId == Guid.Empty) return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenRequerido);
         if (solicitud.PeriodoAcademicoId == Guid.Empty) return Result.Failure<ResultadoDeReserva>(ReservaErrors.PeriodoRequerido);
+        if (solicitud.BecaDeRenovacionId is Guid beca &&
+            (solicitud.Origen != OrigenDeReserva.Renovacion || beca == Guid.Empty
+             || !_reservas.Any(r => r.Origen == OrigenDeReserva.Beca && r.OrigenId == beca && r.EstaVigente)))
+            return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenInvalido);
+        if (solicitud.BecaDeRenovacionId is Guid becaRenovada && _reservas.Any(r =>
+                r.CorrespondeABeca(becaRenovada) && r.PeriodoAcademicoId == solicitud.PeriodoAcademicoId
+                && (r.EstaVigente || r.MontoDesembolsado.Valor > 0)))
+            return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenYaReservado);
         if (_reservas.Any(r => r.EstaVigente && r.OrigenId == solicitud.OrigenId))                                    // RI-33.1
             return Result.Failure<ResultadoDeReserva>(ReservaErrors.OrigenYaReservado);
 
@@ -504,16 +520,17 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// <summary>HU-35: vincula a la beca la misma reserva vigente de la oferta, con su presupuesto y cupo.</summary>
     public Result VincularReservaABeca(Guid reservaId, Guid ofertaId, Guid becaId)
     {
-        var reserva = _reservas.FirstOrDefault(r => r.Id == reservaId && r.Origen == OrigenDeReserva.Oferta
-                                                   && r.OrigenId == ofertaId && r.EstaVigente);
-        if (reserva is null)
-            return Result.Failure(ReservaErrors.NoVigenteParaOferta);
-        if (becaId == Guid.Empty)
+        if (ofertaId == Guid.Empty || becaId == Guid.Empty)
             return Result.Failure(ReservaErrors.OrigenRequerido);
+        var reserva = _reservas.FirstOrDefault(r => r.Id == reservaId);
+        if (reserva?.Origen == OrigenDeReserva.Beca && reserva.OrigenId == becaId && reserva.OfertaOriginalId == ofertaId)
+            return Result.Success();
+        if (reserva is null || reserva.Origen != OrigenDeReserva.Oferta || reserva.OrigenId != ofertaId || !reserva.EstaVigente)
+            return Result.Failure(ReservaErrors.NoVigenteParaOferta);
         if (_reservas.Any(r => r.EstaVigente && r.OrigenId == becaId))
             return Result.Failure(ReservaErrors.OrigenYaReservado);
 
-        reserva.VincularABeca(becaId);
+        reserva.VincularABeca(ofertaId, becaId);
         RegistrarCambio();
         return Result.Success();
     }
@@ -522,11 +539,18 @@ public sealed class ProgramaDeBeca : AggregateRoot
     /// HU-33 FA-4 (CA-33.5): libera lo no desembolsado de la reserva del origen y su cupo. Si ya estaba liberada,
     /// devuelve 0 sin otro evento (CA-36.4). Un reintento de la misma operación conserva cualquier reserva posterior.
     /// </summary>
-    public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora)
+    public Result<decimal> Liberar(Guid origenId, Guid operacionId, DateTimeOffset ahora, bool repetirMontoConfirmado = false)
     {
         var reservas = _reservas.Where(r => r.OrigenId == origenId).ToList();
         if (reservas.Count == 0) return Result.Failure<decimal>(ReservaErrors.NoEncontrada);
-        if (reservas.Any(r => r.OperacionDeLiberacionId == operacionId)) return Result.Success(0m);
+        var liberadaEnEstaOperacion = reservas.Find(r => r.OperacionDeLiberacionId == operacionId);
+        if (liberadaEnEstaOperacion is not null)
+        {
+            if (!repetirMontoConfirmado) return Result.Success(0m);
+            return liberadaEnEstaOperacion.MontoLiberadoOriginal is decimal monto
+                ? Result.Success(monto)
+                : Result.Failure<decimal>(ReservaErrors.ResultadoDeLiberacionNoDisponible);
+        }
 
         var vigente = reservas.FirstOrDefault(r => r.EstaVigente);
         if (vigente is null) return Result.Success(0m);
@@ -536,6 +560,9 @@ public sealed class ProgramaDeBeca : AggregateRoot
         Raise(new PresupuestoLiberado(Id, vigente.Id, vigente.Origen.ToString(), origenId, liberado, Disponible.Valor, ahora));
         return Result.Success(liberado);
     }
+
+    public Guid? ReservaDelDesembolso(Guid desembolsoId)
+        => _movimientosDeDesembolso.Find(m => m.OperacionId == desembolsoId && m.PagoOriginalId is null)?.ReservaId;
 
     /// <summary>Traslada a desembolsado un monto comprometido en la reserva vigente de una beca.</summary>
     public Result ImputarDesembolso(Guid reservaId, decimal monto, Guid operacionId, DateTimeOffset ahora)
@@ -549,19 +576,21 @@ public sealed class ProgramaDeBeca : AggregateRoot
         if (previo is not null)
             return previo == movimiento ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
 
-        var reserva = _reservas.Find(r => r.Id == reservaId && r.EstaVigente && r.Origen == OrigenDeReserva.Beca);
+        var reserva = _reservas.Find(r => r.Id == reservaId && r.EstaVigente
+            && (r.Origen == OrigenDeReserva.Beca || r.BecaDeRenovacionId.HasValue));
         if (reserva is null || monto > reserva.Pendiente)
             return Result.Failure(ReservaErrors.DesembolsoSinReserva);
 
         reserva.AplicarMovimientoDeDesembolso(monto);
         _movimientosDeDesembolso.Add(movimiento);
         RegistrarCambio();
-        Raise(new DesembolsoImputado(Id, reservaId, reserva.OrigenId, operacionId, monto, ahora));
+        Raise(new DesembolsoImputado(Id, reservaId, reserva.BecaDeRenovacionId ?? reserva.OrigenId, operacionId, monto, ahora));
         return Result.Success();
     }
 
     /// <summary>Devuelve todo o parte de un pago. Si su reserva sigue vigente, repone el comprometido.</summary>
-    public Result RevertirDesembolso(Guid pagoOriginalId, decimal monto, Guid operacionId, DateTimeOffset ahora)
+    public Result RevertirDesembolso(Guid pagoOriginalId, decimal monto, Guid operacionId, DateTimeOffset ahora,
+        Guid? reservaEsperadaId = null)
     {
         if (operacionId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
         var dinero = Dinero.CrearPositivo(monto);
@@ -570,10 +599,12 @@ public sealed class ProgramaDeBeca : AggregateRoot
         var previo = _movimientosDeDesembolso.Find(m => m.OperacionId == operacionId);
         if (previo is not null)
             return previo.PagoOriginalId == pagoOriginalId && previo.Monto == monto
+                && (reservaEsperadaId is null || previo.ReservaId == reservaEsperadaId)
                 ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
 
         var pago = _movimientosDeDesembolso.Find(m => m.OperacionId == pagoOriginalId && m.PagoOriginalId is null);
-        if (pago is null) return Result.Failure(ReservaErrors.DesembolsoNoEncontrado);
+        if (pago is null || (reservaEsperadaId is not null && pago.ReservaId != reservaEsperadaId))
+            return Result.Failure(ReservaErrors.DesembolsoNoEncontrado);
 
         var devuelto = _movimientosDeDesembolso.Where(m => m.PagoOriginalId == pagoOriginalId).Sum(m => m.Monto);
         if (monto > pago.Monto - devuelto) return Result.Failure(ReservaErrors.DevolucionExcedePago);
@@ -582,7 +613,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
         reserva.AplicarMovimientoDeDesembolso(-monto);
         _movimientosDeDesembolso.Add(new MovimientoDeDesembolso(operacionId, reserva.Id, monto, pagoOriginalId));
         RegistrarCambio();
-        Raise(new DesembolsoRevertido(Id, reserva.Id, reserva.OrigenId, operacionId, pagoOriginalId, monto, ahora));
+        Raise(new DesembolsoRevertido(Id, reserva.Id, reserva.BecaDeRenovacionId ?? reserva.OrigenId, operacionId, pagoOriginalId, monto, ahora));
         return Result.Success();
     }
 

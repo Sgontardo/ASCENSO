@@ -167,7 +167,8 @@ describe("Revisión de compromisos (HU-38)", () => {
     await usuario.click(screen.getAllByRole("button", { name: "Aprobar" })[0]);
     await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aprobar compromiso" }));
     expect(await screen.findByText(/aprobado\. La activación de la beca está pendiente/)).toBeInTheDocument();
-    expect(screen.queryByText("V-25444555")).not.toBeInTheDocument();
+    // El aviso aparece antes de que termine la recarga de la bandeja: hay que esperar a que la fila salga.
+    await waitFor(() => expect(screen.queryByText("V-25444555")).not.toBeInTheDocument());
   });
 });
 

@@ -43,6 +43,20 @@ public sealed record DiscrepanciaDetectada(
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
 
 /// <summary>
+/// Detalle de una postulación seleccionada en <see cref="RankingEmitido"/>, con los metadatos que exige el
+/// otorgamiento del Área 3 (HU-20, RF-09). Es aditivo: el evento conserva <c>seleccionadas</c> como UUIDs.
+/// </summary>
+public sealed record SeleccionadaParaOtorgamiento(
+    PostulacionId PostulacionId,
+    PostulanteId PostulanteId,
+    string NombreDelPostulante,
+    string Identificacion,
+    Guid? UniversidadId,
+    Guid? CarreraId,
+    Guid? PeriodoAcademicoId,
+    bool TieneDiscrepancia);
+
+/// <summary>
 /// El Coordinador emitió el ranking definitivo del ciclo (HU-20 paso 10, RN-03, RN-09, RN-10).
 /// Habilita otorgamiento (Área 3), lista de espera (HU-24) y auditoría (Área 6).
 /// </summary>
@@ -57,7 +71,21 @@ public sealed record RankingEmitido(
     IReadOnlyList<PostulacionId> ListaDeEspera,
     IReadOnlyList<PostulacionId> RechazadasPorMinimo,
     DateOnly VigenciaListaDeEspera,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn)
+{
+    private readonly IReadOnlyList<SeleccionadaParaOtorgamiento> _detalleSeleccionadas =
+        Array.Empty<SeleccionadaParaOtorgamiento>();
+
+    /// <summary>
+    /// Metadatos de otorgamiento de las seleccionadas (HU-20, RF-09). Es aditivo: los mensajes históricos sin el
+    /// campo se interpretan con lista vacía y <c>seleccionadas</c> sigue siendo la fuente de los UUIDs.
+    /// </summary>
+    public IReadOnlyList<SeleccionadaParaOtorgamiento> DetalleSeleccionadas
+    {
+        get => _detalleSeleccionadas;
+        init => _detalleSeleccionadas = value ?? Array.Empty<SeleccionadaParaOtorgamiento>();
+    }
+}
 
 /// <summary>
 /// Postulación rechazada al emitir el ranking por quedar bajo el puntaje mínimo de aprobación (HU-20 CA-20.6, RD-08,

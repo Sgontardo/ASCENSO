@@ -50,7 +50,8 @@ public sealed record DesembolsoPagado(
     Guid DestinatarioId,
     string? CuentaDestinoEnmascarada,
     UsuarioId ConfirmadoPor,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
+    DateTimeOffset OcurridoEn,
+    string? Periodo = null) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
 
 /// <summary>
 /// HU-43 decisión 4: un desembolso se confirmó después de que la beca pasó a Suspendida, Revocada o Concluida.
@@ -93,7 +94,8 @@ public sealed record DesembolsoDevuelto(
     string Motivo,
     string Referencia,
     string AccionEsperada,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
+    DateTimeOffset OcurridoEn,
+    string? Periodo = null) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
 
 /// <summary>HU-44: un desembolso Fallido o Devuelto se resolvió creando uno nuevo que lo referencia (RD-14).</summary>
 public sealed record DesembolsoReprogramado(

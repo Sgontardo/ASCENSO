@@ -28,7 +28,20 @@ public sealed record PostulanteDeListaDeEsperaPropuesto(
     decimal MontoEstimado,
     decimal MontoLiberado,
     MotivoDeLiberacionDeCupo Motivo,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn)
+{
+    /// <summary>Identificación del postulante para el otorgamiento (HU-24, RF-10). Aditivo.</summary>
+    public string Identificacion { get; init; } = string.Empty;
+
+    /// <summary>Universidad de destino para el otorgamiento (HU-24, RF-10). Aditivo.</summary>
+    public Guid? UniversidadId { get; init; }
+
+    /// <summary>Carrera de destino para el otorgamiento (HU-24, RF-10). Aditivo.</summary>
+    public Guid? CarreraId { get; init; }
+
+    /// <summary>Periodo académico del ciclo del otorgamiento (HU-24, RF-10). Aditivo.</summary>
+    public Guid? PeriodoAcademicoId { get; init; }
+}
 
 /// <summary>
 /// Se liberó cupo y presupuesto sin entradas En espera en la lista: el cupo se reintegra al programa

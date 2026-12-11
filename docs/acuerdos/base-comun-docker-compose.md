@@ -89,6 +89,20 @@ Equivalencias para quien ya usa otros nombres:
 
 ## Sumar un servicio al compose
 
+Para ensayar el flujo de Otorgamiento se necesitan `postulacion`, `evaluacion`, `programas`, `gestion-de-becas`, `administracion`, PostgreSQL y Keycloak. Las URLs entre contenedores usan el nombre del servicio de Compose y el puerto interno `8080`. Los secretos de las cuentas se guardan en el `.env` local.
+
+| Integración | Configuración del emisor | Permisos de la cuenta |
+|---|---|---|
+| Evaluación → Programas | `EVALUACION_PROGRAMAS_EVENTOS_URL` y cliente `EVALUACION_PROGRAMAS_*` | Rol `Integracion` y audiencia `programas-api`. |
+| Programas → Evaluación | `PROGRAMAS_EVALUACION_EVENTOS_URL` y cliente `PROGRAMAS_EVALUACION_*` | Rol `Integracion` y audiencia `evaluacion-api`. |
+| Programas → Postulaciones | URL `AREA1_POSTULACIONES_URL` y cliente `PROGRAMAS_POSTULACIONES_*` | Rol `ServicioInterno`, audiencia de Postulaciones y el mismo identificador en `POSTULACIONES_PROGRAMAS_CLIENT_ID`. |
+| Programas → Gestión de la Beca | `PROGRAMAS_GESTION_BECAS_EVENTOS_URL` y cliente `PROGRAMAS_GESTION_BECAS_*` | Rol `Integracion` y audiencia `gestion-becas-api`. |
+| Gestión de la Beca → Programas | `GESTION_BECAS_PROGRAMAS_EVENTOS_URL` para activación y `GESTION_BECAS_PRESUPUESTO_URL` para operaciones presupuestarias. Cada integración usa su prefijo de cliente. | Rol `Integracion` y audiencia `programas-api`. |
+
+Antes de cambiar el escritor, revisar el [inventario de Otorgamiento](../../openspec/changes/trasladar-otorgamiento-a-gestion-de-becas/inventario-programas.sql) en una copia restaurada. Conciliar por identificador cada evento pendiente con su destino.
+
+### Incorporación de otros servicios
+
 1. Crear el servicio con la receta del plan (sección 4), usando `src/Evaluacion` como plantilla.
 2. Agregar su `Dockerfile` en la carpeta del servicio, con la API escuchando en el puerto 8080 del contenedor.
 3. Descomentar su bloque en `docker-compose.yml` y ajustar la ruta de `build` si su carpeta es distinta.

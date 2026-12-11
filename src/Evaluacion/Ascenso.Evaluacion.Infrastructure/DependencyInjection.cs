@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Domain.Evaluaciones;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure.Ciclos;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
@@ -13,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Evaluacion.Infrastructure;
 
@@ -75,7 +77,7 @@ public static class DependencyInjection
         AgregarMensajeria(services, configuracion, cadena);
         AgregarDirectorioDeEvaluadores(services, configuracion);
         services.AddTransient(sp => new AutenticacionDePostulaciones(sp.GetRequiredService<IHttpClientFactory>(), configuracion));
-        services.AddHttpClient(AutenticacionDePostulaciones.ClienteIdentidad)
+        services.AddHttpClient(AutenticacionDeServicio.ClienteIdentidad)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         AgregarCatalogoDeCiclos(services, configuracion);
         AgregarCatalogoDePostulaciones(services, configuracion);
@@ -143,6 +145,7 @@ public static class DependencyInjection
             .AddHttpMessageHandler<AutenticacionDePostulaciones>();
         services.AddTransient<IManejadorDeEvento<RankingEmitido>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
         services.AddTransient<IManejadorDeEvento<PostulacionRechazada>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
+        services.AddTransient<IManejadorDeEvento<ConflictoDeInteresDeclarado>>(sp => sp.GetRequiredService<ProyectarResultadosHttp>());
     }
 
     /// <summary>
@@ -205,8 +208,14 @@ public static class DependencyInjection
                 $"Falta la variable de entorno {ClaveCondicionesDelPrograma} con la URL de condiciones de otorgamiento del Área 3 " +
                 $"(ver .env.example). Solo en desarrollo puede usarse {CondicionesDelProgramaSimulado.ClaveUsar}=true.");
 
-        services.AddHttpClient<ICondicionesDelPrograma, CondicionesDelProgramaHttp>(http =>
+        var clienteDeCondiciones = services.AddHttpClient<ICondicionesDelPrograma, CondicionesDelProgramaHttp>(http =>
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+
+        // HU-20 (RF-09, RF-37): el Área 3 exige el rol Integracion; solo se adjunta el handler cuando hay credenciales.
+        if (AutenticacionDeServicio.TieneCredenciales(configuracion, AutenticacionDeServicio.PrefijoServicioProgramas))
+            clienteDeCondiciones.AddHttpMessageHandler(sp => new AutenticacionDeServicioHandler(
+                sp.GetRequiredService<IHttpClientFactory>(), configuracion,
+                AutenticacionDeServicio.PrefijoServicioProgramas, "Programas"));
     }
 
     /// <summary>
@@ -232,7 +241,8 @@ public static class DependencyInjection
             http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
     }
 
-    private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)    {
+    private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
+    {
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
         services.AddTransient<TrabajoAlertarRevisionesVencidas>();
@@ -240,16 +250,30 @@ public static class DependencyInjection
         services.AddTransient<TrabajoCerrarListasDeEsperaVencidas>();
         services.AddScoped<IEjecutorDeCierreDeListaDeEspera, EjecutorDeCierreDeListaDeEspera>();
 
+        // HU-17/HU-20/HU-24 (RF-08, RF-09, RF-10, RF-37): los eventos de otorgamiento viajan con JWT al Área 3 y
+        // se excluyen de EVENTOS_DESTINOS para no entregarlos dos veces (una autenticada y otra anónima).
+        var destinoProgramas = PublicadorDeEventosAutenticados.DestinoDesde(configuracion);
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion);
-        if (destinos.Count == 0)
-            services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
-        else
+        if (destinoProgramas is not null)
+            destinos = destinos
+                .Where(destino => !PublicadorDeEventosAutenticados.EsDestinoAutenticado(destino, destinoProgramas))
+                .ToArray();
+
+        services.AddHttpClient();
+        if (destinoProgramas is not null)
+            services.AddHttpClient(PublicadorDeEventosAutenticados.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+        services.AddScoped<IPublicadorDeIntegracion>(proveedor =>
         {
-            services.AddHttpClient();
-            services.AddScoped<IPublicadorDeIntegracion>(proveedor =>
-                new PublicadorDeIntegracionHttp(
-                    proveedor.GetRequiredService<IHttpClientFactory>().CreateClient(), destinos));
-        }
+            var clientes = proveedor.GetRequiredService<IHttpClientFactory>();
+            IPublicadorDeIntegracion publicador = destinos.Count == 0
+                ? new PublicadorDeIntegracionEnLog(proveedor.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
+                : new PublicadorDeIntegracionHttp(clientes.CreateClient(), destinos);
+            return destinoProgramas is null
+                ? publicador
+                : new PublicadorDeEventosAutenticados(publicador, clientes, configuracion, destinoProgramas);
+        });
 
         if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))
             return;

@@ -67,3 +67,14 @@ public sealed class EventoProcesadoFila
     public Guid EventoId { get; set; }
     public DateTimeOffset ProcesadoEn { get; set; }
 }
+public sealed class RenovacionFila
+{
+    public Guid Id { get; set; }
+    public Guid BecaId { get; set; }
+    public Guid PeriodoAcademicoId { get; set; }
+    public required string Periodo { get; set; }
+    public decimal Monto { get; set; }
+    public required string Moneda { get; set; }
+    public Guid? ReservaId { get; set; }
+    public required string Estado { get; set; }
+}

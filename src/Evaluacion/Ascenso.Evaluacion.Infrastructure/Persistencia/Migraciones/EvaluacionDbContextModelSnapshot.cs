@@ -190,6 +190,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("esta_cerrada");
 
+                    b.Property<Guid?>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
                     b.Property<Guid>("ProgramaId")
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
@@ -237,6 +241,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
+
+                    b.Property<Guid?>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
 
                     b.Property<Guid>("ProgramaId")
                         .HasColumnType("uuid")
@@ -752,11 +760,23 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasColumnType("uuid")
                                 .HasColumnName("postulacion_id");
 
+                            b1.Property<Guid?>("CarreraId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("carrera_id");
+
                             b1.Property<string>("Estado")
                                 .IsRequired()
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
                                 .HasColumnName("estado");
+
+                            b1.Property<string>("Identificacion")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasDefaultValue("")
+                                .HasColumnName("identificacion");
 
                             b1.Property<DateTimeOffset?>("LlamadaEn")
                                 .HasColumnType("timestamp with time zone")
@@ -794,6 +814,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasColumnName("puntaje_consolidado");
+
+                            b1.Property<Guid?>("UniversidadId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("universidad_id");
 
                             b1.HasKey("CicloId", "PostulacionId")
                                 .HasName("pk_entrada_de_lista_de_espera");
@@ -918,6 +942,18 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasColumnType("uuid")
                                 .HasColumnName("postulacion_id");
 
+                            b1.Property<Guid?>("CarreraId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("carrera_id");
+
+                            b1.Property<string>("Identificacion")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasDefaultValue("")
+                                .HasColumnName("identificacion");
+
                             b1.Property<decimal>("MontoEstimado")
                                 .HasPrecision(12, 2)
                                 .HasColumnType("numeric(12,2)")
@@ -951,6 +987,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasMaxLength(30)
                                 .HasColumnType("character varying(30)")
                                 .HasColumnName("ubicacion");
+
+                            b1.Property<Guid?>("UniversidadId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("universidad_id");
 
                             b1.HasKey("CicloId", "PostulacionId")
                                 .HasName("pk_posicion_en_ranking");

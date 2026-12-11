@@ -23,12 +23,25 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 public sealed class ApiDePrueba : WebApplicationFactory<Program>
 {
     public const string Emisor = "http://keycloak.prueba/realms/ascenso";
+    /// <summary>Emisor con el que el navegador obtiene el token (URL pública de Keycloak en Docker Compose).</summary>
+    public const string EmisorPublico = "http://localhost:8080/realms/ascenso";
     public const string Audiencia = "programas-api";
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
     private readonly BaseDeDatosFixture _bd;
+    private readonly string? _emisorPublico;
 
-    public ApiDePrueba(BaseDeDatosFixture bd) => _bd = bd;
+    /// <summary>API con <c>PROGRAMAS_KEYCLOAK_ISSUER</c> configurado con el emisor público (despliegue en Compose).</summary>
+    public ApiDePrueba(BaseDeDatosFixture bd) : this(bd, EmisorPublico) { }
+
+    /// <summary>API sin <c>PROGRAMAS_KEYCLOAK_ISSUER</c>: solo se acepta el emisor interno del realm.</summary>
+    public static ApiDePrueba SinEmisorPublico(BaseDeDatosFixture bd) => new(bd, null);
+
+    private ApiDePrueba(BaseDeDatosFixture bd, string? emisorPublico)
+    {
+        _bd = bd;
+        _emisorPublico = emisorPublico;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -37,6 +50,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
+        builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", _emisorPublico ?? string.Empty);
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
         builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
@@ -45,7 +59,6 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             {
                 opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
-                opciones.TokenValidationParameters.ValidIssuer = Emisor;
             }));
     }
 
@@ -56,26 +69,25 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         Guid? usuarioId = null,
         string emisor = Emisor,
         DateTime? expira = null,
-        SecurityKey? clave = null)
+        SecurityKey? clave = null,
+        string? cliente = null)
     {
         var vence = expira ?? DateTime.UtcNow.AddMinutes(10);
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = (usuarioId ?? Guid.NewGuid()).ToString(),
+            ["realm_access"] = new Dictionary<string, object>
+            {
+                ["roles"] = new[] { "default-roles-ascenso", "offline_access", tipoDeUsuario }
+            },
+            ["amr"] = con2FA ? new[] { "pwd", "otp" } : new[] { "pwd" }
+        };
+        if (cliente is not null) claims["azp"] = cliente;
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = emisor,
-            Audience = Audiencia,
-            NotBefore = vence.AddMinutes(-20),
-            IssuedAt = vence.AddMinutes(-20),
-            Expires = vence,
-            SigningCredentials = new SigningCredentials(clave ?? Clave, SecurityAlgorithms.HmacSha256),
-            Claims = new Dictionary<string, object>
-            {
-                ["sub"] = (usuarioId ?? Guid.NewGuid()).ToString(),
-                ["realm_access"] = new Dictionary<string, object>
-                {
-                    ["roles"] = new[] { "default-roles-ascenso", "offline_access", tipoDeUsuario }
-                },
-                ["amr"] = con2FA ? new[] { "pwd", "otp" } : new[] { "pwd" }
-            }
+            Issuer = emisor, Audience = Audiencia, NotBefore = vence.AddMinutes(-20), IssuedAt = vence.AddMinutes(-20),
+            Expires = vence, SigningCredentials = new SigningCredentials(clave ?? Clave, SecurityAlgorithms.HmacSha256),
+            Claims = claims
         });
     }
 

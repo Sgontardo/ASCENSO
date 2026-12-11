@@ -1,0 +1,91 @@
+# control-de-acceso Specification
+
+## Purpose
+
+Decidir en el servidor cada operación y dato según permiso, alcance y conflictos de interés (Área 7, HU-77).
+
+## Requirements
+
+### Requirement: Verificación en el servidor en cada operación
+En cada operación, el sistema MUST verificar en el servidor la sesión, el segundo factor si el tipo lo exige, el permiso del tipo de usuario para esa operación y el alcance sobre el programa del dato; si falta cualquiera, MUST rechazarla aunque la interfaz no muestre el botón. (RD-23, HU-77 pasos 1 a 4 y 6, CA-77.2)
+
+#### Scenario: CA-77.2 Llamada directa sin permiso
+- **GIVEN** un Miembro del comité
+- **WHEN** llama directamente al servicio de confirmar desembolsos
+- **THEN** el servidor lo rechaza aunque la pantalla no muestre el botón
+
+#### Scenario: Operación permitida
+- **GIVEN** un Coordinador con el permiso verificar postulaciones y alcance en el programa A
+- **WHEN** verifica una postulación del programa A
+- **THEN** la operación se ejecuta
+
+### Requirement: Sesión vencida o inválida
+Si la sesión está vencida o es inválida, el sistema MUST rechazar la operación y pedir iniciar sesión. (HU-77 FA-1)
+
+#### Scenario: FA-1 Token vencido
+- **GIVEN** un Coordinador cuya sesión venció
+- **WHEN** intenta abrir un expediente
+- **THEN** el sistema rechaza la operación y le pide iniciar sesión
+
+### Requirement: Solo datos propios para postulantes y becarios
+Para Postulantes y Becarios, el sistema MUST verificar que el dato solicitado sea propio y MUST rechazar cualquier dato ajeno, registrando AccesoDenegado. (HU-77 FA-3, CA-77.1)
+
+#### Scenario: CA-77.1 Calendario de otra beca
+- **GIVEN** un Becario
+- **WHEN** pide por URL el calendario de desembolsos de otra beca
+- **THEN** el servidor lo rechaza
+- **AND** registra AccesoDenegado
+
+### Requirement: Respuesta uniforme al denegar
+Al denegar por falta de permiso, por estar fuera de alcance o por ser un dato ajeno, el sistema MUST responder "No tiene permiso para esta operación" sin revelar si el dato existe, y MUST registrar AccesoDenegado cuando se trate de datos sensibles u operaciones restringidas. (HU-77 FA-2, FA-3, CA-77.4)
+
+#### Scenario: CA-77.4 Inexistente frente a otro programa
+- **GIVEN** un identificador inexistente y uno de una postulación de otro programa
+- **WHEN** un Coordinador los pide
+- **THEN** recibe la misma respuesta en ambos casos
+
+#### Scenario: FA-2 Sin permiso
+- **GIVEN** un Administrador financiero sin el permiso revocar becas
+- **WHEN** intenta revocar una beca
+- **THEN** recibe "No tiene permiso para esta operación"
+- **AND** se registra AccesoDenegado
+
+### Requirement: Datos socioeconómicos protegidos
+El sistema MUST entregar los datos socioeconómicos y los documentos del expediente solo al propio postulante y a quien tenga el permiso de verlos y alcance en el programa; a los demás MUST entregarles la postulación sin esos campos. (RD-25, HU-77 paso 5, CA-77.3)
+
+#### Scenario: CA-77.3 Usuario de reportería
+- **GIVEN** un usuario sin el permiso ver datos socioeconómicos
+- **WHEN** consulta una postulación de su alcance
+- **THEN** no recibe los datos socioeconómicos ni los documentos
+
+### Requirement: Puntuaciones de otros evaluadores
+El sistema MUST entregar a un evaluador solo su propia evaluación de una postulación y MUST NOT entregarle los puntajes de los demás evaluadores. (RN-25, RF-37, CA-77.7)
+
+#### Scenario: CA-77.7 Evaluador asignado
+- **GIVEN** un evaluador asignado a una postulación que ya tiene otra evaluación enviada
+- **WHEN** consulta la postulación o llama al servicio de evaluaciones
+- **THEN** solo recibe su propia evaluación y no los puntajes de los demás
+
+### Requirement: Finanzas no modifica rúbricas
+El sistema MUST rechazar en el servidor cualquier intento de un Administrador financiero de crear o modificar una rúbrica, por la interfaz o por el servicio. (RN-25, RF-37, CA-77.8)
+
+#### Scenario: CA-77.8 Administrador financiero y rúbrica
+- **GIVEN** un Administrador financiero
+- **WHEN** intenta crear o modificar una rúbrica por el servicio
+- **THEN** el servidor lo rechaza
+
+### Requirement: Conflicto de interés como fuera de alcance
+Si el usuario tiene un conflicto de interés declarado con el postulante, el sistema MUST tratar su postulación, su beca y su expediente como fuera de su alcance y responder como ante un dato fuera de alcance. (RN-02, HU-77 FA-5, CA-77.6)
+
+#### Scenario: CA-77.6 Coordinador con conflicto
+- **GIVEN** un Coordinador con conflicto declarado con un postulante de su programa
+- **WHEN** abre la postulación de ese postulante
+- **THEN** el sistema la rechaza con la respuesta uniforme
+
+### Requirement: Alerta por intentos repetidos
+Si un usuario acumula 10 accesos denegados en 10 minutos, el sistema MUST avisar a la Dirección. (HU-77 FA-4, CA-77.5)
+
+#### Scenario: CA-77.5 Diez accesos denegados
+- **GIVEN** un usuario que acumula 10 accesos denegados en 10 minutos
+- **WHEN** se registra el décimo
+- **THEN** la Dirección recibe un aviso

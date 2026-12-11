@@ -47,6 +47,11 @@ services:
       KC_DB_USERNAME: ${POSTGRES_USER}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KC_HEALTH_ENABLED: "true"
+      # Dirección pública de Keycloak: con ella firma los tokens (iss) y arma los enlaces de los correos, aunque lo llame
+      # un servicio por el nombre interno keycloak:8080. BACKCHANNEL_DYNAMIC deja que los servicios sigan usando ese
+      # nombre interno para el token, el JWKS y la API de administración. En otro entorno, su URL pública real.
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:${KEYCLOAK_PORT:-8080}}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Correo del realm ascenso (enlaces de verificación y recuperación, HU-73); el realm los lee como ${KC_SMTP_*}
       KC_SMTP_HOST: ${KC_SMTP_HOST:-}
       KC_SMTP_PORT: ${KC_SMTP_PORT:-25}
@@ -64,21 +69,41 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  mailpit:
+    # Solo desarrollo: servidor de correo que atrapa todo lo que envía Keycloak (verificación, recuperación, invitaciones)
+    # y lo muestra en http://localhost:8025. Para usarlo: KC_SMTP_HOST=mailpit y KC_SMTP_PORT=1025 en .env.
+    image: axllent/mailpit:v1.21
+    container_name: ascenso-mailpit
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
   # ── Microservicios ────────────────────────────────────────────────────────
   # Cada área descomenta su bloque cuando su servicio tenga Dockerfile (receta del plan, sección 4).
   # Dentro del compose los servicios se ven por su nombre (postgres, keycloak, evaluacion…), no por localhost.
   # Cada servicio recibe las variables comunes de .env y sobreescribe su base de datos (POSTGRES_DB).
   # Mientras un servicio no tenga Dockerfile, se corre con `dotnet run` contra este PostgreSQL y este Keycloak.
 
-  # postulacion:          # Área 1 · :5001 · /api/postulacion
-  #   build: ./src/Postulaciones
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_postulacion
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5001:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  postulacion:            # Área 1 · :5001
+    build: ./src/Postulaciones
+    container_name: ascenso-postulacion
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Postulaciones__AplicarMigracionesAlIniciar: "true"
+      Postulaciones__UsarAdaptadoresSimulados: ${Postulaciones__UsarAdaptadoresSimulados:-true}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ascenso_postulacion
+      KEYCLOAK_AUTHORITY: http://keycloak:8080/realms/${KEYCLOAK_REALM:-ascenso}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-postulaciones-api}
+      POSTULACIONES_KEYCLOAK_ISSUER: ${POSTULACIONES_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
+      AREA3_PROGRAMAS_URL: http://programas:8080/api/programas
+      AREA7_CALENDARIO_URL: http://administracion:8080
+      Hangfire__Habilitado: "true"
+    ports: ["${POSTULACIONES_PORT:-5001}:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    restart: unless-stopped
 
   evaluacion:             # Área 2 · :5002 · /api/evaluacion
     build: ./src/Evaluacion
@@ -92,7 +117,12 @@ services:
       POSTGRES_DB: ascenso_evaluacion
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
-      KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-evaluacion-api}   # cliente del servicio en el realm (Área 7)
+      KEYCLOAK_AUDIENCIA: evaluacion-api   # fijo: evita que un .env distinto rompa la validación de audiencia (Área 7)
+      # El navegador obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      EVALUACION_KEYCLOAK_ISSUER: ${EVALUACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
+      AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080/api}   # condiciones de otorgamiento (HU-20)
+      AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}   # conflictos del Coordinador (HU-22)
+      EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       Hangfire__Habilitado: "true"          # despacho del outbox sobre la misma base del servicio
     ports: ["${EVALUACION_PORT:-5002}:8080"]   # EVALUACION_PORT en .env si el 5002 está ocupado en tu máquina
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
@@ -110,6 +140,9 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: programas-api     # cliente del servicio en el realm (Área 7)
+      AREA7_CALENDARIO_URL: http://administracion:8080
+      # Emisor de los tokens de las pantallas (el navegador entra por localhost); los servicios usan keycloak:8080.
+      PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
@@ -210,6 +243,8 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: administracion-api
+      # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      ADMINISTRACION_KEYCLOAK_ISSUER: ${ADMINISTRACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       Hangfire__Habilitado: "true"
     ports: ["${ADMINISTRACION_PORT:-5007}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
@@ -220,6 +255,36 @@ services:
   #   env_file: .env
   #   ports: ["5000:8080"]
   #   depends_on: [postulacion, evaluacion, programas, desembolsos, seguimiento, comunicaciones, reporteria, administracion]
+
+  web:                    # Portal (React + Next.js) · :3000 · rewrites /api/postulaciones y /api/programas
+    build:
+      context: ./src/Web
+      dockerfile: Dockerfile
+      # NEXT_PUBLIC_* se incrusta en el bundle del navegador y las rewrites se resuelven al construir:
+      # un cambio de estos valores exige reconstruir la imagen (docker compose build web).
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${EVALUACION_PORT:-5002}}
+        NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:-http://localhost:${KEYCLOAK_PORT:-8080}}
+        NEXT_PUBLIC_KEYCLOAK_REALM: ${NEXT_PUBLIC_KEYCLOAK_REALM:-ascenso}
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-ascenso-web}
+        NEXT_PUBLIC_AUTH_MODO: ${NEXT_PUBLIC_AUTH_MODO:-real}
+        NEXT_PUBLIC_EVALUACION_PROGRAMA_DEFECTO: ${NEXT_PUBLIC_EVALUACION_PROGRAMA_DEFECTO:-}
+        NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO: ${NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO:-}
+        POSTULACIONES_API_URL: http://postulacion:8080
+        PROGRAMAS_API_URL: http://programas:8080
+    container_name: ascenso-web
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      POSTULACIONES_API_URL: http://postulacion:8080
+      PROGRAMAS_API_URL: http://programas:8080
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      postulacion: { condition: service_started }
+      evaluacion: { condition: service_started }
+      programas: { condition: service_started }
+      keycloak: { condition: service_started }
+    restart: unless-stopped
 
 volumes:
   postgres-datos:

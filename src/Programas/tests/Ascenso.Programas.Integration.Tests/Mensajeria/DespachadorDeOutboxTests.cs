@@ -141,11 +141,14 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(1200)]
-    [InlineData(0)]
-    public async Task Rechazo_EvaluacionRecibeElMontoYElJwtDeSuPropioCliente(int monto)
+    [InlineData("OfertaRechazada", 1200)]
+    [InlineData("OfertaRechazada", 0)]
+    [InlineData("OfertaExpirada", 1200)]
+    [InlineData("OfertaExpirada", 0)]
+    public async Task LiberacionDeOferta_EvaluacionRecibeElMontoYElJwtDeSuPropioCliente(string tipo, int monto)
     {
-        var mensaje = await PendienteAsync("OfertaRechazada", contenido: JsonSerializer.Serialize(new { cicloId = Guid.NewGuid(), montoLiberado = monto }));
+        var cicloId = Guid.NewGuid();
+        var mensaje = await PendienteAsync(tipo, contenido: JsonSerializer.Serialize(new { cicloId, montoLiberado = monto }));
         using var destino = new DestinosDeOtorgamiento();
         using var servicios = ServiciosDeOtorgamiento(destino, DestinoEvaluacion, habilitarEvaluacion: true);
         using var alcance = servicios.CreateScope();
@@ -156,15 +159,50 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
         var entrega = destino.Entregas.Should().ContainSingle().Which;
         entrega.Url.AbsoluteUri.Should().Be(DestinoEvaluacion);
         entrega.Bearer.Should().Be("jwt-de-evaluacion");
+        entrega.Sobre.GetProperty("tipo").GetString().Should().Be(tipo);
+        entrega.Sobre.GetProperty("contenido").GetProperty("cicloId").GetGuid().Should().Be(cicloId);
         entrega.Sobre.GetProperty("contenido").GetProperty("montoLiberado").GetInt32().Should().Be(monto);
         entrega.Sobre.GetProperty("eventoId").GetGuid().Should().Be(mensaje.Id);
+        (await LeerAsync(mensaje.Id)).EnviadoEn.Should().Be(Ahora);
+    }
+
+    [Fact]
+    public async Task OfertaEmitida_SeEntregaAEvaluacionYPostulacionesConSusPropiosJwt()
+    {
+        var ofertaId = Guid.NewGuid();
+        var postulacionId = Guid.NewGuid();
+        var cicloId = Guid.NewGuid();
+        var mensaje = await PendienteAsync("OfertaEmitida", contenido: JsonSerializer.Serialize(new
+        {
+            ofertaId, postulacionId, cicloId, programaId = Guid.NewGuid(), postulanteId = Guid.NewGuid()
+        }));
+        using var destino = new DestinosDeOtorgamiento();
+        using var servicios = ServiciosDeOtorgamiento(destino, DestinoEvaluacion,
+            habilitarEvaluacion: true, habilitarPostulaciones: true);
+        using var alcance = servicios.CreateScope();
+
+        await DespacharAsync(alcance.ServiceProvider.GetRequiredService<IPublicadorDeIntegracion>());
+
+        destino.FormulariosDeToken.Select(formulario => formulario.Split('&').Single(x => x.StartsWith("client_id=")))
+            .Should().BeEquivalentTo(["client_id=programas-evaluacion-pruebas", "client_id=programas-postulaciones-pruebas"]);
+        destino.Entregas.Should().HaveCount(2);
+        var evaluacion = destino.Entregas.Should().ContainSingle(e => e.Url.AbsoluteUri == DestinoEvaluacion).Which;
+        evaluacion.Bearer.Should().Be("jwt-de-evaluacion");
+        evaluacion.Sobre.GetProperty("tipo").GetString().Should().Be("OfertaEmitida");
+        evaluacion.Sobre.GetProperty("contenido").GetProperty("postulacionId").GetGuid().Should().Be(postulacionId);
+        evaluacion.Sobre.GetProperty("contenido").GetProperty("cicloId").GetGuid().Should().Be(cicloId);
+        var postulaciones = destino.Entregas.Should().ContainSingle(e => e.Url.Host == "postulaciones.test").Which;
+        postulaciones.Bearer.Should().Be("jwt-de-postulaciones");
+        postulaciones.Sobre.GetProperty("contenido").GetProperty("ofertaId").GetGuid().Should().Be(ofertaId);
+        destino.Entregas.Should().OnlyContain(e => e.Sobre.GetProperty("eventoId").GetGuid() == mensaje.Id);
         (await LeerAsync(mensaje.Id)).EnviadoEn.Should().Be(Ahora);
     }
 
     private const string DestinoBecas = "https://gestion-de-becas.test/internos/eventos";
     private const string DestinoEvaluacion = "https://evaluacion.test/internos/eventos";
 
-    private ServiceProvider ServiciosDeOtorgamiento(DestinosDeOtorgamiento destino, string? otrosDestinos = null, bool habilitarEvaluacion = false)
+    private ServiceProvider ServiciosDeOtorgamiento(DestinosDeOtorgamiento destino, string? otrosDestinos = null,
+        bool habilitarEvaluacion = false, bool habilitarPostulaciones = false)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -180,6 +218,9 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
             ["PROGRAMAS_EVALUACION_EVENTOS_URL"] = habilitarEvaluacion ? DestinoEvaluacion : null,
             ["PROGRAMAS_EVALUACION_CLIENT_ID"] = "programas-evaluacion-pruebas",
             ["PROGRAMAS_EVALUACION_CLIENT_SECRET"] = destino.SecretoDePrueba,
+            ["AREA1_CICLOS_URL"] = habilitarPostulaciones ? "https://postulaciones.test" : null,
+            ["PROGRAMAS_POSTULACIONES_CLIENT_ID"] = "programas-postulaciones-pruebas",
+            ["PROGRAMAS_POSTULACIONES_CLIENT_SECRET"] = destino.SecretoDePrueba,
         }).Build();
         var servicios = new ServiceCollection();
         servicios.AddInfrastructure(config);
@@ -205,9 +246,12 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
                 url.AbsolutePath.Should().Be("/realms/ascenso/protocol/openid-connect/token");
                 var formulario = await solicitud.Content!.ReadAsStringAsync(ct);
                 FormulariosDeToken.Add(formulario);
-                var token = formulario.Contains("client_id=programas-evaluacion-pruebas", StringComparison.Ordinal)
-                    ? "jwt-de-evaluacion"
-                    : "jwt-de-gestion-de-becas";
+                var token = formulario.Split('&').Single(x => x.StartsWith("client_id=")) switch
+                {
+                    "client_id=programas-evaluacion-pruebas" => "jwt-de-evaluacion",
+                    "client_id=programas-postulaciones-pruebas" => "jwt-de-postulaciones",
+                    _ => "jwt-de-gestion-de-becas"
+                };
                 return new(RespuestaToken) { Content = JsonContent.Create(new { access_token = token }) };
             }
 

@@ -3,12 +3,17 @@ using System.Net;
 using System.Text.Json;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Otorgamiento;
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
+using Ascenso.GestionDeBecas.Domain.Comun;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using NSubstitute;
 
 namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 
@@ -16,6 +21,71 @@ namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
 {
     private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task Renovacion_se_rehidrata_y_su_aprobacion_persiste_beca_bitacora_y_outbox()
+    {
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync();
+        var id = Guid.NewGuid();
+        var persona = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        var renovacionId = Guid.NewGuid();
+        var periodoId = Guid.NewGuid();
+        var ahora = DateTimeOffset.UtcNow;
+        var decision = ContextoDeDecision.Crear(persona, "Becario", ahora, "Solicitar renovación").Valor;
+        var ventana = new VentanaDeRenovacion(new ProgramaId(programa), periodoId,
+            PeriodoAcademico.Crear("2026-2").Valor, ahora.AddDays(-1), ahora.AddDays(1));
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var servicios = scope.ServiceProvider;
+            var otorgamiento = await servicios.GetRequiredService<ISender>().Send(new ProcesarOfertaAceptada(
+                Guid.NewGuid(), id, Guid.NewGuid(), Guid.NewGuid(), persona, null, programa, Guid.NewGuid(),
+                Guid.NewGuid(), "2026-1", 1200m, "USD", 4, false));
+            otorgamiento.EsExito.Should().BeTrue();
+            var repositorio = servicios.GetRequiredService<IBecaRepository>();
+            var unidad = servicios.GetRequiredService<IUnidadDeTrabajo>();
+            await unidad.IniciarTransaccionAsync();
+            var beca = (await repositorio.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
+            beca.SolicitarRenovacion(renovacionId, ventana, Dinero.Crear(900, "USD").Valor, decision)
+                .EsExito.Should().BeTrue();
+            await repositorio.GuardarAsync(beca);
+            await unidad.ConfirmarAsync();
+        }
+
+        await using (var scope = baseDatos.CrearScope())
+        {
+            var servicios = scope.ServiceProvider;
+            var repositorio = servicios.GetRequiredService<IBecaRepository>();
+            var unidad = servicios.GetRequiredService<IUnidadDeTrabajo>();
+            await unidad.IniciarTransaccionAsync();
+            var beca = (await repositorio.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
+            var renovacion = beca.BuscarRenovacion(renovacionId)!;
+            renovacion.ConfirmarReserva(Guid.NewGuid()).EsExito.Should().BeTrue();
+            var aprobacion = ContextoDeDecision.Crear(Guid.NewGuid(), "Coordinador", ahora, "Aprobar renovación").Valor;
+            var reglas = new[]
+            {
+                new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 15, null,
+                    ConsecuenciaDePermanencia.LlamadoDeAtencion),
+            };
+            var permanencia = EvaluadorDePermanencia.Evaluar(beca, beca.PeriodoAcademicoId, 16, reglas,
+                new Dictionary<string, ValorAcademico>(), false);
+            var dictamen = DictamenDeRenovacion.Evaluar(beca, renovacion, permanencia?.Evaluacion, 15);
+            beca.AprobarRenovacion(renovacion, dictamen, aprobacion).EsExito.Should().BeTrue();
+            await repositorio.GuardarAsync(beca);
+            await unidad.ConfirmarAsync();
+        }
+
+        await using var verificacion = baseDatos.CrearScope();
+        var db = verificacion.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        (await db.Becas.SingleAsync()).Estado.Should().Be("Renovada");
+        (await db.Renovaciones.SingleAsync()).Estado.Should().Be("Aprobada");
+        (await db.Bitacora.CountAsync(e => e.TipoDeEvento == "RenovacionAprobada")).Should().Be(1);
+        var evento = await db.OutboxMensajes.SingleAsync(e => e.Tipo == "BecaRenovada");
+        using var contenido = JsonDocument.Parse(evento.Contenido);
+        contenido.RootElement.GetProperty("periodoAcademicoId").GetGuid().Should().Be(periodoId);
+        contenido.RootElement.GetProperty("montoAprobadoDelPeriodo").GetDecimal().Should().Be(900);
+    }
 
     [Fact]
     public async Task ConfirmarAsync_escribe_beca_evento_procesado_bitacora_y_outbox_en_la_misma_transaccion()
@@ -270,6 +340,144 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
         }
 
         entregasExitosas.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Despachador_envia_solo_BecaActivada_a_Programas_con_Jwt_y_reintenta(bool destinoDuplicado)
+    {
+        const string destino = "https://programas.test/internos/eventos";
+        var secreto = Guid.NewGuid().ToString("N");
+        var tokenDisponible = false;
+        var solicitudesDeToken = 0;
+        var entregas = new List<SobreDeEvento>();
+        using var handler = new HttpCapturadorHandler(async (req, ct) =>
+        {
+            if (req.RequestUri!.Host == "keycloak.test")
+            {
+                solicitudesDeToken++;
+                req.RequestUri.AbsolutePath.Should().Be("/realms/ascenso/protocol/openid-connect/token");
+                var formulario = await req.Content!.ReadAsStringAsync(ct);
+                formulario.Should().Contain("grant_type=client_credentials").And.Contain("client_id=becas-prueba")
+                    .And.Contain($"client_secret={secreto}");
+                return new HttpResponseMessage(tokenDisponible ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable)
+                {
+                    Content = new StringContent("""{"access_token":"jwt-de-programas"}""")
+                };
+            }
+
+            req.RequestUri.AbsoluteUri.Should().Be(destino);
+            req.Headers.Authorization?.ToString().Should().Be("Bearer jwt-de-programas");
+            var json = await req.Content!.ReadAsStringAsync(ct);
+            entregas.Add(JsonSerializer.Deserialize<SobreDeEvento>(json, JsonWeb)!);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            sobrescribirServicios: services =>
+            {
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient).ConfigurePrimaryHttpMessageHandler(() => handler);
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas).ConfigurePrimaryHttpMessageHandler(() => handler);
+            },
+            configuracionExtra: new Dictionary<string, string?>
+            {
+                ["EVENTOS_DESTINOS"] = destinoDuplicado ? destino : null,
+                ["GESTION_BECAS_PROGRAMAS_EVENTOS_URL"] = destino,
+                ["GESTION_BECAS_PROGRAMAS_CLIENT_ID"] = "becas-prueba",
+                ["GESTION_BECAS_PROGRAMAS_CLIENT_SECRET"] = secreto,
+                ["KEYCLOAK_URL"] = "https://keycloak.test",
+                ["KEYCLOAK_REALM"] = "ascenso"
+            });
+        var becaId = Guid.NewGuid();
+        await using var scope = baseDatos.CrearScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        var alta = await sender.Send(new ProcesarOfertaAceptada(
+            EventoId: Guid.NewGuid(), BecaId: becaId, OfertaId: Guid.NewGuid(), BecarioId: Guid.NewGuid(),
+            PersonaId: Guid.NewGuid(), PostulanteId: null, ProgramaId: Guid.NewGuid(), UniversidadId: Guid.NewGuid(),
+            PeriodoAcademicoId: Guid.NewGuid(), Periodo: "2026-2", MontoPorPeriodo: 1200m, Moneda: "USD",
+            DuracionEnPeriodos: 4, ExigeCompromiso: false));
+        alta.EsExito.Should().BeTrue();
+
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        var eventoId = await db.OutboxMensajes.AsNoTracking()
+            .Where(m => m.Tipo == "BecaActivada").Select(m => m.Id).SingleAsync();
+        var despachador = scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        entregas.Should().BeEmpty();
+        (await db.OutboxMensajes.AsNoTracking().SingleAsync(m => m.Id == eventoId)).ProcesadoEn.Should().BeNull();
+
+        tokenDisponible = true;
+        (await despachador.DespacharPendientesAsync()).Should().Be(1);
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        solicitudesDeToken.Should().Be(2);
+        var sobre = entregas.Should().ContainSingle().Which;
+        sobre.EventoId.Should().Be(eventoId);
+        sobre.Tipo.Should().Be("BecaActivada");
+        sobre.Contenido.GetProperty("becaId").GetGuid().Should().Be(becaId);
+        var enviado = await db.OutboxMensajes.AsNoTracking().SingleAsync(m => m.Id == eventoId);
+        enviado.ProcesadoEn.Should().NotBeNull();
+        enviado.Intentos.Should().Be(2);
+        enviado.UltimoError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Evaluacion_recibe_solo_vencimiento_y_reemplazo_de_ensayo_con_Jwt()
+    {
+        const string destino = "https://evaluacion.test/internos/eventos";
+        var ambiente = Substitute.For<IHostEnvironment>();
+        ambiente.EnvironmentName = Environments.Production;
+        var sobres = new List<SobreDeEvento>();
+        using var handler = new HttpCapturadorHandler(async (peticion, ct) =>
+        {
+            if (peticion.RequestUri!.Host == "keycloak.test")
+            {
+                (await peticion.Content!.ReadAsStringAsync(ct)).Should().Contain("client_id=gestion-evaluacion");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"access_token":"jwt-evaluacion"}""")
+                };
+            }
+
+            peticion.RequestUri.AbsoluteUri.Should().Be(destino);
+            peticion.Headers.Authorization?.ToString().Should().Be("Bearer jwt-evaluacion");
+            sobres.Add(JsonSerializer.Deserialize<SobreDeEvento>(await peticion.Content!.ReadAsStringAsync(ct), JsonWeb)!);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        await using var baseDatos = await postgres.CrearBaseMigradaAsync(
+            services =>
+            {
+                services.AddSingleton(ambiente);
+                services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas).ConfigurePrimaryHttpMessageHandler(() => handler);
+            },
+            new Dictionary<string, string?>
+            {
+                ["Otorgamiento:EnsayoHabilitado"] = "true",
+                ["GESTION_BECAS_EVALUACION_EVENTOS_URL"] = destino,
+                ["GESTION_BECAS_EVALUACION_CLIENT_ID"] = "gestion-evaluacion",
+                ["GESTION_BECAS_EVALUACION_CLIENT_SECRET"] = Guid.NewGuid().ToString("N"),
+                ["KEYCLOAK_URL"] = "https://keycloak.test",
+                ["KEYCLOAK_REALM"] = "ascenso"
+            });
+        await using var scope = baseDatos.CrearScope();
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        void Encolar(string tipo, string origen) => db.OutboxMensajes.Add(new OutboxMensajeFila
+        {
+            Id = Guid.NewGuid(), Tipo = tipo, Origen = origen, Contenido = "{}",
+            OcurridoEn = DateTimeOffset.UtcNow, CreadoEn = DateTimeOffset.UtcNow
+        });
+        Encolar("OfertaExpirada", EmisionDeEnsayo.OrigenRespuestasDeEnsayo);
+        Encolar("OfertaEmitida", EmisionDeEnsayo.OrigenRespuestasDeEnsayo);
+        Encolar("OfertaAceptada", EmisionDeEnsayo.OrigenRespuestasDeEnsayo);
+        Encolar("OfertaEmitida", TraductorDeEventosDeOutbox.OrigenDelServicio);
+        await db.SaveChangesAsync();
+
+        var despachador = scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        ambiente.EnvironmentName = Environments.Development;
+        (await despachador.DespacharPendientesAsync()).Should().Be(2);
+        (await despachador.DespacharPendientesAsync()).Should().Be(0);
+        sobres.Select(s => s.Tipo).Should().BeEquivalentTo(["OfertaExpirada", "OfertaEmitida"]);
+        (await db.OutboxMensajes.CountAsync(m => m.ProcesadoEn == null)).Should().Be(2);
     }
 
     private sealed class BitacoraConFalloSimulado : IBitacoraDeAuditoria

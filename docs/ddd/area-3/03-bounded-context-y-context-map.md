@@ -95,6 +95,8 @@ public interface IBecasVigentesPort
 
 ## Verificación de los contratos con Desembolsos, Seguimiento e Identidad
 
+La rama de integración del Área 3 incorpora los avances de la [bandeja desde Evaluación](../../../openspec/changes/area3-bandeja-desde-evaluacion/verificacion-compose.md) y la [contabilidad de desembolsos](../../../openspec/changes/area3-contabilidad-de-desembolsos/tasks.md). La bandeja se alimentó por outbox con JWT y llegó hasta la oferta de reemplazo y el estado `Llamada`. Programas contabilizó pagos y devoluciones por periodo, deduplicó movimientos y registró la liberación de saldos pendientes por revocación o conclusión. La reserva de renovación se vincula con un identificador de renovación y con la beca. Queda integrar el productor definitivo de renovaciones en Gestión y conciliar el histórico del entorno de destino.
+
 | Flujo | Comportamiento comprobable en Programas | Pendiente para integrar |
 |---|---|---|
 | Pago y devolución (Áreas 3 y 4) | `POST /internos/eventos` recibe `DesembolsoPagado` con `becaId`, `desembolsoId` y `monto`, y `DesembolsoDevuelto` con `desembolsoId` y `montoDevuelto`. El historial calcula el neto y deduplica por `eventoId`. | HU-43 propone entrega por evento y este mapa propone confirmación por puerto. Acordar el mecanismo que contabiliza una sola vez el movimiento de comprometido a desembolsado y su reversión. Hoy los eventos actualizan el historial. |

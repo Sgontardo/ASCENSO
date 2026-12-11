@@ -15,11 +15,13 @@ public abstract class ManejadorDeSeleccionadas : IManejadorDeEventoDeIntegracion
 {
     private readonly BecasDbContext _db;
     private readonly IReloj _reloj;
+    private readonly ConsultaDeSeleccionHttp _consulta;
 
-    protected ManejadorDeSeleccionadas(BecasDbContext db, IReloj reloj)
+    protected ManejadorDeSeleccionadas(BecasDbContext db, IReloj reloj, ConsultaDeSeleccionHttp consulta)
     {
         _db = db;
         _reloj = reloj;
+        _consulta = consulta;
     }
 
     public abstract string Tipo { get; }
@@ -28,7 +30,7 @@ public abstract class ManejadorDeSeleccionadas : IManejadorDeEventoDeIntegracion
 
     protected async Task GuardarAsync(JsonElement p, Guid cicloId, Guid programaId, OrigenDeOferta origen, CancellationToken ct)
     {
-        var postulacionId = p.GetProperty("postulacionId").GetGuid();
+        var postulacionId = p.ValueKind == JsonValueKind.String ? p.GetGuid() : Id(p, "postulacionId");
         var fila = await _db.PostulacionesSeleccionadas.FirstOrDefaultAsync(f => f.PostulacionId == postulacionId, ct)
                    ?? _db.PostulacionesSeleccionadas.Local.FirstOrDefault(f => f.PostulacionId == postulacionId);
         if (fila is null)
@@ -43,24 +45,49 @@ public abstract class ManejadorDeSeleccionadas : IManejadorDeEventoDeIntegracion
 
         fila.CicloId = cicloId;
         fila.ProgramaId = programaId;
-        fila.PostulanteId = p.GetProperty("postulanteId").GetGuid();
-        fila.NombreDelPostulante = Texto(p, "nombreDelPostulante");
-        fila.Identificacion = Texto(p, "identificacion");
-        fila.UniversidadId = p.GetProperty("universidadId").GetGuid();
-        fila.CarreraId = p.GetProperty("carreraId").GetGuid();
-        fila.PeriodoAcademicoId = p.GetProperty("periodoAcademicoId").GetGuid();
+        var datos = DatosDelEvento(p) ?? await _consulta.ObtenerAsync(postulacionId, cicloId, programaId, ct);
+        if (IdOpcional(p, "postulanteId") is Guid postulanteId && postulanteId != datos.PostulanteId)
+            throw new InvalidOperationException("El postulante del evento no coincide con la postulación.");
+
+        fila.PostulanteId = datos.PostulanteId;
+        fila.Identificacion = datos.Identificacion;
+        var nombre = Texto(p, "nombreDelPostulante");
+        fila.NombreDelPostulante = string.IsNullOrWhiteSpace(nombre) ? datos.Identificacion : nombre;
+        fila.UniversidadId = datos.UniversidadId;
+        fila.CarreraId = datos.CarreraId;
+        fila.PeriodoAcademicoId = datos.PeriodoAcademicoId;
         fila.Origen = origen;
-        fila.TieneDiscrepancia = p.TryGetProperty("tieneDiscrepancia", out var d) && d.ValueKind == JsonValueKind.True;
+        fila.TieneDiscrepancia = p.ValueKind == JsonValueKind.Object
+            && p.TryGetProperty("tieneDiscrepancia", out var d) && d.ValueKind == JsonValueKind.True;
     }
 
     protected static Guid Id(JsonElement contenido, string propiedad) => contenido.GetProperty(propiedad).GetGuid();
 
     private static string Texto(JsonElement p, string propiedad)
-        => p.TryGetProperty(propiedad, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : string.Empty;
+        => p.ValueKind == JsonValueKind.Object && p.TryGetProperty(propiedad, out var v)
+            && v.ValueKind == JsonValueKind.String ? v.GetString()! : string.Empty;
+
+    private static Guid? IdOpcional(JsonElement p, string propiedad)
+        => p.ValueKind == JsonValueKind.Object && p.TryGetProperty(propiedad, out var v)
+            && v.ValueKind == JsonValueKind.String && v.TryGetGuid(out var id) && id != Guid.Empty ? id : null;
+
+    private static DatosDeSeleccion? DatosDelEvento(JsonElement p)
+    {
+        var identificacion = Texto(p, "identificacion");
+        if (IdOpcional(p, "postulanteId") is Guid postulanteId
+            && IdOpcional(p, "universidadId") is Guid universidadId
+            && IdOpcional(p, "carreraId") is Guid carreraId
+            && IdOpcional(p, "periodoAcademicoId") is Guid periodoAcademicoId
+            && !string.IsNullOrWhiteSpace(identificacion))
+            return new(postulanteId, universidadId, carreraId, periodoAcademicoId, identificacion);
+
+        return null;
+    }
 }
 
 /// <summary>RankingEmitido (Área 2): cada elemento de <c>seleccionadas</c> entra a la bandeja con origen Ranking.</summary>
-public sealed class ManejadorDeRankingEmitido(BecasDbContext db, IReloj reloj) : ManejadorDeSeleccionadas(db, reloj)
+public sealed class ManejadorDeRankingEmitido(BecasDbContext db, IReloj reloj, ConsultaDeSeleccionHttp consulta)
+    : ManejadorDeSeleccionadas(db, reloj, consulta)
 {
     public override string Tipo => "RankingEmitido";
 
@@ -73,7 +100,8 @@ public sealed class ManejadorDeRankingEmitido(BecasDbContext db, IReloj reloj) :
 }
 
 /// <summary>PostulanteDeListaDeEsperaPropuesto (Área 2, HU-24): la postulación propuesta entra con origen ListaDeEspera.</summary>
-public sealed class ManejadorDePostulanteDeListaDeEsperaPropuesto(BecasDbContext db, IReloj reloj) : ManejadorDeSeleccionadas(db, reloj)
+public sealed class ManejadorDePostulanteDeListaDeEsperaPropuesto(BecasDbContext db, IReloj reloj, ConsultaDeSeleccionHttp consulta)
+    : ManejadorDeSeleccionadas(db, reloj, consulta)
 {
     public override string Tipo => "PostulanteDeListaDeEsperaPropuesto";
 

@@ -17,7 +17,7 @@ public sealed class SuspensionDeBecasController(ISender sender) : ControllerBase
     [HttpPost("{becaId:guid}/suspender")]
     public async Task<IActionResult> Suspender(Guid becaId, Solicitud solicitud, CancellationToken ct)
     {
-        var actor = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var actor = Guid.Parse((User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier))!);
         return ResultadoHttp.De(await sender.Send(new SuspenderBeca(becaId, actor, solicitud.Motivo,
             solicitud.AccionEsperada, solicitud.FechaDeRevision, solicitud.RevisionIndefinida), ct));
     }
