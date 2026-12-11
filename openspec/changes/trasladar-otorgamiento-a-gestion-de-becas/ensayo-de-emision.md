@@ -19,7 +19,7 @@ En una tercera ejecución, Hangfire recuperó la emisión sin otro PUT. También
 
 El [ensayo de datos](ensayar-datos.py) importó en una transacción temporal 5 ofertas, 5 reservas, 1 compromiso aprobado y 1 versión de su documento. Comparó las filas completas, comprobó las referencias y verificó que la reversión eliminara las tablas temporales. El SHA-256 de la instantánea sintética fue `36906b43b5884e83158b3fe982d9a9a6f57e503b9475e72a1c0c65bd3b58574c`.
 
-La copia conserva identificadores, estados y referencias a documentos. La importación en las tablas definitivas y el cambio de las rutas públicas quedan pendientes.
+La copia conserva identificadores, estados y referencias a documentos. El cambio de las rutas públicas queda pendiente.
 
 Al repetir el ensayo con un respaldo restaurado de Programas, el lote persistido incluyó dos ofertas aceptadas, dos emitidas, una rechazada, cinco reservas, un compromiso aprobado y una versión. La lectura desde otra conexión coincidió con la instantánea y la reversión dejó el lote vacío. El inventario no detectó referencias incoherentes. Encontró seis mensajes pendientes en Programas: tres `OfertaEmitida` cuyo último intento falló al resolver `postulacion:8080`, y dos `OfertaAceptada` y un `CompromisoAprobado` que registraron configuración o credenciales faltantes de `PROGRAMAS_GESTION_BECAS`. Hay que conciliar su entrega por identificador con cada consumidor antes de habilitar el nuevo escritor.
 
@@ -28,6 +28,8 @@ Al levantar Postulaciones y configurar la cuenta local de Programas en Keycloak,
 Se verificó que los tres programas correspondían a ensayos, que las tres postulaciones no existían en Postulaciones y que el periodo de la aceptación tampoco existía en Calendario. Los cinco mensajes sintéticos se archivaron íntegros en `conciliacion_de_ensayo.eventos` de la base local, con su motivo. El outbox quedó sin pendientes de esos tipos. El archivo conserva el identificador, la carga y los metadatos originales para una eventual restauración y mantiene el campo de envío sin confirmar.
 
 Con `--exigir-outbox-conciliado`, el importador rechazó el respaldo anterior y aceptó el respaldo conciliado. En el esquema de ensayo verificó las mismas cinco ofertas, cinco reservas, un compromiso y una versión, y revirtió el lote. La opción consulta el outbox y las filas en la misma instantánea.
+
+La migración `OfertasYCompromisos` creó las tablas relacionales de Gestión. Con `--tablas-de-dominio` se importaron en una base aislada dos ofertas aceptadas, dos emitidas, una rechazada, un compromiso aprobado y una versión de documento. Las cinco reservas se contrastaron en el origen, donde siguen contabilizadas. Repetir la importación conservó los conteos. Un lote con una versión divergente y una oferta adicional falló y se revirtió completo. Las rutas públicas de escritura siguen en Programas.
 
 ## Ensayo con un escritor por vez
 

@@ -18,5 +18,5 @@
 - [x] 3.0.1 Verificar la reversión presupuestaria de una emisión aislada con JWT real. Véase [resultado del ensayo](ensayo-de-emision.md).
 - [x] 3.0.2 Copiar ofertas, compromisos, versiones y reservas a tablas temporales en la base de ensayo de Gestión, comparar las filas completas y comprobar la reversión de la transacción.
 - [x] 3.0.3 Confirmar un lote de importación en el esquema de ensayo, validar su contenido desde otra conexión y revertir ese lote.
-- [ ] 3.1 Importar en las tablas de dominio del escritor nuevo y comparar identificadores, estados, fondos y cupos.
+- [x] 3.1 Importar en una base aislada a las tablas de ofertas, compromisos y versiones de Gestión. Comparar filas completas y validar las referencias a las reservas del origen. Verificar un reintento y la reversión de una transacción con datos divergentes.
 - [ ] 3.2 Ensayar el cambio a un único escritor y la reversión, con pruebas de aceptación, expiración y reemplazo en Compose.

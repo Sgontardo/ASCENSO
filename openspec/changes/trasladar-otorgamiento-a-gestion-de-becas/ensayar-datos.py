@@ -1,4 +1,4 @@
-"""Contrasta una instantánea de Otorgamiento con una importación temporal en PostgreSQL."""
+"""Contrasta una instantánea de Otorgamiento con una copia de Gestión en PostgreSQL."""
 
 import argparse
 import base64
@@ -10,7 +10,8 @@ import uuid
 
 EXPORTAR = """
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
-SELECT jsonb_build_object(
+SELECT jsonb_build_object('instantanea', encode(convert_to(datos::text, 'UTF8'), 'base64'))
+FROM (SELECT jsonb_build_object(
     'ofertas', COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)
         FROM programas.ofertas_de_beca AS o), '[]'::jsonb),
     'compromisos', COALESCE((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id)
@@ -19,7 +20,8 @@ SELECT jsonb_build_object(
         FROM programas.versiones_del_compromiso AS v), '[]'::jsonb),
     'reservas', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
         FROM programas.reservas_de_presupuesto AS r
-        WHERE EXISTS (SELECT FROM programas.ofertas_de_beca AS o WHERE o.reserva_id = r.id)), '[]'::jsonb));
+        WHERE EXISTS (SELECT FROM programas.ofertas_de_beca AS o WHERE o.reserva_id = r.id)), '[]'::jsonb)) AS datos
+) AS exportacion;
 SELECT jsonb_build_object('pendientes', COALESCE(jsonb_agg(jsonb_build_object(
     'id', id, 'tipo', tipo) ORDER BY ocurrido_en, id), '[]'::jsonb))
 FROM programas.outbox
@@ -110,22 +112,35 @@ def main():
     cli.add_argument("--usuario", required=True)
     cli.add_argument("--origen", required=True)
     cli.add_argument("--destino", required=True)
-    cli.add_argument("--persistir-ensayo", action="store_true",
+    modo = cli.add_mutually_exclusive_group()
+    modo.add_argument("--persistir-ensayo", action="store_true",
                      help="Confirma la copia en el esquema de ensayo y verifica su reversión desde otra conexión.")
+    modo.add_argument("--tablas-de-dominio", action="store_true",
+                      help="Confirma la copia en las tablas de ofertas y compromisos de una base aislada de Gestión.")
     cli.add_argument("--exigir-outbox-conciliado", action="store_true",
                      help="Detiene la copia si quedan mensajes de Otorgamiento pendientes en el origen.")
     args = cli.parse_args()
     if args.origen == args.destino:
         cli.error("Usa dos bases distintas para el ensayo.")
-    if args.persistir_ensayo and "_ensayo" not in args.destino:
+    if (args.persistir_ensayo or args.tablas_de_dominio) and not args.destino.startswith("ascenso_seguimiento_ensayo_"):
         cli.error("La prueba con confirmación debe usar una base de ensayo.")
 
-    origen, outbox = consultar(args.usuario, args.origen, EXPORTAR)
-    if args.exigir_outbox_conciliado and outbox["pendientes"]:
+    exportacion, outbox = consultar(args.usuario, args.origen, EXPORTAR)
+    if (args.exigir_outbox_conciliado or args.tablas_de_dominio) and outbox["pendientes"]:
         cli.error(f"El origen conserva eventos pendientes de Otorgamiento: {outbox['pendientes']}")
-    contenido = json.dumps(origen, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    contenido = base64.b64decode(exportacion["instantanea"])
+    origen = json.loads(contenido)
     carga = base64.b64encode(contenido).decode("ascii")
     sql = IMPORTAR.replace("{carga}", carga)
+    if args.tablas_de_dominio:
+        resultado = importar_en_tablas_de_dominio(args.usuario, args.destino, sql)
+        print(json.dumps({
+            "filas": {clase: len(filas) for clase, filas in origen.items()},
+            "sha256": hashlib.sha256(contenido).hexdigest(),
+            "eventosPendientes": 0,
+            **resultado,
+        }, ensure_ascii=False, indent=2))
+        return
     if args.persistir_ensayo:
         copia, reversion = importar_y_revertir(args.usuario, args.destino, sql)
     else:
@@ -138,6 +153,45 @@ def main():
         "eventosPendientes": len(outbox["pendientes"]),
         **reversion,
     }, ensure_ascii=False, indent=2))
+
+
+def importar_en_tablas_de_dominio(usuario, base, sql):
+    tablas = {
+        "ofertas": "ofertas_de_beca",
+        "compromisos": "compromisos_del_becario",
+        "versiones": "versiones_del_compromiso",
+    }
+    preparacion = sql[:sql.index("SELECT jsonb_build_object(\n    'ofertas', COALESCE(jsonb_agg")]
+    lectura = ""
+    copia = ""
+    comprobaciones = ""
+    for clase, tabla in tablas.items():
+        copia += f"""
+        INSERT INTO public.{tabla}
+        SELECT (jsonb_populate_record(NULL::public.{tabla}, datos)).*
+        FROM registros WHERE clase = '{clase}'
+        ON CONFLICT (id) DO NOTHING;
+        """
+        comprobaciones += f"""
+        IF EXISTS (
+            SELECT FROM registros r LEFT JOIN public.{tabla} t ON t.id = r.id
+            WHERE r.clase = '{clase}' AND to_jsonb(t) IS DISTINCT FROM r.datos
+        ) THEN
+            RAISE EXCEPTION 'La tabla {tabla} no coincide con el origen';
+        END IF;
+        """
+        lectura += f"""'{clase}', (SELECT count(*) FROM public.{tabla}
+                    WHERE id IN (SELECT id FROM registros WHERE clase = '{clase}')), """
+
+    [resultado] = consultar(usuario, base, preparacion + """
+        LOCK TABLE public.ofertas_de_beca, public.compromisos_del_becario,
+            public.versiones_del_compromiso IN SHARE ROW EXCLUSIVE MODE;
+    """ + copia + f"""
+        DO $$ BEGIN {comprobaciones} END $$;
+        SELECT jsonb_build_object({lectura}'filasIdenticas', true);
+        COMMIT;
+        """)
+    return {"tablasDeGestion": resultado}
 
 
 def importar_y_revertir(usuario, base, sql):

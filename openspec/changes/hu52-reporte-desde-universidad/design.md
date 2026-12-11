@@ -18,7 +18,11 @@ Programas conserva la configuración de universidades y convenios. Gestión de l
 
 ### Recepción para el dictamen de renovación
 
-`PUT /internos/becas/{becaId}/periodos/{periodoId}/reporte-certificado` recibe un reporte versionado con la referencia de certificación, el promedio y su escala, las materias, la matrícula y los valores de condiciones. El JWT debe tener rol de integración y el cliente `azp` asociado a la universidad en `GESTION_BECAS_REPORTES_CLIENTES__<uuid>`. La universidad y el periodo deben coincidir con la beca vigente. La aprobación consulta ese reporte por separado del contexto de renovación y usa el promedio normalizado a 20. Quedan pendientes el adaptador productor y el historial académico de HU-52.
+`PUT /internos/becas/{becaId}/periodos/{periodoId}/reporte-certificado` recibe un reporte versionado con la referencia de certificación, el promedio y su escala, las materias, la matrícula y los valores de condiciones. El JWT debe tener rol de integración y el cliente `azp` asociado a la universidad en `GESTION_BECAS_REPORTES_CLIENTES__<uuid>`. La universidad y el periodo deben coincidir con la beca vigente. La aprobación consulta ese reporte por separado del contexto de renovación y usa el promedio normalizado a 20.
+
+`publicar-certificacion.py` recibe por entrada estándar un JSON con `becaId`, `periodoAcademicoId`, `identificacion` y `periodo`. Consulta por POST el contrato académico de la universidad con `identificacion` y `periodo`. La respuesta incluye el reporte certificado, `identificacion`, `universidadId` y `periodoAcademicoId`. El adaptador comprueba esas referencias antes de autenticarse en Keycloak y entregar el reporte a Gestión.
+
+La configuración usa `REPORTE_UNIVERSIDAD_ID`, `REPORTE_UNIVERSIDAD_URL`, `REPORTE_UNIVERSIDAD_TOKEN`, `REPORTE_KEYCLOAK_TOKEN_URL`, `REPORTE_GESTION_URL`, `REPORTE_GESTION_CLIENT_ID` y `REPORTE_GESTION_CLIENT_SECRET`. Se verificó la entrega en Compose con una universidad simulada, Keycloak y Gestión de Becas. Quedan pendientes un endpoint universitario real, el historial académico y la consulta programada de HU-52.
 
 ### 2. Agregado
 `SeguimientoAcademico.RecibirReporteCertificado(EstatusAcademicoNormalizado)` registra el reporte con origen `Universidad`, publica `ReporteAcademicoCertificadoPorUniversidad` y, si ya había reporte del becario con valores distintos, `DiscrepanciaDeReporteDetectada` (INV-SEG-03). `ResolutorDeReporteVigente` decide el vigente. `RegistrarRetiroInformado` registra el retiro y alerta (INV-SEG-10); la beca no cambia.
