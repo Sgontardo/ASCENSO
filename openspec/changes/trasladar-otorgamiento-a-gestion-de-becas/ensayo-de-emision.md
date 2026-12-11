@@ -36,3 +36,7 @@ La migración `OfertasYCompromisos` creó las tablas relacionales de Gestión. C
 En el programa de prueba `ba3a167e-4383-41f3-86e6-d2756e89aade`, Gestión de la Beca registró la emisión de ensayo `3fdf9dfa-da14-48e1-9054-92a017ec0441`. El clon de Programas retomó la escritura después de la compensación y quedó con una oferta. En la base de Gestión, la emisión de ensayo quedó `Compensada`, con su bitácora histórica y el mensaje pendiente retirado.
 
 Se repitió en Compose el ensayo de emisión con carta, compensación y reanudación de Programas. En la copia conciliada también se verificó que repetir una reserva de renovación de 100 conserva su identificador y que repetirla con 101 devuelve 409. El productor de solicitudes y aprobaciones de renovación sigue pendiente en HU-56 y HU-57.
+
+## Respuestas y reemplazo sobre las tablas importadas
+
+Una corrida de Compose importó cinco ofertas en una base aislada de Gestión. Al aceptar una oferta importada, Programas vinculó su reserva al mismo `becaId` en el reintento y Gestión rechazó un intento con otro becario. Para el caso de vencimiento se adelantó la fecha límite de otra oferta exclusivamente en el clon. Gestión liberó 1.200 una sola vez y rechazó una aceptación posterior. La ruta de reemplazo usó un candidato sintético del mismo ciclo, guardó un PDF y reservó 900 en el clon de Programas. La reversión retiró el reemplazo y su mensaje pendiente y liberó sus 900 en forma idempotente. Los sobres de aceptación y vencimiento quedaron pendientes de despacho.

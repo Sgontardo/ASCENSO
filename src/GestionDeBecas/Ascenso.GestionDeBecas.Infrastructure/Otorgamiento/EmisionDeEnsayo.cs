@@ -20,7 +20,7 @@ public sealed record SolicitudDeEmision(Guid ProgramaId, Guid PostulacionId, Gui
 
 public sealed record DatosDePublicacion(Guid CicloId, Guid PostulanteId, Guid UniversidadId, Guid CarreraId,
     int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default,
-    DatosDeCartaDeEnsayo? Carta = null);
+    DatosDeCartaDeEnsayo? Carta = null, Guid? OfertaExpiradaId = null);
 
 public sealed record DatosDeCartaDeEnsayo(string NombreDelPostulante, string Identificacion, string Programa,
     string Universidad, string Carrera, string Cobertura, IReadOnlyList<string> Condiciones);
@@ -28,7 +28,7 @@ public sealed record DatosDeCartaDeEnsayo(string NombreDelPostulante, string Ide
 public sealed record ResultadoDeEmision(Guid OfertaId, Guid? ReservaId, string Estado);
 public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAcademicoId, decimal Monto);
 
-public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
+public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
     IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger) : IReservaDeRenovacion
 {
     internal const string ClienteHttp = "PresupuestoDeEnsayo";
@@ -89,10 +89,30 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
                 logger.LogWarning(ex, "Sigue pendiente la recuperación de la oferta de ensayo {OfertaId}", pendiente.OfertaId);
             }
         }
+        var respuestas = await db.Database.SqlQuery<Guid>($"""
+            SELECT r.oferta_id AS "Value" FROM respuestas_de_ofertas_ensayo r
+            JOIN ofertas_de_beca o ON o.id = r.oferta_id WHERE o.estado = 'Emitida'
+            ORDER BY r.decidida_en
+            """).ToListAsync(ct);
+        foreach (var ofertaId in respuestas)
+        {
+            try
+            {
+                await ConfirmarRespuestaAsync(ofertaId, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Sigue pendiente la respuesta de ensayo de la oferta {OfertaId}", ofertaId);
+            }
+        }
     }
 
     public async Task<ResultadoDeEmision?> EjecutarAsync(Guid ofertaId, SolicitudDeEmision solicitud, CancellationToken ct)
     {
+        if (solicitud.Publicacion is { OfertaExpiradaId: Guid anterior } datos &&
+            !await ValidarReemplazoAsync(ofertaId, solicitud, datos, anterior, ct))
+            return null;
+
         var publicacion = solicitud.Publicacion is null ? null : JsonSerializer.Serialize(solicitud.Publicacion, Json);
         // Confirma la identidad de la operación antes de que Programas pueda reservar.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -130,10 +150,24 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
 
     public async Task<ResultadoDeEmision?> RevertirAsync(Guid ofertaId, CancellationToken ct)
     {
-        // Una vez iniciada la reversión, ningún reintento puede confirmar ni publicar esta oferta de ensayo.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE intentos_de_emision SET estado = 'Revirtiendo' WHERE oferta_id = {ofertaId} AND estado = 'Emitida'
-            """, ct);
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            var intento = await ObtenerConBloqueoAsync(ofertaId, ct);
+            if (intento is null) return null;
+            if (intento.Estado == "Emitida")
+            {
+                var oferta = await BloquearOfertaAsync(ofertaId, ct);
+                if (oferta is not null)
+                {
+                    var respuesta = await ObtenerRespuestaAsync(ofertaId, ct);
+                    if (oferta.Estado != "Emitida" || respuesta is not null)
+                        return new(ofertaId, intento.ReservaId, oferta.Estado);
+                    await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ofertas_de_beca WHERE id = {ofertaId}", ct);
+                }
+                await CambiarEstadoAsync(ofertaId, "Revirtiendo", ct);
+            }
+            await tx.CommitAsync(ct);
+        }
         return await FinalizarLiberacionAsync(ofertaId, ct);
     }
 
@@ -173,7 +207,7 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
             await RegistrarPublicacionAsync(intento, ct);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation
-            && ex.ConstraintName == "ux_intentos_emision_postulacion")
+            && ex.ConstraintName is "ux_intentos_emision_postulacion" or "reemplazos_de_ofertas_ensayo_pkey")
         {
             // La decisión se confirma antes de liberar. Una reversión de la oferta ganadora no puede resucitar la perdedora.
             await tx.RollbackToSavepointAsync(punto, ct);
@@ -189,6 +223,7 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
     {
         if (intento.Solicitud.Publicacion is not { } datos) return;
         var referencia = intento.CartaReferencia;
+        long tamano = 0;
         if (datos.Carta is { } carta)
         {
             using var respuesta = await EnviarRutaAsync(HttpMethod.Put, RutaCarta(intento), new
@@ -198,10 +233,30 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
                 datos.ExigeCompromiso, datos.FechaLimiteDeRespuesta
             }, ct);
             respuesta.EnsureSuccessStatusCode();
-            referencia = (await respuesta.Content.ReadFromJsonAsync<CartaGuardada>(ct))?.Ruta
+            var guardada = await respuesta.Content.ReadFromJsonAsync<CartaGuardada>(ct);
+            referencia = guardada?.Ruta
                 ?? throw new HttpRequestException("Programas no devolvió la ruta de la carta.");
+            tamano = guardada!.Tamano;
         }
         var ahora = reloj.Ahora;
+        var condiciones = datos.Carta?.Condiciones.ToArray() ?? [];
+        const string cobertura = "MontoFijo";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO ofertas_de_beca (id, programa_id, ciclo_id, postulacion_id, postulante_id, universidad_id,
+                carrera_id, periodo_academico_id, origen, tipo_de_cobertura, monto_por_periodo, duracion_en_periodos,
+                exige_compromiso, fecha_limite_de_respuesta, carta_ruta, carta_tipo, carta_tamano, reserva_id, estado,
+                emitida_en, version, condiciones)
+            VALUES ({intento.OfertaId}, {intento.ProgramaId}, {datos.CicloId}, {intento.PostulacionId},
+                {datos.PostulanteId}, {datos.UniversidadId}, {datos.CarreraId}, {intento.PeriodoAcademicoId},
+                {datos.Origen}, {cobertura}, {intento.Monto}, {datos.DuracionEnPeriodos}, {datos.ExigeCompromiso},
+                {datos.FechaLimiteDeRespuesta}, {referencia}, 'application/pdf', {tamano}, {intento.ReservaId},
+                'Emitida', {ahora}, 1, {condiciones})
+            """, ct);
+        if (datos.OfertaExpiradaId is Guid anterior)
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reemplazos_de_ofertas_ensayo (oferta_expirada_id, oferta_id)
+                VALUES ({anterior}, {intento.OfertaId})
+                """, ct);
         var contenido = JsonSerializer.Serialize(new
         {
             intento.OfertaId, intento.ProgramaId, datos.CicloId, intento.PostulacionId, datos.PostulanteId,
@@ -300,7 +355,7 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
             ? uri.AbsoluteUri.TrimEnd('/') : throw new HttpRequestException($"Falta una URL válida en {clave}.");
 
     private sealed record Reserva(Guid ReservaId);
-    private sealed record CartaGuardada(string Ruta);
+    private sealed record CartaGuardada(string Ruta, long Tamano);
     private sealed record Token([property: JsonPropertyName("access_token")] string Valor);
     private sealed record Intento(Guid OfertaId, Guid ProgramaId, Guid PostulacionId, Guid PeriodoAcademicoId, decimal Monto,
         string CartaReferencia, Guid OperacionReservaId, Guid OperacionLiberacionId, Guid? ReservaId, string Estado, string? DatosPublicacion)

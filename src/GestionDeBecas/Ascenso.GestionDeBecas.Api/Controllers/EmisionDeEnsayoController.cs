@@ -47,6 +47,44 @@ public sealed class EmisionDeEnsayoController(EmisionDeEnsayo emision, IConfigur
         }
     }
 
+    [HttpPut("{ofertaExpiradaId:guid}/reemplazos/{ofertaId:guid}")]
+    public Task<IActionResult> EmitirReemplazo(Guid ofertaExpiradaId, Guid ofertaId, SolicitudDeEmision solicitud,
+        CancellationToken ct)
+    {
+        if (!EnsayoAutorizado()) return Task.FromResult<IActionResult>(NotFound());
+        if (solicitud.Publicacion is not { Origen: "ListaDeEspera" } datos)
+            return Task.FromResult<IActionResult>(BadRequest());
+
+        return Emitir(ofertaId, solicitud with { Publicacion = datos with { OfertaExpiradaId = ofertaExpiradaId } }, ct);
+    }
+
+    [HttpPost("{ofertaId:guid}/aceptacion")]
+    public Task<IActionResult> Aceptar(Guid ofertaId, AceptacionDeEnsayo solicitud, CancellationToken ct) =>
+        Responder(ofertaId, solicitud.BecarioId, ct);
+
+    [HttpPost("{ofertaId:guid}/vencimiento")]
+    public Task<IActionResult> Vencer(Guid ofertaId, CancellationToken ct) => Responder(ofertaId, null, ct);
+
+    private async Task<IActionResult> Responder(Guid ofertaId, Guid? becarioId, CancellationToken ct)
+    {
+        if (!EnsayoAutorizado()) return NotFound();
+        var sujeto = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (ofertaId == Guid.Empty || becarioId == Guid.Empty || !Guid.TryParse(sujeto, out var actorId)
+            || actorId == Guid.Empty)
+            return BadRequest();
+        try
+        {
+            var resultado = await emision.ResponderAsync(ofertaId, actorId, becarioId, ct);
+            return resultado is null ? Conflict() : Ok(resultado);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    public sealed record AceptacionDeEnsayo(Guid BecarioId);
+
     [HttpPut("~/internos/ensayo/otorgamiento/renovaciones/{renovacionId:guid}/reserva")]
     public async Task<IActionResult> ReservarRenovacion(Guid renovacionId, SolicitudDeReservaDeRenovacion solicitud,
         CancellationToken ct)

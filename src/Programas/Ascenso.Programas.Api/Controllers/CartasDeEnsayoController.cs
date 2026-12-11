@@ -18,8 +18,9 @@ public sealed class CartasDeEnsayoController(IGeneradorDeCartaDeOtorgamiento gen
     {
         if (!Autorizado()) return NotFound();
         var ruta = Ruta(programaId, ofertaId);
-        await almacen.GuardarAsync(generador.Generar(datos), ruta, "application/pdf", ct);
-        return Ok(new { ruta });
+        var contenido = generador.Generar(datos);
+        await almacen.GuardarAsync(contenido, ruta, "application/pdf", ct);
+        return Ok(new { ruta, tamano = contenido.LongLength });
     }
 
     [HttpDelete]

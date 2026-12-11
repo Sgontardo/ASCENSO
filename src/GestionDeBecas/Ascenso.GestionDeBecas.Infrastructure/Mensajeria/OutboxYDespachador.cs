@@ -135,6 +135,7 @@ public sealed class DespachadorDeOutbox(
                 $"""
                 SELECT * FROM outbox_mensajes
                 WHERE procesado_en IS NULL AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
+                    AND origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                     AND ({hayDestinosGenerales} OR tipo = {nameof(BecaActivada)})
                 ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
