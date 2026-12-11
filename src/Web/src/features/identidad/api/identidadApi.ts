@@ -8,11 +8,13 @@ import { useSesion } from "@/shared/auth/AuthContext";
 import type {
   AltaDeUsuario,
   CambioDeTipoYAlcance,
+  CatalogoDePermisosDto,
   FiltrosDeUsuarios,
   MisPermisosDto,
   ProgramaResumido,
   TipoDeUsuarioDto,
   UsuarioDto,
+  VistaPreviaDePermisosDto,
 } from "../tipos";
 import { useClienteDeAdministracion } from "./clienteDeAdministracion";
 
@@ -27,11 +29,18 @@ export interface ApiDeIdentidad {
   restablecerSegundoFactor(usuarioId: string): Promise<void>;
   listarTiposDeUsuario(): Promise<TipoDeUsuarioDto[]>;
   listarProgramas(): Promise<ProgramaResumido[]>;
+  // HU-76
+  obtenerCatalogoDePermisos(): Promise<CatalogoDePermisosDto>;
+  crearTipoDeUsuario(nombre: string, permisos: string[]): Promise<TipoDeUsuarioDto>;
+  previsualizarPermisos(codigo: string, permisos: string[]): Promise<VistaPreviaDePermisosDto>;
+  cambiarPermisos(codigo: string, permisos: string[]): Promise<void>;
+  eliminarTipoDeUsuario(codigo: string): Promise<void>;
   // HU-77
   obtenerMisPermisos(): Promise<MisPermisosDto>;
 }
 
 const USUARIOS = "/api/identidad/usuarios";
+const TIPOS = "/api/identidad/tipos-de-usuario";
 const segmento = (valor: string) => encodeURIComponent(valor);
 
 export function crearIdentidadApi(
@@ -61,14 +70,26 @@ export function crearIdentidadApi(
         `${USUARIOS}/${segmento(usuarioId)}/restablecer-segundo-factor`,
         {},
       ),
-    listarTiposDeUsuario: () =>
-      administracion.obtener<TipoDeUsuarioDto[]>("/api/identidad/tipos-de-usuario"),
+    listarTiposDeUsuario: () => administracion.obtener<TipoDeUsuarioDto[]>(TIPOS),
     listarProgramas: async () => {
       const lista = await programas.obtener<ProgramaResumido[]>("/programas/presupuesto", {
         cache: "no-store",
       });
       return lista.map(({ programaId, nombre }) => ({ programaId, nombre }));
     },
+    obtenerCatalogoDePermisos: () =>
+      administracion.obtener<CatalogoDePermisosDto>("/api/identidad/permisos"),
+    crearTipoDeUsuario: (nombre, permisos) =>
+      administracion.enviarPost<TipoDeUsuarioDto>(TIPOS, { nombre, permisos }),
+    previsualizarPermisos: (codigo, permisos) =>
+      administracion.enviarPost<VistaPreviaDePermisosDto>(
+        `${TIPOS}/${segmento(codigo)}/permisos/vista-previa`,
+        { permisos },
+      ),
+    cambiarPermisos: (codigo, permisos) =>
+      administracion.enviarPut<void>(`${TIPOS}/${segmento(codigo)}/permisos`, { permisos }),
+    eliminarTipoDeUsuario: (codigo) =>
+      administracion.enviarDelete<void>(`${TIPOS}/${segmento(codigo)}`),
     obtenerMisPermisos: () =>
       administracion.obtener<MisPermisosDto>("/api/identidad/mis-permisos", { cache: "no-store" }),
   };

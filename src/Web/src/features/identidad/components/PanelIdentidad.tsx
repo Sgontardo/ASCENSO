@@ -25,6 +25,13 @@ export const SECCIONES_DE_IDENTIDAD: SeccionDeIdentidad[] = [
     roles: ["Direccion"],
   },
   {
+    ruta: "/identidad/tipos-de-usuario",
+    titulo: "Tipos de usuario y permisos",
+    descripcion: "Qué operaciones puede hacer cada tipo, con aviso de permisos incompatibles.",
+    hu: "HU-76",
+    roles: ["Direccion"],
+  },
+  {
     ruta: "/identidad/seguridad",
     titulo: "Verificación en dos pasos",
     descripcion: "Estado del segundo factor de tu sesión y qué hacer si pierdes el dispositivo.",

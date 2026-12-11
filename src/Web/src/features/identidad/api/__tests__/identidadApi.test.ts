@@ -69,6 +69,28 @@ describe("crearIdentidadApi — usuarios internos (HU-75)", () => {
   });
 });
 
+describe("crearIdentidadApi — tipos de usuario (HU-76)", () => {
+  it("previsualiza, cambia y elimina sobre la ruta del tipo", async () => {
+    const { fetch, cliente } = clienteQueResponde(null, 204);
+    const api = crearIdentidadApi(cliente, cliente);
+
+    await api.previsualizarPermisos("Coordinador", ["ExportarReportes"]);
+    await api.cambiarPermisos("Coordinador", ["ExportarReportes"]);
+    await api.eliminarTipoDeUsuario("AsistenteDePrograma");
+
+    expect(fetch.mock.calls[0][0]).toBe(
+      "http://adm/api/identidad/tipos-de-usuario/Coordinador/permisos/vista-previa",
+    );
+    expect(fetch.mock.calls[0][1].method).toBe("POST");
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ permisos: ["ExportarReportes"] });
+    expect(fetch.mock.calls[1][1].method).toBe("PUT");
+    expect(fetch.mock.calls[2]).toEqual([
+      "http://adm/api/identidad/tipos-de-usuario/AsistenteDePrograma",
+      expect.objectContaining({ method: "DELETE" }),
+    ]);
+  });
+});
+
 describe("crearIdentidadApi — permisos de la sesión (HU-77)", () => {
   it("consulta los permisos de la sesión para ocultar los botones", async () => {
     const mios = { tipo: "Direccion", permisos: ["GestionarUsuarios"], alcance: "Todos", programas: [] };

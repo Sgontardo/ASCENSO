@@ -81,6 +81,28 @@ export const ETIQUETAS_DE_ALCANCE: Record<TipoDeAlcance, string> = {
   ComitesDe: "Comités de programas",
 };
 
+export interface ParIncompatible {
+  a: string;
+  b: string;
+}
+
+/** Lista fija de operaciones y pares que no pueden ir juntos en un tipo (RD-24). */
+export interface CatalogoDePermisosDto {
+  permisos: string[];
+  incompatibles: ParIncompatible[];
+}
+
+/** Lo que pasará si se confirma el cambio de permisos (HU-76 paso 4). */
+export interface VistaPreviaDePermisosDto {
+  codigo: string;
+  usuariosAfectados: number;
+  agregados: string[];
+  quitados: string[];
+}
+
+/** Permisos que la Dirección nunca pierde (CA-76.4). */
+export const PERMISOS_PROTEGIDOS_DE_DIRECCION = ["GestionarUsuarios", "GestionarTiposDeUsuario"];
+
 // ── HU-77 · permisos de la sesión ─────────────────────────────────────────────────────────────
 
 /** Permisos con que el portal decide qué botones mostrar en las pantallas de identidad. */
