@@ -60,7 +60,15 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
             var renovacion = beca.BuscarRenovacion(renovacionId)!;
             renovacion.ConfirmarReserva(Guid.NewGuid()).EsExito.Should().BeTrue();
             var aprobacion = ContextoDeDecision.Crear(Guid.NewGuid(), "Coordinador", ahora, "Aprobar renovación").Valor;
-            beca.AprobarRenovacion(renovacion, true, 16, 15, false, aprobacion).EsExito.Should().BeTrue();
+            var reglas = new[]
+            {
+                new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 15, null,
+                    ConsecuenciaDePermanencia.LlamadoDeAtencion),
+            };
+            var permanencia = EvaluadorDePermanencia.Evaluar(beca, beca.PeriodoAcademicoId, 16, reglas,
+                new Dictionary<string, ValorAcademico>(), false);
+            var dictamen = DictamenDeRenovacion.Evaluar(beca, renovacion, permanencia?.Evaluacion, 15);
+            beca.AprobarRenovacion(renovacion, dictamen, aprobacion).EsExito.Should().BeTrue();
             await repositorio.GuardarAsync(beca);
             await unidad.ConfirmarAsync();
         }

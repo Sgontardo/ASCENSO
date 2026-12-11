@@ -204,12 +204,13 @@ public sealed class Beca : RaizDeAgregado
         return renovacion;
     }
 
-    public Result AprobarRenovacion(Renovacion renovacion, bool cumplePermanencia, decimal promedio, decimal minimo,
-        bool hayConsecuenciaPendiente, ContextoDeDecision decision)
+    public Result AprobarRenovacion(Renovacion renovacion, DictamenDeRenovacion dictamen, ContextoDeDecision decision)
     {
         if (!PuedeRenovar() || !_renovaciones.Contains(renovacion)
             || renovacion.Estado != EstadoDeRenovacion.PendienteDeEvaluacion || renovacion.Periodo <= PeriodoActual
-            || renovacion.ReservaId is null || !cumplePermanencia || promedio < minimo || hayConsecuenciaPendiente)
+            || renovacion.ReservaId is null || dictamen.Motivo != MotivoDeDictamen.Aprobable
+            || dictamen.PeriodoEvaluadoId != PeriodoAcademicoId || dictamen.RenovacionId != renovacion.Id
+            || dictamen.ReservaId != renovacion.ReservaId)
             return new Error("Renovacion.NoAprobable", "La solicitud no reúne las condiciones de aprobación.");
 
         renovacion.Aprobar();
