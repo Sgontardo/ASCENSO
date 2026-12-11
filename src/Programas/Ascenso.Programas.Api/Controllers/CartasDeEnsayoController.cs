@@ -13,6 +13,15 @@ namespace Ascenso.Programas.Api.Controllers;
 public sealed class CartasDeEnsayoController(IGeneradorDeCartaDeOtorgamiento generador, IAlmacenDeDocumentos almacen,
     IConfiguration configuracion, IWebHostEnvironment ambiente) : ControllerBase
 {
+    [HttpGet("~/internos/otorgamiento/programas/{programaId:guid}/cartas/{ofertaId:guid}")]
+    public async Task<IActionResult> Leer(Guid programaId, Guid ofertaId, [FromQuery] bool ensayo, CancellationToken ct)
+    {
+        if (!CuentaDeGestionAutorizada() || (ensayo && !Autorizado())) return NotFound();
+        var ruta = ensayo ? Ruta(programaId, ofertaId) : $"cartas/{programaId}/{ofertaId}.pdf";
+        var contenido = await almacen.LeerAsync(ruta, ct);
+        return contenido is null ? NotFound() : File(contenido, "application/pdf");
+    }
+
     [HttpPut]
     public async Task<IActionResult> Guardar(Guid programaId, Guid ofertaId, DatosDeLaCarta datos, CancellationToken ct)
     {
@@ -40,7 +49,10 @@ public sealed class CartasDeEnsayoController(IGeneradorDeCartaDeOtorgamiento gen
 
     private bool Autorizado() => ambiente.IsDevelopment()
         && bool.TryParse(configuracion["Otorgamiento:EnsayoHabilitado"], out var habilitado) && habilitado
-        && configuracion["GESTION_BECAS_PRESUPUESTO_CLIENT_ID"] is { Length: > 0 } cliente
+        && CuentaDeGestionAutorizada();
+
+    private bool CuentaDeGestionAutorizada() =>
+        configuracion["GESTION_BECAS_PRESUPUESTO_CLIENT_ID"] is { Length: > 0 } cliente
         && User.HasClaim("azp", cliente);
 
     private static string Ruta(Guid programaId, Guid ofertaId) => $"cartas/ensayo/{programaId}/{ofertaId}.pdf";

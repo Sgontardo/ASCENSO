@@ -20,7 +20,8 @@ public sealed record SolicitudDeEmision(Guid ProgramaId, Guid PostulacionId, Gui
 
 public sealed record DatosDePublicacion(Guid CicloId, Guid PostulanteId, Guid UniversidadId, Guid CarreraId,
     int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default,
-    DatosDeCartaDeEnsayo? Carta = null, Guid? OfertaExpiradaId = null);
+    DatosDeCartaDeEnsayo? Carta = null, Guid? OfertaExpiradaId = null, string TipoDeCobertura = "MontoFijo",
+    decimal? CostoDeReferencia = null);
 
 public sealed record DatosDeCartaDeEnsayo(string NombreDelPostulante, string Identificacion, string Programa,
     string Universidad, string Carrera, string Cobertura, IReadOnlyList<string> Condiciones);
@@ -29,10 +30,12 @@ public sealed record ResultadoDeEmision(Guid OfertaId, Guid? ReservaId, string E
 public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAcademicoId, decimal Monto);
 
 public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
-    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger) : IReservaDeRenovacion
+    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger, IBecaRepository becas,
+    IConsultaDePeriodos calendario, OpcionesDeGestionDeBecas opciones, UnidadDeTrabajo unidad) : IReservaDeRenovacion
 {
     internal const string ClienteHttp = "PresupuestoDeEnsayo";
     internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
+    internal const string TrabajoDeVencimiento = "gestion-becas-vencer-ofertas";
     internal const string EventoDeEmision = "OfertaEmitida";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -40,6 +43,36 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         => ambiente.IsDevelopment()
             && bool.TryParse(configuracion["Otorgamiento:EnsayoHabilitado"], out var habilitado)
             && habilitado;
+
+    public static bool EscritorHabilitado(IConfiguration configuracion) =>
+        bool.TryParse(configuracion["Otorgamiento:EscritorHabilitado"], out var habilitado) && habilitado;
+
+    public async Task VencerOfertasAsync(CancellationToken ct)
+    {
+        if (!EscritorHabilitado(configuracion)
+            || !Guid.TryParse(configuracion["GESTION_BECAS_OTORGAMIENTO_ACTOR_ID"], out var actorId) || actorId == Guid.Empty)
+            return;
+
+        var vencidas = await db.Database.SqlQuery<Guid>($"""
+            SELECT o.id AS "Value" FROM ofertas_de_beca o
+            LEFT JOIN respuestas_de_ofertas_ensayo r ON r.oferta_id = o.id
+            WHERE o.estado = 'Emitida' AND o.fecha_limite_de_respuesta < {reloj.Ahora}
+                AND (r.oferta_id IS NULL OR r.estado_objetivo = 'Expirada')
+            ORDER BY o.fecha_limite_de_respuesta, o.id
+            LIMIT 25
+            """).ToListAsync(ct);
+        foreach (var ofertaId in vencidas)
+        {
+            try
+            {
+                await ResponderAsync(ofertaId, actorId, null, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Sigue pendiente el vencimiento de la oferta {OfertaId}", ofertaId);
+            }
+        }
+    }
 
     public async Task<Guid?> ReservarRenovacionAsync(Guid renovacionId, SolicitudDeReservaDeRenovacion solicitud, CancellationToken ct)
     {
@@ -67,14 +100,16 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
 
     public async Task RecuperarPendientesAsync(CancellationToken ct)
     {
-        if (!Habilitado(configuracion, ambiente))
+        var ensayo = Habilitado(configuracion, ambiente);
+        var escritor = EscritorHabilitado(configuracion);
+        if (!ensayo && !escritor)
             return;
 
-        var pendientes = await db.Database.SqlQuery<Intento>($"""
+        var pendientes = ensayo || escritor ? await db.Database.SqlQuery<Intento>($"""
             SELECT * FROM intentos_de_emision
             WHERE estado IN ('Pendiente', 'PorCompensar', 'Compensando', 'Revirtiendo')
             ORDER BY oferta_id
-            """).ToListAsync(ct);
+            """).ToListAsync(ct) : [];
         foreach (var pendiente in pendientes)
         {
             try
@@ -92,6 +127,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         var respuestas = await db.Database.SqlQuery<Guid>($"""
             SELECT r.oferta_id AS "Value" FROM respuestas_de_ofertas_ensayo r
             JOIN ofertas_de_beca o ON o.id = r.oferta_id WHERE o.estado = 'Emitida'
+                AND ({ensayo} OR r.datos_aceptacion IS NOT NULL OR r.estado_objetivo IN ('Expirada', 'Rechazada'))
             ORDER BY r.decidida_en
             """).ToListAsync(ct);
         foreach (var ofertaId in respuestas)
@@ -165,9 +201,9 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
                     var entregas = await db.Database.SqlQuery<int>($"""
                         SELECT intentos AS "Value" FROM outbox_mensajes WHERE id = {ofertaId} FOR UPDATE
                         """).ToListAsync(ct);
-                    if (entregas.SingleOrDefault() > 0)
+                    if (entregas.SingleOrDefault() > 0 && intento.Solicitud.Publicacion?.OfertaExpiradaId is null)
                         return new(ofertaId, intento.ReservaId, oferta.Estado);
-                    await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision)
+                    await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
                         .ExecuteDeleteAsync(ct);
                     await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ofertas_de_beca WHERE id = {ofertaId}", ct);
                 }
@@ -194,6 +230,16 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         await CambiarEstadoAsync(ofertaId, "Compensada", ct);
         await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
             .ExecuteDeleteAsync(ct);
+        if (intento.Estado == "Revirtiendo" && intento.Solicitud.Publicacion is { OfertaExpiradaId: not null } datos)
+        {
+            db.OutboxMensajes.Add(new OutboxMensajeFila
+            {
+                Id = intento.OperacionLiberacionId, Tipo = "OfertaRevertida", Origen = OrigenRespuestasDeEnsayo,
+                Correlacion = datos.CicloId.ToString(), OcurridoEn = reloj.Ahora, CreadoEn = reloj.Ahora,
+                Contenido = JsonSerializer.Serialize(new { ofertaId, datos.CicloId, intento.PostulacionId, intento.ProgramaId }, Json)
+            });
+            await db.SaveChangesAsync(ct);
+        }
         await tx.CommitAsync(ct);
         return new(ofertaId, intento.ReservaId, "Compensada");
     }
@@ -214,7 +260,8 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
             await RegistrarPublicacionAsync(intento, ct);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation
-            && ex.ConstraintName is "ux_intentos_emision_postulacion" or "reemplazos_de_ofertas_ensayo_pkey")
+            && ex.ConstraintName is "ux_intentos_emision_postulacion" or "reemplazos_de_ofertas_ensayo_pkey"
+                or "ux_ofertas_gestion_postulacion_vigente")
         {
             // La decisión se confirma antes de liberar. Una reversión de la oferta ganadora no puede resucitar la perdedora.
             await tx.RollbackToSavepointAsync(punto, ct);
@@ -247,15 +294,14 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         }
         var ahora = reloj.Ahora;
         var condiciones = datos.Carta?.Condiciones.ToArray() ?? [];
-        const string cobertura = "MontoFijo";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO ofertas_de_beca (id, programa_id, ciclo_id, postulacion_id, postulante_id, universidad_id,
-                carrera_id, periodo_academico_id, origen, tipo_de_cobertura, monto_por_periodo, duracion_en_periodos,
+                carrera_id, periodo_academico_id, origen, tipo_de_cobertura, costo_de_referencia_aplicado, monto_por_periodo, duracion_en_periodos,
                 exige_compromiso, fecha_limite_de_respuesta, carta_ruta, carta_tipo, carta_tamano, reserva_id, estado,
                 emitida_en, version, condiciones)
             VALUES ({intento.OfertaId}, {intento.ProgramaId}, {datos.CicloId}, {intento.PostulacionId},
                 {datos.PostulanteId}, {datos.UniversidadId}, {datos.CarreraId}, {intento.PeriodoAcademicoId},
-                {datos.Origen}, {cobertura}, {intento.Monto}, {datos.DuracionEnPeriodos}, {datos.ExigeCompromiso},
+                {datos.Origen}, {datos.TipoDeCobertura}, {datos.CostoDeReferencia}, {intento.Monto}, {datos.DuracionEnPeriodos}, {datos.ExigeCompromiso},
                 {datos.FechaLimiteDeRespuesta}, {referencia}, 'application/pdf', {tamano}, {intento.ReservaId},
                 'Emitida', {ahora}, 1, {condiciones})
             """, ct);
@@ -330,6 +376,19 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
 
     private static string RutaCarta(Intento intento)
         => $"/internos/ensayo/programas/{intento.ProgramaId}/cartas/{intento.OfertaId}";
+
+    public async Task<byte[]?> LeerCartaAsync(OfertaDelTitular oferta, CancellationToken ct)
+    {
+        var ensayo = oferta.Carta == $"cartas/ensayo/{oferta.ProgramaId}/{oferta.OfertaId}.pdf";
+        if (!ensayo && oferta.Carta != $"cartas/{oferta.ProgramaId}/{oferta.OfertaId}.pdf")
+            return null;
+
+        using var respuesta = await EnviarRutaAsync(HttpMethod.Get,
+            $"/internos/otorgamiento/programas/{oferta.ProgramaId}/cartas/{oferta.OfertaId}?ensayo={ensayo}", null, ct);
+        if (respuesta.StatusCode == HttpStatusCode.NotFound) return null;
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadAsByteArrayAsync(ct);
+    }
 
     private async Task<HttpResponseMessage> EnviarRutaAsync(HttpMethod metodo, string ruta, object? datos, CancellationToken ct)
     {

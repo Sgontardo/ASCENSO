@@ -84,6 +84,24 @@ public class ListaDeEsperaTests
     }
 
     [Fact]
+    public void Reversion_restaura_la_propuesta_solo_para_la_oferta_que_origino_la_llamada()
+    {
+        var lista = Conformada(RankingEmitido(1, null, ("Ana", 1000m, 90m), ("Luis", 900m, 80m)));
+        var entrada = lista.Entradas.Single();
+        var oferta = Guid.NewGuid();
+        lista.ProponerSiguiente(Dinero.Crear(1200m).Valor, MotivoDeLiberacionDeCupo.OfertaExpirada, Ahora.AddHours(3));
+        lista.RegistrarOfertaEmitida(entrada.PostulacionId, Ahora.AddHours(4), oferta).Should().BeTrue();
+
+        lista.RevertirOfertaEmitida(entrada.PostulacionId, Guid.NewGuid()).Valor.Should().BeFalse();
+        entrada.Estado.Should().Be(EstadoDeEntradaEnListaDeEspera.Llamada);
+        lista.RevertirOfertaEmitida(entrada.PostulacionId, oferta).Valor.Should().BeTrue();
+        entrada.Estado.Should().Be(EstadoDeEntradaEnListaDeEspera.Propuesta);
+        entrada.MontoLiberadoPropuesta!.Valor.Should().Be(1200m);
+        entrada.LlamadaEn.Should().BeNull();
+        lista.RevertirOfertaEmitida(entrada.PostulacionId, oferta).Valor.Should().BeFalse();
+    }
+
+    [Fact]
     public void Conformar_ConRankingPreliminar_SeRechazaSinCrearLista()
     {
         var ciclo = CicloCerrado();

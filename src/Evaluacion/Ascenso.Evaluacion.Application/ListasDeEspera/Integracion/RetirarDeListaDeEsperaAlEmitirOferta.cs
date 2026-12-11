@@ -14,7 +14,8 @@ namespace Ascenso.Evaluacion.Application.ListasDeEspera.Integracion;
 public sealed record RetirarDeListaDeEsperaAlEmitirOferta(
     Guid EventoId,
     Guid CicloId,
-    Guid PostulacionId)
+    Guid PostulacionId,
+    Guid? OfertaId = null)
     : IRequest<Result<ResultadoDeRetiroDto>>, IComando;
 
 public sealed class RetirarDeListaDeEsperaAlEmitirOfertaValidator
@@ -70,7 +71,7 @@ public sealed class RetirarDeListaDeEsperaAlEmitirOfertaHandler
         if (lista is null)
             return ListaDeEsperaErrors.NoEncontrado;
 
-        var retirada = lista.RegistrarOfertaEmitida(new PostulacionId(c.PostulacionId), _reloj.Ahora);
+        var retirada = lista.RegistrarOfertaEmitida(new PostulacionId(c.PostulacionId), _reloj.Ahora, c.OfertaId);
 
         await _procesados.MarcarProcesado(c.EventoId, Nombre, ct);
         return new ResultadoDeRetiroDto(Procesado: true, Retirada: retirada);

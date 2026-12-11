@@ -52,7 +52,8 @@ public static class DependencyInjection
         services.AddScoped<IBecasQueries, BecasQueries>();
         services.AddScoped<IBitacoraDeAuditoria, BitacoraDeAuditoria>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
-        services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        services.AddScoped<UnidadDeTrabajo>();
+        services.AddScoped<IUnidadDeTrabajo>(sp => sp.GetRequiredService<UnidadDeTrabajo>());
 
         services.AddSingleton<TraductorDeEventosDeOutbox>();
         services.AddScoped<DespachadorDeOutbox>();
@@ -63,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
         services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<EmisionDeEnsayo>();
+        services.AddScoped<ConsultasDeOtorgamiento>();
         services.AddScoped<IReservaDeRenovacion>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ContextosDeRenovacion>();
         services.AddScoped<ReportesAcademicosCertificados>();

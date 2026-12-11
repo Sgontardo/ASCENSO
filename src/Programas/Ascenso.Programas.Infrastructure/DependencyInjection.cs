@@ -144,11 +144,15 @@ public static class DependencyInjection
 
         const string prefijoBecas = "PROGRAMAS_GESTION_BECAS";
         const string prefijoEvaluacion = "PROGRAMAS_EVALUACION";
+        const string prefijoAdministracion = "PROGRAMAS_ADMINISTRACION";
+        const string prefijoComunicaciones = "PROGRAMAS_COMUNICACIONES";
+        var destinoAdministracion = PublicadorDeEventosAutenticados.DestinoDesde(configuracion, prefijoAdministracion);
+        var destinoComunicaciones = PublicadorDeEventosAutenticados.DestinoDesde(configuracion, prefijoComunicaciones);
         var destinoBecas = PublicadorDeEventosAutenticados.DestinoDesde(configuracion, prefijoBecas);
         var destinoEvaluacion = PublicadorDeEventosAutenticados.DestinoDesde(configuracion, prefijoEvaluacion);
 
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos])
-            .Where(d => d != destinoBecas && d != destinoEvaluacion).ToArray();
+            .Where(d => d != destinoBecas && d != destinoEvaluacion && d != destinoAdministracion && d != destinoComunicaciones).ToArray();
         services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
         services.AddHttpClient(PublicadorDeEventosAutenticados.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -167,6 +171,13 @@ public static class DependencyInjection
                 publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
                     destinoEvaluacion, prefijoEvaluacion,
                     [nameof(OfertaEmitida), nameof(OfertaRechazada), nameof(OfertaExpirada)]);
+            if (destinoAdministracion is not null)
+                publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
+                    destinoAdministracion, prefijoAdministracion, ["BecarioHabilitado"]);
+            if (destinoComunicaciones is not null)
+                publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
+                    destinoComunicaciones, prefijoComunicaciones,
+                    ["BecarioHabilitado", "OfertaAceptada", "CompromisoRequerido", "CompromisoCargado", "CompromisoRechazado", "CompromisoNoEntregadoATiempo"]);
             if (string.IsNullOrWhiteSpace(basePostulaciones)) return publicador;
             var destino = new Uri(basePostulaciones.TrimEnd('/') + "/integracion/eventos/resultados-postulacion", UriKind.Absolute);
             return new PublicadorDeResultadosDePostulacion(publicador, clientes, configuracion, destino);

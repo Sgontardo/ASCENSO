@@ -31,6 +31,57 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         new(Encoding.UTF8.GetBytes("clave-simetrica-de-prueba-para-jwt-area5-32bytes!"));
 
     [Fact]
+    public async Task Otorgamiento_consulta_la_oferta_y_el_compromiso_importados_sin_habilitar_escritura()
+    {
+        await using var host = await CrearHostAsync();
+        using var cliente = host.CreateClient();
+        var titular = Guid.NewGuid();
+        var ofertaId = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var programaId = Guid.NewGuid();
+        var compromisoId = Guid.NewGuid();
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO ofertas_de_beca (id, programa_id, ciclo_id, postulacion_id, postulante_id,
+                    universidad_id, carrera_id, periodo_academico_id, origen, tipo_de_cobertura,
+                    monto_por_periodo, duracion_en_periodos, exige_compromiso, fecha_limite_de_respuesta,
+                    carta_ruta, carta_tipo, carta_tamano, reserva_id, estado, emitida_en, version, condiciones, beca_id)
+                VALUES ({ofertaId}, {programaId}, {Guid.NewGuid()}, {Guid.NewGuid()}, {titular},
+                    {Guid.NewGuid()}, {Guid.NewGuid()}, {Guid.NewGuid()}, 'Ranking', 'MontoFijo',
+                    900, 4, true, now() + interval '1 day', 'cartas/a.pdf', 'application/pdf', 100, {Guid.NewGuid()},
+                    'Aceptada', now(), 2, ARRAY['Mantener matrícula'], {becaId});
+                INSERT INTO compromisos_del_becario (id, beca_id, becario_id, oferta_id, programa_id, coordinador_id,
+                    texto_de_obligaciones, fecha_limite_de_entrega, estado, requerido_en, version, alerta_de_vencimiento_emitida)
+                VALUES ({compromisoId}, {becaId}, {Guid.NewGuid()}, {ofertaId}, {programaId}, {Guid.NewGuid()},
+                    'Obligaciones', now() + interval '1 day', 'Aprobado', now(), 3, false);
+                INSERT INTO versiones_del_compromiso (id, compromiso_id, numero, archivo_ruta,
+                    archivo_tipo, archivo_tamano, cargada_en, resultado)
+                VALUES ({Guid.NewGuid()}, {compromisoId}, 1, 'compromisos/a.pdf', 'application/pdf', 100, now(), 'Aprobada');
+                """);
+        }
+
+        var rutaOferta = $"/api/seguimiento/ofertas/{ofertaId}";
+        var rutaCompromiso = $"/api/seguimiento/becas/{becaId}/compromiso";
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Postulante", titular));
+        var oferta = await cliente.GetFromJsonAsync<JsonElement>(rutaOferta);
+        oferta.GetProperty("becaId").GetGuid().Should().Be(becaId);
+        (await cliente.PostAsJsonAsync(rutaOferta + "/rechazo", new { motivo = "Ensayo" }))
+            .StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Postulante"));
+        (await cliente.GetAsync(rutaOferta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Becario", titular));
+        var compromiso = await cliente.GetFromJsonAsync<JsonElement>(rutaCompromiso);
+        compromiso.GetProperty("versiones")[0].GetProperty("numero").GetInt32().Should().Be(1);
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Becario"));
+        (await cliente.GetAsync(rutaCompromiso)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var integracion = host.crearClienteIntegracion();
+        var pagos = await integracion.GetFromJsonAsync<JsonElement>(rutaCompromiso + "/habilita-desembolsos");
+        pagos.GetProperty("habilitaDesembolsos").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Renovacion_usa_contexto_academico_autorizado_y_reserva_antes_de_aprobar()
     {
         await using var baseApi = await CrearHostAsync();
