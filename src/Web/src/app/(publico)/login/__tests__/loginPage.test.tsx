@@ -75,6 +75,20 @@ describe("Pantalla /login", () => {
     expect(screen.getByText(/verificación en dos pasos/i)).toBeInTheDocument();
   });
 
+  it("HU-73: ofrece crear una cuenta de postulante y recuperar la contraseña", () => {
+    render(
+      <ConSesion usuario={null}>
+        <PaginaDeLogin />
+      </ConSesion>,
+    );
+
+    expect(screen.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/crear-cuenta");
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute(
+      "href",
+      "/recuperar-contrasena",
+    );
+  });
+
   it("en modo simulado permite elegir un usuario de prueba", async () => {
     const iniciarSesionSimulada = vi.fn();
 
