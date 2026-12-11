@@ -38,7 +38,7 @@ Con el reporte aún no evaluado, la solicitud aparece "en espera del reporte aca
 
 Alcance por programa asignado y sin conflicto de interés (`IConflictoDeInteresPort`).
 
-La aprobación en la API de transición usa `POST /api/seguimiento/becas/{becaId}/renovaciones/{renovacionId}/aprobar`. Exige rol `Coordinador`, segundo factor y coincidencia con el coordinador autorizado del contexto vigente. Gestión calcula la permanencia a partir del reporte y de las condiciones registradas por la fuente autorizada. El solicitante y el coordinador no pueden suministrar el dictamen desde las rutas públicas. Una aprobación sin reporte vigente, con conflicto de interés o sin reserva confirmada se rechaza.
+La aprobación en la API de transición usa `POST /api/seguimiento/becas/{becaId}/renovaciones/{renovacionId}/aprobar`. Exige rol `Coordinador`, segundo factor y coincidencia con el coordinador autorizado del contexto vigente. Gestión calcula la permanencia combinando las condiciones del contexto con el reporte certificado que entregó la cuenta autorizada de la universidad. El solicitante y el coordinador no pueden suministrar el dictamen desde las rutas públicas. Una aprobación sin reporte vigente, con conflicto de interés o sin reserva confirmada se rechaza.
 
 ### 7. Eventos
 - `RenovacionAprobada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodo` (código del nuevo periodo), `periodoAcademicoId`, `instante`.

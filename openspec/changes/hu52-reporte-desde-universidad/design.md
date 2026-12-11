@@ -16,6 +16,10 @@ Programas conserva la configuración de universidades y convenios. Gestión de l
 ### 1. Puerto y adaptadores
 `IProveedorEstatusAcademico.ObtenerReporte(universidadId, identificacion, periodo)` y `ObtenerMatriculaVigente(...)` devuelven `EstatusAcademicoNormalizado` (promedio en escala común, aprobadas, reprobadas, matrícula). Un adaptador por universidad en `Infrastructure`; `FabricaDeProveedoresAcademicos` elige según la universidad de la beca. La conversión de escala vive en `Promedio.NormalizarA20()`, no en el adaptador. Credenciales y URL por universidad desde variables de entorno (CA-52.5). El dominio no referencia adaptadores (prueba de arquitectura).
 
+### Recepción para el dictamen de renovación
+
+`PUT /internos/becas/{becaId}/periodos/{periodoId}/reporte-certificado` recibe un reporte versionado con la referencia de certificación, el promedio y su escala, las materias, la matrícula y los valores de condiciones. El JWT debe tener rol de integración y el cliente `azp` asociado a la universidad en `GESTION_BECAS_REPORTES_CLIENTES__<uuid>`. La universidad y el periodo deben coincidir con la beca vigente. La aprobación consulta ese reporte por separado del contexto de renovación y usa el promedio normalizado a 20. Quedan pendientes el adaptador productor y el historial académico de HU-52.
+
 ### 2. Agregado
 `SeguimientoAcademico.RecibirReporteCertificado(EstatusAcademicoNormalizado)` registra el reporte con origen `Universidad`, publica `ReporteAcademicoCertificadoPorUniversidad` y, si ya había reporte del becario con valores distintos, `DiscrepanciaDeReporteDetectada` (INV-SEG-03). `ResolutorDeReporteVigente` decide el vigente. `RegistrarRetiroInformado` registra el retiro y alerta (INV-SEG-10); la beca no cambia.
 

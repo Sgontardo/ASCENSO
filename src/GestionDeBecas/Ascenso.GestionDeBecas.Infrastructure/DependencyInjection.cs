@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<EmisionDeEnsayo>();
         services.AddScoped<IReservaDeRenovacion>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ContextosDeRenovacion>();
+        services.AddScoped<ReportesAcademicosCertificados>();
         services.AddScoped<IContextosDeRenovacion>(sp => sp.GetRequiredService<ContextosDeRenovacion>());
         services.AddHttpClient(EmisionDeEnsayo.ClienteHttp, http => http.Timeout = TimeSpan.FromSeconds(8))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

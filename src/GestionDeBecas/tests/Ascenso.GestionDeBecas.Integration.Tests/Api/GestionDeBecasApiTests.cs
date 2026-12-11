@@ -35,10 +35,15 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
     {
         await using var baseApi = await CrearHostAsync();
         var reserva = new ReservaDePrueba();
+        var universidad = Guid.NewGuid();
         using var api = baseApi.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] = "fuente-academica" }));
+                new Dictionary<string, string?>
+                {
+                    ["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] = "fuente-de-contexto",
+                    [$"GESTION_BECAS_REPORTES_CLIENTES:{universidad:D}"] = "universidad-de-prueba"
+                }));
             builder.ConfigureServices(s =>
             {
                 s.RemoveAll<IReservaDeRenovacion>();
@@ -63,16 +68,16 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
             contenido = new
             {
                 becaId, ofertaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = titular,
-                programaId = Guid.NewGuid(), universidadId = Guid.NewGuid(), periodoAcademicoId = periodoActual,
+                programaId = Guid.NewGuid(), universidadId = universidad, periodoAcademicoId = periodoActual,
                 periodo = "2026-1", montoPorPeriodo = 900m, duracionEnPeriodos = 4, exigeCompromiso = false
             }
         };
         (await cliente.PostAsJsonAsync("/internos/eventos", aceptacion)).StatusCode.Should().Be(HttpStatusCode.OK);
         var datos = new DatosParaRenovacion(1, periodoActual, Guid.NewGuid(), "2026-2", ahora.AddDays(-1),
             ahora.AddDays(1), 850, "USD", 15, coordinador, false,
-            [new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 14, null, null)], null);
+            [new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 14, null, null)], false);
         (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        Autenticar("Integracion", azp: "fuente-academica");
+        Autenticar("Integracion", azp: "fuente-de-contexto");
         (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         Autenticar("Becario", titular);
         using var primera = await cliente.PostAsync(ruta, null);
@@ -90,9 +95,17 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         Autenticar("Coordinador", coordinador, otp: true);
         (await cliente.PostAsync(aprobar, null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
 
-        Autenticar("Integracion", azp: "fuente-academica");
-        datos = datos with { Version = 2, Reporte = new ReporteParaRenovacion(16, new Dictionary<string, ValorAcademico>(), false) };
-        (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var rutaReporte = $"/internos/becas/{becaId}/periodos/{periodoActual}/reporte-certificado";
+        var reporte = new ReporteAcademicoCertificado(1, universidad, 80, 100, 6, 0, true,
+            "certificacion-academica-de-prueba", new Dictionary<string, ValorAcademico>());
+        Autenticar("Integracion", azp: "fuente-de-contexto");
+        (await cliente.PutAsJsonAsync(rutaReporte, reporte)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Autenticar("Integracion", azp: "universidad-de-prueba");
+        (await cliente.PutAsJsonAsync($"/internos/becas/{becaId}/periodos/{Guid.NewGuid()}/reporte-certificado", reporte))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await cliente.PutAsJsonAsync(rutaReporte, reporte)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await cliente.PutAsJsonAsync(rutaReporte, reporte)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await cliente.PutAsJsonAsync(rutaReporte, reporte with { Promedio = 100 })).StatusCode.Should().Be(HttpStatusCode.Conflict);
         Autenticar("Coordinador", coordinador, otp: true);
         using var decision = await cliente.PostAsync(aprobar, null);
         decision.StatusCode.Should().Be(HttpStatusCode.OK);

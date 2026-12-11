@@ -6,15 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 
-public sealed record ReporteParaRenovacion(decimal Promedio, IReadOnlyDictionary<string, ValorAcademico> Valores,
-    bool HayConsecuenciaPendiente);
-
 public sealed record DatosParaRenovacion(long Version, Guid PeriodoVigenteId, Guid PeriodoSiguienteId,
     string PeriodoSiguiente, DateTimeOffset Desde, DateTimeOffset Hasta, decimal Monto, string Moneda,
     decimal PromedioMinimo, Guid CoordinadorId, bool ConflictoDeInteres,
-    IReadOnlyList<ReglaDePermanencia> Condiciones, ReporteParaRenovacion? Reporte);
+    IReadOnlyList<ReglaDePermanencia> Condiciones, bool? HayConsecuenciaPendiente);
 
-public sealed class ContextosDeRenovacion(GestionDeBecasDbContext db) : IContextosDeRenovacion
+public sealed class ContextosDeRenovacion(GestionDeBecasDbContext db, ReportesAcademicosCertificados reportes)
+    : IContextosDeRenovacion
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -27,7 +25,7 @@ public sealed class ContextosDeRenovacion(GestionDeBecasDbContext db) : IContext
             || periodo.EsFallo || monto.EsFallo || !monto.Valor.EsPositivo
             || datos.Monto >= 10_000_000_000_000_000m || datos.Desde >= datos.Hasta || datos.CoordinadorId == Guid.Empty
             || datos.PromedioMinimo is < 0 or > 20
-            || datos.Reporte?.Promedio is < 0 or > 20 || datos.Condiciones is null
+            || datos.Condiciones is null
             || datos.Condiciones.Any(c => c is null || string.IsNullOrWhiteSpace(c.Nombre)
                 || !Enum.IsDefined(c.Tipo) || c.Minimo > c.Maximo))
             return false;
@@ -57,9 +55,11 @@ public sealed class ContextosDeRenovacion(GestionDeBecasDbContext db) : IContext
         var datos = JsonSerializer.Deserialize<DatosParaRenovacion>(fila.Single(), Json)!;
         var ventana = new VentanaDeRenovacion(beca.ProgramaId, datos.PeriodoSiguienteId,
             PeriodoAcademico.Crear(datos.PeriodoSiguiente).Valor, datos.Desde, datos.Hasta);
-        var evaluacion = datos.Reporte is { Valores: not null } reporte
-            ? EvaluadorDePermanencia.Evaluar(beca, datos.PeriodoVigenteId, reporte.Promedio, datos.Condiciones,
-                reporte.Valores, reporte.HayConsecuenciaPendiente)?.Evaluacion
+        var reporte = await reportes.ObtenerAsync(beca, ct);
+        var evaluacion = reporte is { MatriculaVigente: true } && datos.HayConsecuenciaPendiente is bool pendiente
+            ? EvaluadorDePermanencia.Evaluar(beca, datos.PeriodoVigenteId,
+                reporte.Promedio / reporte.EscalaMaxima * 20, datos.Condiciones,
+                reporte.Valores, pendiente)?.Evaluacion
             : null;
 
         return new ContextoDeRenovacion(ventana, Dinero.Crear(datos.Monto, datos.Moneda).Valor,
