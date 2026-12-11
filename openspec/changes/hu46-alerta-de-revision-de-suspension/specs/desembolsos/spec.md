@@ -162,3 +162,11 @@ Cada aviso MUST quedar en la bitácora con RevisionDeSuspensionVencida, la beca,
 - **GIVEN** un aviso guardado
 - **WHEN** el envío del correo falla
 - **THEN** el aviso se conserva y el correo se reintenta
+
+### Requirement: Avisos para la suspensión vigente
+El proceso diario y el panel MUST limitar los avisos a la suspensión cuyo identificador coincide con la suspensión vigente de la réplica financiera.
+
+#### Scenario: Una suspensión anterior llega después de una segunda suspensión
+- **GIVEN** una beca reactivada y suspendida de nuevo con otro suspensionId
+- **WHEN** llega un evento tardío de la primera suspensión y se ejecuta el proceso diario
+- **THEN** la primera suspensión no genera avisos ni aparece en el panel

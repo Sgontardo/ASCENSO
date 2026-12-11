@@ -327,6 +327,21 @@
       ]
     },
     {
+      "clientId": "gestion-becas-desembolsos",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{
+        "name": "audiencia desembolsos",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "desembolsos-api", "access.token.claim": "true"}
+      }]
+    },
+    {
       "clientId": "administracion-admin",
       "name": "Administración: cuenta de servicio para gestionar cuentas",
       "enabled": true,
@@ -489,6 +504,12 @@
     ]
   },
   "users": [
+    {
+      "username": "service-account-gestion-becas-desembolsos",
+      "enabled": true,
+      "serviceAccountClientId": "gestion-becas-desembolsos",
+      "realmRoles": ["Integracion"]
+    },
     {
       "username": "service-account-administracion-admin",
       "enabled": true,

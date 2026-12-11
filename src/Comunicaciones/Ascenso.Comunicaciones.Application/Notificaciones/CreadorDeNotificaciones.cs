@@ -37,10 +37,14 @@ internal sealed class CreadorDeNotificaciones
             : await _directorio.ResolverAsync(solicitud.Destinatario, ct);
         if (resueltos.EsFallo)
             return resueltos.Error;
+        if (CatalogoDeNotificaciones.EsAvisoDeSuspension(solicitud.Tipo) && resueltos.Valor.Count == 0)
+            return new Error("Integracion.DestinatarioDeSuspensionPendiente",
+                "El directorio aún no devolvió un destinatario para el aviso de suspensión.");
 
         var accion = AccionEsperada.Crear(solicitud.AccionEsperada, solicitud.FechaLimite);
         if (accion.EsFallo) return accion.Error;
-        var contenido = ContenidoDeNotificacion.Crear(solicitud.QueOcurrio, accion.Valor, solicitud.Enlace);
+        var contenido = ContenidoDeNotificacion.Crear(solicitud.QueOcurrio, accion.Valor, solicitud.Enlace,
+            CatalogoDeNotificaciones.EsAvisoDeSuspension(solicitud.Tipo));
         if (contenido.EsFallo) return contenido.Error;
         var canales = await _canalesDelPrograma.AdicionalesAsync(solicitud.ProgramaId, ct);
 

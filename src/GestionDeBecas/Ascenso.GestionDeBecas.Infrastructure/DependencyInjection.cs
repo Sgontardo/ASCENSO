@@ -1,3 +1,5 @@
+using Ascenso.GestionDeBecas.Application.CicloDeVida;
+using Ascenso.GestionDeBecas.Infrastructure.Autorizacion;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Renovaciones;
 using Ascenso.GestionDeBecas.Infrastructure.Calendario;
@@ -38,6 +40,14 @@ public static class DependencyInjection
         });
 
         services.TryAddSingleton<IReloj, RelojDelSistema>();
+        services.AddSingleton(_ => TimeZoneInfo.FindSystemTimeZoneById(
+            configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas"));
+        services.AddHttpClient<IAutorizacionDeSuspension, AutorizacionDeSuspensionHttp>(http =>
+        {
+            if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
+                http.BaseAddress = url;
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
         services.AddScoped<IBecaRepository, BecaRepository>();
         services.AddScoped<IBecasQueries, BecasQueries>();
         services.AddScoped<IBitacoraDeAuditoria, BitacoraDeAuditoria>();

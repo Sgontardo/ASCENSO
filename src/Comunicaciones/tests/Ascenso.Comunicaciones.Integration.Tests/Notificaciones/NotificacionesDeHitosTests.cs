@@ -22,6 +22,49 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     public NotificacionesDeHitosTests(ApiDePrueba api) => _api = api;
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(14, false)]
+    public async Task Suspension_deduplica_por_hecho_tipo_y_cuenta(int cantidad, bool indefinida)
+    {
+        // La misma cuenta puede ser becaria y financiera. Ambos tipos deben quedar disponibles.
+        var cuenta = ApiDePrueba.AdministradorFinanciero;
+        var suspensionId = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var pagos = Enumerable.Range(0, cantidad).Select(_ => new { calendarioId = Guid.NewGuid(),
+            desembolsoId = Guid.NewGuid(), fechaProgramada = "2027-02-01", monto = 100, moneda = "USD" }).ToList();
+        var individual = Sobre("BecaSuspendida", new { suspensionId, becaId, becarioId = cuenta,
+            motivo = "Documentación pendiente", accionEsperada = "Enviar informe", revisionIndefinida = indefinida,
+            fechaDeRevision = indefinida ? null : "2027-03-14" });
+        var financiero = Sobre("DesembolsosDetenidosPorSuspension", new { suspensionId, becaId, desembolsos = pagos });
+        foreach (var sobre in new[] { individual, financiero })
+        {
+            await Publicar(sobre);
+            await Publicar(sobre);
+            await Publicar(sobre with { eventoId = Guid.NewGuid() });
+        }
+        await ProcesarBandeja();
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        var avisos = await db.Notificaciones.AsNoTracking().Where(n => n.EventoOrigen.Id == suspensionId).ToListAsync();
+        var personal = avisos.Should().ContainSingle(n => n.Tipo == individual.tipo).Subject;
+        personal.Destinatario.CuentaId.Valor.Should().Be(cuenta);
+        personal.Contenido.QueOcurrio.Should().Contain("Documentación pendiente").And
+            .Contain(indefinida ? "indefinida" : "14/03/2027");
+        personal.Contenido.Accion.Descripcion.Should().Be("Enviar informe");
+        var porFinanzas = avisos.Where(n => n.Tipo == financiero.tipo).ToList();
+        if (cantidad == 0)
+            porFinanzas.Should().BeEmpty();
+        else
+        {
+            porFinanzas.Select(n => n.Destinatario.CuentaId.Valor).Should().BeEquivalentTo(
+                new[] { cuenta, ApiDePrueba.SegundoFinanciero });
+            foreach (var aviso in porFinanzas)
+                foreach (var pago in pagos)
+                    aviso.Contenido.QueOcurrio.Should().Contain(pago.desembolsoId.ToString());
+        }
+    }
+
+    [Theory]
     [InlineData("PostulacionRecibida", "POS-PRUEBA", false)]
     [InlineData("PostulacionEnVerificacion", "verificación documental", false)]
     [InlineData("CicloDePostulacionCerrado", "3 postulaciones en verificación", true)]
@@ -170,6 +213,32 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
         recibidos.Should().HaveCount(2).And.OnlyContain(e => e.ProcesadoEn != null);
         (await db.Notificaciones.AsNoTracking().ToListAsync())
             .Should().NotContain(n => n.EventoOrigen.Id == ilegible.eventoId || n.EventoOrigen.Id == desconocido.eventoId);
+    }
+
+    [Fact]
+    public async Task Un_fallo_al_guardar_los_avisos_financieros_deja_el_sobre_reintentable()
+    {
+        var suspensionId = Guid.NewGuid();
+        var resumen = Sobre("DesembolsosDetenidosPorSuspension", new { suspensionId, becaId = Guid.NewGuid(),
+            desembolsos = new[] { new { desembolsoId = Guid.NewGuid(), calendarioId = Guid.NewGuid(),
+                fechaProgramada = "2027-03-01", monto = 100, moneda = "USD" } } });
+        await Publicar(resumen);
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE comunicaciones.notificacion ADD CONSTRAINT fallo_aviso_c2 CHECK (tipo <> 'DesembolsosDetenidosPorSuspension') NOT VALID");
+        try
+        {
+            Func<Task> procesar = ProcesarBandeja;
+            await procesar.Should().ThrowAsync<DbUpdateException>();
+            (await db.Notificaciones.CountAsync(n => n.EventoOrigen.Id == suspensionId)).Should().Be(0);
+            (await db.EventosRecibidos.SingleAsync(e => e.EventoId == resumen.eventoId)).ProcesadoEn.Should().BeNull();
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE comunicaciones.notificacion DROP CONSTRAINT fallo_aviso_c2");
+        }
+        await ProcesarBandeja();
+        (await db.Notificaciones.CountAsync(n => n.EventoOrigen.Id == suspensionId)).Should().Be(2);
     }
 
     private static SobreDePrueba Sobre(string tipo, object contenido) =>

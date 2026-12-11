@@ -18,6 +18,8 @@ public interface IBecaRepository
     /// <summary>Obtiene la beca adquiriendo bloqueo de fila (<c>SELECT … FOR UPDATE</c>) para serializar transiciones.</summary>
     Task<Beca?> ObtenerPorIdConBloqueoAsync(BecaId becaId, CancellationToken ct = default);
 
+    Task<Result<Beca>> ObtenerParaSuspensionAsync(BecaId becaId, CancellationToken ct);
+
     /// <summary>Localiza una beca por su <see cref="OfertaId"/> de origen para garantizar unicidad e idempotencia (INV-BEC-13).</summary>
     Task<Beca?> ObtenerPorOfertaIdAsync(OfertaId ofertaId, CancellationToken ct = default);
 

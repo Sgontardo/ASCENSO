@@ -57,3 +57,33 @@ El sistema MUST registrar en la bitácora DesembolsoDetenido por cada desembolso
 - **GIVEN** una beca con desembolsos Programados
 - **WHEN** el registro en la bitácora no puede guardarse
 - **THEN** los desembolsos no cambian y el evento se reintenta
+
+### Requirement: Orden causal de las transiciones financieras
+Desembolsos MUST aplicar los efectos de cada transición financiera en el orden de la beca, conservando de forma duradera las entregas que todavía esperan un predecesor. Los efectos, la versión de la réplica y el registro de procesamiento MUST confirmarse en la misma transacción.
+
+#### Scenario: Suspensión recibida antes de su predecesor
+- **GIVEN** una réplica con cursor financiero v1
+- **WHEN** llega BecaSuspendida v3 con predecesor v2 y el servicio se reinicia
+- **THEN** el pendiente sobrevive al reinicio y la activación v2 permite aplicar v3 una sola vez
+
+#### Scenario: Reactivación entregada antes de la suspensión (integración futura de HU-47)
+- **GIVEN** una beca Activa con pagos Programados y una suspensión seguida de una reactivación
+- **WHEN** Desembolsos recibe primero la reactivación
+- **THEN** la conserva pendiente hasta aplicar la suspensión
+- **AND** al aplicar la reactivación solo reanuda los pagos del periodo vigente y cancela los de periodos cerrados conforme a HU-47
+
+#### Scenario: Pago posterior a la suspensión
+- **GIVEN** un pago confirmado después del instante de la suspensión
+- **WHEN** Desembolsos aplica BecaSuspendida
+- **THEN** registra el caso mediante el conciliador de HU-43 y conserva el estado Pagado
+
+### Requirement: Avisos de suspensión por destinatario
+Comunicaciones MUST publicar un aviso al becario por suspensión con motivo, acción esperada y fecha de revisión o indicación de revisión indefinida. Cada cuenta activa de Finanzas MUST recibir la lista completa de las nuevas detenciones de la operación cuando exista al menos una.
+
+#### Scenario: Cero detenciones
+- **WHEN** se suspende una beca sin desembolsos Programados
+- **THEN** se genera un aviso al becario y cero avisos financieros
+
+#### Scenario: Dos sobres del mismo hecho
+- **WHEN** se reentrega un sobre o se reciben dos sobres con el mismo suspensionId y tipo de aviso
+- **THEN** cada cuenta destinataria recibe una sola notificación de ese tipo

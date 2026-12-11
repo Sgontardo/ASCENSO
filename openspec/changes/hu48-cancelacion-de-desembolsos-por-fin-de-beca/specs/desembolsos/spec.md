@@ -1,13 +1,13 @@
 ## ADDED Requirements
 
 ### Requirement: Cancelación de los desembolsos de una beca revocada o concluida
-Cuando una beca se revoca o concluye, el sistema MUST cambiar a Cancelado todos sus desembolsos Programados y Detenidos, MUST conservar los Pagados como desembolsados y MUST publicar DesembolsoCancelado por cada desembolso cancelado para que el programa libere el presupuesto no desembolsado. (RF-22, HU-48, HU-58, INV-CAL-12)
+Cuando una beca se revoca o concluye, el sistema MUST cambiar a Cancelado todos sus desembolsos Programados y Detenidos, MUST conservar los Pagados como desembolsados y MUST publicar DesembolsoCancelado por cada desembolso cancelado para trazabilidad y avisos. Programas MUST liberar el saldo pendiente por el evento de fin de beca. (RF-22, HU-48, HU-58, INV-CAL-12)
 
 #### Scenario: CA-48.1 Revocación (lado financiero)
 - **GIVEN** una beca Activa con 1.200 aprobados, 600 pagados y 2 desembolsos Programados de 300
 - **WHEN** el sistema recibe BecaRevocada
 - **THEN** los 2 desembolsos quedan Cancelados
-- **AND** se publica DesembolsoCancelado por cada uno para que el comprometido baje 600
+- **AND** se publica DesembolsoCancelado por cada uno y Programas reduce el comprometido en 600 una sola vez al aplicar BecaRevocada
 - **AND** los 600 pagados siguen como desembolsados
 
 #### Scenario: Desembolsos Detenidos
@@ -69,3 +69,11 @@ El sistema MUST registrar en la bitácora DesembolsoCancelado con la beca, la ca
 - **GIVEN** una beca con desembolsos Programados
 - **WHEN** el registro en la bitácora no puede guardarse
 - **THEN** los desembolsos no cambian y el evento se reintenta
+
+### Requirement: Liberación de la reserva por fin de beca
+Programas MUST cerrar el saldo pendiente al aplicar BecaRevocada o BecaConcluida y MUST preservar los pagos. DesembolsoCancelado por revocación o conclusión no genera otra liberación. Ante una cancelación parcial por PeriodoCerrado, el total liberado MUST ser el mismo en cualquier orden de entrega con el evento terminal.
+
+#### Scenario: Entrega invertida entre liberación parcial y cierre
+- **GIVEN** una reserva con 600 de saldo pendiente, de los cuales 200 corresponden a una cancelación por PeriodoCerrado
+- **WHEN** Programas procesa la cancelación y una revocación en cualquiera de los dos órdenes, con entregas duplicadas
+- **THEN** libera 600 en total, conserva los importes desembolsados y libera el cupo una sola vez

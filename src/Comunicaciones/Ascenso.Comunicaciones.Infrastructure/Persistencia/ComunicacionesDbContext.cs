@@ -81,11 +81,11 @@ public sealed class ComunicacionesDbContext : DbContext
         });
         notificacion.ComplexProperty(n => n.Contenido, contenido =>
         {
-            contenido.Property(c => c.QueOcurrio).HasColumnName("que_ocurrio").HasMaxLength(ContenidoDeNotificacion.LongitudMaxima);
+            contenido.Property(c => c.QueOcurrio).HasColumnName("que_ocurrio");
             contenido.Property(c => c.Enlace).HasColumnName("enlace").HasMaxLength(300);
             contenido.ComplexProperty(c => c.Accion, accion =>
             {
-                accion.Property(a => a.Descripcion).HasColumnName("accion_esperada").HasMaxLength(300);
+                accion.Property(a => a.Descripcion).HasColumnName("accion_esperada");
                 accion.Property(a => a.FechaLimite).HasColumnName("fecha_limite");
             });
         });

@@ -55,3 +55,11 @@ El sistema MUST registrar en la bitácora DesembolsoReanudado y DesembolsoCancel
 - **GIVEN** una beca con desembolsos Detenidos
 - **WHEN** el registro en la bitácora no puede guardarse
 - **THEN** los desembolsos no cambian y el evento se reintenta
+
+### Requirement: Periodo de reactivación verificable
+Desembolsos MUST usar el periodo identificado en BecaReactivada y MUST esperar la aplicación causal de la suspensión conforme a HU-45.
+
+#### Scenario: Evento de reactivación sin periodo válido
+- **GIVEN** una beca suspendida con pagos Detenidos y una réplica con un periodo anterior
+- **WHEN** llega BecaReactivada sin un periodo válido
+- **THEN** el evento queda pendiente de corrección y los pagos permanecen Detenidos

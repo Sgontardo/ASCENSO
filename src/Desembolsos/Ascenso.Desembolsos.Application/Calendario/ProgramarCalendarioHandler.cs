@@ -15,6 +15,7 @@ public sealed class ProgramarCalendarioHandler : IRequestHandler<ProgramarCalend
     private readonly ICalendarioDesembolsosRepository _calendarios;
     private readonly IAvisosAlBecario _avisos;
     private readonly IReloj _reloj;
+    private readonly IRepositorioDeSuspensiones? _bloqueo;
 
     public ProgramarCalendarioHandler(
         IUsuarioActual usuario,
@@ -24,7 +25,7 @@ public sealed class ProgramarCalendarioHandler : IRequestHandler<ProgramarCalend
         IDatosDePagoRepository datosDePago,
         ICalendarioDesembolsosRepository calendarios,
         IAvisosAlBecario avisos,
-        IReloj reloj)
+        IReloj reloj, IRepositorioDeSuspensiones? bloqueo = null)
     {
         _usuario = usuario;
         _becas = becas;
@@ -34,10 +35,13 @@ public sealed class ProgramarCalendarioHandler : IRequestHandler<ProgramarCalend
         _calendarios = calendarios;
         _avisos = avisos;
         _reloj = reloj;
+        _bloqueo = bloqueo;
     }
 
     public async Task<Result<CalendarioDto>> Handle(ProgramarCalendario cmd, CancellationToken ct)
     {
+        if (_bloqueo is not null && cmd.BecaId != Guid.Empty)
+            await _bloqueo.BloquearAsync(new BecaId(cmd.BecaId), ct);
         var carga = await ProgramacionComun.CargarAsync(
             cmd.BecaId, _usuario, _becas, _respaldo, _periodos, _datosDePago, ct);
         if (carga.EsFallo)

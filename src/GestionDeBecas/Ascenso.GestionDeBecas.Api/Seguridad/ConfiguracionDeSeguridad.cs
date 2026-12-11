@@ -44,6 +44,15 @@ public static class ConfiguracionDeSeguridad
         services.AddTransient<IClaimsTransformation, TransformadorDeRolesKeycloak>();
 
         services.AddAuthorizationBuilder()
+            .AddPolicy("SuspenderBeca", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
+                .RequireAssertion(ctx =>
+                    ctx.User.Claims.Any(c =>
+                        c.Type is "amr" or "http://schemas.microsoft.com/claims/authnmethodsreferences"
+                        && string.Equals(c.Value, "otp", StringComparison.Ordinal))
+                    && Guid.TryParse(
+                        ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                        out var id)
+                    && id != Guid.Empty))
             .AddPolicy(PoliticasDeAutorizacion.Integracion, policy =>
             {
                 policy.RequireAuthenticatedUser();

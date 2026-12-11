@@ -5,8 +5,8 @@
 Ver `proposal.md` y `specs/desembolsos/spec.md`. Extiende `Ascenso.Desembolsos` y reutiliza lo ya construido: el patrón de consumo idempotente de eventos de estado de la beca (HU-45, lado financiero), la réplica `becas_para_pagos`, la bitácora, el outbox, los behaviors y Hangfire.
 
 Restricciones:
-- **Cada área es un microservicio.** `Ascenso.Seguimiento` es el dueño de la suspensión (este change agrega allí `Beca.PosponerRevisionDeSuspension` y su endpoint por acuerdo A2); `Ascenso.Desembolsos` solo reacciona a sus eventos sin transacciones compartidas.
-- El Coordinador responsable del programa y los nombres del becario y del programa se consultan por `IContextoDeBecaPort` (origen y contrato por acordar: el Área 3 conoce el responsable por `programaId`, pero la beca es del Área 5 y el perfil del becario nace en el Área 1).
+- **Cada área es un microservicio.** `Ascenso.GestionDeBecas` es el dueño de la suspensión (este change agrega allí `Beca.PosponerRevisionDeSuspension` y su endpoint por acuerdo A2); `Ascenso.Desembolsos` solo reacciona a sus eventos sin transacciones compartidas.
+- El Coordinador responsable del programa y los nombres del becario y del programa se consultan por `IContextoDeBecaPort` (el adaptador consulta por programaId al Área 3 para obtener el programa y su coordinador, y por personaId al servicio dueño del perfil para el nombre del becario; acordar las operaciones internas y sus permisos antes de conectar el adaptador).
 - Los correos los envía Comunicaciones (Área 6); los roles y la verificación en dos pasos, Keycloak (Área 7).
 - Es un proceso en segundo plano: no hay un usuario actor, el actor de la bitácora es el sistema.
 
@@ -16,7 +16,7 @@ Restricciones:
 - Agregado `RevisionDeSuspension` con la política de avisos (primer aviso, repetición, escalamiento) probada sin base de datos (TDD).
 - Proceso diario robusto: independiente por suspensión, idempotente por día y que se recupera de una caída.
 - Panel de alertas del Coordinador con alcance por programa.
-- Operación `Beca.PosponerRevisionDeSuspension` y endpoint del Coordinador en `Ascenso.Seguimiento` (acuerdo A2) publicando `FechaDeRevisionModificada`.
+- Operación `Beca.PosponerRevisionDeSuspension` y endpoint del Coordinador en `Ascenso.GestionDeBecas` (acuerdo A2) publicando `FechaDeRevisionModificada`.
 
 **Non-Goals:**
 - Reactivar o revocar la beca (HU-47, HU-48).
@@ -52,15 +52,15 @@ Todos con `becaId`, `versionDeEstado` e `instante`.
 | `BecaSuspendida` | `suspensionId`, `programaId`, `tipo`, `motivo`, `accionEsperada`, `fechaDeRevision?`, `revisionIndefinida` | `Registrar` (ignora si ya existe) |
 | `FechaDeRevisionModificada` | `suspensionId`, `programaId`, `nuevaFecha` | `PosponerRevision` |
 | `BecaReactivada` | — | `Resolver` la suspensión Vigente de la beca |
-| `BecaRevocada` | — | `Resolver` la suspensión Vigente de la beca |
+| `BecaRevocada` o `BecaConcluida` | — | `Resolver` la suspensión Vigente de la beca |
 
 Los contratos de `BecaSuspendida` y `FechaDeRevisionModificada` están alineados con `docs/ddd/area-4/10-eventos-de-dominio.md` y `docs/ddd/area-5/10-eventos-de-dominio.md`.
 La tabla `eventos_procesados` usa la clave `(manejador, evento_id)` (creada así desde HU-45), porque `BecaSuspendida` lo consumen dos manejadores (réplica de la HU-45 y esta HU).
-Defensa contra el desorden: el aviso solo se genera si `becas_para_pagos.estado = Suspendida` (HU-45), así un `BecaSuspendida` tardío de una beca ya reactivada no produce alertas.
+Defensa contra el desorden: la consulta diaria, el comando de aviso y el panel exigen que la réplica esté Suspendida y que su suspensionId coincida con el de la revisión. El comando vuelve a verificar la identidad al guardar el aviso en su transacción. Ordenar los eventos de cada revisión por versión; conservar una modificación si aún falta el alta de su suspensión, e ignorar una modificación obsoleta o de una suspensión resuelta. Resolver también al concluir la beca.
 
 ### 4. Proceso diario
 `AlertarRevisionesDeSuspensionService` (Application), disparado por un trabajo recurrente de Hangfire a la hora configurada (`AVISOS_HORA`) en la zona horaria de la Fundación (`FUNDACION_ZONA_HORARIA`). Con `hoy = IReloj.Hoy()`:
-1. `IRevisionesDeSuspensionQueries.CandidatasParaAviso(hoy, politica)` devuelve los ids de las suspensiones Vigentes con fecha de revisión ≤ hoy y beca Suspendida en la réplica, y sin aviso de hoy.
+1. `IRevisionesDeSuspensionQueries.CandidatasParaAviso(hoy, politica)` devuelve los ids de las suspensiones Vigentes con fecha de revisión ≤ hoy y beca Suspendida en la réplica con el mismo suspensionId, y sin aviso de hoy.
 2. Por cada id envía el comando `RegistrarAvisoDeRevisionVencida(suspensionId)` por MediatR, de modo que **cada suspensión corre en su propia transacción** (con `TransaccionBehavior`) y una falla no detiene las demás.
 El actor de la bitácora y del contexto es `ActorDelSistema` (implementación de `IUsuarioActual` para trabajos en segundo plano).
 
@@ -76,13 +76,13 @@ El actor de la bitácora y del contexto es `ActorDelSistema` (implementación de
 El mensaje de outbox lleva los datos del aviso y el enlace a la beca (`ENLACE_BECA_PLANTILLA`, por ejemplo `{FRONTEND_URL}/seguimiento/becas/{becaId}`). Comunicaciones envía el correo al Coordinador y, si `informarADireccion`, también a la Dirección (por rol). Si el tipo es pausa solicitada, el mensaje pide verificar el estatus académico.
 
 ### 7. Panel y autorización
-Consulta de solo lectura: `ObtenerAlertasDeRevisionDeSuspension`, con `IRequiereProgramaACargo` y el `AlcanceDelProgramaBehavior`; solo devuelve alertas de suspensiones Vigentes (join con el agregado), por lo que las resueltas desaparecen sin escribir nada más.
+Consulta de solo lectura: `ObtenerAlertasDeRevisionDeSuspension`, con `IRequiereProgramaACargo` y el `AlcanceDelProgramaBehavior`; solo devuelve alertas de suspensiones Vigentes que coincidan con el suspensionId de la réplica, por lo que las resueltas desaparecen sin escribir nada más.
 | Método y ruta (`/api/desembolsos`) | Caso de uso | Autorización |
 |---|---|---|
 | `GET /alertas/revision-de-suspension` | consulta `ObtenerAlertasDeRevisionDeSuspension` | `Coordinador` (rol `Coordinador` + `amr` con `otp` y alcance por programa, provisional hasta alinear con Área 7 / `Ascenso.Seguridad`) |
 El trabajo diario y los consumidores de eventos no se exponen por HTTP.
 
-### 8. Lado de `Beca` en `Ascenso.Seguimiento` (acuerdo A2)
+### 8. Lado de `Beca` en `Ascenso.GestionDeBecas` (acuerdo A2)
 - Endpoint: `POST /api/seguimiento/becas/{becaId}/suspension/posponer-revision` (`Coordinador` + 2FA + alcance por programa). Payload: `{ nuevaFecha, justificacion }`.
 - Handler `PosponerRevisionDeSuspension`: verifica conflicto de interés (`IConflictoDeInteresPort`), bloquea `Beca`, valida `nuevaFecha` futura (acepta pasar de indefinida a fecha futura) y `ContextoDeDecision` (INV-BEC-12), invoca `Beca.PosponerRevisionDeSuspension` y publica `FechaDeRevisionModificada(becaId, suspensionId, programaId, nuevaFecha, versionDeEstado, instante)` por outbox.
 

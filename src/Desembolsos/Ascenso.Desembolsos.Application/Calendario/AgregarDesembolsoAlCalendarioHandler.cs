@@ -15,6 +15,7 @@ public sealed class AgregarDesembolsoAlCalendarioHandler
     private readonly ICalendarioDesembolsosRepository _calendarios;
     private readonly IAvisosAlBecario _avisos;
     private readonly IReloj _reloj;
+    private readonly IRepositorioDeSuspensiones? _bloqueo;
 
     public AgregarDesembolsoAlCalendarioHandler(
         IUsuarioActual usuario,
@@ -24,7 +25,7 @@ public sealed class AgregarDesembolsoAlCalendarioHandler
         IDatosDePagoRepository datosDePago,
         ICalendarioDesembolsosRepository calendarios,
         IAvisosAlBecario avisos,
-        IReloj reloj)
+        IReloj reloj, IRepositorioDeSuspensiones? bloqueo = null)
     {
         _usuario = usuario;
         _becas = becas;
@@ -34,10 +35,13 @@ public sealed class AgregarDesembolsoAlCalendarioHandler
         _calendarios = calendarios;
         _avisos = avisos;
         _reloj = reloj;
+        _bloqueo = bloqueo;
     }
 
     public async Task<Result<CalendarioDto>> Handle(AgregarDesembolsoAlCalendario cmd, CancellationToken ct)
     {
+        if (_bloqueo is not null && cmd.BecaId != Guid.Empty)
+            await _bloqueo.BloquearAsync(new BecaId(cmd.BecaId), ct);
         var carga = await ProgramacionComun.CargarAsync(
             cmd.BecaId, _usuario, _becas, _respaldo, _periodos, _datosDePago, ct);
         if (carga.EsFallo)

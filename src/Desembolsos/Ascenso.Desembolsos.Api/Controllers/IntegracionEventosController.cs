@@ -27,6 +27,26 @@ public sealed class IntegracionEventosController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Recibir([FromBody] SobreDeEvento? sobre, CancellationToken ct)
     {
+        if (sobre is not null && string.Equals(sobre.Tipo?.Trim(), "BecaSuspendida", StringComparison.OrdinalIgnoreCase))
+        {
+            var suspension = _adaptador.Suspension(sobre);
+            if (suspension.EsFallo)
+                return ResultadoHttp.Problema(suspension.Error);
+            if (sobre.BaseFinanciera is { } baseFinanciera)
+            {
+                if (baseFinanciera.Length != 2 || baseFinanciera.Any(e => e is null || e.Origen != sobre.Origen))
+                    return BadRequest();
+                var otorgada = _adaptador.Traducir(baseFinanciera[0]);
+                var activada = _adaptador.Traducir(baseFinanciera[1]);
+                if (otorgada.EsFallo || activada.EsFallo || otorgada.Valor is null || activada.Valor is null)
+                    return BadRequest();
+                var reparacion = await _mediator.Send(new Application.Calendario.RecuperarBaseFinanciera(
+                    suspension.Valor, otorgada.Valor, activada.Valor), ct);
+                return reparacion.EsExito ? Accepted() : ResultadoHttp.Problema(reparacion.Error);
+            }
+            var resultadoSuspension = await _mediator.Send(suspension.Valor, ct);
+            return resultadoSuspension.EsExito ? Accepted() : ResultadoHttp.Problema(resultadoSuspension.Error);
+        }
         var comando = _adaptador.Traducir(sobre);
         if (comando.EsFallo)
             return ResultadoHttp.Problema(comando.Error);

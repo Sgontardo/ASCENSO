@@ -123,6 +123,12 @@ public sealed class Desembolso
         Estado = EstadoDesembolso.Cancelado;
     }
 
+    internal void Detener()
+    {
+        ExigirTransicion(EstadoDesembolso.Detenido);
+        Estado = EstadoDesembolso.Detenido;
+    }
+
     private void ExigirTransicion(EstadoDesembolso destino)
     {
         if (!Estado.PuedePasarA(destino))
