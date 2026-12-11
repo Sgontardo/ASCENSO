@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
         services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<EmisionDeEnsayo>();
+        services.AddScoped<ConsultasDeOtorgamiento>();
         services.AddScoped<IReservaDeRenovacion>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ContextosDeRenovacion>();
         services.AddScoped<ReportesAcademicosCertificados>();

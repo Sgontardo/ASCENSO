@@ -33,6 +33,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
 {
     internal const string ClienteHttp = "PresupuestoDeEnsayo";
     internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
+    internal const string TrabajoDeVencimiento = "gestion-becas-vencer-ofertas";
     internal const string EventoDeEmision = "OfertaEmitida";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -40,6 +41,36 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         => ambiente.IsDevelopment()
             && bool.TryParse(configuracion["Otorgamiento:EnsayoHabilitado"], out var habilitado)
             && habilitado;
+
+    public static bool EscritorHabilitado(IConfiguration configuracion) =>
+        bool.TryParse(configuracion["Otorgamiento:EscritorHabilitado"], out var habilitado) && habilitado;
+
+    public async Task VencerOfertasAsync(CancellationToken ct)
+    {
+        if (!EscritorHabilitado(configuracion)
+            || !Guid.TryParse(configuracion["GESTION_BECAS_OTORGAMIENTO_ACTOR_ID"], out var actorId) || actorId == Guid.Empty)
+            return;
+
+        var vencidas = await db.Database.SqlQuery<Guid>($"""
+            SELECT o.id AS "Value" FROM ofertas_de_beca o
+            LEFT JOIN respuestas_de_ofertas_ensayo r ON r.oferta_id = o.id
+            WHERE o.estado = 'Emitida' AND o.fecha_limite_de_respuesta < {reloj.Ahora}
+                AND (r.oferta_id IS NULL OR r.estado_objetivo = 'Expirada')
+            ORDER BY o.fecha_limite_de_respuesta, o.id
+            LIMIT 25
+            """).ToListAsync(ct);
+        foreach (var ofertaId in vencidas)
+        {
+            try
+            {
+                await ResponderAsync(ofertaId, actorId, null, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Sigue pendiente el vencimiento de la oferta {OfertaId}", ofertaId);
+            }
+        }
+    }
 
     public async Task<Guid?> ReservarRenovacionAsync(Guid renovacionId, SolicitudDeReservaDeRenovacion solicitud, CancellationToken ct)
     {
@@ -67,14 +98,16 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
 
     public async Task RecuperarPendientesAsync(CancellationToken ct)
     {
-        if (!Habilitado(configuracion, ambiente))
+        var ensayo = Habilitado(configuracion, ambiente);
+        var escritor = EscritorHabilitado(configuracion);
+        if (!ensayo && !escritor)
             return;
 
-        var pendientes = await db.Database.SqlQuery<Intento>($"""
+        var pendientes = ensayo ? await db.Database.SqlQuery<Intento>($"""
             SELECT * FROM intentos_de_emision
             WHERE estado IN ('Pendiente', 'PorCompensar', 'Compensando', 'Revirtiendo')
             ORDER BY oferta_id
-            """).ToListAsync(ct);
+            """).ToListAsync(ct) : [];
         foreach (var pendiente in pendientes)
         {
             try
@@ -92,6 +125,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         var respuestas = await db.Database.SqlQuery<Guid>($"""
             SELECT r.oferta_id AS "Value" FROM respuestas_de_ofertas_ensayo r
             JOIN ofertas_de_beca o ON o.id = r.oferta_id WHERE o.estado = 'Emitida'
+                AND ({ensayo} OR r.estado_objetivo IN ('Expirada', 'Rechazada'))
             ORDER BY r.decidida_en
             """).ToListAsync(ct);
         foreach (var ofertaId in respuestas)

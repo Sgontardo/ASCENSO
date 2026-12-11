@@ -46,6 +46,10 @@ La ruta de ensayo de renovación consulta la beca activa en Gestión de la Beca 
 
 ## Corte y reversión
 
+Gestión expone la consulta de la oferta al titular en `GET /api/seguimiento/ofertas/{ofertaId}` y el rechazo en `POST /api/seguimiento/ofertas/{ofertaId}/rechazo`. El rechazo y la tarea de vencimiento requieren `Otorgamiento__EscritorHabilitado`. La tarea también requiere el identificador de la cuenta que registra el vencimiento en `GESTION_BECAS_OTORGAMIENTO_ACTOR_ID`. Ambas operaciones confirman su intención antes de solicitar la liberación, y conservan el mismo importe en los reintentos. También se exponen lecturas del compromiso al titular y de habilitación de desembolsos al servicio autorizado.
+
+La bandera de escritura se habilitó exclusivamente en el clon de ensayo. Siguen pendientes las rutas públicas de emisión y aceptación, el acceso a documentos y la carga y revisión de compromisos. La reversión local de un reemplazo entregado a Evaluación requiere reconciliar el estado de la lista.
+
 Ensayar con un respaldo restaurado. Pausar los comandos de Otorgamiento y sus trabajos en el escritor anterior, preservar el avance del outbox y capturar un punto de corte. Migrar ofertas, compromisos, referencias a documentos, estados e identificadores, preservando las reservas en Programas. Comparar filas por identificador, invariantes de estado, sumas comprometidas y desembolsadas, cupos y referencias huérfanas. Conmutar las rutas y los trabajos solo después de esa comparación.
 
 El [inventario de Programas](inventario-programas.sql) obtiene los conteos, las anomalías de referencias, los saldos y el outbox en una única instantánea de solo lectura. Las filas pendientes del outbox se contrastan con los tipos que tienen destino configurado y se preservan al transferir la operación.

@@ -14,30 +14,40 @@ public sealed partial class EmisionDeEnsayo
 
     public async Task<ResultadoDeRespuestaDeEnsayo?> ResponderAsync(Guid ofertaId, Guid actorId,
         Guid? becarioId, CancellationToken ct)
+        => await RegistrarRespuestaAsync(ofertaId, actorId, becarioId.HasValue ? "Aceptada" : "Expirada",
+            becarioId, null, ct);
+
+    public Task<ResultadoDeRespuestaDeEnsayo?> RechazarAsync(Guid ofertaId, Guid titular, string? motivo, CancellationToken ct)
+        => RegistrarRespuestaAsync(ofertaId, titular, "Rechazada", null, motivo, ct);
+
+    private async Task<ResultadoDeRespuestaDeEnsayo?> RegistrarRespuestaAsync(Guid ofertaId, Guid actorId,
+        string objetivo, Guid? becarioId, string? motivo, CancellationToken ct)
     {
-        var objetivo = becarioId.HasValue ? "Aceptada" : "Expirada";
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             var oferta = await BloquearOfertaAsync(ofertaId, ct);
-            if (oferta is null) return null;
+            if (oferta is null || (objetivo == "Rechazada" && oferta.PostulanteId != actorId))
+                return null;
             var existente = await ObtenerRespuestaAsync(ofertaId, ct);
             if (existente is not null)
             {
-                if (existente.EstadoObjetivo != objetivo || existente.BecarioId != becarioId)
+                if (existente.EstadoObjetivo != objetivo || existente.BecarioId != becarioId
+                    || existente.MotivoDeRechazo != motivo)
                     return null;
             }
             else
             {
                 var ahora = reloj.Ahora;
                 var vencida = ahora > oferta.FechaLimiteDeRespuesta;
-                if (oferta.Estado != "Emitida" || vencida == becarioId.HasValue)
+                if (oferta.Estado != "Emitida" || vencida != (objetivo == "Expirada"))
                     return null;
 
                 Guid? becaId = becarioId.HasValue ? Guid.NewGuid() : null;
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO respuestas_de_ofertas_ensayo
-                        (oferta_id, operacion_id, estado_objetivo, beca_id, becario_id, actor_id, decidida_en)
-                    VALUES ({ofertaId}, {Guid.NewGuid()}, {objetivo}, {becaId}, {becarioId}, {actorId}, {ahora})
+                        (oferta_id, operacion_id, estado_objetivo, beca_id, becario_id, actor_id, decidida_en,
+                         motivo_de_rechazo)
+                    VALUES ({ofertaId}, {Guid.NewGuid()}, {objetivo}, {becaId}, {becarioId}, {actorId}, {ahora}, {motivo})
                     """, ct);
             }
             await tx.CommitAsync(ct);
@@ -57,7 +67,12 @@ public sealed partial class EmisionDeEnsayo
             return new(ofertaId, oferta.Estado, respuesta.BecaId, respuesta.MontoLiberado);
         if (oferta.Estado != "Emitida") return null;
 
-        var tipo = respuesta.BecaId.HasValue ? "OfertaAceptada" : "OfertaExpirada";
+        var tipo = respuesta.EstadoObjetivo switch
+        {
+            "Aceptada" => "OfertaAceptada",
+            "Rechazada" => "OfertaRechazada",
+            _ => "OfertaExpirada",
+        };
         decimal? liberado = null;
         if (respuesta.BecaId is Guid becaId)
         {
@@ -77,7 +92,8 @@ public sealed partial class EmisionDeEnsayo
 
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE ofertas_de_beca SET estado = {respuesta.EstadoObjetivo}, beca_id = {respuesta.BecaId},
-                respondida_en = {respuesta.DecididaEn}, version = version + 1 WHERE id = {ofertaId};
+                respondida_en = {respuesta.DecididaEn}, motivo_de_rechazo = {respuesta.MotivoDeRechazo},
+                version = version + 1 WHERE id = {ofertaId};
             UPDATE respuestas_de_ofertas_ensayo SET monto_liberado = {liberado} WHERE oferta_id = {ofertaId};
             """, ct);
         var contenido = respuesta.BecaId.HasValue
@@ -90,13 +106,14 @@ public sealed partial class EmisionDeEnsayo
             : JsonSerializer.Serialize(new
             {
                 ofertaId, oferta.ProgramaId, oferta.CicloId, oferta.PostulacionId, oferta.PostulanteId,
-                oferta.FechaLimiteDeRespuesta, montoLiberado = liberado
+                oferta.FechaLimiteDeRespuesta, montoLiberado = liberado, motivo = respuesta.MotivoDeRechazo
             }, Json);
         db.Bitacora.Add(new BitacoraFila
         {
             Id = Guid.NewGuid(), EventoId = respuesta.OperacionId, AgregadoId = ofertaId,
-            TipoDeEvento = tipo, ActorId = respuesta.ActorId, ActorRol = "Integracion",
-            Justificacion = "Respuesta de oferta en el ensayo de Otorgamiento.",
+            TipoDeEvento = tipo, ActorId = respuesta.ActorId,
+            ActorRol = respuesta.EstadoObjetivo == "Rechazada" ? "Postulante" : "Integracion",
+            Justificacion = respuesta.MotivoDeRechazo ?? "Respuesta de oferta de Otorgamiento.",
             OcurridoEn = respuesta.DecididaEn, RegistradoEn = reloj.Ahora, Datos = contenido
         });
         db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -138,7 +155,7 @@ public sealed partial class EmisionDeEnsayo
 
     private Task<RespuestaDeEnsayo?> ObtenerRespuestaAsync(Guid ofertaId, CancellationToken ct)
         => db.Database.SqlQuery<RespuestaDeEnsayo>($"""
-            SELECT operacion_id, estado_objetivo, beca_id, becario_id, actor_id, decidida_en, monto_liberado
+            SELECT operacion_id, estado_objetivo, beca_id, becario_id, actor_id, decidida_en, monto_liberado, motivo_de_rechazo
             FROM respuestas_de_ofertas_ensayo WHERE oferta_id = {ofertaId}
             """).SingleOrDefaultAsync(ct);
 
@@ -147,7 +164,7 @@ public sealed partial class EmisionDeEnsayo
         decimal MontoPorPeriodo, int DuracionEnPeriodos, string[] Condiciones, bool ExigeCompromiso);
 
     private sealed record RespuestaDeEnsayo(Guid OperacionId, string EstadoObjetivo, Guid? BecaId, Guid? BecarioId,
-        Guid ActorId, DateTimeOffset DecididaEn, decimal? MontoLiberado);
+        Guid ActorId, DateTimeOffset DecididaEn, decimal? MontoLiberado, string? MotivoDeRechazo);
 
     private sealed record LiberacionDeOferta(decimal MontoLiberado);
 }

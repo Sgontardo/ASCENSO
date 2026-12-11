@@ -125,7 +125,8 @@ public sealed class DespachadorDeOutbox(
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
         var destinoProgramas = ResolverDestino(PrefijoProgramas);
-        var destinoEvaluacion = ambiente is not null && EmisionDeEnsayo.Habilitado(configuracion, ambiente)
+        var destinoEvaluacion = EmisionDeEnsayo.EscritorHabilitado(configuracion)
+            || ambiente is not null && EmisionDeEnsayo.Habilitado(configuracion, ambiente)
             ? ResolverDestino(PrefijoEvaluacion) : null;
         var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas && uri != destinoEvaluacion).ToArray();
         var hayDestinosGenerales = destinos.Length > 0;
@@ -142,7 +143,7 @@ public sealed class DespachadorDeOutbox(
                 SELECT * FROM outbox_mensajes
                 WHERE procesado_en IS NULL AND (
                     (origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
-                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida'))
+                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida', 'OfertaRechazada'))
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
                         AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = {nameof(BecaActivada)})))
@@ -296,11 +297,17 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
             d => d.DespacharPendientesAsync(CancellationToken.None),
             "*/15 * * * * *");
 
-        if (EmisionDeEnsayo.Habilitado(configuracion, ambiente))
+        if (EmisionDeEnsayo.Habilitado(configuracion, ambiente) || EmisionDeEnsayo.EscritorHabilitado(configuracion))
             recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeRecuperacion,
                 emision => emision.RecuperarPendientesAsync(CancellationToken.None), Cron.Minutely());
         else
             recurringJobs.RemoveIfExists(EmisionDeEnsayo.TrabajoDeRecuperacion);
+
+        if (EmisionDeEnsayo.EscritorHabilitado(configuracion))
+            recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeVencimiento,
+                emision => emision.VencerOfertasAsync(CancellationToken.None), "*/15 * * * * *");
+        else
+            recurringJobs.RemoveIfExists(EmisionDeEnsayo.TrabajoDeVencimiento);
 
         return Task.CompletedTask;
     }
