@@ -80,7 +80,7 @@ U = upstream (influye) · D = downstream (se adapta) · OHS = servicio abierto �
 | R2 | Calendario Académico (Área 7) | Reportería | **Servicio abierto + Lenguaje publicado** | Periodo actual, periodo por código; evento `PeriodoActualCambiado` (dispara los reportes programados) | Contrato estable y pequeño |
 | R3 | Áreas 1–5 | Comunicaciones | **Lenguaje publicado** + **ACL** del lado de Comunicaciones | Eventos de integración del catálogo (ver [15](15-eventos-de-dominio.md)). Un traductor convierte cada evento en una o más `Notificacion` y abre o cumple `Plazo` | Las áreas publican hechos sin saber quién avisa; Comunicaciones se protege de cambios de forma |
 | R4 | Áreas 1–5 | Reportería | **Lenguaje publicado** (eventos → proyecciones) | Mismos eventos, consumidos por proyecciones CQRS | Las consultas pesadas no tocan los datos transaccionales (RN-23) |
-| R5 | Todos | Auditoría | **Núcleo compartido (Shared Kernel)** | Contrato `RegistroDeBitacora` + puerto `IBitacora.Registrar(...)`, ejecutado **en la misma transacción** que la decisión | La regla "no se confirma una decisión sin su registro" (HU-70 FA-1) exige atomicidad; un evento asíncrono no la garantiza. El núcleo es pequeño y se cambia solo por acuerdo |
+| R5 | Todos | Auditoría | **Lenguaje publicado (Published Language)** | Cada servicio escribe su bitácora local **en la misma transacción** que la decisión y la publica con el contrato `RegistroDeBitacora`; Auditoría la consolida | La regla "no se confirma una decisión sin su registro" (HU-70 FA-1) se cumple con la bitácora local; con microservicios no hay un núcleo compartido en proceso (D-A6-02 actualizada) |
 | R6 | Programas y Otorgamiento (Área 3) | Reportería, Comunicaciones | **Cliente / Proveedor** | Consultas: responsable(s) de un programa, donantes y aportes por periodo, correo del contacto del donante | Necesitamos datos que solo el Área 3 conoce; el Área 3 los provee |
 | R7 | Proveedor de correo | Comunicaciones | **ACL** | Puerto `ICanalDeCorreo` | Se puede cambiar de proveedor sin tocar el dominio |
 | R8 | Firebase Storage | Comunicaciones, Reportería, Auditoría | **ACL** | Puerto `IAlmacenDeArchivos` (guardar, obtener, enlace temporal) | Restricción del cliente: misma cuenta Firebase; el dominio solo conoce `ReferenciaDeArchivo` |
@@ -100,5 +100,12 @@ U = upstream (influye) · D = downstream (se adapta) · OHS = servicio abierto �
 
 ## 5. Decisión de despliegue (resumen)
 
-Los contextos se describen como **módulos de un monolito modular** (un proceso, una base de datos con un esquema por contexto), cada uno con arquitectura hexagonal; se comunican por eventos en proceso con *outbox* y por puertos de consulta. Detalle en [19](19-arquitectura-hexagonal-y-antipatrones.md).
-⚠️ `CLAUDE.md` exige **microservicios**; ver la inconsistencia anotada en [20](20-decisiones-y-supuestos.md) §2.
+El 2026-12-06 el equipo decidió desplegar los contextos de las Áreas 6 y 7 en **tres microservicios**, cada uno hexagonal y con su propia base. Los contextos y sus relaciones de este documento no cambian; solo cambia que se comunican por eventos de integración (outbox) y APIs internas en lugar de eventos en proceso.
+
+| Microservicio | Bounded contexts | HU | Puerto local | Base |
+|---|---|---|---|---|
+| Comunicaciones (`src/Comunicaciones`) | Comunicaciones | HU-62 a HU-66 | 5006 | `ascenso_comunicaciones` |
+| Reportería y Cumplimiento (`src/Reporteria`) | Reportería e Indicadores, Auditoría y Cumplimiento, panel de indicadores (Área 7) | HU-67 a HU-72, HU-80 | 5008 | `ascenso_reporteria` |
+| Administración (`src/Administracion`) | Identidad y Acceso, Calendario Académico (Área 7) | HU-73 a HU-79 | 5007 | `ascenso_identidad` |
+
+Detalle en [19](19-arquitectura-hexagonal-y-antipatrones.md).

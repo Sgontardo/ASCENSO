@@ -1,4 +1,6 @@
-# 11 · Agregado `RegistroDeBitacora` (núcleo compartido)
+# 11 · Agregado `RegistroDeBitacora`
+
+> **Actualizado el 2026-12-10.** Con tres microservicios no hay núcleo compartido en proceso: cada servicio implementa `IBitacora` sobre su propia base (misma transacción que la decisión) y publica cada fila como el evento `RegistroDeBitacora`. Reportería y Cumplimiento la consolida en la cadena sellada. El contrato de §3 se mantiene como la forma de la entrada; el detalle del evento está en el README de `src/Reporteria`.
 
 **BC:** Auditoría y Cumplimiento · **RF:** RF-35 + RNF de trazabilidad ("sin posibilidad de edición retroactiva silenciosa") · **HU:** HU-70, HU-71
 **Propósito:** que toda decisión sobre un postulante o becario quede registrada para siempre (quién, cuándo, por qué) y que nadie pueda alterarla sin que se note.
@@ -47,7 +49,7 @@ Cada registro es su propio agregado, **inmutable desde que nace**. No tiene mét
 - **I-B4** Exactamente un registro por decisión confirmada. (Postcondición HU-70) — si la operación se reintenta con la misma clave de idempotencia, no se duplica.
 - **I-B5** Un intento de editar o borrar se rechaza y se registra como `IntentoDeAlteracionDeBitacora` con el actor que lo intentó.
 
-## 3. Contrato del núcleo compartido
+## 3. Contrato de la entrada de bitácora
 
 ```csharp
 // Ascenso.SharedKernel.Bitacora (paquete pequeño, versionado, cambia solo por acuerdo)
@@ -70,7 +72,7 @@ public sealed record EntradaDeBitacora(
     Guid ClaveDeIdempotencia);
 ```
 
-Cada contexto llama `IBitacora.Registrar` desde su caso de uso (o desde un decorador/aspecto transversal sobre los casos de uso que deciden, como propone la nota de diseño de HU-70). El adaptador escribe en la tabla `auditoria.registro_bitacora` **en la misma transacción** de base de datos.
+Cada contexto llama `IBitacora.Registrar` desde su caso de uso (o desde un decorador/aspecto transversal sobre los casos de uso que deciden, como propone la nota de diseño de HU-70). El adaptador escribe en la bitácora local del servicio **en la misma transacción** de base de datos; el outbox la publica como `RegistroDeBitacora` y Auditoría la agrega a `registro_de_bitacora` en Reportería y Cumplimiento.
 
 ## 4. Servicios de dominio
 

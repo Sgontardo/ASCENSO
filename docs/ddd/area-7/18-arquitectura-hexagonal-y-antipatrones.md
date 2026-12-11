@@ -4,10 +4,18 @@ Aplica lo de la Clase 09: **el interior define los puertos, el exterior los impl
 
 ## 1. Estilo general
 
-- **Monolito modular** (tal como se modeló originalmente para las Áreas 6 y 7): un proceso backend, un módulo por bounded context. "Bounded Context no es microservicio" (Clase 08). ⚠️ `CLAUDE.md` exige microservicios: ver [19](19-decisiones-y-supuestos.md) §2.
-- **Hexagonal en cada módulo**: Dominio ← Aplicación ← Adaptadores (entrada y salida).
-- **Un esquema PostgreSQL por contexto** (`acceso`, `calendario`). Un módulo no lee tablas de otro: usa su puerto de consulta o sus eventos.
-- **Eventos**: en proceso + tabla *outbox* por módulo, despachados por un trabajo en segundo plano.
+- **Tres microservicios para las Áreas 6 y 7** (decisión del equipo del 2026-12-06, D-A7-09). Este modelo se escribió primero como monolito modular; los bounded contexts no cambiaron, solo dónde se despliega cada uno:
+
+| Microservicio | Bounded contexts | HU | Puerto local | Base |
+|---|---|---|---|---|
+| Comunicaciones (`src/Comunicaciones`) | Comunicaciones | HU-62 a HU-66 | 5006 | `ascenso_comunicaciones` |
+| Reportería y Cumplimiento (`src/Reporteria`) | Reportería e Indicadores, Auditoría y Cumplimiento, panel de indicadores (Área 7) | HU-67 a HU-72, HU-80 | 5008 | `ascenso_reporteria` |
+| Administración (`src/Administracion`) | Identidad y Acceso, Calendario Académico (Área 7) | HU-73 a HU-79 | 5007 | `ascenso_identidad` |
+
+- **Hexagonal en cada microservicio**: Dominio ← Aplicación ← Infraestructura y Api, con la misma forma que `src/Evaluacion` (Área 2).
+- **Una base por microservicio.** Identidad y Acceso y Calendario comparten la base de Administración, cada uno con sus tablas.
+- **Eventos**: *outbox* en la misma transacción, despachado por Hangfire al `POST /internos/eventos` de cada destinatario con el sobre común.
+- **Autorización**: cada API valida el JWT de Keycloak. Administración expone el servicio de autorización (`/internos/autorizacion/{contexto,decidir,accesos-denegados}`); Reportería lo consulta. No se creó un paquete compartido `Ascenso.Seguridad`.
 
 ## 2. Tecnologías
 
@@ -23,30 +31,22 @@ Aplica lo de la Clase 09: **el interior define los puertos, el exterior los impl
 
 ```text
 src/
-  SharedKernel/
-    Ascenso.SharedKernel/                 # Ids, CodigoDePeriodo, Actor, IBitacora, IReloj, EventoDeIntegracion
-  Modulos/
-    IdentidadYAcceso/
-      Ascenso.IdentidadYAcceso.Dominio/          # Usuario, TipoDeUsuario, CatalogoDeIncompatibilidades, ConflictoDeInteres, ResponsableAlterno, ServicioDeAutorizacion
-      Ascenso.IdentidadYAcceso.Aplicacion/       # casos de uso, puertos de salida, manejadores de eventos
-      Ascenso.IdentidadYAcceso.Infraestructura/  # repos EF Core, adaptador Keycloak (ACL), caché de permisos
-      Ascenso.IdentidadYAcceso.Api/              # endpoints de usuarios, tipos y conflictos
-      Ascenso.IdentidadYAcceso.Contratos/        # IServicioDeAutorizacion y eventos publicados para las demás áreas
-    CalendarioAcademico/ ...                     # misma forma
-tests/
-  Ascenso.IdentidadYAcceso.Dominio.Tests/
-  Ascenso.CalendarioAcademico.Dominio.Tests/
-  Ascenso.Arquitectura.Tests/
+  Administracion/
+    Ascenso.Administracion.Domain/          # Cuentas, Usuarios, Autorizacion, Conflictos, Calendario, Verificacion
+    Ascenso.Administracion.Application/     # casos de uso (MediatR), AutorizacionBehavior, puertos de salida
+    Ascenso.Administracion.Infrastructure/  # EF Core, adaptador de Keycloak (ACL), traductor de eventos de Keycloak, Hangfire
+    Ascenso.Administracion.Api/             # controladores, middleware de dos pasos
+    tests/                                  # Domain, Application, Integration (Keycloak con Testcontainers) y Architecture
 ```
 
-La `ProyeccionDeIndicadores` (panel) se implementa dentro del módulo `Reporteria` del Área 6 (D-A7-02).
+La `ProyeccionDeIndicadores` (panel) vive en el microservicio Reportería y Cumplimiento del Área 6 (D-A7-02).
 
 Reglas de referencia (verificadas por pruebas de arquitectura):
 
-- `*.Dominio` solo referencia `SharedKernel`.
-- `*.Aplicacion` referencia su `Dominio` y `SharedKernel`.
-- `*.Infraestructura` y `*.Api` referencian `Aplicacion`.
-- Un módulo nunca referencia el `Dominio` de otro; habla por contratos publicados (`*.Contratos`).
+- `*.Domain` no depende de nada de afuera.
+- `*.Application` referencia su `Domain`, nunca `Infrastructure` ni `Api`.
+- `*.Infrastructure` y `*.Api` referencian `Application`.
+- Ningún servicio referencia el código de otro; habla por eventos de integración y APIs internas.
 
 ## 4. Puertos y adaptadores por contexto
 

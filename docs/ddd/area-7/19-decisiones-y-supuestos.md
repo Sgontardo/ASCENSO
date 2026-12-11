@@ -16,6 +16,7 @@ Se numeran **D-A7-nn** (como D-A2-nn del Área 2). La columna "Antes" indica el 
 | D-A7-06 | D67-10 | La autorización lee permisos y alcance del modelo en cada operación (con caché corta invalidada por evento), no solo del token | CA-75.4 y CA-76.1: el cambio aplica "desde la siguiente operación, sin esperar a que cierre sesión" | Permisos en el token JWT (cambios tardan hasta que expire) |
 | D-A7-07 | D67-15 | `TipoDeUsuario.RequiereSegundoFactor` es siempre verdadero para tipos internos y no se puede apagar, aunque Dirección cree tipos nuevos | Restricción del cliente: "cualquier persona con acceso a información financiera o de decisión" | Configurable por tipo (permitiría saltarse la restricción) |
 | D-A7-08 | D67-16 | La lista de permisos de las Áreas 1–5 se propone en [07](07-agregado-tipo-de-usuario.md) §2 | Hace falta una lista fija (HU-76) para implementar el control de acceso | Dejarla abierta ⚠️ **Validar con cada dueño de área** |
+| D-A7-09 | — | Identidad y Acceso y Calendario Académico se despliegan juntos en el microservicio **Administración** (5007); el panel de indicadores vive en **Reportería y Cumplimiento** (5008). Decisión del equipo del 2026-12-06 (ver D-A6-10) | Tres microservicios para las Áreas 6 y 7 cumplen `CLAUDE.md` sin crear un servicio por contexto | Monolito modular (modelo original); servicios separados de Identidad y de Calendario |
 
 Las decisiones D67-3, D67-4, D67-7, D67-8 y D67-11 a D67-14 pasaron al Área 6: ver [`area-6/20-decisiones-y-supuestos.md`](../area-6/20-decisiones-y-supuestos.md).
 
@@ -29,7 +30,7 @@ Las decisiones D67-3, D67-4, D67-7, D67-8 y D67-11 a D67-14 pasaron al Área 6: 
 | 4 | HU-17 vs. HU-79 | Mismas causas y misma irreversibilidad, pero dos mecanismos | D-A7-03 |
 | 5 | Épica 7 (sección de épicas) | Todavía usa la numeración vieja de HU | Actualizar a HU-73…HU-80 |
 | 6 | HU-73 | Los detalles técnicos (Keycloak) aparecen en notas de diseño; está bien, pero el profesor pidió que no estén en los flujos | Mantenerlos solo en notas y en `design.md` (así se hizo en los specs) |
-| 7 | Despliegue | Este modelo describe un **monolito modular** ([18](18-arquitectura-hexagonal-y-antipatrones.md)); `CLAUDE.md` y `openspec/config.yaml` exigen **microservicios** | ⚠️ **Validar con el equipo**: Identidad y Acceso y Calendario pueden ser servicios propios sin cambiar el dominio; `Autorizar` pasaría a ser una validación del JWT en cada API más una consulta al servicio de Identidad |
+| 7 | Despliegue | Este modelo describía un **monolito modular**; `CLAUDE.md` y `openspec/config.yaml` exigen **microservicios** | ✅ **Resuelta el 2026-12-06** (D-A7-09): Administración agrupa Identidad y Acceso y Calendario. `Autorizar` es la validación del JWT en cada API más la consulta a `/internos/autorizacion` de Administración |
 
 ## 3. Pendientes con otras áreas (contratos)
 

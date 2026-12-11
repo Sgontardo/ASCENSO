@@ -44,6 +44,6 @@ Sin comandos ni bitácora (son consultas).
 
 | Puerto | Implementación prevista |
 |---|---|
-| `IProyeccionStore` | Tablas de lectura en el esquema `reporteria_lectura` (Área 6) |
+| `IProyeccionStore` | Tablas de lectura en la base `ascenso_reporteria` del microservicio Reportería y Cumplimiento (Área 6) |
 | `IEmisorEnTiempoReal` | WebSocket (SignalR) |
 | `IServicioDeAutorizacion` | Identidad y Acceso |
