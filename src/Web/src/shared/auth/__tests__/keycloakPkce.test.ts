@@ -49,3 +49,32 @@ describe("configuracionKeycloakDesdeEntorno", () => {
     });
   });
 });
+
+describe("cierre de sesión en Keycloak", () => {
+  const configuracion = { url: "http://kc", realm: "ascenso", clientId: "ascenso-web" };
+
+  it("con el id_token como pista Keycloak cierra la sesión sin pedir confirmación", async () => {
+    const { urlDeCierreDeSesion } = await import("../keycloakPkce");
+
+    const url = new URL(urlDeCierreDeSesion(configuracion, "http://portal/login", "id.token.firmado"));
+
+    expect(url.origin + url.pathname).toBe("http://kc/realms/ascenso/protocol/openid-connect/logout");
+    expect(url.searchParams.get("client_id")).toBe("ascenso-web");
+    expect(url.searchParams.get("post_logout_redirect_uri")).toBe("http://portal/login");
+    expect(url.searchParams.get("id_token_hint")).toBe("id.token.firmado");
+  });
+
+  it("sin id_token no envía la pista", async () => {
+    const { urlDeCierreDeSesion } = await import("../keycloakPkce");
+
+    expect(new URL(urlDeCierreDeSesion(configuracion, "http://portal/login")).searchParams.has("id_token_hint")).toBe(
+      false,
+    );
+  });
+
+  it("el usuario de la sesión conserva su id_token para poder cerrarla", async () => {
+    const { usuarioDesdeClaims } = await import("../keycloakPkce");
+
+    expect(usuarioDesdeClaims({ sub: "u-1" }, "access", "id.token").idToken).toBe("id.token");
+  });
+});
