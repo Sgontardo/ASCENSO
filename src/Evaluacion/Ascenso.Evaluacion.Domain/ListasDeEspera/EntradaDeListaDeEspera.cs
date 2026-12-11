@@ -45,6 +45,7 @@ public sealed class EntradaDeListaDeEspera
     public DateTimeOffset? PropuestaEn { get; private set; }
     public Dinero? MontoLiberadoPropuesta { get; private set; }
     public DateTimeOffset? LlamadaEn { get; private set; }
+    public Guid? OfertaQueOriginoLlamadaId { get; private set; }
 
     /// <summary>Identificación del postulante para el otorgamiento (aditivo, HU-24, RF-10).</summary>
     public string Identificacion { get; private set; } = string.Empty;
@@ -64,10 +65,18 @@ public sealed class EntradaDeListaDeEspera
     }
 
     /// <summary>Retira la entrada de las pendientes al emitirse su oferta, sin renumerar (HU-24 paso 7, RD-104).</summary>
-    internal void MarcarLlamada(DateTimeOffset ahora)
+    internal void MarcarLlamada(DateTimeOffset ahora, Guid? ofertaId)
     {
         Estado = EstadoDeEntradaEnListaDeEspera.Llamada;
         LlamadaEn = ahora;
+        OfertaQueOriginoLlamadaId = ofertaId;
+    }
+
+    internal void RestaurarTrasReversion()
+    {
+        Estado = PropuestaEn.HasValue ? EstadoDeEntradaEnListaDeEspera.Propuesta : EstadoDeEntradaEnListaDeEspera.EnEspera;
+        LlamadaEn = null;
+        OfertaQueOriginoLlamadaId = null;
     }
 
     /// <summary>

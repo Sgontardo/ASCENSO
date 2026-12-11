@@ -35,14 +35,17 @@ public sealed class EventosInternosController : ControllerBase
 
     /// <summary>Tipo del sobre que retira una postulación de la lista al emitirse su oferta (Área 3).</summary>
     public const string OfertaEmitida = "OfertaEmitida";
+    public const string OfertaRevertida = "OfertaRevertida";
 
     private readonly ISender _sender;
     private readonly ILogger<EventosInternosController> _logger;
+    private readonly IConfiguration _configuracion;
 
-    public EventosInternosController(ISender sender, ILogger<EventosInternosController> logger)
+    public EventosInternosController(ISender sender, ILogger<EventosInternosController> logger, IConfiguration configuracion)
     {
         _sender = sender;
         _logger = logger;
+        _configuracion = configuracion;
     }
 
     /// <summary>
@@ -77,8 +80,17 @@ public sealed class EventosInternosController : ControllerBase
             case OfertaEmitida:
                 if (!TryLeerOfertaEmitida(sobre.Contenido, out var cicloDeLaOferta, out var postulacionId))
                     return SobreInvalido($"El evento {OfertaEmitida} requiere cicloId y postulacionId en contenido.");
+                Guid? ofertaId = TryLeerOfertaId(sobre.Contenido, out var id) && EsGestorDelEnsayo() ? id : null;
                 return (await _sender.Send(new RetirarDeListaDeEsperaAlEmitirOferta(
-                    sobre.EventoId.Value, cicloDeLaOferta, postulacionId), ct)).ARespuesta();
+                    sobre.EventoId.Value, cicloDeLaOferta, postulacionId, ofertaId), ct)).ARespuesta();
+
+            case OfertaRevertida:
+                if (!EsGestorDelEnsayo()) return Forbid();
+                if (!TryLeerOfertaEmitida(sobre.Contenido, out var cicloRevertido, out var postulacionRevertida)
+                    || !TryLeerOfertaId(sobre.Contenido, out var ofertaRevertida))
+                    return SobreInvalido("El evento OfertaRevertida requiere cicloId, postulacionId y ofertaId.");
+                return (await _sender.Send(new ReintegrarTrasReversionDeOferta(
+                    sobre.EventoId.Value, cicloRevertido, postulacionRevertida, ofertaRevertida), ct)).ARespuesta();
 
             default:
                 _logger.LogInformation(
@@ -86,6 +98,17 @@ public sealed class EventosInternosController : ControllerBase
                     sobre.Tipo, sobre.EventoId);
                 return SobreIgnorado(sobre);
         }
+    }
+
+    private bool EsGestorDelEnsayo() =>
+        _configuracion["EVALUACION_GESTION_BECAS_ENSAYO_CLIENT_ID"] is { Length: > 0 } cliente
+        && User.HasClaim("azp", cliente);
+
+    private static bool TryLeerOfertaId(JsonElement? contenido, out Guid ofertaId)
+    {
+        ofertaId = Guid.Empty;
+        return contenido is { ValueKind: JsonValueKind.Object } raiz
+            && raiz.TryGetProperty("ofertaId", out var dato) && dato.TryGetGuid(out ofertaId) && ofertaId != Guid.Empty;
     }
 
     private OkObjectResult SobreIgnorado(SobreRecibido sobre) => Ok(new

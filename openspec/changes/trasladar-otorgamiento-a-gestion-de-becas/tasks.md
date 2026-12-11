@@ -22,3 +22,4 @@
 - [ ] 3.2 Ensayar el cambio a un único escritor y la reversión, con pruebas de aceptación, expiración y reemplazo en Compose.
   - [x] Verificar en una sola corrida de Compose la aceptación y el vencimiento sobre ofertas importadas, la emisión de reemplazo para un candidato de ensayo y la reversión del reemplazo. Conservar los sobres en el outbox de ensayo.
   - [x] Verificar en una sola corrida aislada de Compose que el outbox de Gestión entregue el vencimiento y la emisión del reemplazo con JWT, y que Evaluación cambie la misma postulación de `EnEspera` a `Propuesta` y luego a `Llamada`.
+  - [x] Descargar la carta con el JWT del titular y revertir el reemplazo ya entregado, verificando que Evaluación restaure la propuesta por outbox y que Programas libere la reserva.

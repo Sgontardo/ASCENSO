@@ -798,6 +798,10 @@ namespace Ascenso.Evaluacion.Infrastructure.Persistencia.Migraciones
                                 .HasColumnType("character varying(200)")
                                 .HasColumnName("nombre_del_postulante");
 
+                            b1.Property<Guid?>("OfertaQueOriginoLlamadaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("oferta_que_origino_llamada_id");
+
                             b1.Property<int>("Posicion")
                                 .HasColumnType("integer")
                                 .HasColumnName("posicion");

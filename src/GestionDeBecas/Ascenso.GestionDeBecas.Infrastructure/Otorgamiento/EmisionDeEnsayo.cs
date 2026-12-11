@@ -199,9 +199,9 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
                     var entregas = await db.Database.SqlQuery<int>($"""
                         SELECT intentos AS "Value" FROM outbox_mensajes WHERE id = {ofertaId} FOR UPDATE
                         """).ToListAsync(ct);
-                    if (entregas.SingleOrDefault() > 0)
+                    if (entregas.SingleOrDefault() > 0 && intento.Solicitud.Publicacion?.OfertaExpiradaId is null)
                         return new(ofertaId, intento.ReservaId, oferta.Estado);
-                    await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision)
+                    await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
                         .ExecuteDeleteAsync(ct);
                     await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ofertas_de_beca WHERE id = {ofertaId}", ct);
                 }
@@ -228,6 +228,16 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         await CambiarEstadoAsync(ofertaId, "Compensada", ct);
         await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
             .ExecuteDeleteAsync(ct);
+        if (intento.Estado == "Revirtiendo" && intento.Solicitud.Publicacion is { OfertaExpiradaId: not null } datos)
+        {
+            db.OutboxMensajes.Add(new OutboxMensajeFila
+            {
+                Id = intento.OperacionLiberacionId, Tipo = "OfertaRevertida", Origen = OrigenRespuestasDeEnsayo,
+                Correlacion = datos.CicloId.ToString(), OcurridoEn = reloj.Ahora, CreadoEn = reloj.Ahora,
+                Contenido = JsonSerializer.Serialize(new { ofertaId, datos.CicloId, intento.PostulacionId, intento.ProgramaId }, Json)
+            });
+            await db.SaveChangesAsync(ct);
+        }
         await tx.CommitAsync(ct);
         return new(ofertaId, intento.ReservaId, "Compensada");
     }
@@ -364,6 +374,19 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
 
     private static string RutaCarta(Intento intento)
         => $"/internos/ensayo/programas/{intento.ProgramaId}/cartas/{intento.OfertaId}";
+
+    public async Task<byte[]?> LeerCartaAsync(OfertaDelTitular oferta, CancellationToken ct)
+    {
+        var ensayo = oferta.Carta == $"cartas/ensayo/{oferta.ProgramaId}/{oferta.OfertaId}.pdf";
+        if (!ensayo && oferta.Carta != $"cartas/{oferta.ProgramaId}/{oferta.OfertaId}.pdf")
+            return null;
+
+        using var respuesta = await EnviarRutaAsync(HttpMethod.Get,
+            $"/internos/otorgamiento/programas/{oferta.ProgramaId}/cartas/{oferta.OfertaId}?ensayo={ensayo}", null, ct);
+        if (respuesta.StatusCode == HttpStatusCode.NotFound) return null;
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadAsByteArrayAsync(ct);
+    }
 
     private async Task<HttpResponseMessage> EnviarRutaAsync(HttpMethod metodo, string ruta, object? datos, CancellationToken ct)
     {

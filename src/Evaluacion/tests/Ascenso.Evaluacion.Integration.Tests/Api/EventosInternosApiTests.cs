@@ -11,6 +11,7 @@ using Ascenso.Evaluacion.Infrastructure.Contexto;
 using Ascenso.Evaluacion.Integration.Tests.Apoyo;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -204,7 +205,7 @@ public sealed class EventosInternosApiTests : IDisposable
     {
         var eventoId = Guid.NewGuid();
         var registro = new RegistroCapturado();
-        var controlador = new EventosInternosController(Substitute.For<ISender>(), registro);
+        var controlador = new EventosInternosController(Substitute.For<ISender>(), registro, new ConfigurationBuilder().Build());
         var sobre = new SobreRecibido(
             eventoId, tipo, "Ascenso.Programas", DateTimeOffset.UtcNow, "corr-1",
             JsonDocument.Parse($$"""{"cicloId":"{{_ciclo.Valor}}","montoLiberado":0}""").RootElement);

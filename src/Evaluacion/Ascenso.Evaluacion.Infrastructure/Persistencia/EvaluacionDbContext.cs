@@ -426,6 +426,7 @@ public sealed class EvaluacionDbContext : DbContext
             entrada.Property(e => e.MontoLiberadoPropuesta).HasColumnName("monto_liberado_propuesta").HasPrecision(12, 2)
                 .HasConversion(d => d!.Valor, v => Dinero.Crear(v).Valor);
             entrada.Property(e => e.LlamadaEn).HasColumnName("llamada_en");
+            entrada.Property(e => e.OfertaQueOriginoLlamadaId).HasColumnName("oferta_que_origino_llamada_id");
             entrada.HasIndex("CicloId", nameof(EntradaDeListaDeEspera.Posicion)).IsUnique();
         });
         lista.Navigation(l => l.Entradas).HasField("_entradas").UsePropertyAccessMode(PropertyAccessMode.Field);

@@ -19,6 +19,25 @@ public sealed class OfertasDelTitularController(ConsultasDeOtorgamiento consulta
         return oferta is null ? NotFound() : Ok(oferta);
     }
 
+    [HttpGet("carta")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Carta(Guid ofertaId, CancellationToken ct)
+    {
+        if (!ObtenerTitular(out var titular)) return Forbid();
+        var oferta = await consultas.OfertaAsync(ofertaId, titular, ct);
+        if (oferta is null) return NotFound();
+
+        try
+        {
+            var pdf = await emision.LeerCartaAsync(oferta, ct);
+            return pdf is null ? NotFound() : File(pdf, "application/pdf", $"carta-de-otorgamiento-{ofertaId}.pdf");
+        }
+        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
     [HttpPost("rechazo")]
     public async Task<IActionResult> Rechazar(Guid ofertaId, [FromBody] SolicitudDeRechazo? solicitud, CancellationToken ct)
     {

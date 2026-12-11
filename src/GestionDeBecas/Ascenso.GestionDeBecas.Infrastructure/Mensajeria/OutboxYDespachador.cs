@@ -143,7 +143,7 @@ public sealed class DespachadorDeOutbox(
                 SELECT * FROM outbox_mensajes
                 WHERE procesado_en IS NULL AND (
                     (origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
-                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida', 'OfertaRechazada'))
+                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida', 'OfertaRechazada', 'OfertaRevertida'))
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
                         AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = {nameof(BecaActivada)})))
