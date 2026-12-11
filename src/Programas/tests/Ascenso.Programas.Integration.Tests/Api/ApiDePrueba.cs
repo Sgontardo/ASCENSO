@@ -50,14 +50,14 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("KEYCLOAK_URL", "http://keycloak.prueba");
         builder.UseSetting("KEYCLOAK_REALM", "ascenso");
         builder.UseSetting("KEYCLOAK_AUDIENCIA", Audiencia);
-        builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", EmisorPublico);
+        builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", _emisorPublico ?? string.Empty);
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
         builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
-                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = EmisorInterno };
+                opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
             }));
     }
@@ -69,26 +69,25 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         Guid? usuarioId = null,
         string emisor = Emisor,
         DateTime? expira = null,
-        SecurityKey? clave = null)
+        SecurityKey? clave = null,
+        string? cliente = null)
     {
         var vence = expira ?? DateTime.UtcNow.AddMinutes(10);
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = (usuarioId ?? Guid.NewGuid()).ToString(),
+            ["realm_access"] = new Dictionary<string, object>
+            {
+                ["roles"] = new[] { "default-roles-ascenso", "offline_access", tipoDeUsuario }
+            },
+            ["amr"] = con2FA ? new[] { "pwd", "otp" } : new[] { "pwd" }
+        };
+        if (cliente is not null) claims["azp"] = cliente;
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = emisor,
-            Audience = Audiencia,
-            NotBefore = vence.AddMinutes(-20),
-            IssuedAt = vence.AddMinutes(-20),
-            Expires = vence,
-            SigningCredentials = new SigningCredentials(clave ?? Clave, SecurityAlgorithms.HmacSha256),
-            Claims = new Dictionary<string, object>
-            {
-                ["sub"] = (usuarioId ?? Guid.NewGuid()).ToString(),
-                ["realm_access"] = new Dictionary<string, object>
-                {
-                    ["roles"] = new[] { "default-roles-ascenso", "offline_access", tipoDeUsuario }
-                },
-                ["amr"] = con2FA ? new[] { "pwd", "otp" } : new[] { "pwd" }
-            }
+            Issuer = emisor, Audience = Audiencia, NotBefore = vence.AddMinutes(-20), IssuedAt = vence.AddMinutes(-20),
+            Expires = vence, SigningCredentials = new SigningCredentials(clave ?? Clave, SecurityAlgorithms.HmacSha256),
+            Claims = claims
         });
     }
 

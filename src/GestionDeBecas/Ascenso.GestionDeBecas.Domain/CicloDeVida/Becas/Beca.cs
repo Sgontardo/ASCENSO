@@ -22,6 +22,8 @@ public sealed record DatosDeOtorgamiento(
 /// </summary>
 public sealed class Beca : RaizDeAgregado
 {
+    private readonly List<Renovacion> _renovaciones = [];
+
     private Beca(
         BecaId id,
         OfertaId ofertaId,
@@ -71,6 +73,7 @@ public sealed class Beca : RaizDeAgregado
     public EstadoBeca Estado { get; private set; }
     public int PeriodosCubiertos { get; private set; }
     public long VersionDeEstado { get; private set; }
+    internal IReadOnlyList<Renovacion> Renovaciones => _renovaciones.AsReadOnly();
 
     /// <summary>
     /// Crea la beca en estado <see cref="EstadoBeca.Otorgada"/> con el mismo <see cref="BecaId"/> emitido por Programas
@@ -182,17 +185,68 @@ public sealed class Beca : RaizDeAgregado
         return Result.Exito();
     }
 
+    public Result<Renovacion> SolicitarRenovacion(Guid renovacionId, VentanaDeRenovacion ventana, Dinero monto,
+        ContextoDeDecision decision)
+    {
+        if (!PuedeRenovar() || ventana.ProgramaId != ProgramaId || !ventana.EstaAbiertaEn(decision.Instante)
+            || ventana.PeriodoAcademicoId == Guid.Empty || ventana.PeriodoAcademicoId == PeriodoAcademicoId
+            || ventana.Periodo <= PeriodoActual || renovacionId == Guid.Empty || !monto.EsPositivo)
+            return new Error("Renovacion.SolicitudInvalida", "La beca, el periodo o la ventana no admiten la renovación.");
+
+        if (_renovaciones.Any(r => r.Id == renovacionId || r.PeriodoAcademicoId == ventana.PeriodoAcademicoId
+            || r.Periodo == ventana.Periodo))
+            return new Error("Renovacion.Duplicada", "Ya existe una solicitud de renovación para ese periodo.");
+
+        var renovacion = new Renovacion(renovacionId, ventana.PeriodoAcademicoId, ventana.Periodo, monto);
+        _renovaciones.Add(renovacion);
+        Registrar(new RenovacionSolicitada(renovacionId, Id.Valor, BecarioId.Valor, PersonaId.Valor,
+            ProgramaId.Valor, ventana.Periodo.Codigo, ventana.PeriodoAcademicoId, monto, decision));
+        return renovacion;
+    }
+
+    public Result AprobarRenovacion(Renovacion renovacion, DictamenDeRenovacion dictamen, ContextoDeDecision decision)
+    {
+        if (!PuedeRenovar() || !_renovaciones.Contains(renovacion)
+            || renovacion.Estado != EstadoDeRenovacion.PendienteDeEvaluacion || renovacion.Periodo <= PeriodoActual
+            || renovacion.ReservaId is null || dictamen.Motivo != MotivoDeDictamen.Aprobable
+            || dictamen.PeriodoEvaluadoId != PeriodoAcademicoId || dictamen.RenovacionId != renovacion.Id
+            || dictamen.ReservaId != renovacion.ReservaId)
+            return new Error("Renovacion.NoAprobable", "La solicitud no reúne las condiciones de aprobación.");
+
+        renovacion.Aprobar();
+        Estado = EstadoBeca.Renovada;
+        PeriodoActual = renovacion.Periodo;
+        PeriodoAcademicoId = renovacion.PeriodoAcademicoId;
+        MontoAprobadoDelPeriodo = renovacion.Monto;
+        PeriodosCubiertos++;
+        VersionDeEstado++;
+        Registrar(new RenovacionAprobada(renovacion.Id, Id.Valor, BecarioId.Valor, PersonaId.Valor,
+            ProgramaId.Valor, PeriodoActual.Codigo, PeriodoAcademicoId, decision));
+        Registrar(new BecaRenovada(Id.Valor, BecarioId.Valor, PersonaId.Valor, ProgramaId.Valor,
+            UniversidadId.Valor, PeriodoActual.Codigo, PeriodoAcademicoId, MontoAprobadoDelPeriodo,
+            CompromisoExigido, VersionDeEstado, decision));
+        return Result.Exito();
+    }
+
+    private bool PuedeRenovar() => Estado.PuedePasarA(EstadoBeca.Renovada) && PeriodosCubiertos < DuracionEnPeriodos;
+
+    public Renovacion? BuscarRenovacion(Guid renovacionId) => _renovaciones.SingleOrDefault(r => r.Id == renovacionId);
+
+    public Renovacion? BuscarRenovacionDelPeriodo(Guid periodoId) =>
+        _renovaciones.SingleOrDefault(r => r.PeriodoAcademicoId == periodoId);
+
     /// <summary>Rehidratación desde persistencia sin disparar invariantes de creación ni registrar eventos.</summary>
     internal static Beca Reconstituir(
         DatosDeOtorgamiento datos,
         EstadoBeca estado,
         long versionDeEstado,
         int periodosCubiertos,
-        bool compromisoAprobado)
+        bool compromisoAprobado,
+        IEnumerable<Renovacion>? renovaciones = null)
     {
         ArgumentNullException.ThrowIfNull(datos);
 
-        return new Beca(
+        var beca = new Beca(
             datos.BecaId,
             datos.OfertaId,
             datos.BecarioId,
@@ -208,5 +262,8 @@ public sealed class Beca : RaizDeAgregado
             estado,
             periodosCubiertos,
             versionDeEstado);
+        if (renovaciones is not null)
+            beca._renovaciones.AddRange(renovaciones);
+        return beca;
     }
 }

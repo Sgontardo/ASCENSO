@@ -31,6 +31,10 @@ El manejador de `VentanaDeRenovacionAbierta` guarda `VentanaDeRenovacion` (progr
 
 El `becarioId` sale del token. 409 si la solicitud ya existe devuelve la existente.
 
+La API de transición usa `GET` y `POST /api/seguimiento/becas/{becaId}/renovaciones`. Exige el rol `Becario` y coteja el sujeto del JWT con la persona titular de la beca. La lectura devuelve las solicitudes persistidas, el estado de la beca y los periodos restantes. La creación toma la ventana y el monto del contexto registrado por la fuente autorizada, persiste la solicitud y utiliza su identificador para pedir la reserva a Programas. Repetir la solicitud durante el mismo periodo reutiliza su identificador.
+
+La fuente registra el contexto mediante `PUT /internos/renovaciones/{becaId}/contexto`. Se exige un JWT de integración con el identificador de cliente configurado en `GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID`. El contexto versionado contiene el periodo vigente, el siguiente, la ventana, el monto, el promedio mínimo, el coordinador autorizado y la indicación de si hay consecuencias pendientes. Una versión anterior o una versión repetida con datos distintos se rechaza. La universidad registra el reporte certificado por separado, con un cliente vinculado a su identificador. Queda conectar los productores de ambos contratos.
+
 ### 5. Eventos
 `RenovacionSolicitada`: `renovacionId`, `becaId`, `becarioId`, `personaId`, `programaId`, `periodo` (código del periodo siguiente), `periodoAcademicoId`, `montoSolicitado`, `instante` (alineado con `docs/ddd/area-5/10-eventos-de-dominio.md`). Se conserva como hecho de negocio. HU-57 reintenta la reserva por HTTP.
 

@@ -394,6 +394,7 @@ public class BecasDbContext : DbContext
             builder.Property(r => r.Estado).HasConversion<string>().HasMaxLength(20).IsRequired();
             builder.Property(r => r.MontoReservado).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
             builder.Property(r => r.MontoDesembolsado).HasConversion(v => v.Valor, d => Dinero.Crear(d).Valor).HasPrecision(18, 2).IsRequired();
+            builder.Property(r => r.MontoLiberadoOriginal).HasPrecision(18, 2);
             builder.Property(r => r.ReservadaEn).IsRequired();
             builder.Ignore(r => r.EstaVigente);
             builder.Ignore(r => r.Pendiente);

@@ -29,7 +29,8 @@ public sealed record SolicitudDeReserva(
     Guid OrigenId,
     Guid PeriodoAcademicoId,
     decimal Monto,
-    Guid OperacionId);
+    Guid OperacionId,
+    Guid? BecaDeRenovacionId = null);
 
 /// <summary>Movimiento aplicado. Una devolución identifica el pago cuyo saldo revierte.</summary>
 public sealed record MovimientoDeDesembolso(Guid OperacionId, Guid ReservaId, decimal Monto, Guid? PagoOriginalId);
@@ -63,6 +64,8 @@ public sealed class ReservaDePresupuesto
     public Guid ProgramaId { get; private set; }
     public OrigenDeReserva Origen { get; private set; }
     public Guid OrigenId { get; private set; }
+    public Guid? OfertaOriginalId { get; private set; }
+    public Guid? BecaDeRenovacionId { get; private set; }
     public Guid PeriodoAcademicoId { get; private set; }
     public Dinero MontoReservado { get; private set; } = null!;
     public Dinero MontoDesembolsado { get; private set; } = null!;
@@ -72,6 +75,7 @@ public sealed class ReservaDePresupuesto
     public DateTimeOffset ReservadaEn { get; private set; }
     public DateTimeOffset? LiberadaEn { get; private set; }
     public Guid? OperacionDeLiberacionId { get; private set; }
+    public decimal? MontoLiberadoOriginal { get; private set; }
 
     public bool EstaVigente => Estado == EstadoDeReserva.Vigente;
 
@@ -86,6 +90,8 @@ public sealed class ReservaDePresupuesto
         ProgramaId = programaId,
         Origen = solicitud.Origen,
         OrigenId = solicitud.OrigenId,
+        OfertaOriginalId = solicitud.Origen == OrigenDeReserva.Oferta ? solicitud.OrigenId : null,
+        BecaDeRenovacionId = solicitud.BecaDeRenovacionId,
         PeriodoAcademicoId = solicitud.PeriodoAcademicoId,
         MontoReservado = monto,
         MontoDesembolsado = Dinero.Crear(0m).Valor,
@@ -95,11 +101,16 @@ public sealed class ReservaDePresupuesto
         ReservadaEn = ahora
     };
 
-    internal void VincularABeca(Guid becaId)
+    internal void VincularABeca(Guid ofertaId, Guid becaId)
     {
+        OfertaOriginalId = ofertaId;
         Origen = OrigenDeReserva.Beca;
         OrigenId = becaId;
     }
+
+    public bool CorrespondeABeca(Guid becaId) =>
+        (Origen == OrigenDeReserva.Beca && OrigenId == becaId)
+        || (Origen == OrigenDeReserva.Renovacion && BecaDeRenovacionId == becaId);
 
     internal void AplicarMovimientoDeDesembolso(decimal diferencia)
         => MontoDesembolsado = Dinero.CrearNoNegativo(MontoDesembolsado.Valor + diferencia).Valor;
@@ -111,12 +122,15 @@ public sealed class ReservaDePresupuesto
         Estado = EstadoDeReserva.Liberada;
         LiberadaEn = ahora;
         OperacionDeLiberacionId = operacionId;
+        MontoLiberadoOriginal = liberado;
         return liberado;
     }
 }
 
 public static class ReservaErrors
 {
+    public static readonly Error ResultadoDeLiberacionNoDisponible = new("Reserva.ResultadoDeLiberacionNoDisponible",
+        "La liberación ya se aplicó y su importe original requiere reconciliación.");
     public static readonly Error MontoInvalido = new("Reserva.MontoInvalido",
         "El monto a reservar debe ser mayor que cero y tener como máximo dos decimales.");
 

@@ -1,0 +1,83 @@
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
+using Ascenso.GestionDeBecas.Domain.Comun;
+using static Ascenso.GestionDeBecas.Domain.Tests.CicloDeVida.Becas.BecaDePrueba;
+
+namespace Ascenso.GestionDeBecas.Domain.Tests.CicloDeVida.Becas;
+
+public class RenovacionTests
+{
+    [Fact]
+    public void Aprobar_exige_reserva_y_actualiza_el_periodo_una_sola_vez()
+    {
+        var beca = Otorgada();
+        beca.Activar(Decision());
+        var periodoId = Guid.NewGuid();
+        var periodo = PeriodoAcademico.Crear("2028-1").Valor;
+        var monto = beca.MontoAprobadoDelPeriodo;
+        var ventana = new VentanaDeRenovacion(beca.ProgramaId, periodoId, periodo, Ahora.AddDays(-1), Ahora.AddDays(1));
+        var solicitud = beca.SolicitarRenovacion(Guid.NewGuid(), ventana, monto, Decision()).Valor;
+        DictamenDeRenovacion Dictaminar(decimal promedio = 16, bool pendiente = false) =>
+            DictamenDeRenovacion.Evaluar(beca, solicitud,
+                new EvaluacionAcademicaVigente(beca.Id, beca.PeriodoAcademicoId, true, promedio, pendiente), 15);
+
+        beca.SolicitarRenovacion(Guid.NewGuid(), ventana, monto, Decision()).EsFallo.Should().BeTrue();
+        Dictaminar().Motivo.Should().Be(MotivoDeDictamen.ReservaPendiente);
+        beca.AprobarRenovacion(solicitud, Dictaminar(), Decision()).EsFallo.Should().BeTrue();
+        var reservaId = Guid.NewGuid();
+        solicitud.ConfirmarReserva(reservaId).EsExito.Should().BeTrue();
+        solicitud.ConfirmarReserva(reservaId).EsExito.Should().BeTrue();
+        solicitud.ConfirmarReserva(Guid.NewGuid()).EsFallo.Should().BeTrue();
+        Dictaminar(promedio: 14).Motivo.Should().Be(MotivoDeDictamen.PromedioInsuficiente);
+        Dictaminar(pendiente: true).Motivo.Should().Be(MotivoDeDictamen.ConsecuenciaPendiente);
+        DictamenDeRenovacion.Evaluar(beca, solicitud, null, 15).Motivo.Should().Be(MotivoDeDictamen.EvaluacionNoDisponible);
+        var ajena = new EvaluacionAcademicaVigente(BecaId.Nuevo(), beca.PeriodoAcademicoId, true, 18, false);
+        DictamenDeRenovacion.Evaluar(beca, solicitud, ajena, 15).Motivo.Should().Be(MotivoDeDictamen.EvaluacionNoDisponible);
+        var anterior = ajena with { BecaId = beca.Id, PeriodoAcademicoId = Guid.NewGuid() };
+        DictamenDeRenovacion.Evaluar(beca, solicitud, anterior, 15).Motivo.Should().Be(MotivoDeDictamen.EvaluacionNoDisponible);
+        var dictamen = Dictaminar();
+        beca.AprobarRenovacion(solicitud, dictamen, Decision()).EsExito.Should().BeTrue();
+        beca.AprobarRenovacion(solicitud, dictamen, Decision()).EsFallo.Should().BeTrue();
+
+        solicitud.Estado.Should().Be(EstadoDeRenovacion.Aprobada);
+        beca.Estado.Should().Be(EstadoBeca.Renovada);
+        beca.PeriodoAcademicoId.Should().Be(periodoId);
+        beca.PeriodosCubiertos.Should().Be(2);
+        beca.VersionDeEstado.Should().Be(3);
+    }
+
+    [Fact]
+    public void Evaluacion_de_permanencia_conserva_los_resultados_y_la_consecuencia_mayor()
+    {
+        var beca = Otorgada();
+        var condiciones = new[]
+        {
+            new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 15, null,
+                ConsecuenciaDePermanencia.LlamadoDeAtencion),
+            new ReglaDePermanencia("Inscripción", TipoDeCondicion.SiNo, true, false, null, null,
+                ConsecuenciaDePermanencia.Suspension),
+        };
+        var valores = new Dictionary<string, ValorAcademico> { ["Inscripción"] = new(SiNo: false) };
+        var evaluacion = EvaluadorDePermanencia.Evaluar(beca, beca.PeriodoAcademicoId, 14, condiciones, valores, false)!;
+
+        evaluacion.Evaluacion.CumplePermanencia.Should().BeFalse();
+        evaluacion.Evaluacion.HayConsecuenciaPendiente.Should().BeTrue();
+        evaluacion.Condiciones.Should().HaveCount(2).And.OnlyContain(r => !r.Cumple);
+        evaluacion.Consecuencia.Should().Be(ConsecuenciaDePermanencia.Suspension);
+        valores["Inscripción"] = new(SiNo: true);
+        var cumple = EvaluadorDePermanencia.Evaluar(beca, beca.PeriodoAcademicoId, 15, condiciones, valores, false)!;
+        cumple.Evaluacion.CumplePermanencia.Should().BeTrue();
+        cumple.Consecuencia.Should().BeNull();
+    }
+
+    [Fact]
+    public void Solicitar_fuera_de_la_ventana_falla()
+    {
+        var beca = Otorgada();
+        beca.Activar(Decision());
+        var ventana = new VentanaDeRenovacion(beca.ProgramaId, Guid.NewGuid(), PeriodoAcademico.Crear("2028-1").Valor,
+            Ahora.AddDays(-2), Ahora.AddDays(-1));
+
+        beca.SolicitarRenovacion(Guid.NewGuid(), ventana, beca.MontoAprobadoDelPeriodo, Decision())
+            .EsFallo.Should().BeTrue();
+    }
+}

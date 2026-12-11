@@ -35,6 +35,7 @@ public static class ConfiguracionDeSeguridad
                     options.Authority = autoridad;
 
                 options.RequireHttpsMetadata = !ambiente.IsDevelopment();
+                options.MapInboundClaims = false;
                 options.TokenValidationParameters.ValidateAudience = audiencias.Length > 0;
                 if (audiencias.Length > 0)
                     options.TokenValidationParameters.ValidAudiences = audiencias;
