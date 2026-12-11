@@ -73,6 +73,8 @@ public sealed class Beca : RaizDeAgregado
     public EstadoBeca Estado { get; private set; }
     public int PeriodosCubiertos { get; private set; }
     public long VersionDeEstado { get; private set; }
+    public long? VersionFinanciera { get; private set; }
+    public Suspension? SuspensionVigente { get; private set; }
     internal IReadOnlyList<Renovacion> Renovaciones => _renovaciones.AsReadOnly();
 
     /// <summary>
@@ -121,6 +123,7 @@ public sealed class Beca : RaizDeAgregado
             periodosCubiertos: 0,
             versionDeEstado: 1);
 
+        beca.VersionFinanciera = 1;
         beca.Registrar(new BecaOtorgada(
             beca.Id.Valor,
             beca.OfertaId.Valor,
@@ -169,6 +172,7 @@ public sealed class Beca : RaizDeAgregado
         PeriodosCubiertos = 1;
         VersionDeEstado++;
 
+        VersionFinanciera = VersionDeEstado;
         Registrar(new BecaActivada(
             Id.Valor,
             BecarioId.Valor,
@@ -181,6 +185,52 @@ public sealed class Beca : RaizDeAgregado
             CompromisoExigido,
             VersionDeEstado,
             decision));
+
+        return Result.Exito();
+    }
+
+    public Result Suspender(
+        TipoDeSuspension tipo,
+        string? motivo,
+        string? accionEsperada,
+        DateOnly? fechaDeRevision,
+        bool revisionIndefinida,
+        ContextoDeDecision decision)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (Estado.EsFinal())
+            return BecaErrors.EstadoFinal(Estado);
+        if (!Estado.PuedePasarA(EstadoBeca.Suspendida))
+            return BecaErrors.TransicionNoPermitida(Estado, EstadoBeca.Suspendida);
+        if (!Enum.IsDefined(tipo))
+            return BecaErrors.TipoDeSuspensionInvalido;
+        if (string.IsNullOrWhiteSpace(motivo))
+            return BecaErrors.MotivoDeSuspensionRequerido;
+        if (string.IsNullOrWhiteSpace(accionEsperada))
+            return BecaErrors.AccionEsperadaRequerida;
+
+        var fechaDeDecision = DateOnly.FromDateTime(decision.Instante.Date);
+        if (revisionIndefinida ? fechaDeRevision.HasValue
+            : !fechaDeRevision.HasValue || fechaDeRevision.Value <= fechaDeDecision)
+        {
+            return BecaErrors.FechaDeRevisionInvalida;
+        }
+
+        if (VersionFinanciera is not long anterior)
+            return BecaErrors.BaseFinancieraAmbigua;
+
+        var suspension = new Suspension(Guid.NewGuid(), tipo, motivo.Trim(), accionEsperada.Trim(),
+            fechaDeRevision, decision);
+        SuspensionVigente = suspension;
+        Estado = EstadoBeca.Suspendida;
+        VersionDeEstado++;
+
+        VersionFinanciera = VersionDeEstado;
+        Registrar(new BecaSuspendida(
+            Id.Valor, suspension.Id, BecarioId.Valor, PersonaId.Valor, ProgramaId.Valor,
+            suspension.Tipo, suspension.Motivo, suspension.AccionEsperada, suspension.FechaDeRevision,
+            suspension.RevisionIndefinida, VersionDeEstado, anterior, decision));
 
         return Result.Exito();
     }
@@ -234,7 +284,6 @@ public sealed class Beca : RaizDeAgregado
 
     public Renovacion? BuscarRenovacionDelPeriodo(Guid periodoId) =>
         _renovaciones.SingleOrDefault(r => r.PeriodoAcademicoId == periodoId);
-
     /// <summary>Rehidratación desde persistencia sin disparar invariantes de creación ni registrar eventos.</summary>
     internal static Beca Reconstituir(
         DatosDeOtorgamiento datos,
@@ -242,7 +291,9 @@ public sealed class Beca : RaizDeAgregado
         long versionDeEstado,
         int periodosCubiertos,
         bool compromisoAprobado,
-        IEnumerable<Renovacion>? renovaciones = null)
+        IEnumerable<Renovacion>? renovaciones = null,
+        long? versionFinanciera = null,
+        Suspension? suspension = null)
     {
         ArgumentNullException.ThrowIfNull(datos);
 
@@ -261,7 +312,11 @@ public sealed class Beca : RaizDeAgregado
             compromisoAprobado,
             estado,
             periodosCubiertos,
-            versionDeEstado);
+            versionDeEstado)
+        {
+            VersionFinanciera = versionFinanciera,
+            SuspensionVigente = suspension
+        };
         if (renovaciones is not null)
             beca._renovaciones.AddRange(renovaciones);
         return beca;

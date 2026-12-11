@@ -47,6 +47,11 @@ services:
       KC_DB_USERNAME: ${POSTGRES_USER}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KC_HEALTH_ENABLED: "true"
+      # Dirección pública de Keycloak: con ella firma los tokens (iss) y arma los enlaces de los correos, aunque lo llame
+      # un servicio por el nombre interno keycloak:8080. BACKCHANNEL_DYNAMIC deja que los servicios sigan usando ese
+      # nombre interno para el token, el JWKS y la API de administración. En otro entorno, su URL pública real.
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:${KEYCLOAK_PORT:-8080}}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Correo del realm ascenso (enlaces de verificación y recuperación, HU-73); el realm los lee como ${KC_SMTP_*}
       KC_SMTP_HOST: ${KC_SMTP_HOST:-}
       KC_SMTP_PORT: ${KC_SMTP_PORT:-25}
@@ -62,6 +67,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  mailpit:
+    # Solo desarrollo: servidor de correo que atrapa todo lo que envía Keycloak (verificación, recuperación, invitaciones)
+    # y lo muestra en http://localhost:8025. Para usarlo: KC_SMTP_HOST=mailpit y KC_SMTP_PORT=1025 en .env.
+    image: axllent/mailpit:v1.21
+    container_name: ascenso-mailpit
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
     restart: unless-stopped
 
   # ── Microservicios ────────────────────────────────────────────────────────
@@ -130,21 +144,29 @@ services:
       # Emisor de los tokens de las pantallas (el navegador entra por localhost); los servicios usan keycloak:8080.
       PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     volumes: [programas-documentos:/tmp/ascenso-programas-documentos]
     ports: ["${PROGRAMAS_PORT:-5003}:8080"]   # PROGRAMAS_PORT en .env si el 5003 está ocupado en tu máquina
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
     restart: unless-stopped
 
-  # desembolsos:          # Área 4 · :5004 · /api/desembolsos
-  #   build: ./src/Desembolsos
-  #   env_file: .env
-  #   environment:
-  #     POSTGRES_HOST: postgres
-  #     POSTGRES_DB: ascenso_desembolsos
-  #     KEYCLOAK_URL: http://keycloak:8080
-  #   ports: ["5004:8080"]
-  #   depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+  desembolsos:
+    build: ./src/Desembolsos
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Desembolsos__AplicarMigracionesAlIniciar: "true"
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ascenso_desembolsos
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ascenso
+      KEYCLOAK_AUDIENCIA: desembolsos-api
+      SEGUIMIENTO_URL: http://gestion-de-becas:8080
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-};${DESEMBOLSOS_EVENTOS_DESTINO_URL:-}"
+      Hangfire__Habilitado: "true"
+    ports: ["5004:8080"]
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
 
   gestion-de-becas:       # Área 5 · :5005 · /api/seguimiento (primera etapa de Gestión de la Beca)
     build: ./src/GestionDeBecas
@@ -152,13 +174,17 @@ services:
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL: http://desembolsos:8080/internos/eventos
+      GESTION_BECAS_DESEMBOLSOS_CLIENT_ID: gestion-becas-desembolsos
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       GestionDeBecas__AplicarMigracionesAlIniciar: "true"   # solo desarrollo local
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ascenso_seguimiento
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
-      KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-gestion-becas-api}
+      KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-gestion-becas-api,seguimiento-api}
+      AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
       AREA7_CALENDARIO_URL: http://administracion:8080   # resolución de periodoAcademicoId → código AAAA-N (D1)
       Hangfire__Habilitado: "true"
     ports: ["${GESTION_BECAS_PORT:-5005}:8080"]
@@ -218,6 +244,8 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: administracion-api
+      # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      ADMINISTRACION_KEYCLOAK_ISSUER: ${ADMINISTRACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       Hangfire__Habilitado: "true"
     ports: ["${ADMINISTRACION_PORT:-5007}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }

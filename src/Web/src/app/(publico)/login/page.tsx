@@ -86,6 +86,19 @@ export default function PaginaDeLogin() {
             </Boton>
           )}
 
+          {/* HU-73: cuenta de postulante y recuperación de contraseña. */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-pequeno">
+            <span className="text-neutro-texto-2">
+              ¿Quieres postular?{" "}
+              <Link className="text-cuerpo-fuerte text-marca-verde underline" href="/crear-cuenta">
+                Crear cuenta
+              </Link>
+            </span>
+            <Link className="text-marca-verde underline" href="/recuperar-contrasena">
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </div>
+
           <div className="mt-6">
             <Link className="mb-4 inline-block text-cuerpo-fuerte text-marca-verde underline" href="/convocatorias">
               Ver convocatorias abiertas

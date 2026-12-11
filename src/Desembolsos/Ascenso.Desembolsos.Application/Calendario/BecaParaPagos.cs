@@ -16,7 +16,9 @@ public sealed record BecaParaPagos(
     bool CompromisoExigido,
     bool CompromisoAprobado,
     long VersionDeEstado,
-    DateTimeOffset ActualizadaEn)
+    DateTimeOffset ActualizadaEn,
+    long? VersionFinanciera = null,
+    SuspensionParaPagos? Suspension = null)
 {
     /// <summary>Se ignora un evento con versión menor o igual a la de la réplica (idempotencia y orden).</summary>
     public bool DebeAplicar(long versionDelEvento) => versionDelEvento > VersionDeEstado;

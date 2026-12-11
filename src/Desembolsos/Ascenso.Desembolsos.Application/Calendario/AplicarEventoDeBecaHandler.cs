@@ -4,21 +4,28 @@ using MediatR;
 
 namespace Ascenso.Desembolsos.Application.Calendario;
 
-public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDeBeca, Result>
+public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDeBeca, Result>, IRequestHandler<AplicarSuspensionDeBeca, Result>
 {
     private readonly IBecasParaPagosRepository _becas;
     private readonly IBecaOtorgadaPort _respaldo;
     private readonly IEventosProcesados _procesados;
     private readonly IReloj _reloj;
+    private readonly ProcesadorDeSuspensiones? _suspensiones;
 
     public AplicarEventoDeBecaHandler(
-        IBecasParaPagosRepository becas, IBecaOtorgadaPort respaldo, IEventosProcesados procesados, IReloj reloj)
+        IBecasParaPagosRepository becas, IBecaOtorgadaPort respaldo, IEventosProcesados procesados, IReloj reloj,
+        ProcesadorDeSuspensiones? suspensiones = null)
     {
         _becas = becas;
         _respaldo = respaldo;
         _procesados = procesados;
         _reloj = reloj;
+        _suspensiones = suspensiones;
     }
+
+    public Task<Result> Handle(AplicarSuspensionDeBeca cmd, CancellationToken ct) =>
+        _suspensiones?.RecibirAsync(cmd, ct)
+        ?? Task.FromResult<Result>(Error.Conflicto("El consumidor de suspensiones aún no está disponible."));
 
     public async Task<Result> Handle(AplicarEventoDeBeca cmd, CancellationToken ct)
     {
@@ -29,6 +36,8 @@ public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDe
                 || cmd.ProgramaId is null || cmd.ProgramaId == Guid.Empty))
             return Error.Validacion("BecaOtorgada debe traer el becario y el programa.");
 
+        if (_suspensiones is not null)
+            await _suspensiones.BloquearAsync(new BecaId(cmd.BecaId), ct);
         var manejador = $"beca-{cmd.Tipo.ToString().ToLowerInvariant()}";
         if (await _procesados.YaProcesadoAsync(manejador, cmd.EventoId, ct))
             return Result.Exito();
@@ -47,6 +56,12 @@ public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDe
         if (resultado.EsFallo)
             return resultado;
 
+        if (_suspensiones is not null)
+        {
+            var pendientes = await _suspensiones.RevisarPendientesAsync(becaId, ct);
+            if (pendientes.EsFallo)
+                return pendientes;
+        }
         await _procesados.MarcarAsync(manejador, cmd.EventoId, ct);
         return Result.Exito();
     }
@@ -62,7 +77,7 @@ public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDe
             becaId, new BecarioId(cmd.BecarioId!.Value), cmd.ProgramaId!.Value,
             cmd.UniversidadId is { } u && u != Guid.Empty ? new UniversidadId(u) : null,
             EstadoDeLaBeca.Otorgada, monto, periodo, cmd.CompromisoExigido, false,
-            cmd.VersionDeEstado, _reloj.Ahora), ct);
+            cmd.VersionDeEstado, _reloj.Ahora, cmd.VersionDeEstado), ct);
         return Result.Exito();
     }
 
@@ -77,6 +92,8 @@ public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDe
         if (actual is null)
             return Error.Conflicto("La beca aún no existe en la réplica; el evento se reintentará.");
 
+        if (!enReplica && _suspensiones is not null && actual.Estado != EstadoDeLaBeca.Otorgada)
+            return Error.Conflicto("Se necesita la base de otorgamiento antes de aplicar la transición.");
         var esFinal = actual.Estado is EstadoDeLaBeca.Revocada or EstadoDeLaBeca.Concluida;
         if (esFinal || !actual.DebeAplicar(cmd.VersionDeEstado))
         {
@@ -84,6 +101,10 @@ public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDe
                 await _becas.AgregarAsync(actual, ct);
             return Result.Exito();
         }
+
+        if (_suspensiones is not null &&
+            await _suspensiones.HaySuspensionAnteriorPendienteAsync(becaId, cmd.VersionDeEstado, ct))
+            return Error.Conflicto("Existe una suspensión anterior pendiente. Reintente tras aplicar su predecesor.");
 
         var nueva = actual with
         {
@@ -93,6 +114,7 @@ public sealed class AplicarEventoDeBecaHandler : IRequestHandler<AplicarEventoDe
             // Activada deduce el compromiso aprobado; Renovada lo conserva.
             CompromisoAprobado = cmd.Tipo == TipoDeEventoDeBeca.Activada || actual.CompromisoAprobado,
             VersionDeEstado = cmd.VersionDeEstado,
+            VersionFinanciera = cmd.VersionDeEstado,
             ActualizadaEn = _reloj.Ahora
         };
 

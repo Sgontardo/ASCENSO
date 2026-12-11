@@ -81,6 +81,10 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
 
+                    b.Property<string>("Suspension")
+                        .HasColumnType("text")
+                        .HasColumnName("suspension");
+
                     b.Property<Guid?>("UniversidadId")
                         .HasColumnType("uuid")
                         .HasColumnName("universidad_id");
@@ -88,6 +92,10 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.Property<long>("VersionDeEstado")
                         .HasColumnType("bigint")
                         .HasColumnName("version_de_estado");
+
+                    b.Property<long?>("VersionFinanciera")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_financiera");
 
                     b.HasKey("BecaId")
                         .HasName("pk_becas_para_pagos");
@@ -659,6 +667,40 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_reglas_de_cuenta_por_banco");
 
                     b.ToTable("reglas_de_cuenta_por_banco", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.SuspensionPendienteFila", b =>
+                {
+                    b.Property<Guid>("EventoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contenido");
+
+                    b.Property<string>("Diagnostico")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("diagnostico");
+
+                    b.Property<long>("VersionDeEstado")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_de_estado");
+
+                    b.HasKey("EventoId")
+                        .HasName("pk_suspensiones_pendientes");
+
+                    b.HasIndex("BecaId", "VersionDeEstado")
+                        .HasDatabaseName("ix_suspensiones_pendientes_beca_id_version_de_estado");
+
+                    b.ToTable("suspensiones_pendientes", "desembolsos");
                 });
 
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.ConciliacionDePagoFila", b =>

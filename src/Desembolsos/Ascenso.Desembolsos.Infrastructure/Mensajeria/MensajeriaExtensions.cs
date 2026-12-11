@@ -70,6 +70,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 
     public Task StartAsync(CancellationToken ct)
     {
+        _trabajos.AddOrUpdate<TrabajoDeSuspensionesPendientes>("desembolsos-suspensiones-pendientes",
+            t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(
             TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
         return Task.CompletedTask;

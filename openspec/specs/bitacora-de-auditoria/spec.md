@@ -1,0 +1,140 @@
+# bitacora-de-auditoria Specification
+
+## Purpose
+
+Registrar toda decisión del sistema con quién, cuándo, qué y por qué, sin posibilidad de alteración silenciosa, y permitir consultarla y exportarla (Área 6, HU-70 y HU-71).
+
+## Requirements
+
+### Requirement: Registro de cada decisión
+Por cada decisión o cambio de estado declarado en la línea "Bitácora" de las HU de todas las áreas, el sistema MUST agregar un registro con identificador, fecha y hora del servidor, actor, rol, acción, entidad afectada (tipo e identificador), estado anterior y nuevo, justificación cuando la HU la exige y datos relevantes. (RF-35, RN-03, HU-70 pasos 1 y 2, CA-70.1)
+
+#### Scenario: CA-70.1 Revocación registrada
+- **GIVEN** una beca Activa
+- **WHEN** el Coordinador la revoca por información falsa
+- **THEN** existe un registro con fecha y hora, el Coordinador, su rol, la acción BecaRevocada, la beca afectada, los estados Activa → Revocada y la causa
+
+### Requirement: Acciones del sistema
+Cuando la acción la ejecuta un proceso programado, el registro MUST tener como actor "Sistema" y el nombre del proceso. (HU-70 paso 2, CA-70.2)
+
+#### Scenario: CA-70.2 Oferta expirada
+- **GIVEN** una oferta Emitida cuya fecha límite pasó
+- **WHEN** el proceso programado la expira
+- **THEN** el registro tiene actor Sistema y el nombre del proceso de expiración de ofertas
+
+### Requirement: Justificación obligatoria
+Para las acciones cuya HU exige justificación, el sistema MUST rechazar la decisión si no trae justificación. (RN-03)
+
+#### Scenario: Suspensión sin motivo
+- **GIVEN** un Coordinador suspendiendo una beca
+- **WHEN** confirma la suspensión sin motivo
+- **THEN** el sistema no confirma la suspensión y pide el motivo
+
+### Requirement: Decisión y registro juntos
+El sistema MUST confirmar cada decisión y su registro de bitácora juntos, y MUST NOT confirmar una decisión cuyo registro no pudo guardarse. Cada decisión confirmada MUST tener exactamente un registro. (HU-70 paso 4, FA-1, CA-70.4)
+
+#### Scenario: CA-70.4 Falla al guardar el registro
+- **GIVEN** una falla al guardar el registro de una suspensión
+- **WHEN** el Coordinador confirma la suspensión
+- **THEN** la beca no queda Suspendida
+- **AND** el Coordinador recibe un error para reintentar
+
+#### Scenario: Un solo registro por decisión
+- **GIVEN** una decisión confirmada
+- **WHEN** se consulta la bitácora de esa entidad
+- **THEN** existe exactamente un registro para esa decisión
+
+### Requirement: Bitácora inmutable
+El sistema MUST NOT permitir editar ni borrar registros de la bitácora a ningún rol, incluida la Dirección, por pantalla ni por API; cada intento MUST rechazarse y registrarse como IntentoDeAlteracionDeBitacora. (RN-03, RD-22, HU-70 FA-2, CA-70.3)
+
+#### Scenario: CA-70.3 Dirección intenta editar
+- **GIVEN** un registro de bitácora
+- **WHEN** un usuario de Dirección intenta editarlo o borrarlo
+- **THEN** el sistema lo rechaza
+- **AND** queda un registro IntentoDeAlteracionDeBitacora con ese usuario
+
+#### Scenario: FA-2 Intento por API
+- **GIVEN** un registro de bitácora
+- **WHEN** un usuario llama directamente al servicio para borrarlo
+- **THEN** el servidor lo rechaza
+- **AND** queda un registro IntentoDeAlteracionDeBitacora
+
+### Requirement: Integridad verificable
+Cada registro MUST incluir un resumen criptográfico encadenado con el del registro anterior. Un proceso diario MUST verificar la cadena y, si un resumen no coincide, MUST alertar a la Dirección con el registro afectado y registrar IntegridadDeBitacoraComprometida. (HU-70 paso 3, FA-3, CA-70.5)
+
+#### Scenario: CA-70.5 Alteración directa en la base de datos
+- **GIVEN** un registro modificado directamente en la base de datos
+- **WHEN** corre la verificación diaria de integridad
+- **THEN** la Dirección recibe una alerta con el registro afectado
+- **AND** se registra IntegridadDeBitacoraComprometida
+
+#### Scenario: Cadena íntegra
+- **GIVEN** una bitácora sin alteraciones
+- **WHEN** corre la verificación diaria de integridad
+- **THEN** no se envía ninguna alerta
+
+### Requirement: Datos sensibles en la bitácora
+Los datos del registro MUST NOT incluir ingreso familiar, composición familiar, contraseñas, secretos del segundo factor ni códigos de un solo uso, y los números de cuenta MUST aparecer solo con sus últimos 4 dígitos. (HU-70 paso 2, RD-25)
+
+#### Scenario: Cambio de datos de pago
+- **GIVEN** un becario que cambia su cuenta a una terminada en 4821
+- **WHEN** se registra DatosDePagoModificados
+- **THEN** el registro muestra la cuenta como terminada en 4821 sin el número completo
+
+### Requirement: Búsqueda en la bitácora
+El sistema MUST permitir buscar en la bitácora por postulación o beca, persona, actor, tipo de acción, programa y rango de fechas, mostrando los registros completos (fecha y hora, actor y rol, acción, entidad, estado anterior y nuevo, justificación) en orden cronológico y en solo lectura. (RF-35, HU-71 pasos 1 a 4, CA-71.1 a CA-71.3)
+
+#### Scenario: CA-71.1 Historia de una beca
+- **GIVEN** una beca con otorgamiento, dos desembolsos y una suspensión
+- **WHEN** la Dirección filtra la bitácora por esa beca
+- **THEN** ve esos cuatro registros en orden con actor, fecha y justificación
+
+#### Scenario: CA-71.2 Por actor
+- **GIVEN** la bitácora con decisiones de varios usuarios
+- **WHEN** la Dirección filtra por un Coordinador
+- **THEN** ve solo las decisiones de ese Coordinador
+
+#### Scenario: CA-71.3 Sin opciones de edición
+- **GIVEN** la vista de la bitácora
+- **WHEN** la Dirección abre un registro
+- **THEN** no existe ninguna acción de edición ni de borrado
+
+#### Scenario: Por rango de fechas y acción
+- **GIVEN** registros de BecaSuspendida en marzo y abril de 2027
+- **WHEN** la Dirección filtra por la acción BecaSuspendida y el rango del 2027-03-01 al 2027-03-31
+- **THEN** ve solo las suspensiones de marzo
+
+### Requirement: Sin resultados en la bitácora
+Si ningún registro coincide con los filtros, el sistema MUST informarlo y conservar los filtros. (HU-71 FA-1)
+
+#### Scenario: FA-1 Sin resultados
+- **GIVEN** filtros sin registros que coincidan
+- **WHEN** la Dirección busca
+- **THEN** el sistema informa que no hay resultados y conserva los filtros
+
+### Requirement: Alcance de la consulta de la bitácora
+La Dirección MUST ver toda la bitácora; un Coordinador MUST ver solo los registros de sus programas; Administrador financiero, Miembro del comité, Postulante y Becario MUST recibir acceso denegado. La consulta MUST exigir una sesión verificada en dos pasos. (RN-12, HU-71 FA-2, FA-3, CA-71.4, CA-71.5)
+
+#### Scenario: CA-71.4 Coordinador del programa A
+- **GIVEN** un Coordinador responsable solo del programa A
+- **WHEN** consulta la bitácora
+- **THEN** no ve registros del programa B
+
+#### Scenario: CA-71.5 Administrador financiero
+- **GIVEN** un Administrador financiero
+- **WHEN** intenta abrir la bitácora
+- **THEN** el sistema le niega el acceso
+
+#### Scenario: FA-3 Becario
+- **GIVEN** un becario
+- **WHEN** llama directamente al servicio de consulta de la bitácora
+- **THEN** el servidor le niega el acceso
+
+### Requirement: Exportar la bitácora
+El sistema MUST permitir exportar el resultado de una búsqueda en CSV o PDF y MUST registrar cada exportación como BitacoraExportada con quién, cuándo y con qué filtros. (HU-71 paso 5)
+
+#### Scenario: Exportación en CSV
+- **GIVEN** una búsqueda por programa y rango de fechas
+- **WHEN** la Dirección exporta en CSV
+- **THEN** recibe el archivo con los registros del resultado
+- **AND** la bitácora registra BitacoraExportada con sus filtros

@@ -26,7 +26,7 @@ public sealed class BitacoraDeAuditoria(GestionDeBecasDbContext db, IReloj reloj
             ActorId = entrada.ActorId,
             ActorRol = entrada.ActorRol,
             Justificacion = entrada.Justificacion,
-            OcurridoEn = entrada.OcurridoEn,
+            OcurridoEn = entrada.OcurridoEn.ToUniversalTime(),
             RegistradoEn = reloj.Ahora,
             Datos = entrada.DatosJson,
         });
@@ -118,7 +118,7 @@ public sealed class UnidadDeTrabajo(
                 Id = evento.EventoId,
                 Tipo = mensaje.Tipo,
                 Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
-                OcurridoEn = evento.OcurridoEn,
+                OcurridoEn = evento.OcurridoEn.ToUniversalTime(),
                 Correlacion = mensaje.Correlacion,
                 Contenido = mensaje.ContenidoJson,
                 CreadoEn = instanteRegistro,

@@ -124,12 +124,13 @@ public sealed record ContenidoDeNotificacion
     public AccionEsperada Accion { get; }
     public string Enlace { get; }
 
-    public static Result<ContenidoDeNotificacion> Crear(string? queOcurrio, AccionEsperada accion, string? enlace)
+    public static Result<ContenidoDeNotificacion> Crear(string? queOcurrio, AccionEsperada accion, string? enlace,
+        bool admitirDetalleExtenso = false)
     {
         var texto = queOcurrio?.Trim() ?? string.Empty;
         if (texto.Length == 0)
             return NotificacionesErrors.QueOcurrioRequerido;
-        if (texto.Length > LongitudMaxima)
+        if (!admitirDetalleExtenso && texto.Length > LongitudMaxima)
             return NotificacionesErrors.ContenidoMuyLargo;
         var ruta = enlace?.Trim() ?? string.Empty;
         if (!ruta.StartsWith('/'))

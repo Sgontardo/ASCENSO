@@ -23,7 +23,7 @@ using Npgsql;
 namespace Ascenso.GestionDeBecas.Integration.Tests.Api;
 
 [Collection(ColeccionPostgres.Nombre)]
-public class GestionDeBecasApiTests(PostgresFixture postgres)
+public partial class GestionDeBecasApiTests(PostgresFixture postgres)
 {
     private const string IssuerPrueba = "http://keycloak-test/realms/ascenso";
     private const string AudienciaPrueba = "gestion-becas-api";

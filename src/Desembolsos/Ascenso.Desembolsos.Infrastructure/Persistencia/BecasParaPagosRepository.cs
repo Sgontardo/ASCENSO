@@ -14,7 +14,8 @@ public sealed class BecasParaPagosRepository : IBecasParaPagosRepository
 
     public async Task<BecaParaPagos?> ObtenerAsync(BecaId becaId, CancellationToken ct)
     {
-        var f = await _db.BecasParaPagos.AsNoTracking().SingleOrDefaultAsync(x => x.BecaId == becaId.Valor, ct);
+        var f = _db.BecasParaPagos.Local.FirstOrDefault(x => x.BecaId == becaId.Valor)
+            ?? await _db.BecasParaPagos.SingleOrDefaultAsync(x => x.BecaId == becaId.Valor, ct);
         return f is null ? null : new BecaParaPagos(
             new BecaId(f.BecaId),
             new BecarioId(f.BecarioId),
@@ -26,7 +27,8 @@ public sealed class BecasParaPagosRepository : IBecasParaPagosRepository
             f.CompromisoExigido,
             f.CompromisoAprobado,
             f.VersionDeEstado,
-            f.ActualizadaEn);
+            f.ActualizadaEn, f.VersionFinanciera, f.Suspension is null ? null :
+                System.Text.Json.JsonSerializer.Deserialize<SuspensionParaPagos>(f.Suspension));
     }
 
     public Task AgregarAsync(BecaParaPagos beca, CancellationToken ct)
@@ -37,7 +39,8 @@ public sealed class BecasParaPagosRepository : IBecasParaPagosRepository
 
     public async Task ActualizarAsync(BecaParaPagos beca, CancellationToken ct)
     {
-        var fila = await _db.BecasParaPagos.SingleOrDefaultAsync(x => x.BecaId == beca.BecaId.Valor, ct)
+        var fila = _db.BecasParaPagos.Local.FirstOrDefault(x => x.BecaId == beca.BecaId.Valor)
+            ?? await _db.BecasParaPagos.SingleOrDefaultAsync(x => x.BecaId == beca.BecaId.Valor, ct)
             ?? throw new InvalidOperationException("La beca no existe en la réplica: use AgregarAsync.");
         Copiar(fila, beca);
     }
@@ -57,7 +60,9 @@ public sealed class BecasParaPagosRepository : IBecasParaPagosRepository
         f.CompromisoExigido = b.CompromisoExigido;
         f.CompromisoAprobado = b.CompromisoAprobado;
         f.VersionDeEstado = b.VersionDeEstado;
-        f.ActualizadaEn = b.ActualizadaEn;
+        f.ActualizadaEn = b.ActualizadaEn.ToUniversalTime();
+        f.VersionFinanciera = b.VersionFinanciera;
+        f.Suspension = b.Suspension is null ? null : System.Text.Json.JsonSerializer.Serialize(b.Suspension);
         return f;
     }
 }

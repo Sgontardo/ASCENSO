@@ -16,10 +16,10 @@ Ver `proposal.md` y `specs/seguimiento/spec.md`. Usa `Beca` (HU-51), `Seguimient
 
 Las consecuencias y los comandos directos de HU-45 y HU-48 comparten la misma máquina de estados. La decisión, la bitácora y el outbox se confirman localmente. Desembolsos, Programas y Evaluación reaccionan según el evento y el estado de sus propios procesos.
 
-### 1. `Beca.Suspender` (solo lo que necesita esta HU)
+### 1. `Beca.Suspender` (operación compartida de HU-45)
 Parámetros: `Tipo`, `Motivo`, `AccionEsperada`, `FechaDeRevision` (futura o `Indefinida`), `ContextoDeDecision`. Solo desde `Activa`/`Renovada` (INV-BEC-01, 03); crea una `Suspension` `Vigente` y no admite otra (INV-BEC-04). Publica `BecaSuspendida`. La fecha de revisión de una suspensión por incumplimiento la elige el Coordinador al confirmar; por defecto, indefinida.
 
-### 2. `Beca.Revocar`
+### 2. `Beca.Revocar` (operación compartida de HU-48)
 Desde cualquier estado activo (`Otorgada`, `Activa`, `Suspendida`, `Renovada`); exige causa, motivo, `ComprobanteOtp` válido y `huellaEsperada` (`otp.Exigir(Operacion.RevocarBeca, decision.ActorId, huellaEsperada)`); resuelve la suspensión vigente si la hay; es irreversible (INV-BEC-06, RD-15). Causa precargada `IncumplimientoGrave`. Publica `BecaRevocada`.
 
 ### 3. Orquestación en una unidad de trabajo

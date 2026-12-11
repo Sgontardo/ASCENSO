@@ -21,7 +21,7 @@ using NSubstitute;
 namespace Ascenso.Desembolsos.Integration.Tests.Infraestructura;
 
 [Collection(PostgresCollection.Nombre)]
-public class ConfirmacionPersistenciaYConcurrenciaTests
+public partial class ConfirmacionPersistenciaYConcurrenciaTests
 {
     private static readonly DateTimeOffset Ahora = new(2026, 2, 20, 15, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly FechaPago = new(2026, 2, 19);

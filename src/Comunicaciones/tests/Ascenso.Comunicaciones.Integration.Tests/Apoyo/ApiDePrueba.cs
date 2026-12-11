@@ -35,6 +35,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 
     /// <summary>Usuarios del directorio simulado por rol (consultas derivadas y avisos a la Dirección, HU-66).</summary>
     public static readonly Guid AdministradorFinanciero = Guid.NewGuid();
+    public static readonly Guid SegundoFinanciero = Guid.NewGuid();
     public static readonly Guid UsuarioDeDireccion = Guid.NewGuid();
 
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
@@ -72,6 +73,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("DirectorioSimulado:Contactos:0:Correo", "postulante@prueba.test");
         builder.UseSetting($"DirectorioSimulado:Coordinadores:{ProgramaConCoordinador}", CoordinadorDelPrograma.ToString());
         builder.UseSetting("DirectorioSimulado:Roles:AdministradorFinanciero:0", AdministradorFinanciero.ToString());
+        builder.UseSetting("DirectorioSimulado:Roles:AdministradorFinanciero:1", SegundoFinanciero.ToString());
         builder.UseSetting("DirectorioSimulado:Roles:Direccion:0", UsuarioDeDireccion.ToString());
 
         builder.ConfigureTestServices(services =>

@@ -58,7 +58,7 @@ public sealed class ConciliacionDePagosRepository : IConciliacionDePagosReposito
             Monto = conciliacion.Monto.Monto,
             Moneda = conciliacion.Monto.Moneda,
             EstadoDeLaBeca = conciliacion.EstadoDeLaBeca.ToString(),
-            InstanteDelCambio = conciliacion.InstanteDelCambio,
+            InstanteDelCambio = conciliacion.InstanteDelCambio.ToUniversalTime(),
             ConfirmadoEn = conciliacion.ConfirmadoEn,
             DetectadaEn = conciliacion.DetectadaEn,
             Pendiente = conciliacion.Pendiente

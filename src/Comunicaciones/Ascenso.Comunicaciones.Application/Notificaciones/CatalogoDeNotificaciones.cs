@@ -17,6 +17,10 @@ public sealed record SolicitudDeNotificacion(
 public sealed class CatalogoDeNotificaciones
 {
     public const string TipoDestinatarioSinCorreo = "DestinatarioSinCorreo";
+    public const string BecaSuspendida = "BecaSuspendida";
+    public const string ResumenDeDetenciones = "DesembolsosDetenidosPorSuspension";
+
+    public static bool EsAvisoDeSuspension(string tipo) => tipo is BecaSuspendida or ResumenDeDetenciones;
 
     private delegate IEnumerable<SolicitudDeNotificacion> Traduccion(Lector evento);
 
@@ -25,6 +29,23 @@ public sealed class CatalogoDeNotificaciones
     public CatalogoDeNotificaciones()
     {
         AgregarHitosDePostulaciones();
+        Agregar(BecaSuspendida, "Suspensión de su beca", e =>
+        {
+            var revision = e.Booleano("revisionIndefinida") ? "Revisión indefinida."
+                : $"Fecha de revisión: {e.FechaTexto("fechaDeRevision")}.";
+            return [Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se suspendió su beca. Motivo: {e.Texto("motivo")}. {revision}", e.Texto("accionEsperada"),
+                null, $"/becas/{e.Id("becaId")}")];
+        });
+        Agregar(ResumenDeDetenciones, "Desembolsos detenidos por suspensión", e =>
+        {
+            var detalles = e.Lista("desembolsos").Select(d =>
+                $"{d.Id("desembolsoId")} (calendario {d.Id("calendarioId")}, {d.FechaTexto("fechaProgramada")}, {d.Monto("monto")} {d.Texto("moneda")})").ToList();
+            if (detalles.Count == 0) return [];
+            return [Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                $"Desembolsos detenidos de la beca {e.Id("becaId")}:\n{string.Join("\n", detalles)}",
+                null, null, "/desembolsos")];
+        });
         // ── Área 2 · Evaluación ────────────────────────────────────────────────────────────────────────────────
         Agregar("PostulacionRechazada", "Resultado de su postulación", e => new[]
         {

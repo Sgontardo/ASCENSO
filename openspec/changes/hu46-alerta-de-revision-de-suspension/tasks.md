@@ -12,7 +12,7 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/06-agregado-calend
 ## 2. Aplicación: consumidores, comando y consulta
 
 - [ ] 2.1 Definir los puertos `IRevisionDeSuspensionRepository`, `IRevisionesDeSuspensionQueries`, `IAlertasDeRevisionRepository` e `IContextoDeBecaPort`, el DTO `AlertaDeRevisionDto` y la implementación `ActorDelSistema` de `IUsuarioActual`; verificar con `dotnet build`
-- [ ] 2.2 Escribir las pruebas de los manejadores de eventos con NSubstitute: `BecaSuspendida` (registra; indefinida con fecha nula; duplicado ignorado), `FechaDeRevisionModificada`, `BecaReactivada` y `BecaRevocada` (resuelven), evento con versión anterior ignorado; implementarlos y verificar que pasan
+- [ ] 2.2 Escribir las pruebas de los manejadores de eventos con NSubstitute: `BecaSuspendida` (registra; indefinida con fecha nula; duplicado ignorado), `FechaDeRevisionModificada`, `BecaReactivada`, `BecaRevocada` y `BecaConcluida` (resuelven), evento con versión anterior ignorado; implementarlos y verificar que pasan
 - [ ] 2.3 Escribir las pruebas de `RegistrarAvisoDeRevisionVencidaHandler`: CA-46.1 y CA-46.4 de punta a punta con dobles, el contexto de la beca falla → error y el contador no sube, `NoAvisar` no escribe nada, FA-5 pide verificar el estatus académico; implementar y verificar que pasan
 - [ ] 2.4 Escribir las pruebas de `AlertarRevisionesDeSuspensionService`: usa el `hoy` de `IReloj`, una suspensión que falla no detiene las demás ni cuenta un aviso, solo avisa si la réplica muestra la beca Suspendida; implementar y verificar que pasan
 - [ ] 2.5 Escribir las pruebas e implementar la consulta `ObtenerAlertasDeRevisionDeSuspension` (alcance por programas a cargo, solo suspensiones Vigentes, alerta de una resuelta no aparece); verificar que pasan
@@ -23,7 +23,7 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/06-agregado-calend
 - [ ] 3.1 Crear la migración (`revisiones_de_suspension`, `alertas_de_revision_de_suspension` y la clave `(manejador, evento_id)` de `eventos_procesados`) y verificar con `dotnet ef database update`; si la HU-45 ya usaba solo `evento_id`, ajustar sus consumidores y repetir sus pruebas
 - [ ] 3.2 Implementar los repositorios, la consulta de candidatas (suspensión Vigente, fecha ≤ hoy, réplica Suspendida, sin aviso hoy) y el contexto de lectura; verificar con pruebas de integración (Testcontainers) la selección con datos sembrados y que dos corridas simultáneas del mismo aviso producen un solo aviso (`xmin`)
 - [ ] 3.3 Registrar los consumidores de `BecaSuspendida` (segundo manejador), `FechaDeRevisionModificada`, `BecaReactivada` y `BecaRevocada` en el despachador de entrada con reintentos y `eventos_procesados`; verificar con una prueba de integración que un evento duplicado o fuera de orden no cambia nada
-- [ ] 3.4 Implementar el trabajo recurrente de Hangfire (`AVISOS_HORA`, `FUNDACION_ZONA_HORARIA`) y `ContextoDeBecaAdapter` (HTTP al Área 3) con su versión simulada (solo `Development` y pruebas; el servicio no arranca en producción sin la configuración real); verificar con un servidor HTTP simulado
+- [ ] 3.4 Implementar el trabajo recurrente de Hangfire (`AVISOS_HORA`, `FUNDACION_ZONA_HORARIA`) y `ContextoDeBecaAdapter` (consultas internas a Programas y al servicio dueño del perfil) con su versión simulada (solo `Development` y pruebas; el servicio no arranca en producción sin la configuración real); verificar con un servidor HTTP simulado
 - [ ] 3.5 Verificar con una prueba de integración, con un reloj falso que avanza 14 días, CA-46.4 completo: 3 avisos, 3 filas de `RevisionDeSuspensionVencida` en la bitácora (actor sistema) y 3 mensajes de outbox, el tercero con `informarADireccion`
 - [ ] 3.6 Verificar con pruebas de integración que si falla la inserción en la bitácora el contador no sube y la alerta no queda guardada, y que una falla de la notificación del outbox no revierte el aviso
 
@@ -33,15 +33,20 @@ Referencias: `design.md` (decisiones 1 a 7), `docs/ddd/area-4/06-agregado-calend
 - [ ] 4.2 Verificar con pruebas de API (Testcontainers) el panel con dos programas a cargo y alertas de tres (solo ve las suyas) y que una alerta resuelta desaparece
 - [ ] 4.3 Agregar a `.env.example` las claves nuevas sin valores (`AVISOS_HORA`, `FUNDACION_ZONA_HORARIA`, `ENLACE_BECA_PLANTILLA`) y la sección `AvisosDeSuspension` de configuración; documentar el endpoint con Swagger
 
-## 5. Lado de `Beca` en `Ascenso.Seguimiento` (acuerdo A2)
+## 5. Lado de `Beca` en `Ascenso.GestionDeBecas` (acuerdo A2)
 
-- [ ] 5.1 Implementar `Beca.PosponerRevisionDeSuspension` (fecha futura, actualización de `Suspension` vigente, publicación de `FechaDeRevisionModificada`) y sus pruebas unitarias en `Ascenso.Seguimiento.Domain`
+- [ ] 5.1 Implementar `Beca.PosponerRevisionDeSuspension` (fecha futura, actualización de `Suspension` vigente, publicación de `FechaDeRevisionModificada`) y sus pruebas unitarias en `Ascenso.GestionDeBecas.Domain`
 - [ ] 5.2 Implementar el handler `PosponerRevisionDeSuspension` y el endpoint `POST /api/seguimiento/becas/{becaId}/suspension/posponer-revision` (`Coordinador` + 2FA, alcance por programa)
 
 ## 6. Verificación de la HU
 
 - [ ] 6.1 Recorrer los escenarios de `specs/desembolsos/spec.md` y comprobar que cada uno (CA-46.1 a CA-46.5, FA-1 a FA-5, atraso, desorden y bitácora) está cubierto por al menos una prueba; verificar con `dotnet test` en verde
 - [ ] 6.2 Ejecutar `openspec validate hu46-alerta-de-revision-de-suspension --strict` y verificar que pasa
+
+## Verificación de integración entre áreas
+
+- [ ] Acordar y verificar el contrato de consulta interna por programaId y personaId para IContextoDeBecaPort.
+- [ ] Verificar una segunda suspensión con eventos tardíos de la primera, una posposición entregada antes del alta y el cierre por BecaConcluida.
 
 ## Workflow follow-up
 

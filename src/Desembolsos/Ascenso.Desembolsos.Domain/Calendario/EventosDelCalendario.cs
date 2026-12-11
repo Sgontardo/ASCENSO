@@ -12,6 +12,12 @@ public sealed record CalendarioDeDesembolsosProgramado(
     int CantidadDeDesembolsos,
     DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
 
+public sealed record DesembolsoDetenido(
+    BecaId BecaId,
+    BecarioId BecarioId,
+    DesembolsoId DesembolsoId,
+    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
+
 public sealed record DesembolsoProgramado(
     BecaId BecaId,
     BecarioId BecarioId,

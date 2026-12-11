@@ -22,7 +22,8 @@ public sealed record SobreDeEvento(
     string Origen,
     DateTimeOffset OcurridoEn,
     string? Correlacion,
-    JsonElement Contenido);
+    JsonElement Contenido,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SobreDeEvento[]? BaseFinanciera = null);
 
 public sealed record MensajeDeOutboxTraducido(string Tipo, string? Correlacion, string ContenidoJson);
 
@@ -61,6 +62,12 @@ public sealed class TraductorDeEventosDeOutbox
                     e.VersionDeEstado,
                     e.Instante,
                 }),
+            BecaSuspendida e => (nameof(BecaSuspendida), e.BecaId.ToString(), (object)new
+            {
+                e.BecaId, e.SuspensionId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Tipo,
+                e.Motivo, e.AccionEsperada, e.FechaDeRevision, e.RevisionIndefinida,
+                e.VersionDeEstado, e.VersionFinancieraAnterior, e.Instante
+            }),
             BecaActivada e => (
                 nameof(BecaActivada),
                 e.BecaId.ToString(),
@@ -195,7 +202,18 @@ public sealed class DespachadorDeOutbox(
 
                     foreach (var destino in destinos)
                     {
-                        using var respuesta = await cliente.PostAsJsonAsync(destino, sobre, Json, ct);
+                        using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino);
+                        var entrega = sobre;
+                        if (Uri.TryCreate(configuracion["GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL"], UriKind.Absolute,
+                            out var receptor) && receptor == destino)
+                        {
+                            solicitud.Headers.Authorization = await CredencialesDeServicio
+                                .ObtenerAsync(cliente, configuracion, "GESTION_BECAS_DESEMBOLSOS", ct);
+                            if (sobre.Tipo == "BecaSuspendida")
+                                entrega = sobre with { BaseFinanciera = await LeerBaseAsync(mensaje.Correlacion, ct) };
+                        }
+                        solicitud.Content = JsonContent.Create(entrega, options: Json);
+                        using var respuesta = await cliente.SendAsync(solicitud, ct);
                         if (!respuesta.IsSuccessStatusCode)
                             throw new HttpRequestException(
                                 $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
@@ -221,6 +239,19 @@ public sealed class DespachadorDeOutbox(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return entregados;
+    }
+
+    private async Task<SobreDeEvento[]?> LeerBaseAsync(string? correlacion, CancellationToken ct)
+    {
+        var filas = await db.OutboxMensajes.AsNoTracking().Where(m => m.Correlacion == correlacion
+            && (m.Tipo == "BecaOtorgada" || m.Tipo == "BecaActivada")).ToListAsync(ct);
+        if (filas.Count != 2 || filas.Select(m => m.Tipo).Distinct().Count() != 2)
+        {
+            logger.LogWarning("HU45.EvidenciaDeBaseAusente para la beca {Beca}", correlacion);
+            return null;
+        }
+        return filas.OrderByDescending(m => m.Tipo == "BecaOtorgada").Select(m => new SobreDeEvento(
+            m.Id, m.Tipo, m.Origen, m.OcurridoEn, m.Correlacion, JsonSerializer.Deserialize<JsonElement>(m.Contenido))).ToArray();
     }
 
     private Uri? ResolverDestino(string prefijo)
@@ -268,12 +299,10 @@ public sealed class DespachadorDeOutbox(
 
     private sealed record TokenDeServicio(
         [property: JsonPropertyName("access_token")] string AccessToken);
-
     public static IReadOnlyList<Uri> ResolverDestinos(IConfiguration configuracion)
     {
         var crudo = configuracion["EVENTOS_DESTINOS"] ?? configuracion["GestionDeBecas:EventosDestinos"];
-        if (string.IsNullOrWhiteSpace(crudo))
-            return [];
+        crudo = string.Join(";", crudo, configuracion["GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL"]);
 
         var lista = new List<Uri>();
         foreach (var fragmento in crudo.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -290,7 +319,7 @@ public sealed class DespachadorDeOutbox(
             lista.Add(uri);
         }
 
-        return lista;
+        return lista.Distinct().ToArray();
     }
 }
 

@@ -53,16 +53,19 @@ internal sealed class ManejadoresDeNotificaciones :
     public async Task<Result<int>> Handle(NotificarHito comando, CancellationToken ct)
     {
         IReadOnlyList<SolicitudDeNotificacion> solicitudes;
+        var hechoId = comando.EventoId;
         try
         {
             solicitudes = _catalogo.Traducir(comando.Tipo, comando.Contenido);
+            if (CatalogoDeNotificaciones.EsAvisoDeSuspension(comando.Tipo))
+                hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("suspensionId");
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException)
         {
             return Error.Validacion(ex.Message); // evento ilegible: no se reintenta
         }
 
-        var evento = new ReferenciaDeEvento(comando.EventoId, comando.Tipo, comando.OcurridoEn);
+        var evento = new ReferenciaDeEvento(hechoId, comando.Tipo, comando.OcurridoEn);
         var creadas = new HashSet<(UsuarioId, string)>();
         var sinCorreo = new List<(Guid ProgramaId, string Nombre)>();
 
