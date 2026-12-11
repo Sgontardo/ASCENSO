@@ -62,6 +62,10 @@ public sealed class TraductorDeEventosDeOutbox
                     e.VersionDeEstado,
                     e.Instante,
                 }),
+            FechaDeRevisionModificada e => (nameof(FechaDeRevisionModificada), e.BecaId.ToString(), (object)new
+            {
+                e.BecaId, e.SuspensionId, e.ProgramaId, e.NuevaFecha, e.VersionDeEstado, e.Instante
+            }),
             BecaSuspendida e => (nameof(BecaSuspendida), e.BecaId.ToString(), (object)new
             {
                 e.BecaId, e.SuspensionId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Tipo,

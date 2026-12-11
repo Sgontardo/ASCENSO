@@ -19,8 +19,10 @@ public sealed class CatalogoDeNotificaciones
     public const string TipoDestinatarioSinCorreo = "DestinatarioSinCorreo";
     public const string BecaSuspendida = "BecaSuspendida";
     public const string ResumenDeDetenciones = "DesembolsosDetenidosPorSuspension";
+    public const string RevisionDeSuspensionVencida = "RevisionDeSuspensionVencida";
 
-    public static bool EsAvisoDeSuspension(string tipo) => tipo is BecaSuspendida or ResumenDeDetenciones;
+    public static bool EsAvisoDeSuspension(string tipo) =>
+        tipo is BecaSuspendida or ResumenDeDetenciones or RevisionDeSuspensionVencida;
 
     private delegate IEnumerable<SolicitudDeNotificacion> Traduccion(Lector evento);
 
@@ -29,6 +31,16 @@ public sealed class CatalogoDeNotificaciones
     public CatalogoDeNotificaciones()
     {
         AgregarHitosDePostulaciones();
+        Agregar(RevisionDeSuspensionVencida, "Revisión de suspensión vencida", e =>
+        {
+            var texto = $"Venció la revisión de la suspensión de {e.Texto("nombreDelBecario")} en {e.Texto("nombreDelPrograma")}. " +
+                $"Motivo: {e.Texto("motivo")}. {e.Entero("diasSuspendida")} días suspendida.";
+            var aviso = Para(e, DestinatarioSolicitado.Usuario(e.Id("coordinadorId")), texto,
+                e.TextoOpcional("accionEsperada"), null, e.Texto("enlace"));
+            return e.Booleano("informarADireccion")
+                ? [aviso, aviso with { Destinatario = DestinatarioSolicitado.ConRol("Direccion") }]
+                : [aviso];
+        });
         Agregar(BecaSuspendida, "Suspensión de su beca", e =>
         {
             var revision = e.Booleano("revisionIndefinida") ? "Revisión indefinida."

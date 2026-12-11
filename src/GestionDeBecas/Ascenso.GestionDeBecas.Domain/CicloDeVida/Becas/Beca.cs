@@ -211,7 +211,7 @@ public sealed class Beca : RaizDeAgregado
             return BecaErrors.AccionEsperadaRequerida;
 
         var fechaDeDecision = DateOnly.FromDateTime(decision.Instante.Date);
-        if (revisionIndefinida ? fechaDeRevision.HasValue
+        if (revisionIndefinida ? fechaDeRevision.HasValue || tipo == TipoDeSuspension.PausaSolicitada
             : !fechaDeRevision.HasValue || fechaDeRevision.Value <= fechaDeDecision)
         {
             return BecaErrors.FechaDeRevisionInvalida;
@@ -232,6 +232,23 @@ public sealed class Beca : RaizDeAgregado
             suspension.Tipo, suspension.Motivo, suspension.AccionEsperada, suspension.FechaDeRevision,
             suspension.RevisionIndefinida, VersionDeEstado, anterior, decision));
 
+        return Result.Exito();
+    }
+
+    public Result PosponerRevisionDeSuspension(DateOnly nuevaFecha, ContextoDeDecision decision)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        if (Estado != EstadoBeca.Suspendida || SuspensionVigente is not { } suspension)
+            return new Error("Beca.SinSuspensionVigente", "La beca no tiene una suspensión vigente.");
+        if (nuevaFecha <= DateOnly.FromDateTime(decision.Instante.Date))
+            return BecaErrors.FechaDeRevisionInvalida;
+        if (suspension.FechaDeRevision == nuevaFecha)
+            return Result.Exito();
+
+        suspension.PosponerRevision(nuevaFecha);
+        VersionDeEstado++;
+        Registrar(new FechaDeRevisionModificada(Id.Valor, suspension.Id, ProgramaId.Valor,
+            nuevaFecha, VersionDeEstado, decision));
         return Result.Exito();
     }
 

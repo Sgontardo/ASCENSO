@@ -22,6 +22,7 @@ public sealed class DesembolsosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         mb.HasDefaultSchema(Esquema);
+        MapeoDeRevisiones.Configurar(mb);
         mb.Entity<SuspensionPendienteFila>(e =>
         {
             e.ToTable("suspensiones_pendientes");

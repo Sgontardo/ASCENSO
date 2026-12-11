@@ -24,6 +24,7 @@ public sealed class BecaFila
     public string? MotivoSuspension { get; set; }
     public string? AccionEsperada { get; set; }
     public DateOnly? FechaDeRevision { get; set; }
+    public DateOnly? FinDePausa { get; set; }
     public Guid? ActorSuspension { get; set; }
     public DateTimeOffset? SuspendidaEn { get; set; }
     public long VersionDeEstado { get; set; }

@@ -17,6 +17,17 @@ namespace Ascenso.GestionDeBecas.Integration.Tests.Api;
 
 public partial class GestionDeBecasApiTests
 {
+    [Fact]
+    public async Task PosponerRevisionSinTokenDevuelve401()
+    {
+        await using var host = await CrearHostAsync();
+        using var cliente = host.CreateClient();
+        using var respuesta = await cliente.PostAsJsonAsync(
+            $"/api/seguimiento/becas/{Guid.NewGuid()}/suspension/posponer-revision",
+            new { nuevaFecha = new DateOnly(2027, 1, 16), justificacion = "Revisar informe" });
+        respuesta.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     private sealed class ReceptorDePrueba(Func<HttpRequestMessage, Task<HttpResponseMessage>> recibir) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => recibir(request);
@@ -130,6 +141,27 @@ public partial class GestionDeBecasApiTests
             contenido.GetProperty("versionFinancieraAnterior").GetInt64().Should().Be(2);
             contenido.GetProperty("versionDeEstado").GetInt64().Should().Be(3);
             contenido.GetProperty("suspensionId").GetGuid().Should().Be(fila.SuspensionId!.Value);
+
+            const string nuevaFecha = "2027-01-20";
+            var ruta = $"/api/seguimiento/becas/{beca}/suspension/posponer-revision";
+            var solicitud = new { nuevaFecha, justificacion = "El informe aún no está disponible" };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+                EmitirJwt("Coordinador", sujeto: actor, otp: false));
+            (await client.PostAsJsonAsync(ruta, solicitud)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+                EmitirJwt("Coordinador", sujeto: actor, otp: true));
+            (await client.PostAsJsonAsync(ruta, solicitud)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var actualizada = await db.Becas.AsNoTracking().SingleAsync();
+            actualizada.Estado.Should().Be("Suspendida");
+            actualizada.VersionFinanciera.Should().Be(3);
+            actualizada.VersionDeEstado.Should().Be(4);
+            actualizada.FechaDeRevision.Should().Be(new DateOnly(2027, 1, 20));
+            (await db.Bitacora.CountAsync(b => b.TipoDeEvento == "FechaDeRevisionModificada")).Should().Be(1);
+            await scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>().DespacharPendientesAsync();
+            var modificacion = entregas.Single(e => e.GetProperty("tipo").GetString() == "FechaDeRevisionModificada")
+                .GetProperty("contenido");
+            modificacion.GetProperty("suspensionId").GetGuid().Should().Be(fila.SuspensionId.Value);
+            modificacion.GetProperty("nuevaFecha").GetString().Should().Be(nuevaFecha);
         }
     }
 }

@@ -38,6 +38,7 @@ public sealed class SwaggerTests : IDisposable
             "/api/desembolsos/becas/{becaId}/calendario/desembolsos",
             "/api/desembolsos/programados",
             "/api/desembolsos/por-resolver",
+            "/api/desembolsos/alertas/revision-de-suspension",
             "/api/desembolsos/{desembolsoId}/confirmacion/solicitud",
             "/api/desembolsos/{desembolsoId}/confirmacion",
             "/api/desembolsos/{desembolsoId}/falla",

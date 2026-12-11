@@ -98,6 +98,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             existente.MotivoSuspension = suspension.Motivo;
             existente.AccionEsperada = suspension.AccionEsperada;
             existente.FechaDeRevision = suspension.FechaDeRevision;
+            existente.FinDePausa = suspension.FinDePausa;
             existente.ActorSuspension = suspension.Decision.ActorId;
             existente.SuspendidaEn = suspension.Decision.Instante.ToUniversalTime();
         }
@@ -126,7 +127,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         var suspension = f.SuspensionId is Guid id
             ? new Suspension(id, Enum.Parse<TipoDeSuspension>(f.TipoSuspension!), f.MotivoSuspension!,
                 f.AccionEsperada!, f.FechaDeRevision, ContextoDeDecision.Crear(f.ActorSuspension!.Value,
-                    "Coordinador", f.SuspendidaEn!.Value, f.MotivoSuspension).Valor)
+                    "Coordinador", f.SuspendidaEn!.Value, f.MotivoSuspension).Valor, f.FinDePausa)
             : null;
         var filas = await db.Renovaciones.Where(r => r.BecaId == f.Id).ToListAsync(ct);
         var renovaciones = filas.Select(r => new Renovacion(r.Id, r.PeriodoAcademicoId,

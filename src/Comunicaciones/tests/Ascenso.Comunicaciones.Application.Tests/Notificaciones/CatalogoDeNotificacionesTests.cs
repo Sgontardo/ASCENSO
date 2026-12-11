@@ -10,6 +10,28 @@ public class CatalogoDeNotificacionesTests
     private static JsonElement Json(object contenido) => JsonSerializer.SerializeToElement(contenido, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void RevisionVencidaNotificaAlCoordinadorYEscalaADireccion(bool escalar, int cantidad)
+    {
+        var coordinadorId = Guid.NewGuid();
+        var avisos = _catalogo.Traducir("RevisionDeSuspensionVencida", Json(new
+        {
+            coordinadorId, programaId = Guid.NewGuid(), nombreDelBecario = "Ana Pérez",
+            nombreDelPrograma = "Beca académica", motivo = "Pausa", diasSuspendida = 20,
+            enlace = "https://portal.example/becas/id", informarADireccion = escalar,
+            accionEsperada = "Verifique el estatus académico."
+        }));
+        avisos.Should().HaveCount(cantidad);
+        avisos[0].Destinatario.Should().Be(DestinatarioSolicitado.Usuario(coordinadorId));
+        avisos[0].QueOcurrio.Should().Contain("Ana Pérez").And.Contain("Beca académica").And.Contain("20 días");
+        avisos[0].AccionEsperada.Should().Contain("estatus académico");
+        avisos[0].Enlace.Should().Be("https://portal.example/becas/id");
+        if (escalar)
+            avisos[1].Destinatario.Should().Be(DestinatarioSolicitado.ConRol("Direccion"));
+    }
+
+    [Theory]
     [InlineData("PostulacionRecibida", 1, "POS-2026-000001")]
     [InlineData("PostulacionEnVerificacion", 1, "verificación documental")]
     [InlineData("CicloDePostulacionCerrado", 1, "0 postulaciones en verificación")]

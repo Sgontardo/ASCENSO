@@ -1,9 +1,11 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Infrastructure.Calendario;
 using Ascenso.Desembolsos.Infrastructure.Eventos;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
 using Ascenso.Desembolsos.Infrastructure.Programas;
+using Ascenso.Desembolsos.Infrastructure.Revisiones;
 using Ascenso.Desembolsos.Infrastructure.Seguimiento;
 using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Ascenso.Desembolsos.Infrastructure.Tiempo;
@@ -24,6 +26,10 @@ public static class DependencyInjection
 
         services.AddDbContext<DesembolsosDbContext>(o => o.ConfigurarDesembolsos(cadena));
         services.AddScoped<RegistroDeAgregados>();
+        services.AddScoped<RevisionesDeSuspensionRepository>();
+        services.AddScoped<IRevisionDeSuspensionRepository>(sp => sp.GetRequiredService<RevisionesDeSuspensionRepository>());
+        services.AddScoped<IRevisionesDeSuspensionQueries>(sp => sp.GetRequiredService<RevisionesDeSuspensionRepository>());
+        services.AddScoped<IAlertasDeRevisionRepository>(sp => sp.GetRequiredService<RevisionesDeSuspensionRepository>());
         services.AddScoped<IDatosDePagoRepository, DatosDePagoRepository>();
         services.AddScoped<IDatosDePagoQueries, DatosDePagoQueries>();
         services.AddScoped<Ascenso.Desembolsos.Application.Calendario.ProcesadorDeSuspensiones>();
@@ -47,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IReglasDeCuentaPorBanco, ReglasDeCuentaPorBanco>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         services.AddSingleton<IReloj, RelojDelSistema>();
+        services.AgregarTrabajosDeRevision(configuracion, esDesarrollo);
 
         // Si se pierden las claves, los números de cuenta cifrados no se pueden recuperar.
         var claves = services.AddDataProtection().SetApplicationName("Ascenso.Desembolsos");
