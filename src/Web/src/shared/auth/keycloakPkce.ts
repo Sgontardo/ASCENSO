@@ -94,11 +94,14 @@ export function urlDeAutorizacion(
 export function urlDeCierreDeSesion(
   configuracion: ConfiguracionKeycloak,
   redireccion: string,
+  idToken?: string,
 ): string {
   const parametros = new URLSearchParams({
     client_id: configuracion.clientId,
     post_logout_redirect_uri: redireccion,
   });
+  // Con la pista, Keycloak cierra la sesión sin mostrar su pantalla de confirmación.
+  if (idToken) parametros.set("id_token_hint", idToken);
   return `${configuracion.url}/realms/${configuracion.realm}/protocol/openid-connect/logout?${parametros}`;
 }
 
@@ -112,7 +115,11 @@ export function decodificarClaims(jwt: string): Record<string, unknown> {
 }
 
 /** Construye el UsuarioSesion del portal a partir de los claims del id_token de Keycloak. */
-export function usuarioDesdeClaims(claims: Record<string, unknown>, token?: string): UsuarioSesion {
+export function usuarioDesdeClaims(
+  claims: Record<string, unknown>,
+  token?: string,
+  idToken?: string,
+): UsuarioSesion {
   const rolesDelRealm = Array.isArray((claims.realm_access as { roles?: unknown })?.roles)
     ? ((claims.realm_access as { roles: unknown[] }).roles as string[])
     : [];
@@ -131,6 +138,7 @@ export function usuarioDesdeClaims(claims: Record<string, unknown>, token?: stri
     esJefaturaDelComite: claims.es_jefatura_del_comite === true,
     conSegundoFactor: amr.includes("otp"),
     token,
+    idToken,
   };
 }
 
@@ -162,5 +170,5 @@ export async function canjearCodigo(
   const idToken = tokens.id_token ?? tokens.access_token;
   if (!idToken) throw new Error("Keycloak no devolvió un token de identidad.");
 
-  return usuarioDesdeClaims(decodificarClaims(idToken), tokens.access_token);
+  return usuarioDesdeClaims(decodificarClaims(idToken), tokens.access_token, tokens.id_token);
 }

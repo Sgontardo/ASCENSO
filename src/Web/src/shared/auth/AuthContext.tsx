@@ -18,6 +18,8 @@ import {
   generarPkce,
   nuevoEstadoOAuth,
   urlDeAutorizacion,
+  urlDeCierreDeSesion,
+  type ConfiguracionKeycloak,
 } from "./keycloakPkce";
 import type { EstadoDeSesion, ModoAuth, UsuarioSesion } from "./tipos";
 
@@ -47,6 +49,10 @@ export function useSesion(): EstadoDeSesion {
   return contexto;
 }
 
+function irA(url: string): void {
+  window.location.assign(url);
+}
+
 function redireccionDeRetorno(): string {
   return `${window.location.origin}/login`;
 }
@@ -55,9 +61,15 @@ function redireccionDeRetorno(): string {
 export function AuthProvider({
   children,
   usuarioInicial = null,
+  configuracionKeycloak,
+  navegarA = irA,
 }: {
   children: ReactNode;
   usuarioInicial?: UsuarioSesion | null;
+  /** Solo pruebas: configuración de Keycloak en lugar de la del entorno. */
+  configuracionKeycloak?: ConfiguracionKeycloak | null;
+  /** Solo pruebas: navegación a otra página (Keycloak). */
+  navegarA?: (url: string) => void;
 }) {
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(usuarioInicial);
   const [cargando, setCargando] = useState(false);
@@ -66,15 +78,30 @@ export function AuthProvider({
     modoConfigurado: process.env.NEXT_PUBLIC_AUTH_MODO,
     nodeEnv: process.env.NODE_ENV,
   });
-  const configuracion = useMemo(() => configuracionKeycloakDesdeEntorno(), []);
+  const configuracion = useMemo(
+    () => (configuracionKeycloak === undefined ? configuracionKeycloakDesdeEntorno() : configuracionKeycloak),
+    [configuracionKeycloak],
+  );
 
-  const cerrarSesion = useCallback(() => {
+  /** Olvida la sesión del portal (p. ej. ante un 401); la de Keycloak sigue abierta. */
+  const olvidarSesion = useCallback(() => {
     setUsuario(null);
     if (typeof window !== "undefined") {
       sessionStorage.removeItem(CLAVE_VERIFICADOR);
       sessionStorage.removeItem(CLAVE_ESTADO);
     }
   }, []);
+
+  /**
+   * Cierre de sesión pedido por la persona: además del portal cierra la sesión de Keycloak; si no, el siguiente
+   * "Iniciar sesión" entraría de nuevo con la misma cuenta sin pedir credenciales.
+   */
+  const cerrarSesion = useCallback(() => {
+    const idToken = usuario?.idToken;
+    olvidarSesion();
+    if (modo === "real" && configuracion)
+      navegarA(urlDeCierreDeSesion(configuracion, redireccionDeRetorno(), idToken));
+  }, [usuario, olvidarSesion, modo, configuracion, navegarA]);
 
   const iniciarSesion = useCallback(async () => {
     if (modo !== "real") return;
@@ -128,9 +155,9 @@ export function AuthProvider({
   useEffect(() => {
     clienteHttp.configurarSesion({
       obtenerToken: () => usuario?.token ?? null,
-      onNoAutorizado: cerrarSesion,
+      onNoAutorizado: olvidarSesion,
     });
-  }, [usuario, cerrarSesion]);
+  }, [usuario, olvidarSesion]);
 
   const valor = useMemo<EstadoDeSesion>(
     () => ({

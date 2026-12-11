@@ -19,6 +19,8 @@ export interface UsuarioSesion {
   esJefaturaDelComite: boolean;
   conSegundoFactor: boolean;
   token?: string;
+  /** id_token de Keycloak: pista para cerrar también su sesión sin pedir confirmación. */
+  idToken?: string;
 }
 
 /** Contrato del contexto de sesión compartido por todo el portal. */
