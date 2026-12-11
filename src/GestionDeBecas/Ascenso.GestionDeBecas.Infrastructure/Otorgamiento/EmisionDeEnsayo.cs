@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Application.Renovaciones;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,7 @@ public sealed record ResultadoDeEmision(Guid OfertaId, Guid? ReservaId, string E
 public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAcademicoId, decimal Monto);
 
 public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
-    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger)
+    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger) : IReservaDeRenovacion
 {
     internal const string ClienteHttp = "PresupuestoDeEnsayo";
     internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
@@ -60,6 +61,9 @@ public sealed class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFacto
         return reserva is { ReservaId: var id } && id != Guid.Empty
             ? id : throw new HttpRequestException("Programas no devolvió un identificador de reserva de renovación.");
     }
+
+    public Task<Guid?> ReservarAsync(Guid becaId, Guid renovacionId, Guid periodoId, decimal monto, CancellationToken ct) =>
+        ReservarRenovacionAsync(renovacionId, new SolicitudDeReservaDeRenovacion(becaId, periodoId, monto), ct);
 
     public async Task RecuperarPendientesAsync(CancellationToken ct)
     {

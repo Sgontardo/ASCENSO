@@ -6,6 +6,8 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Ascenso.GestionDeBecas.Infrastructure.Calendario;
+using Ascenso.GestionDeBecas.Application.Renovaciones;
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -14,6 +16,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
@@ -26,6 +29,86 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
     private const string AudienciaPrueba = "gestion-becas-api";
     private static readonly SymmetricSecurityKey ClaveFirma =
         new(Encoding.UTF8.GetBytes("clave-simetrica-de-prueba-para-jwt-area5-32bytes!"));
+
+    [Fact]
+    public async Task Renovacion_usa_contexto_academico_autorizado_y_reserva_antes_de_aprobar()
+    {
+        await using var baseApi = await CrearHostAsync();
+        var reserva = new ReservaDePrueba();
+        using var api = baseApi.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] = "fuente-academica" }));
+            builder.ConfigureServices(s =>
+            {
+                s.RemoveAll<IReservaDeRenovacion>();
+                s.AddSingleton<IReservaDeRenovacion>(reserva);
+            });
+        });
+        using var cliente = api.CreateClient();
+        var titular = Guid.NewGuid();
+        var coordinador = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var periodoActual = Guid.NewGuid();
+        var ahora = DateTimeOffset.UtcNow;
+        var ruta = $"/api/seguimiento/becas/{becaId}/renovaciones";
+        var rutaInterna = $"/internos/renovaciones/{becaId}/contexto";
+        void Autenticar(string rol, Guid? sujeto = null, string? azp = null, bool otp = false) =>
+            cliente.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt(rol, sujeto, azp, otp));
+
+        Autenticar("Integracion");
+        var aceptacion = new
+        {
+            eventoId = Guid.NewGuid(), tipo = "OfertaAceptada",
+            contenido = new
+            {
+                becaId, ofertaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = titular,
+                programaId = Guid.NewGuid(), universidadId = Guid.NewGuid(), periodoAcademicoId = periodoActual,
+                periodo = "2026-1", montoPorPeriodo = 900m, duracionEnPeriodos = 4, exigeCompromiso = false
+            }
+        };
+        (await cliente.PostAsJsonAsync("/internos/eventos", aceptacion)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var datos = new DatosParaRenovacion(1, periodoActual, Guid.NewGuid(), "2026-2", ahora.AddDays(-1),
+            ahora.AddDays(1), 850, "USD", 15, coordinador, false,
+            [new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 14, null, null)], null);
+        (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Autenticar("Integracion", azp: "fuente-academica");
+        (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Autenticar("Becario", titular);
+        using var primera = await cliente.PostAsync(ruta, null);
+        primera.StatusCode.Should().Be(HttpStatusCode.OK);
+        var id = (await primera.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var repetida = await cliente.PostAsync(ruta, null);
+        (await repetida.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid().Should().Be(id);
+        reserva.Llamadas.Should().Be(1);
+
+        var aprobar = $"{ruta}/{id}/aprobar";
+        Autenticar("Coordinador", coordinador);
+        (await cliente.PostAsync(aprobar, null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Autenticar("Coordinador", Guid.NewGuid(), otp: true);
+        (await cliente.PostAsync(aprobar, null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Autenticar("Coordinador", coordinador, otp: true);
+        (await cliente.PostAsync(aprobar, null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        Autenticar("Integracion", azp: "fuente-academica");
+        datos = datos with { Version = 2, Reporte = new ReporteParaRenovacion(16, new Dictionary<string, ValorAcademico>(), false) };
+        (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Autenticar("Coordinador", coordinador, otp: true);
+        using var decision = await cliente.PostAsync(aprobar, null);
+        decision.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await decision.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("estado").GetString().Should().Be("Aprobada");
+        reserva.Llamadas.Should().Be(1);
+    }
+
+    private sealed class ReservaDePrueba : IReservaDeRenovacion
+    {
+        public int Llamadas { get; private set; }
+        public Task<Guid?> ReservarAsync(Guid becaId, Guid renovacionId, Guid periodoId, decimal monto, CancellationToken ct)
+        {
+            Llamadas++;
+            return Task.FromResult<Guid?>(Guid.NewGuid());
+        }
+    }
 
     [Fact]
     public async Task Renovaciones_se_muestran_solo_al_becario_titular()
@@ -491,14 +574,18 @@ public class GestionDeBecasApiTests(PostgresFixture postgres)
         return new FabricaApiPrueba(cs, rol => EmitirJwt(rol), simuladorCalendario);
     }
 
-    private static string EmitirJwt(string rolRealm, Guid? sujeto = null)
+    private static string EmitirJwt(string rolRealm, Guid? sujeto = null, string? azp = null, bool otp = false)
     {
         var realmAccessJson = JsonSerializer.Serialize(new { roles = new[] { rolRealm } });
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, (sujeto ?? Guid.NewGuid()).ToString()),
             new Claim("realm_access", realmAccessJson, JsonClaimValueTypes.Json),
         };
+        if (azp is not null)
+            claims.Add(new Claim("azp", azp));
+        if (otp)
+            claims.Add(new Claim("amr", "otp"));
 
         var credenciales = new SigningCredentials(ClaveFirma, SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(

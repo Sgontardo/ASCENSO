@@ -1,4 +1,5 @@
 using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Application.Renovaciones;
 using Ascenso.GestionDeBecas.Infrastructure.Calendario;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
 using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
@@ -52,6 +53,9 @@ public static class DependencyInjection
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
         services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<EmisionDeEnsayo>();
+        services.AddScoped<IReservaDeRenovacion>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
+        services.AddScoped<ContextosDeRenovacion>();
+        services.AddScoped<IContextosDeRenovacion>(sp => sp.GetRequiredService<ContextosDeRenovacion>());
         services.AddHttpClient(EmisionDeEnsayo.ClienteHttp, http => http.Timeout = TimeSpan.FromSeconds(8))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 

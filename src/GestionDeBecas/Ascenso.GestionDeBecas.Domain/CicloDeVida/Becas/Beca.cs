@@ -232,6 +232,9 @@ public sealed class Beca : RaizDeAgregado
 
     public Renovacion? BuscarRenovacion(Guid renovacionId) => _renovaciones.SingleOrDefault(r => r.Id == renovacionId);
 
+    public Renovacion? BuscarRenovacionDelPeriodo(Guid periodoId) =>
+        _renovaciones.SingleOrDefault(r => r.PeriodoAcademicoId == periodoId);
+
     /// <summary>Rehidratación desde persistencia sin disparar invariantes de creación ni registrar eventos.</summary>
     internal static Beca Reconstituir(
         DatosDeOtorgamiento datos,

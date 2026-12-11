@@ -35,4 +35,5 @@ Referencias: `design.md` y `docs/ddd/area-5/06`, `09`, `10`, `11`, `12`, `13`. P
 
 - [x] Implementar la transición del agregado con reserva confirmada, permanencia, promedio mínimo y ausencia de consecuencias pendientes. Persistir la decisión y guardar `RenovacionAprobada` y `BecaRenovada` en el outbox con bitácora.
 - [x] Calcular el dictamen de renovación a partir de la evaluación de permanencia del periodo actual. Verificar el rechazo de evaluaciones ausentes, de otra beca o de otro periodo.
-- [ ] Conectar la aprobación a la evaluación académica, al alcance autorizado del coordinador y al flujo definitivo de reservas.
+- [x] Verificar la API de aprobación con segundo factor, contexto de ensayo, reserva efectiva y bloqueo cuando aún falta el reporte.
+- [ ] Conectar el productor definitivo del contexto con los reportes vigentes, el calendario, la configuración del programa y el alcance autorizado del coordinador.
