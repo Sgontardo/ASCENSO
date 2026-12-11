@@ -76,45 +76,7 @@ public sealed class UnidadDeTrabajo(
 
         try
         {
-            var eventos = db.ExtraerEventosDeAgregados();
-            var ahora = reloj.Ahora;
-
-            for (var indice = 0; indice < eventos.Count; indice++)
-            {
-                var evento = eventos[indice];
-                var instanteRegistro = ahora.AddMicroseconds(indice);
-                var mensaje = traductor.Traducir(evento);
-
-                if (evento is IEventoConDecision auditado)
-                {
-                    await bitacora.RegistrarAsync(
-                        new EntradaDeBitacora(
-                            evento.EventoId,
-                            auditado.AgregadoId,
-                            mensaje.Tipo,
-                            auditado.Decision.ActorId,
-                            auditado.Decision.Rol,
-                            auditado.Decision.Justificacion,
-                            evento.OcurridoEn,
-                            mensaje.ContenidoJson),
-                        ct);
-                }
-
-                db.OutboxMensajes.Add(new OutboxMensajeFila
-                {
-                    Id = evento.EventoId,
-                    Tipo = mensaje.Tipo,
-                    Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
-                    OcurridoEn = evento.OcurridoEn,
-                    Correlacion = mensaje.Correlacion,
-                    Contenido = mensaje.ContenidoJson,
-                    CreadoEn = instanteRegistro,
-                    ProcesadoEn = null,
-                    Intentos = 0,
-                });
-            }
-
-            await db.SaveChangesAsync(ct);
+            await PersistirEnTransaccionAsync(ct);
             await _transaccion.CommitAsync(ct);
             await LiberarTransaccionAsync();
         }
@@ -123,6 +85,49 @@ public sealed class UnidadDeTrabajo(
             await RevertirAsync(ct);
             throw;
         }
+    }
+
+    internal async Task PersistirEnTransaccionAsync(CancellationToken ct)
+    {
+        var eventos = db.ExtraerEventosDeAgregados();
+        var ahora = reloj.Ahora;
+
+        for (var indice = 0; indice < eventos.Count; indice++)
+        {
+            var evento = eventos[indice];
+            var instanteRegistro = ahora.AddMicroseconds(indice);
+            var mensaje = traductor.Traducir(evento);
+
+            if (evento is IEventoConDecision auditado)
+            {
+                await bitacora.RegistrarAsync(
+                    new EntradaDeBitacora(
+                        evento.EventoId,
+                        auditado.AgregadoId,
+                        mensaje.Tipo,
+                        auditado.Decision.ActorId,
+                        auditado.Decision.Rol,
+                        auditado.Decision.Justificacion,
+                        evento.OcurridoEn,
+                        mensaje.ContenidoJson),
+                    ct);
+            }
+
+            db.OutboxMensajes.Add(new OutboxMensajeFila
+            {
+                Id = evento.EventoId,
+                Tipo = mensaje.Tipo,
+                Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
+                OcurridoEn = evento.OcurridoEn,
+                Correlacion = mensaje.Correlacion,
+                Contenido = mensaje.ContenidoJson,
+                CreadoEn = instanteRegistro,
+                ProcesadoEn = null,
+                Intentos = 0,
+            });
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task RevertirAsync(CancellationToken ct = default)

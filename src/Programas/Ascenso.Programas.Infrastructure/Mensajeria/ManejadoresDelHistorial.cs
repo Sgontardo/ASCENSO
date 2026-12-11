@@ -43,7 +43,9 @@ public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
         ["PostulacionRetirada"] = (db, c, ahora, ct) => Postulacion(db, c, ahora, "Retirada", conMotivo: true, ct),
 
         // Área 5 · estado de la beca
-        ["BecaActivada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Activa", ct),
+        ["BecaOtorgada"] = (db, c, ahora, ct) => ProyectarOtorgamiento(db, c, ahora, "Otorgada", ct),
+        ["BecaActivada"] = (db, c, ahora, ct) => ProyectarOtorgamiento(db, c, ahora, "Activa", ct),
+        ["BecaRenovada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Renovada", ct),
         ["BecaSuspendida"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Suspendida", ct),
         ["BecaReactivada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Activa", ct),
         ["BecaRevocada"] = (db, c, ahora, ct) => Beca(db, c, ahora, "Revocada", ct),
@@ -87,12 +89,64 @@ public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
         fila.ActualizadaEn = ahora;
     }
 
+    private static async Task ProyectarOtorgamiento(BecasDbContext db, JsonElement c, DateTimeOffset ahora,
+        string estado, CancellationToken ct)
+    {
+        var becaId = c.GetProperty("becaId").GetGuid();
+        if (Id(c, "personaId") is not Guid persona || Id(c, "programaId") is not Guid programaId
+            || Id(c, "periodoAcademicoId") is not Guid periodo
+            || !c.TryGetProperty("montoAprobadoDelPeriodo", out var importe) || !importe.TryGetDecimal(out var monto))
+        {
+            if (estado == "Activa") await Beca(db, c, ahora, estado, ct);
+            return;
+        }
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT pg_advisory_xact_lock(hashtextextended({$"historial-beca:{becaId:D}"}, 0))
+            """, ct);
+        var fila = await db.HistorialBecas.FirstOrDefaultAsync(b => b.BecaId == becaId, ct);
+        var instante = DateTimeOffset.TryParse(Texto(c, "instante"), out var fecha) ? fecha.ToUniversalTime() : ahora;
+        if (fila is not null)
+        {
+            // El otorgamiento puede llegar después de la activación. Solo completa la fecha de origen.
+            if (estado == "Otorgada" && instante < fila.OtorgadaEn)
+                fila.OtorgadaEn = instante;
+            if (estado == "Activa" && fila.Estado == "Otorgada")
+            {
+                fila.Estado = estado;
+                fila.Motivo = null;
+                fila.ActualizadaEn = instante;
+            }
+            return;
+        }
+
+        var identificacion = await db.PostulacionesSeleccionadas.AsNoTracking()
+            .Where(s => s.PostulanteId == persona && s.ProgramaId == programaId && s.PeriodoAcademicoId == periodo)
+            .OrderByDescending(s => s.RecibidaEn).Select(s => s.Identificacion).FirstOrDefaultAsync(ct);
+        var programa = await db.Programas.AsNoTracking().FirstOrDefaultAsync(p => p.Id == programaId, ct);
+        db.HistorialBecas.Add(new HistorialBecaFila
+        {
+            BecaId = becaId,
+            PostulanteId = persona,
+            Identificacion = identificacion ?? string.Empty,
+            ProgramaId = programaId,
+            PeriodoAcademicoId = periodo,
+            Cobertura = programa?.Cobertura.Tipo.ToString() ?? "—",
+            EsCompleta = programa?.Cobertura is Ascenso.Programas.Domain.Programas.CoberturaTotal,
+            MontoPorPeriodo = monto,
+            Estado = estado,
+            OtorgadaEn = instante,
+            ActualizadaEn = instante
+        });
+    }
     private static async Task Beca(BecasDbContext db, JsonElement c, DateTimeOffset ahora, string estado, CancellationToken ct)
     {
         var id = c.GetProperty("becaId").GetGuid();
         var fila = await db.HistorialBecas.FirstOrDefaultAsync(b => b.BecaId == id, ct);
         if (fila is null) return;                                                                    // la beca nace con OfertaAceptada
 
+        if (estado == "Renovada" && Id(c, "periodoAcademicoId") is Guid periodo)
+            fila.PeriodoAcademicoId = periodo;
         fila.Estado = estado;
         fila.Motivo = estado is "Activa" ? null : Texto(c, "motivo") ?? Texto(c, "causa") ?? fila.Motivo;
         fila.ActualizadaEn = ahora;

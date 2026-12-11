@@ -20,7 +20,8 @@ public sealed record SolicitudDeEmision(Guid ProgramaId, Guid PostulacionId, Gui
 
 public sealed record DatosDePublicacion(Guid CicloId, Guid PostulanteId, Guid UniversidadId, Guid CarreraId,
     int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default,
-    DatosDeCartaDeEnsayo? Carta = null, Guid? OfertaExpiradaId = null);
+    DatosDeCartaDeEnsayo? Carta = null, Guid? OfertaExpiradaId = null, string TipoDeCobertura = "MontoFijo",
+    decimal? CostoDeReferencia = null);
 
 public sealed record DatosDeCartaDeEnsayo(string NombreDelPostulante, string Identificacion, string Programa,
     string Universidad, string Carrera, string Cobertura, IReadOnlyList<string> Condiciones);
@@ -29,7 +30,8 @@ public sealed record ResultadoDeEmision(Guid OfertaId, Guid? ReservaId, string E
 public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAcademicoId, decimal Monto);
 
 public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
-    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger) : IReservaDeRenovacion
+    IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger, IBecaRepository becas,
+    IConsultaDePeriodos calendario, OpcionesDeGestionDeBecas opciones, UnidadDeTrabajo unidad) : IReservaDeRenovacion
 {
     internal const string ClienteHttp = "PresupuestoDeEnsayo";
     internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
@@ -103,7 +105,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         if (!ensayo && !escritor)
             return;
 
-        var pendientes = ensayo ? await db.Database.SqlQuery<Intento>($"""
+        var pendientes = ensayo || escritor ? await db.Database.SqlQuery<Intento>($"""
             SELECT * FROM intentos_de_emision
             WHERE estado IN ('Pendiente', 'PorCompensar', 'Compensando', 'Revirtiendo')
             ORDER BY oferta_id
@@ -125,7 +127,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         var respuestas = await db.Database.SqlQuery<Guid>($"""
             SELECT r.oferta_id AS "Value" FROM respuestas_de_ofertas_ensayo r
             JOIN ofertas_de_beca o ON o.id = r.oferta_id WHERE o.estado = 'Emitida'
-                AND ({ensayo} OR r.estado_objetivo IN ('Expirada', 'Rechazada'))
+                AND ({ensayo} OR r.datos_aceptacion IS NOT NULL OR r.estado_objetivo IN ('Expirada', 'Rechazada'))
             ORDER BY r.decidida_en
             """).ToListAsync(ct);
         foreach (var ofertaId in respuestas)
@@ -258,7 +260,8 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
             await RegistrarPublicacionAsync(intento, ct);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation
-            && ex.ConstraintName is "ux_intentos_emision_postulacion" or "reemplazos_de_ofertas_ensayo_pkey")
+            && ex.ConstraintName is "ux_intentos_emision_postulacion" or "reemplazos_de_ofertas_ensayo_pkey"
+                or "ux_ofertas_gestion_postulacion_vigente")
         {
             // La decisión se confirma antes de liberar. Una reversión de la oferta ganadora no puede resucitar la perdedora.
             await tx.RollbackToSavepointAsync(punto, ct);
@@ -291,15 +294,14 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         }
         var ahora = reloj.Ahora;
         var condiciones = datos.Carta?.Condiciones.ToArray() ?? [];
-        const string cobertura = "MontoFijo";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO ofertas_de_beca (id, programa_id, ciclo_id, postulacion_id, postulante_id, universidad_id,
-                carrera_id, periodo_academico_id, origen, tipo_de_cobertura, monto_por_periodo, duracion_en_periodos,
+                carrera_id, periodo_academico_id, origen, tipo_de_cobertura, costo_de_referencia_aplicado, monto_por_periodo, duracion_en_periodos,
                 exige_compromiso, fecha_limite_de_respuesta, carta_ruta, carta_tipo, carta_tamano, reserva_id, estado,
                 emitida_en, version, condiciones)
             VALUES ({intento.OfertaId}, {intento.ProgramaId}, {datos.CicloId}, {intento.PostulacionId},
                 {datos.PostulanteId}, {datos.UniversidadId}, {datos.CarreraId}, {intento.PeriodoAcademicoId},
-                {datos.Origen}, {cobertura}, {intento.Monto}, {datos.DuracionEnPeriodos}, {datos.ExigeCompromiso},
+                {datos.Origen}, {datos.TipoDeCobertura}, {datos.CostoDeReferencia}, {intento.Monto}, {datos.DuracionEnPeriodos}, {datos.ExigeCompromiso},
                 {datos.FechaLimiteDeRespuesta}, {referencia}, 'application/pdf', {tamano}, {intento.ReservaId},
                 'Emitida', {ahora}, 1, {condiciones})
             """, ct);

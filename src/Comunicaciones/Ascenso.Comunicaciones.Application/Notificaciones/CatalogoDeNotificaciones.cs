@@ -455,7 +455,7 @@ public sealed class CatalogoDeNotificaciones
         public bool Booleano(string campo) => Campo(campo) is { ValueKind: JsonValueKind.True };
 
         public DateTimeOffset? FechaOpcional(string campo) =>
-            Campo(campo) is { ValueKind: JsonValueKind.String } valor && valor.TryGetDateTimeOffset(out var fecha) ? fecha : null;
+            Campo(campo) is { ValueKind: JsonValueKind.String } valor && valor.TryGetDateTimeOffset(out var fecha) ? fecha.ToUniversalTime() : null;
 
         public string FechaTexto(string campo)
         {

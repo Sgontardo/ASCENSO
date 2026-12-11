@@ -38,6 +38,24 @@ public sealed class OfertasDelTitularController(ConsultasDeOtorgamiento consulta
         }
     }
 
+    [HttpPost("aceptacion")]
+    public async Task<IActionResult> Aceptar(Guid ofertaId, CancellationToken ct)
+    {
+        if (!EmisionDeEnsayo.EscritorHabilitado(configuracion))
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Escritura de Otorgamiento deshabilitada");
+        if (!ObtenerTitular(out var titular)) return Forbid();
+        if (await consultas.OfertaAsync(ofertaId, titular, ct) is null) return NotFound();
+        try
+        {
+            var resultado = await emision.AceptarAsync(ofertaId, titular, ct);
+            return resultado is null ? Conflict() : Ok(resultado);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
     [HttpPost("rechazo")]
     public async Task<IActionResult> Rechazar(Guid ofertaId, [FromBody] SolicitudDeRechazo? solicitud, CancellationToken ct)
     {
