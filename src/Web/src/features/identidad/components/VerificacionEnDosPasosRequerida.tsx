@@ -4,42 +4,24 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
-import {
-  configuracionKeycloakDesdeEntorno,
-  urlDeCierreDeSesion,
-  type ConfiguracionKeycloak,
-} from "@/shared/auth/keycloakPkce";
 import { Alerta } from "@/shared/ui/Alerta";
 import { Boton } from "@/shared/ui/Boton";
-
-function irA(url: string) {
-  window.location.assign(url);
-}
 
 /**
  * HU-74 FA-3 / CA-74.1: la sesión del personal no completó el segundo factor. No deja operar y
  * ofrece volver a entrar; el proveedor de identidad pide la contraseña y luego el código de la
  * aplicación autenticadora (o su configuración, si es el primer ingreso o se restableció).
  */
-export function VerificacionEnDosPasosRequerida({
-  navegarA = irA,
-  configuracion = configuracionKeycloakDesdeEntorno(),
-}: {
-  navegarA?: (url: string) => void;
-  configuracion?: ConfiguracionKeycloak | null;
-}) {
+export function VerificacionEnDosPasosRequerida() {
   const { modo, cerrarSesion } = useSesion();
   const router = useRouter();
   const [saliendo, setSaliendo] = useState(false);
 
+  // En modo real cerrarSesion también cierra la sesión de Keycloak y vuelve al login, donde se pide el código.
   function verificar() {
     setSaliendo(true);
     cerrarSesion();
-    if (modo === "real" && configuracion) {
-      navegarA(urlDeCierreDeSesion(configuracion, `${window.location.origin}/login`));
-      return;
-    }
-    router.replace("/login");
+    if (modo !== "real") router.replace("/login");
   }
 
   return (

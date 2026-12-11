@@ -28,25 +28,19 @@ describe("VerificacionEnDosPasosRequerida — HU-74 FA-3", () => {
     expect(screen.getByText(/pide a la Dirección que restablezca/i)).toBeInTheDocument();
   });
 
-  it("en modo real cierra la sesión del proveedor para volver a entrar con el segundo factor", async () => {
+  it("en modo real delega en cerrarSesion, que cierra también la sesión del proveedor", async () => {
+    reemplazar.mockClear();
     const valor = sesion(SIN_2FA, "real");
-    const navegarA = vi.fn();
     render(
       <ConSesion valor={valor}>
-        <VerificacionEnDosPasosRequerida
-          navegarA={navegarA}
-          configuracion={{ url: "https://sso.example.org", realm: "ascenso", clientId: "portal" }}
-        />
+        <VerificacionEnDosPasosRequerida />
       </ConSesion>,
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Verificar ahora" }));
 
-    expect(valor.cerrarSesion).toHaveBeenCalled();
-    expect(navegarA).toHaveBeenCalledWith(
-      expect.stringContaining("https://sso.example.org/realms/ascenso/protocol/openid-connect/logout"),
-    );
-    expect(navegarA.mock.calls[0][0]).toContain(encodeURIComponent("/login"));
+    expect(valor.cerrarSesion).toHaveBeenCalledTimes(1);
+    expect(reemplazar).not.toHaveBeenCalled();
   });
 
   it("en modo simulado vuelve a la pantalla de ingreso", async () => {
@@ -54,7 +48,7 @@ describe("VerificacionEnDosPasosRequerida — HU-74 FA-3", () => {
     const valor = sesion(SIN_2FA, "simulado");
     render(
       <ConSesion valor={valor}>
-        <VerificacionEnDosPasosRequerida navegarA={vi.fn()} />
+        <VerificacionEnDosPasosRequerida />
       </ConSesion>,
     );
 
