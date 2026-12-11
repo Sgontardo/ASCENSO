@@ -156,6 +156,7 @@
       "rootUrl": "http://localhost:3000",
       "attributes": {
         "pkce.code.challenge.method": "S256",
+        "access.token.lifespan": "1800",
         "post.logout.redirect.uris": "http://localhost:3000/*"
       },
       "fullScopeAllowed": true,
@@ -265,6 +266,21 @@
             "access.token.claim": "true",
             "id.token.claim": "true",
             "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles del realm en el id_token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
           }
         },
         {
@@ -672,25 +688,29 @@
     {
       "alias": "referencia pwd",
       "config": {
-        "default.reference.value": "pwd"
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "36000"
       }
     },
     {
       "alias": "referencia pwd directa",
       "config": {
-        "default.reference.value": "pwd"
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "36000"
       }
     },
     {
       "alias": "referencia otp",
       "config": {
-        "default.reference.value": "otp"
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "36000"
       }
     },
     {
       "alias": "referencia otp directa",
       "config": {
-        "default.reference.value": "otp"
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "36000"
       }
     }
   ],
