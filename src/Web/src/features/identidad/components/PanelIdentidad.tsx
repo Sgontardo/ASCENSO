@@ -18,6 +18,13 @@ interface SeccionDeIdentidad {
 /** Pantallas del Área 7 (Identidad y acceso); cada HU agrega aquí la suya. */
 export const SECCIONES_DE_IDENTIDAD: SeccionDeIdentidad[] = [
   {
+    ruta: "/identidad/usuarios",
+    titulo: "Usuarios internos",
+    descripcion: "Alta, cambio de tipo o alcance, desactivación y segundo factor del personal.",
+    hu: "HU-75",
+    roles: ["Direccion"],
+  },
+  {
     ruta: "/identidad/seguridad",
     titulo: "Verificación en dos pasos",
     descripcion: "Estado del segundo factor de tu sesión y qué hacer si pierdes el dispositivo.",

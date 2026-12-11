@@ -18,4 +18,24 @@ describe("PanelIdentidad", () => {
       "/identidad/seguridad",
     );
   });
+
+  it("la gestión de usuarios solo aparece para la Dirección", () => {
+    const { unmount } = render(
+      <ConSesion usuario={usuarioCon(["Direccion"])}>
+        <PanelIdentidad />
+      </ConSesion>,
+    );
+    expect(screen.getByRole("link", { name: /Usuarios internos/ })).toHaveAttribute(
+      "href",
+      "/identidad/usuarios",
+    );
+    unmount();
+
+    render(
+      <ConSesion usuario={usuarioCon(["Coordinador"])}>
+        <PanelIdentidad />
+      </ConSesion>,
+    );
+    expect(screen.queryByRole("link", { name: /Usuarios internos/ })).toBeNull();
+  });
 });
