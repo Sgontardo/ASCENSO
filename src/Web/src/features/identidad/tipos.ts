@@ -125,3 +125,21 @@ export interface MisPermisosDto {
   alcance: TipoDeAlcance;
   programas: string[];
 }
+
+// ── HU-73 · cuentas de postulantes ────────────────────────────────────────────────────────────
+
+/** Formulario "Crear cuenta" (`POST /api/identidad/cuentas`). */
+export interface SolicitudDeCuenta {
+  nombre: string;
+  correo: string;
+  contrasena: string;
+  aceptaTratamientoDeDatos: boolean;
+}
+
+export interface CuentaCreadaDto {
+  id: string;
+  estado: string;
+  roles: string[];
+  correoDeVerificacionEnviado: boolean;
+  mensaje: string;
+}
