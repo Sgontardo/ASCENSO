@@ -45,6 +45,8 @@ public static class ResultadoHttp
 
         return error.Codigo switch
         {
+            "Seguimiento.Dependencia" => (503, "Dependencia no disponible"),
+            "Seguimiento.Evaluado" => (422, "Reporte evaluado"),
             "General.NoEncontrado" => (StatusCodes.Status404NotFound, "Recurso no encontrado"),
             "General.AccesoDenegado" => (StatusCodes.Status403Forbidden, "Acceso denegado"),
             "Concurrencia.Conflicto" => (StatusCodes.Status409Conflict, "Conflicto de estado"),

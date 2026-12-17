@@ -39,10 +39,10 @@
 | # | Punto abierto | Change(s) | Con quién confirmar |
 |---|---|---|---|
 | D1 | Leer la universidad desde la oferta local. Acordar la traducción de `periodoAcademicoId` a `AAAA-N` y el tratamiento de datos históricos incompletos. | HU-35, HU-51 | Identidad |
-| D2 | Emisor y payload definitivos de `PeriodoDeReporteAbierto` (fecha límite) y `VentanaDeRenovacionAbierta` (y alinear `area-6/15`, que los espera desde Área 5). | `hu51`, `hu56` | Área 3 / Área 6 / Área 7 |
+| D2 | Confirmar si Programas o Administración emite `PeriodoDeReporteAbierto` con el contrato de HU-51 descrito abajo. Acordar aparte `VentanaDeRenovacionAbierta` y alinear `area-6/15`, que espera estos eventos desde Área 5. | `hu51`, `hu56` | Área 3 / Área 6 / Área 7 |
 | D3 | Fuente y contrato HTTP de la fecha de fin de periodo ("al terminar el periodo") en `Ascenso.Calendario` (`IConsultaDePeriodos`). | `hu52`, `hu58` | Área 7 |
 | D4 | Origen de la consecuencia por reporte no entregado (`PlazosDelPrograma` en Área 3 hoy solo tiene `DiasParaReporteAcademico`, sin consecuencia). | `hu53` | Área 3 / Profesor |
-| D5 | `GET /api/programas/{id}/configuracion` ya existe en Área 3, pero exige `RequiereCoordinador2FA` y no trae `DuracionEnPeriodos` ni costo siguiente: acordar política `Integracion` (o endpoint interno) y cómo obtener el monto de renovación. | `hu54`, `hu56`, `hu58`, `hu59` | Área 3 |
+| D5 | Confirmar la consulta interna de configuración académica de HU-51 descrita abajo, protegida con `Integracion`. El GET existente `/api/programas/{id}/configuracion` exige `RequiereCoordinador2FA` y omite la escala universitaria. Para renovación siguen pendientes `DuracionEnPeriodos` y el costo siguiente. | `hu51`, `hu54`, `hu56`, `hu58`, `hu59` | Área 3 |
 | D6 | Precisar el momento del primer intento HTTP de renovación, el reintento en HU-57, la liberación al rechazar y las claves para distinguir un nuevo intento de una llamada cuyo resultado se desconoce. | HU-56, HU-57 | Programas |
 | D7 | Contrato definitivo del servicio OTP (`api/identidad/otp/emitir` y `validar` con `huella` propuestos por Área 4) y claims `becarioId`, `personaId` en Keycloak. | `hu55`, todas | Área 4 / Área 7 |
 | D8 | Acordar con Reportería la consulta consolidada por `becaId`, su autorización y la deduplicación de hitos locales. | HU-61 | Reportería |
@@ -54,3 +54,85 @@
 | D14 | Acordar la consulta de pagos programados. HU-58 difiere la conclusión si falla la consulta. HU-60 muestra la bandeja con el detalle financiero temporalmente indisponible. | HU-58 y HU-60 | Desembolsos |
 
 En la rama revisada se encontró un manejador de liberación por `BecaRevocada` y una proyección de historial por `BecaConcluida`. Verificar o incorporar la liberación por conclusión antes del retiro en Programas.
+
+## Contratos pendientes de HU-51
+
+Área 5 implementa su parte de los siguientes contratos propuestos. Las contrapartes todavía deben confirmarlos e implementarlos. Los identificadores de los ejemplos son ilustrativos.
+
+### D5 · Consulta de Programas (Área 3)
+
+`GET /internos/programas/{programaId}/universidades/{universidadId}/configuracion-academica` en `AREA3_PROGRAMAS_URL`. Ambos parámetros son UUID de la beca. La cuenta de servicio usa un JWT Bearer de Keycloak con política `Integracion`. Se espera HTTP 200 con este objeto JSON directo.
+
+```json
+{
+  "escalaMinima": 0,
+  "escalaMaxima": 20,
+  "coordinadorId": "11111111-1111-1111-1111-111111111111",
+  "condiciones": [
+    {"nombre": "Horas", "tipoDeDato": 1, "obligatoria": true, "esPromedioMinimo": false}
+  ]
+}
+```
+
+La escala es decimal y el máximo debe superar al mínimo. El coordinador es el usuario responsable del programa, con UUID no vacío. El arreglo admite cero condiciones. Cada nombre es único y se compara respetando mayúsculas. Los códigos numéricos de `tipoDeDato` son 1 para número, 2 para sí/no, 3 para archivo y 4 para texto. Las condiciones de promedio mínimo no requieren un segundo valor del becario.
+
+### Avisos de Comunicaciones (Área 6A)
+
+Registrar ambas entradas en `CatalogoDeNotificaciones`. Área 5 envía cada evento por `POST /internos/eventos` con el sobre común. Deduplicar por `eventoId` en los reintentos.
+
+| Tipo | Destinatario | Aviso |
+|---|---|---|
+| `ReporteAcademicoRecibido` | `Becario(becarioId)` | Confirmar recepción de la versión entregada. |
+| `ReporteAcademicoTardio` | `Usuario(coordinadorId)` | Alertar por la primera entrega fuera de plazo. |
+
+Ejemplo de recepción tardía. El aviso al coordinador utiliza el mismo contenido con `tipo` igual a `ReporteAcademicoTardio` y un `eventoId` diferente. En ambos envíos a Comunicaciones se omite `promedio`.
+
+```json
+{
+  "eventoId": "22222222-2222-2222-2222-222222222222",
+  "tipo": "ReporteAcademicoRecibido",
+  "origen": "Ascenso.GestionDeBecas",
+  "ocurridoEn": "2027-02-16T14:30:00Z",
+  "correlacion": "33333333-3333-3333-3333-333333333333",
+  "contenido": {
+    "becaId": "33333333-3333-3333-3333-333333333333",
+    "becarioId": "44444444-4444-4444-4444-444444444444",
+    "personaId": "55555555-5555-5555-5555-555555555555",
+    "programaId": "66666666-6666-6666-6666-666666666666",
+    "periodoAcademicoId": "77777777-7777-7777-7777-777777777777",
+    "periodo": "2026-2",
+    "reporteId": "88888888-8888-8888-8888-888888888888",
+    "version": 1,
+    "origen": "Becario",
+    "escalaMaxima": 20,
+    "entregaTardia": true,
+    "coordinadorId": "11111111-1111-1111-1111-111111111111",
+    "fechaLimiteDeEntrega": "2027-02-15",
+    "instante": "2027-02-16T14:30:00Z"
+  }
+}
+```
+
+El origen del contenido puede ser `Becario` o `Universidad`. Las correcciones conservan la marca de tardanza original y solo generan el evento de recepción.
+
+### D2 · Apertura desde Programas o Administración (Áreas 3 y 7)
+
+Falta acordar un único emisor. Área 5 recibe el sobre por `POST /internos/eventos` con política `Integracion`. El origen de este ejemplo es provisional.
+
+```json
+{
+  "eventoId": "99999999-9999-9999-9999-999999999999",
+  "tipo": "PeriodoDeReporteAbierto",
+  "origen": "Ascenso.Administracion",
+  "ocurridoEn": "2027-02-01T12:00:00Z",
+  "correlacion": "apertura-2026-2",
+  "contenido": {
+    "periodoAcademicoId": "77777777-7777-7777-7777-777777777777",
+    "periodo": "2026-2",
+    "fechaLimiteDeEntrega": "2027-02-15",
+    "programaId": "66666666-6666-6666-6666-666666666666"
+  }
+}
+```
+
+El UUID del periodo debe corresponder al código del calendario. La fecha límite es inclusiva en la zona horaria de la Fundación. Si se omite `programaId` o vale `null`, la apertura es global. Si los plazos varían, emitir una apertura por programa con su propio UUID de evento. Reutilizar el mismo `eventoId` al reintentar. Un seguimiento ya abierto conserva su fecha límite.

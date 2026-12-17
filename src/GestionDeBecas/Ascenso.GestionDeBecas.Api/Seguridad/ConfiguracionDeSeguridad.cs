@@ -43,7 +43,11 @@ public static class ConfiguracionDeSeguridad
 
         services.AddTransient<IClaimsTransformation, TransformadorDeRolesKeycloak>();
 
+        services.AddHttpContextAccessor();
+        services.AddScoped<Application.Seguimiento.IUsuarioActual, UsuarioActual>();
         services.AddAuthorizationBuilder()
+            .AddPolicy("Becario", p => p.RequireAuthenticatedUser().RequireRole("Becario")
+                .RequireAssertion(c => Guid.TryParse(c.User.FindFirstValue("sub"), out var id) && id != Guid.Empty))
             .AddPolicy("SuspenderBeca", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
                 .RequireAssertion(ctx =>
                     ctx.User.Claims.Any(c =>

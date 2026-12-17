@@ -293,6 +293,42 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.ToTable("outbox_mensajes", (string)null);
                 });
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.PeriodoReporteFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Limite")
+                        .HasColumnType("date")
+                        .HasColumnName("limite");
+
+                    b.Property<string>("Periodo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("periodo");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<Guid?>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_periodos_de_reporte");
+
+                    b.HasIndex("PeriodoAcademicoId", "ProgramaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_periodos_de_reporte_periodo_academico_id_programa_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("PeriodoAcademicoId", "ProgramaId"), false);
+
+                    b.ToTable("periodos_de_reporte", (string)null);
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.RenovacionFila", b =>
                 {
                     b.Property<Guid>("Id")
@@ -345,6 +381,93 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.ToTable("renovaciones", (string)null);
                 });
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.ReporteFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Datos")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("datos");
+
+                    b.Property<bool>("EsVigente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_vigente");
+
+                    b.Property<Guid>("SeguimientoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seguimiento_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reportes_academicos");
+
+                    b.HasIndex("SeguimientoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reportes_academicos_seguimiento_id")
+                        .HasFilter("es_vigente");
+
+                    b.HasIndex("SeguimientoId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reportes_academicos_seguimiento_id_version");
+
+                    b.ToTable("reportes_academicos", (string)null);
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<DateOnly>("Limite")
+                        .HasColumnType("date")
+                        .HasColumnName("limite");
+
+                    b.Property<string>("Periodo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("periodo");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<uint>("Xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seguimientos_academicos");
+
+                    b.HasIndex("BecaId", "Periodo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_seguimientos_academicos_beca_id_periodo");
+
+                    b.HasIndex("BecaId", "PeriodoAcademicoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_seguimientos_academicos_beca_id_periodo_academico_id");
+
+                    b.ToTable("seguimientos_academicos", (string)null);
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.RenovacionFila", b =>
                 {
                     b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.BecaFila", null)
@@ -353,6 +476,26 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_renovaciones_becas_beca_id");
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.ReporteFila", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", null)
+                        .WithMany()
+                        .HasForeignKey("SeguimientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reportes_academicos_seguimientos_academicos_seguimiento_id");
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.BecaFila", null)
+                        .WithMany()
+                        .HasForeignKey("BecaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seguimientos_academicos_becas_beca_id");
                 });
 #pragma warning restore 612, 618
         }

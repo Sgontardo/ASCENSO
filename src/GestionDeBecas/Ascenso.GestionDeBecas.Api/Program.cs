@@ -22,6 +22,15 @@ builder.Services
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(opts =>
 {
+    // Distintos controladores declaran contratos anidados con el mismo nombre.
+    static string NombreEsquema(Type tipo)
+    {
+        if (tipo.IsArray) return NombreEsquema(tipo.GetElementType()!) + "Array";
+        if (tipo.IsGenericType)
+            return string.Concat(tipo.GetGenericArguments().Select(NombreEsquema)) + tipo.Name.Split('`')[0];
+        return tipo.IsNested ? $"{tipo.DeclaringType!.Name}.{tipo.Name}" : tipo.Name;
+    }
+    opts.CustomSchemaIds(NombreEsquema);
     opts.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "ASCENSO · Gestión de la Beca API (Área 5)",

@@ -29,6 +29,12 @@ public sealed class EventosInternosController(ISender sender) : ControllerBase
             return ResultadoHttp.De(Result.Fallo(Error.Validacion("El sobre del evento debe incluir eventoId y tipo.")));
 
         var tipoNormalizado = sobre.Tipo.Trim();
+        if (string.Equals(tipoNormalizado, "PeriodoDeReporteAbierto", StringComparison.OrdinalIgnoreCase))
+        {
+            var apertura = DeserializarContenido<Application.Seguimiento.ProcesarPeriodoDeReporteAbierto>(sobre.Contenido);
+            if (apertura == null) return BadRequest();
+            return ResultadoHttp.De(await sender.Send(apertura with { EventoId = sobre.EventoId }, ct));
+        }
 
         if (string.Equals(tipoNormalizado, "OfertaAceptada", StringComparison.OrdinalIgnoreCase))
             return await DespacharOfertaAceptadaAsync(sobre, ct);
