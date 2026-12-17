@@ -15,24 +15,22 @@ public sealed class ContextoDeBecaAdapter(HttpClient http, IConfiguration config
         var fallo = new Error("RevisionDeSuspension.ContextoNoDisponible", "No se pudo consultar el contexto de la beca.");
         try
         {
-            var realm = Uri.EscapeDataString(config["KEYCLOAK_REALM"] ?? "ascenso");
-            using var formulario = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials", ["client_id"] = config["REVISIONES_CLIENT_ID"]!,
-                ["client_secret"] = config["REVISIONES_CLIENT_SECRET"]!
-            });
-            using var respuesta = await http.PostAsync(Ruta("KEYCLOAK_URL", $"realms/{realm}/protocol/openid-connect/token"),
-                formulario, ct);
-            respuesta.EnsureSuccessStatusCode();
-            var token = await respuesta.Content.ReadFromJsonAsync<Token>(ct);
-            if (string.IsNullOrWhiteSpace(token?.Valor))
+            var tokens = new Dictionary<(string Id, string Secreto), string>();
+            var tokenProgramas = await ObtenerTokenAsync("REVISIONES_PROGRAMAS", tokens, ct);
+            if (tokenProgramas is null)
                 return fallo;
-            var programa = await Leer<Programa>("REVISIONES_PROGRAMAS_URL", $"internos/programas/{programaId}/responsable", token.Valor, ct);
-            var beca = await Leer<Titular>("REVISIONES_GESTION_BECAS_URL", $"internos/becas/{becaId}/titular", token.Valor, ct);
+            var programa = await Leer<Programa>("REVISIONES_PROGRAMAS_URL", $"internos/programas/{programaId}/responsable", tokenProgramas, ct);
+            var tokenGestion = await ObtenerTokenAsync("REVISIONES_GESTION_BECAS", tokens, ct);
+            if (tokenGestion is null)
+                return fallo;
+            var beca = await Leer<Titular>("REVISIONES_GESTION_BECAS_URL", $"internos/becas/{becaId}/titular", tokenGestion, ct);
             if (programa is null || programa.CoordinadorId == Guid.Empty || beca is null || beca.ProgramaId != programaId ||
                 beca.PersonaId == Guid.Empty)
                 return fallo;
-            var perfil = await Leer<Perfil>("REVISIONES_POSTULACIONES_URL", $"internos/personas/{beca.PersonaId}/nombre", token.Valor, ct);
+            var tokenPostulaciones = await ObtenerTokenAsync("REVISIONES_POSTULACIONES", tokens, ct);
+            if (tokenPostulaciones is null)
+                return fallo;
+            var perfil = await Leer<Perfil>("REVISIONES_POSTULACIONES_URL", $"internos/personas/{beca.PersonaId}/nombre", tokenPostulaciones, ct);
             return perfil is null ? fallo : Result.Exito(new ContextoDeBeca(programa.CoordinadorId, perfil.Nombre, programa.Nombre));
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or UriFormatException ||
@@ -40,6 +38,41 @@ public sealed class ContextoDeBecaAdapter(HttpClient http, IConfiguration config
         {
             return fallo;
         }
+    }
+
+    private async Task<string?> ObtenerTokenAsync(
+        string prefijo, Dictionary<(string Id, string Secreto), string> cache, CancellationToken ct)
+    {
+        var clientId = config[$"{prefijo}_CLIENT_ID"];
+        var clientSecret = config[$"{prefijo}_CLIENT_SECRET"];
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+        {
+            clientId = config["REVISIONES_CLIENT_ID"];
+            clientSecret = config["REVISIONES_CLIENT_SECRET"];
+        }
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+            return null;
+
+        var clave = (clientId, clientSecret);
+        if (cache.TryGetValue(clave, out var existente))
+            return existente;
+
+        var realm = Uri.EscapeDataString(config["KEYCLOAK_REALM"] ?? "ascenso");
+        using var formulario = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = clientId,
+            ["client_secret"] = clientSecret
+        });
+        using var respuesta = await http.PostAsync(Ruta("KEYCLOAK_URL", $"realms/{realm}/protocol/openid-connect/token"),
+            formulario, ct);
+        respuesta.EnsureSuccessStatusCode();
+        var token = await respuesta.Content.ReadFromJsonAsync<Token>(ct);
+        if (string.IsNullOrWhiteSpace(token?.Valor))
+            return null;
+
+        cache[clave] = token.Valor;
+        return token.Valor;
     }
 
     private async Task<T?> Leer<T>(string clave, string ruta, string token, CancellationToken ct)

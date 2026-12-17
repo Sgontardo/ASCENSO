@@ -55,8 +55,8 @@ internal sealed class ConsultasDeUsuarios :
     }
 
     public async Task<Result<ContactoDelUsuarioDto>> Handle(ConsultarContactoDeUsuario consulta, CancellationToken ct) =>
-        await _lectura.ObtenerAsync(new UsuarioId(consulta.UsuarioId), ct) is { } u
-            ? new ContactoDelUsuarioDto(u.Id, u.Nombre, u.Correo, u.Estado == EstadoDeUsuario.Activo, u.Tipo)
+        await _lectura.ObtenerContactoAsync(new UsuarioId(consulta.UsuarioId), ct) is { } contacto
+            ? contacto
             : UsuariosErrors.UsuarioNoEncontrado;
 
     internal static UsuarioDto ADto(Usuario u) => new(u.Id.Valor, u.Correo.Valor, u.Nombre, u.Clase, u.Tipo, u.Alcance.Tipo,

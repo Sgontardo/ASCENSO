@@ -109,6 +109,7 @@ public interface ILecturaDeUsuarios
 {
     Task<IReadOnlyList<UsuarioDto>> ListarAsync(EstadoDeUsuario? estado, string? tipo, CancellationToken ct = default);
     Task<UsuarioDto?> ObtenerAsync(UsuarioId id, CancellationToken ct = default);
+    Task<ContactoDelUsuarioDto?> ObtenerContactoAsync(UsuarioId id, CancellationToken ct = default);
 }
 
 public sealed record UsuarioDto(

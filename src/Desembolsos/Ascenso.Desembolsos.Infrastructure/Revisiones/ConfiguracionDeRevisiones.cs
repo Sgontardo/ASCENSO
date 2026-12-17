@@ -68,9 +68,13 @@ internal static class RevisionesExtensions
             sp.GetRequiredService<IContextoDeBecaPort>(), sp.GetRequiredService<IAlertasDeRevisionRepository>(),
             sp.GetRequiredService<IReloj>(), ajustes.Politica, ajustes.Zona, ajustes.EnlacePlantilla));
 
-        var claves = new[] { "REVISIONES_PROGRAMAS_URL", "REVISIONES_POSTULACIONES_URL", "REVISIONES_GESTION_BECAS_URL",
-            "REVISIONES_CLIENT_ID", "REVISIONES_CLIENT_SECRET", "KEYCLOAK_URL" };
-        if (claves.Any(clave => string.IsNullOrWhiteSpace(config[clave])))
+        var urls = new[] { "REVISIONES_PROGRAMAS_URL", "REVISIONES_POSTULACIONES_URL", "REVISIONES_GESTION_BECAS_URL", "KEYCLOAK_URL" };
+        var prefijos = new[] { "REVISIONES_PROGRAMAS", "REVISIONES_GESTION_BECAS", "REVISIONES_POSTULACIONES" };
+        var tieneRespaldo = !string.IsNullOrWhiteSpace(config["REVISIONES_CLIENT_ID"])
+            && !string.IsNullOrWhiteSpace(config["REVISIONES_CLIENT_SECRET"]);
+        var faltanCredenciales = prefijos.Any(p =>
+            !tieneRespaldo && (string.IsNullOrWhiteSpace(config[$"{p}_CLIENT_ID"]) || string.IsNullOrWhiteSpace(config[$"{p}_CLIENT_SECRET"])));
+        if (urls.Any(clave => string.IsNullOrWhiteSpace(config[clave])) || faltanCredenciales)
         {
             if (!esDesarrollo)
                 throw new InvalidOperationException("Falta configurar las consultas internas de avisos de suspensión.");

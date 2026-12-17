@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
 {
     [DbContext(typeof(GestionDeBecasDbContext))]
-    [Migration("20261211164645_Hu46FinDePausa")]
+    [Migration("20261217021624_Hu46FinDePausa")]
     partial class Hu46FinDePausa
     {
         /// <inheritdoc />
