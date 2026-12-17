@@ -19,3 +19,17 @@ public sealed class CondicionesParaCiclosController(ISender sender) : Controller
         return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
     }
 }
+
+[ApiController]
+[Route("internos/programas/{programaId:guid}/responsable")]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaCondicionesParaCiclos)]
+[ApiExplorerSettings(IgnoreApi = true)]
+public sealed class ResponsableDeProgramaController(ISender sender) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<ResponsableDeProgramaDto>> Obtener(Guid programaId, CancellationToken ct)
+    {
+        var resultado = await sender.Send(new ConsultarResponsableDePrograma(programaId), ct);
+        return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
+    }
+}

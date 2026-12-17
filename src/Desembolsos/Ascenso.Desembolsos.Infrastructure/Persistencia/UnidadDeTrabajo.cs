@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Domain.Comun;
+using Ascenso.Desembolsos.Domain.Revisiones;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -49,13 +51,14 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
             var tipo = evento.GetType();
             // Los eventos llevan solo ids y datos mínimos: nunca el número de cuenta completo.
             var json = JsonSerializer.Serialize(evento, tipo, OpcionesDeMensajeria.Json);
+            IUsuarioActual actor = evento is RevisionDeSuspensionVencida ? new ActorDelSistema() : _usuario;
 
             _db.Bitacora.Add(new BitacoraFila
             {
                 Id = evento.EventoId,
                 Evento = tipo.Name,
-                ActorId = _usuario.UsuarioId.Valor,
-                ActorRol = _usuario.Rol,
+                ActorId = actor.UsuarioId.Valor,
+                ActorRol = actor.Rol,
                 BecarioId = (evento as IEventoDeBecario)?.BecarioId.Valor,
                 DatosJson = json,
                 OcurridoEn = ahora,
@@ -66,7 +69,7 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
             {
                 Id = evento.EventoId,
                 TipoEvento = tipo.Name,
-                PayloadJson = json,
+                PayloadJson = evento is RevisionDeSuspensionVencida aviso ? PayloadDelAviso(aviso) : json,
                 CreadoEn = ahora
             });
         }
@@ -83,6 +86,19 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
 
         await _transaccion.DisposeAsync();
         _transaccion = null;
+    }
+
+    private string PayloadDelAviso(RevisionDeSuspensionVencida aviso)
+    {
+        var alerta = _db.Set<AlertaDeRevisionDto>().Local.Single(a => a.SuspensionId == aviso.SuspensionId &&
+            a.GeneradaEn == aviso.OcurridoEn && a.NumeroDeAviso == aviso.NumeroDeAviso);
+        return JsonSerializer.Serialize(new
+        {
+            aviso.EventoId, aviso.OcurridoEn, aviso.SuspensionId, aviso.BecaId, aviso.ProgramaId, aviso.Tipo,
+            aviso.NumeroDeAviso, aviso.InformarADireccion, aviso.DiasSuspendida, aviso.FechaDeRevision,
+            alerta.CoordinadorId, alerta.NombreDelBecario, alerta.NombreDelPrograma, alerta.Motivo, alerta.Enlace,
+            alerta.AccionEsperada
+        }, OpcionesDeMensajeria.Json);
     }
 
     public async Task RevertirAsync(CancellationToken ct)

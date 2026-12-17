@@ -57,7 +57,8 @@ public class EventosDeBecaApiTests
             }
             (await http.PostAsJsonAsync("/internos/eventos", sobre, Ct)).StatusCode.Should().Be(HttpStatusCode.Accepted);
             (await db.Set<SuspensionPendienteFila>().CountAsync(x => x.EventoId == evento)).Should().Be(1);
-            (await db.EventosProcesados.AnyAsync(x => x.EventoId == evento)).Should().BeFalse();
+            (await db.EventosProcesados.Where(x => x.EventoId == evento).Select(x => x.Manejador).ToListAsync())
+                .Should().BeEquivalentTo("revision-por-beca-suspendida");
         }
         await using var despues = new ApiDePrueba(_pg);
         using var reintento = despues.ConToken(TokenDeIntegracion());
@@ -65,7 +66,8 @@ public class EventosDeBecaApiTests
             .StatusCode.Should().Be(HttpStatusCode.Accepted);
         (await reintento.PostAsJsonAsync("/internos/eventos", sobre, Ct)).StatusCode.Should().Be(HttpStatusCode.Accepted);
         (await db.Set<SuspensionPendienteFila>().AnyAsync(x => x.EventoId == evento)).Should().BeFalse();
-        (await db.EventosProcesados.CountAsync(x => x.EventoId == evento)).Should().Be(1);
+        (await db.EventosProcesados.Where(x => x.EventoId == evento).Select(x => x.Manejador).ToListAsync())
+            .Should().BeEquivalentTo("beca-suspendida", "revision-por-beca-suspendida");
         (await db.BecasParaPagos.AsNoTracking().SingleAsync(x => x.BecaId == beca)).VersionFinanciera.Should().Be(3);
     }
 

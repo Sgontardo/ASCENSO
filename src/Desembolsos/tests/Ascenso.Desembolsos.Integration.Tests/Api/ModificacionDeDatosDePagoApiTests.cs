@@ -457,8 +457,11 @@ public sealed class ModificacionDeDatosDePagoApiTests : IDisposable
         await cn.OpenAsync();
         foreach (var tabla in new[] { "desembolsos.bitacora", "desembolsos.outbox" })
         {
-            await using var cmd = new NpgsqlCommand($"SELECT row_to_json(t)::text FROM {tabla} t", cn);
+            await using var cmd = new NpgsqlCommand(
+                $"SELECT row_to_json(t)::text FROM {tabla} t WHERE row_to_json(t)::text LIKE @titular", cn);
+            cmd.Parameters.AddWithValue("titular", $"%{b.Id.Valor}%");
             await using var lector = await cmd.ExecuteReaderAsync();
+            lector.HasRows.Should().BeTrue();
             while (await lector.ReadAsync())
             {
                 var fila = lector.GetString(0);

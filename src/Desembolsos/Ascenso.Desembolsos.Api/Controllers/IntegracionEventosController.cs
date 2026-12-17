@@ -1,6 +1,8 @@
 using Ascenso.Desembolsos.Api.Http;
 using Ascenso.Desembolsos.Api.Seguridad;
 using Ascenso.Desembolsos.Infrastructure.Eventos;
+using Ascenso.Desembolsos.Application.Revisiones;
+using Ascenso.Desembolsos.Domain.Comun;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +34,7 @@ public sealed class IntegracionEventosController : ControllerBase
             var suspension = _adaptador.Suspension(sobre);
             if (suspension.EsFallo)
                 return ResultadoHttp.Problema(suspension.Error);
+            Result resultadoSuspension;
             if (sobre.BaseFinanciera is { } baseFinanciera)
             {
                 if (baseFinanciera.Length != 2 || baseFinanciera.Any(e => e is null || e.Origen != sobre.Origen))
@@ -40,12 +43,28 @@ public sealed class IntegracionEventosController : ControllerBase
                 var activada = _adaptador.Traducir(baseFinanciera[1]);
                 if (otorgada.EsFallo || activada.EsFallo || otorgada.Valor is null || activada.Valor is null)
                     return BadRequest();
-                var reparacion = await _mediator.Send(new Application.Calendario.RecuperarBaseFinanciera(
+                resultadoSuspension = await _mediator.Send(new Application.Calendario.RecuperarBaseFinanciera(
                     suspension.Valor, otorgada.Valor, activada.Valor), ct);
-                return reparacion.EsExito ? Accepted() : ResultadoHttp.Problema(reparacion.Error);
             }
-            var resultadoSuspension = await _mediator.Send(suspension.Valor, ct);
-            return resultadoSuspension.EsExito ? Accepted() : ResultadoHttp.Problema(resultadoSuspension.Error);
+            else
+                resultadoSuspension = await _mediator.Send(suspension.Valor, ct);
+
+            if (resultadoSuspension.EsFallo)
+                return ResultadoHttp.Problema(resultadoSuspension.Error);
+
+            var datos = suspension.Valor;
+            var alta = await _mediator.Send(new RegistrarRevisionPorSuspension(datos.EventoId, datos.BecaId.Valor,
+                datos.Suspension.SuspensionId, datos.ProgramaId, datos.Suspension.Tipo, datos.Suspension.Motivo,
+                datos.Suspension.FechaDeRevision, datos.Instante.ToUniversalTime(), datos.VersionDeEstado), ct);
+            return alta.EsExito ? Accepted() : ResultadoHttp.Problema(alta.Error);
+        }
+        var revision = _adaptador.TraducirRevision(sobre);
+        if (revision.EsFallo)
+            return ResultadoHttp.Problema(revision.Error);
+        if (revision.Valor is { } comandoDeRevision)
+        {
+            var aplicado = await _mediator.Send(comandoDeRevision, ct);
+            return aplicado.EsExito ? Accepted() : ResultadoHttp.Problema(aplicado.Error);
         }
         var comando = _adaptador.Traducir(sobre);
         if (comando.EsFallo)

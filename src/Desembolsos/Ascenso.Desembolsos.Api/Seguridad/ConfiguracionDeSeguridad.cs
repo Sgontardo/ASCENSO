@@ -54,6 +54,11 @@ public static class ConfiguracionDeSeguridad
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracion, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion));
+
+            autorizacion.AddPolicy("AlertasDeRevisionDeSuspension", politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole("Coordinador")
+                .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
         });
 
         return services;

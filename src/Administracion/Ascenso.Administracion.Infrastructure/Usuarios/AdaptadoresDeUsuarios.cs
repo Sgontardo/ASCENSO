@@ -2,6 +2,7 @@ using Ascenso.Administracion.Application.Conflictos;
 using Ascenso.Administracion.Application.Usuarios;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
+using Ascenso.Administracion.Domain.Cuentas;
 using Ascenso.Administracion.Domain.Usuarios;
 using Ascenso.Administracion.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,16 @@ internal sealed class LecturaDeUsuarios : ILecturaDeUsuarios
 
     public async Task<UsuarioDto?> ObtenerAsync(UsuarioId id, CancellationToken ct = default) =>
         await _db.Usuarios.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct) is { } u ? ADto(u) : null;
+
+    public async Task<ContactoDelUsuarioDto?> ObtenerContactoAsync(UsuarioId id, CancellationToken ct = default)
+    {
+        if (await _db.Usuarios.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct) is { } u)
+            return new ContactoDelUsuarioDto(u.Id.Valor, u.Nombre, u.Correo.Valor, u.Estado == EstadoDeUsuario.Activo, u.Tipo);
+
+        return await _db.Cuentas.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct) is { } c
+            ? new ContactoDelUsuarioDto(c.Id.Valor, c.Nombre, c.Correo.Valor, c.Estado == EstadoDeCuenta.Activa, Cuenta.RolPostulante)
+            : null;
+    }
 
     private static UsuarioDto ADto(Usuario u) => new(u.Id.Valor, u.Correo.Valor, u.Nombre, u.Clase, u.Tipo, u.Alcance.Tipo,
         u.Alcance.Programas, u.Institucion, u.Estado, u.CreadoEn, u.DesactivadoEn, u.MotivoDeDesactivacion);

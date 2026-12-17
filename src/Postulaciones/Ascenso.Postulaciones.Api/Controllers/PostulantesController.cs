@@ -12,6 +12,12 @@ namespace Ascenso.Postulaciones.Api.Controllers;
 [ApiController]
 public sealed class PostulantesController(ISender sender) : ControllerBase
 {
+    [HttpGet("internos/personas/{personaId:guid}/nombre")]
+    [Authorize(Policy = PoliticasDeAutorizacion.ServicioInterno)]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> NombreInterno(Guid personaId, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new ObtenerNombreInterno(personaId), ct));
+
     [HttpGet("universidades")]
     [Authorize(Policy = PoliticasDeAutorizacion.Postulante)]
     public async Task<IActionResult> ListarUniversidades(CancellationToken cancellationToken)

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Ascenso.Desembolsos.Application.Calendario;
+using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Domain.Comun;
 using Microsoft.Extensions.Configuration;
 
@@ -72,13 +74,52 @@ public sealed class BecaEventosAdapter
                 return Error.Validacion("Contenido de suspensión incompleto.");
             return new AplicarSuspensionDeBeca(sobre.EventoId, new BecaId(c.BecaId), c.VersionDeEstado,
                 c.VersionFinancieraAnterior, c.Instante, new(c.SuspensionId, c.Tipo, c.Motivo, c.AccionEsperada,
-                    c.FechaDeRevision, c.RevisionIndefinida.Value));
+                    c.FechaDeRevision, c.RevisionIndefinida.Value), c.ProgramaId);
         }
         catch (JsonException)
         {
             return Error.Validacion("Contenido de suspensión inválido.");
         }
     }
+
+    public Result<IComando?> TraducirRevision(SobreDeEvento? sobre)
+    {
+        var tipo = sobre?.Tipo?.Trim().ToLowerInvariant() switch
+        {
+            "fechaderevisionmodificada" => "FechaDeRevisionModificada",
+            "becareactivada" => "BecaReactivada",
+            "becarevocada" => "BecaRevocada",
+            "becaconcluida" => "BecaConcluida",
+            _ => null
+        };
+        if (tipo is null)
+            return Result.Exito<IComando?>(null);
+
+        var error = Error.Validacion($"Sobre o contenido inválido para {tipo}.");
+        if (sobre!.Origen != "Ascenso.GestionDeBecas" || sobre.EventoId == Guid.Empty || sobre.OcurridoEn is null ||
+            sobre.Contenido.ValueKind != JsonValueKind.Object)
+            return error;
+        try
+        {
+            var c = sobre.Contenido.Deserialize<ContenidoRevision>(Json);
+            if (c is null || c.BecaId == Guid.Empty || c.VersionDeEstado < 1)
+                return error;
+            if (tipo != "FechaDeRevisionModificada")
+                return Result.Exito<IComando?>(new ResolverRevisionesPorEstadoDeBeca(sobre.EventoId, c.BecaId,
+                    tipo, c.VersionDeEstado));
+            if (c.SuspensionId == Guid.Empty || c.ProgramaId == Guid.Empty || c.NuevaFecha is null)
+                return error;
+            return Result.Exito<IComando?>(new AplicarFechaDeRevisionModificada(sobre.EventoId, c.BecaId,
+                c.SuspensionId, c.ProgramaId, c.NuevaFecha.Value, c.VersionDeEstado));
+        }
+        catch (JsonException)
+        {
+            return error;
+        }
+    }
+
+    private sealed record ContenidoRevision(Guid BecaId, Guid SuspensionId, Guid ProgramaId,
+        DateOnly? NuevaFecha, long VersionDeEstado);
 
     private sealed record ContenidoSuspension(Guid BecaId, Guid BecarioId, Guid PersonaId, Guid ProgramaId,
         Guid SuspensionId, string Tipo, string Motivo, string AccionEsperada, DateOnly? FechaDeRevision,

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using Ascenso.Administracion.Application.Usuarios;
+using Ascenso.Administracion.Domain.Comun;
+using Ascenso.Administracion.Domain.Cuentas;
 using Ascenso.Administracion.Domain.Usuarios;
 using Ascenso.Administracion.Infrastructure.Persistencia;
 using Ascenso.Administracion.Infrastructure.Usuarios;
@@ -156,6 +158,31 @@ public sealed class UsuariosApiTests : IClassFixture<ApiDePrueba>
         {
             Proveedor.Fallar = false;
         }
+    }
+
+    [Fact]
+    public async Task ContactoInterno_DevuelveUsuarioInterno_YHaceFallbackACuentaDePostulanteOBecario()
+    {
+        var interno = await Crear("interno-contacto@fundacion.test", TipoDeUsuario.Coordinador);
+        var cuentaId = new UsuarioId(Guid.NewGuid());
+        var cuenta = Cuenta.Crear(cuentaId, Correo.Crear("becario-contacto@estudiante.test").Valor, "Ana Becaria", DateTimeOffset.UtcNow);
+        cuenta.VerificarCorreo(DateTimeOffset.UtcNow);
+        cuenta.AsignarRolBecario(DateTimeOffset.UtcNow);
+        await using (var alcance = _api.Services.CreateAsyncScope())
+        {
+            var db = alcance.ServiceProvider.GetRequiredService<AdministracionDbContext>();
+            db.Cuentas.Add(cuenta);
+            await db.SaveChangesAsync();
+        }
+
+        var cliente = _api.CreateClient();
+        var contactoInterno = await cliente.GetFromJsonAsync<ContactoDelUsuarioDto>($"internos/usuarios/{interno.Id}/contacto", ApiJson.Opciones);
+        contactoInterno.Should().Be(new ContactoDelUsuarioDto(interno.Id, "Persona de prueba", "interno-contacto@fundacion.test", true, TipoDeUsuario.Coordinador));
+
+        var contactoBecario = await cliente.GetFromJsonAsync<ContactoDelUsuarioDto>($"internos/usuarios/{cuentaId.Valor}/contacto", ApiJson.Opciones);
+        contactoBecario.Should().Be(new ContactoDelUsuarioDto(cuentaId.Valor, "Ana Becaria", "becario-contacto@estudiante.test", true, Cuenta.RolPostulante));
+
+        (await cliente.GetAsync($"internos/usuarios/{Guid.NewGuid()}/contacto")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private async Task<UsuarioDto> Crear(string correo, string tipo, TipoDeAlcance alcance = TipoDeAlcance.Todos, params Guid[] programas)

@@ -10,6 +10,30 @@ public sealed class BecaSuspenderTests
     private static readonly DateOnly Hoy = DateOnly.FromDateTime(BecaDePrueba.Ahora.Date);
 
     [Theory]
+    [InlineData(TipoDeSuspension.PausaSolicitada, false)]
+    [InlineData(TipoDeSuspension.PorIncumplimientoORevision, true)]
+    public void PosponerCambiaLaRevisionYPreservaLaSuspension(TipoDeSuspension tipo, bool indefinida)
+    {
+        var beca = Beca.Reconstituir(BecaDePrueba.Datos(), EstadoBeca.Activa, 7, 2, true, versionFinanciera: 7);
+        var decision = BecaDePrueba.Decision("Posponer revisión");
+        DateOnly? inicial = indefinida ? null : Hoy.AddDays(2);
+        beca.Suspender(tipo, "Motivo", "Acción", inicial, indefinida, decision).EsExito.Should().BeTrue();
+        var id = beca.SuspensionVigente!.Id;
+
+        beca.PosponerRevisionDeSuspension(Hoy, decision).EsFallo.Should().BeTrue();
+        beca.PosponerRevisionDeSuspension(Hoy.AddDays(4), decision).EsExito.Should().BeTrue();
+
+        beca.Estado.Should().Be(EstadoBeca.Suspendida);
+        beca.VersionFinanciera.Should().Be(8);
+        beca.SuspensionVigente.Id.Should().Be(id);
+        beca.SuspensionVigente.FechaDeRevision.Should().Be(Hoy.AddDays(4));
+        beca.SuspensionVigente.FinDePausa.Should().Be(inicial);
+        var evento = beca.EventosPendientes.Last().Should().BeOfType<FechaDeRevisionModificada>().Subject;
+        evento.VersionDeEstado.Should().Be(9);
+        evento.SuspensionId.Should().Be(id);
+    }
+
+    [Theory]
     [InlineData(EstadoBeca.Activa, false)]
     [InlineData(EstadoBeca.Renovada, true)]
     public void Suspender_registra_la_decision_y_una_sola_suspension(EstadoBeca estado, bool indefinida)

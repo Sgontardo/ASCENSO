@@ -9,6 +9,19 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 public sealed class ApiCondicionesParaCiclosTests(ApiDePrueba api) : IClassFixture<ApiDePrueba>
 {
     [Fact]
+    public async Task ComparteResponsableSoloConIntegracion()
+    {
+        var programa = await api.RegistrarProgramaVigenteAsync();
+        var ruta = $"/internos/programas/{programa.Id}/responsable";
+        using var direccion = api.Cliente("Direccion");
+        using var integracion = api.Cliente("Integracion", con2FA: false);
+        Assert.Equal(HttpStatusCode.Forbidden, (await direccion.GetAsync(ruta)).StatusCode);
+        var datos = await integracion.GetFromJsonAsync<JsonElement>(ruta);
+        Assert.Equal(programa.CoordinadorId, datos.GetProperty("coordinadorId").GetGuid());
+        Assert.StartsWith("Beca Vigente", datos.GetProperty("nombre").GetString());
+    }
+
+    [Fact]
     public async Task ComparteLaConfiguracionAprobadaYElCupoDisponibleConPostulaciones()
     {
         var universidad = await api.RegistrarUniversidadAsync();

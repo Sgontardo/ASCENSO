@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddScoped<ContextoDeUsuario>();
         services.AddScoped<IContextoDeUsuario>(sp => sp.GetRequiredService<ContextoDeUsuario>());
         services.AddScoped<IRepositorioDePostulantes, RepositorioDePostulantes>();
+        services.AddHttpClient<Ascenso.Postulaciones.Application.Postulantes.Consultas.INombreDeCuentaPort, NombreDeCuentaHttp>(
+            c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         services.AddScoped<VerificadorDeDobleBeneficio>();
         services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();

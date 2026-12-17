@@ -1,4 +1,6 @@
 using Hangfire;
+using Ascenso.Desembolsos.Application.Revisiones;
+using Ascenso.Desembolsos.Infrastructure.Revisiones;
 using Hangfire.PostgreSql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,8 +67,13 @@ public static class MensajeriaExtensions
 internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
 {
     private readonly IRecurringJobManager _trabajos;
+    private readonly ConfiguracionDeRevisiones _revisiones;
 
-    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos) => _trabajos = trabajos;
+    public RegistroDeTrabajosRecurrentes(IRecurringJobManager trabajos, ConfiguracionDeRevisiones revisiones)
+    {
+        _trabajos = trabajos;
+        _revisiones = revisiones;
+    }
 
     public Task StartAsync(CancellationToken ct)
     {
@@ -74,6 +81,8 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
             t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(
             TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
+        _trabajos.AddOrUpdate<AlertarRevisionesDeSuspensionService>("desembolsos-revisiones-de-suspension",
+            t => t.Ejecutar(CancellationToken.None), _revisiones.Cron, new RecurringJobOptions { TimeZone = _revisiones.Zona });
         return Task.CompletedTask;
     }
 

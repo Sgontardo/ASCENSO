@@ -23,6 +23,188 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.Desembolsos.Application.Revisiones.AlertaDeRevisionDto", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AccionEsperada")
+                        .HasColumnType("text")
+                        .HasColumnName("accion_esperada");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinador_id");
+
+                    b.Property<int>("DiasSuspendida")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_suspendida");
+
+                    b.Property<string>("Enlace")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("enlace");
+
+                    b.Property<DateOnly>("FechaDeRevision")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_de_revision");
+
+                    b.Property<DateTimeOffset>("GeneradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generada_en");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("NombreDelBecario")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nombre_del_becario");
+
+                    b.Property<string>("NombreDelPrograma")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nombre_del_programa");
+
+                    b.Property<int>("NumeroDeAviso")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_de_aviso");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid>("SuspensionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspension_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alertas_de_revision_de_suspension");
+
+                    b.HasIndex("SuspensionId")
+                        .HasDatabaseName("ix_alertas_de_revision_de_suspension_suspension_id");
+
+                    b.HasIndex("ProgramaId", "GeneradaEn")
+                        .HasDatabaseName("ix_alertas_de_revision_de_suspension_programa_id_generada_en");
+
+                    b.ToTable("alertas_de_revision_de_suspension", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Application.Revisiones.AplicarFechaDeRevisionModificada", b =>
+                {
+                    b.Property<Guid>("SuspensionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspension_id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_id");
+
+                    b.Property<DateOnly>("NuevaFecha")
+                        .HasColumnType("date")
+                        .HasColumnName("nueva_fecha");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<long>("VersionDeEstado")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_de_estado");
+
+                    b.HasKey("SuspensionId")
+                        .HasName("pk_posposiciones_de_revision_pendientes");
+
+                    b.ToTable("posposiciones_de_revision_pendientes", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Domain.Revisiones.RevisionDeSuspension", b =>
+                {
+                    b.Property<Guid>("SuspensionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspension_id");
+
+                    b.Property<int>("AvisosEnviados")
+                        .HasColumnType("integer")
+                        .HasColumnName("avisos_enviados");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly?>("FechaDeRevision")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_de_revision");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("motivo");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<DateTimeOffset>("SuspendidaDesde")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspendida_desde");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateOnly?>("UltimoAvisoEn")
+                        .HasColumnType("date")
+                        .HasColumnName("ultimo_aviso_en");
+
+                    b.Property<DateOnly?>("UltimoAvisoHistoricoEn")
+                        .HasColumnType("date")
+                        .HasColumnName("ultimo_aviso_historico_en");
+
+                    b.Property<long>("VersionDeEstado")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_de_estado");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("SuspensionId")
+                        .HasName("pk_revisiones_de_suspension");
+
+                    b.HasIndex("BecaId")
+                        .HasDatabaseName("ix_revisiones_de_suspension_beca_id");
+
+                    b.HasIndex("Estado", "FechaDeRevision")
+                        .HasDatabaseName("ix_revisiones_de_suspension_estado_fecha_de_revision");
+
+                    b.ToTable("revisiones_de_suspension", "desembolsos");
+                });
+
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.BecaParaPagosFila", b =>
                 {
                     b.Property<Guid>("BecaId")
@@ -84,6 +266,12 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.Property<string>("Suspension")
                         .HasColumnType("text")
                         .HasColumnName("suspension");
+
+                    b.Property<Guid?>("SuspensionVigenteId")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspension_vigente_id")
+                        .HasComputedColumnSql("(suspension::jsonb ->> 'SuspensionId')::uuid", true);
 
                     b.Property<Guid?>("UniversidadId")
                         .HasColumnType("uuid")
@@ -222,6 +410,23 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ux_calendarios_beca_periodo");
 
                     b.ToTable("calendarios_de_desembolsos", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.CierreDeRevisionFila", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_cierres_de_revision");
+
+                    b.ToTable("cierres_de_revision", "desembolsos");
                 });
 
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.ConciliacionDePagoFila", b =>
@@ -701,6 +906,16 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_suspensiones_pendientes_beca_id_version_de_estado");
 
                     b.ToTable("suspensiones_pendientes", "desembolsos");
+                });
+
+            modelBuilder.Entity("Ascenso.Desembolsos.Application.Revisiones.AlertaDeRevisionDto", b =>
+                {
+                    b.HasOne("Ascenso.Desembolsos.Domain.Revisiones.RevisionDeSuspension", null)
+                        .WithMany()
+                        .HasForeignKey("SuspensionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_alertas_de_revision_de_suspension_revisiones_de_suspension_");
                 });
 
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.ConciliacionDePagoFila", b =>

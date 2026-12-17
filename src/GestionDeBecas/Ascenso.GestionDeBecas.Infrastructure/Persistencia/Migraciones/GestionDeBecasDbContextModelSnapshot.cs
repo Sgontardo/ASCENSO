@@ -63,6 +63,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("date")
                         .HasColumnName("fecha_de_revision");
 
+                    b.Property<DateOnly?>("FinDePausa")
+                        .HasColumnType("date")
+                        .HasColumnName("fin_de_pausa");
+
                     b.Property<string>("Moneda")
                         .IsRequired()
                         .HasMaxLength(3)

@@ -11,13 +11,14 @@ public enum TipoDeSuspension
 public sealed class Suspension
 {
     internal Suspension(Guid id, TipoDeSuspension tipo, string motivo, string accionEsperada,
-        DateOnly? fechaDeRevision, ContextoDeDecision decision)
+        DateOnly? fechaDeRevision, ContextoDeDecision decision, DateOnly? finDePausa = null)
     {
         Id = id;
         Tipo = tipo;
         Motivo = motivo;
         AccionEsperada = accionEsperada;
         FechaDeRevision = fechaDeRevision;
+        FinDePausa = tipo == TipoDeSuspension.PausaSolicitada ? finDePausa ?? fechaDeRevision : null;
         Decision = decision;
     }
 
@@ -25,7 +26,10 @@ public sealed class Suspension
     public TipoDeSuspension Tipo { get; }
     public string Motivo { get; }
     public string AccionEsperada { get; }
-    public DateOnly? FechaDeRevision { get; }
+    public DateOnly? FechaDeRevision { get; private set; }
+    public DateOnly? FinDePausa { get; }
     public bool RevisionIndefinida => FechaDeRevision is null;
     public ContextoDeDecision Decision { get; }
+
+    internal void PosponerRevision(DateOnly nuevaFecha) => FechaDeRevision = nuevaFecha;
 }
