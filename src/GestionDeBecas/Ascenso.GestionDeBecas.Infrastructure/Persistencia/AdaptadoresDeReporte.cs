@@ -1,0 +1,80 @@
+using Ascenso.GestionDeBecas.Application.Seguimiento;
+using Ascenso.GestionDeBecas.Domain.Seguimiento;
+using Ascenso.GestionDeBecas.Domain.Comun;
+using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
+using Google.Apis.Auth.OAuth2;
+using Google.Cloud.Storage.V1;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using System.Net.Http.Json;
+using System.Text.Json;
+namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+
+internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration config) : IConfiguracionDelPrograma
+{
+    public async Task<Result<ConfiguracionAcademica>> Obtener(Guid programa, Guid universidad, CancellationToken ct)
+    {
+        var fallo = new Error("Seguimiento.Dependencia", "Configuración académica no disponible.");
+        if (!Uri.TryCreate(config["AREA3_PROGRAMAS_URL"], UriKind.Absolute, out var url)) return fallo;
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(url, $"/internos/programas/{programa}/universidades/{universidad}/configuracion-academica"));
+            req.Headers.Authorization = await CredencialesDeServicio.ObtenerAsync(http, config, "GESTION_BECAS_CONFIGURACION_ACADEMICA", ct);
+            using var respuesta = await http.SendAsync(req, ct);
+            if (!respuesta.IsSuccessStatusCode) return fallo;
+            var c = await respuesta.Content.ReadFromJsonAsync<ConfiguracionAcademica>(ct);
+            if (c?.Condiciones == null || c.EscalaMaxima <= c.EscalaMinima || c.CoordinadorId == Guid.Empty ||
+                c.Condiciones.Any(x => x == null || string.IsNullOrWhiteSpace(x.Nombre) || x.TipoDeDato is < 1 or > 4) ||
+                c.Condiciones.DistinctBy(x => x.Nombre).Count() != c.Condiciones.Length) return fallo;
+            return c;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or JsonException or TaskCanceledException) { return fallo; }
+    }
+}
+
+internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDeArchivos> log) : IAlmacenDeArchivos
+{
+    readonly List<string> cargas = [];
+    readonly string? bucket = config["FIREBASE_STORAGE_BUCKET"];
+    readonly string carpeta = string.IsNullOrWhiteSpace(config["GESTION_BECAS_REPORTES_CARPETA_LOCAL"])
+        ? Path.Combine(AppContext.BaseDirectory, "reportes-locales") : config["GESTION_BECAS_REPORTES_CARPETA_LOCAL"]!;
+    StorageClient? cliente;
+    public async Task Subir(string ruta, Constancia archivo, CancellationToken ct)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(bucket))
+            {
+                if (config["ASPNETCORE_ENVIRONMENT"] != "Development" || string.IsNullOrWhiteSpace(carpeta))
+                    throw new IOException("Almacén no configurado.");
+                var destino = Path.Combine(carpeta, ruta);
+                Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
+                await using var salida = new FileStream(destino, FileMode.CreateNew, FileAccess.Write);
+                cargas.Add(ruta);
+                await salida.WriteAsync(archivo.Bytes, ct);
+            }
+            else
+            {
+                cliente ??= StorageClient.Create(GoogleCredential.FromFile(config["FIREBASE_CREDENTIALS_PATH"]));
+                using var stream = new MemoryStream(archivo.Bytes);
+                cargas.Add(ruta);
+                await cliente.UploadObjectAsync(bucket, ruta, archivo.Mime, stream, cancellationToken: ct);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested) { throw new IOException("No se pudo guardar la constancia.", ex); }
+    }
+    public async Task Compensar()
+    {
+        foreach (var ruta in cargas)
+        {
+            try
+            {
+                if (cliente != null) await cliente.DeleteObjectAsync(bucket, ruta);
+                else File.Delete(Path.Combine(carpeta, ruta));
+            }
+            catch (Exception ex) { log.LogWarning(ex, "No se pudo compensar una constancia."); }
+        }
+        cargas.Clear();
+    }
+    public void Confirmadas() => cargas.Clear();
+}

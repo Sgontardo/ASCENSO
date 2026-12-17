@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddScoped<IBecasQueries, BecasQueries>();
         services.AddScoped<IBitacoraDeAuditoria, BitacoraDeAuditoria>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
+        services.AddScoped<Application.Seguimiento.ISeguimientos, Seguimientos>();
+        services.AddScoped<Application.Seguimiento.IAlmacenDeArchivos, AlmacenDeArchivos>();
+        services.AddHttpClient<Application.Seguimiento.IConfiguracionDelPrograma, ConfiguracionAcademicaHttp>(c => c.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<UnidadDeTrabajo>();
         services.AddScoped<IUnidadDeTrabajo>(sp => sp.GetRequiredService<UnidadDeTrabajo>());
 

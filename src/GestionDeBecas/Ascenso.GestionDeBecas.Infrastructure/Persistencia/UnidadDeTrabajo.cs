@@ -60,7 +60,7 @@ public sealed class UnidadDeTrabajo(
     GestionDeBecasDbContext db,
     IBitacoraDeAuditoria bitacora,
     TraductorDeEventosDeOutbox traductor,
-    IReloj reloj)
+    IReloj reloj, Application.Seguimiento.IAlmacenDeArchivos? archivos = null)
     : IUnidadDeTrabajo, IAsyncDisposable
 {
     private IDbContextTransaction? _transaccion;
@@ -77,6 +77,8 @@ public sealed class UnidadDeTrabajo(
         try
         {
             await PersistirEnTransaccionAsync(ct);
+            // Una desconexión durante COMMIT deja resultado incierto. No borrar referencias posiblemente confirmadas.
+            if (archivos is AlmacenDeArchivos almacen) almacen.Confirmadas();
             await _transaccion.CommitAsync(ct);
             await LiberarTransaccionAsync();
         }
@@ -111,6 +113,30 @@ public sealed class UnidadDeTrabajo(
                         evento.OcurridoEn,
                         mensaje.ContenidoJson),
                     ct);
+                if (evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio)
+                {
+                    using var documento = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
+                    db.OutboxMensajes.Add(new OutboxMensajeFila
+                    {
+                        Id = Guid.NewGuid(),
+                        Tipo = "RegistroDeBitacora",
+                        Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
+                        OcurridoEn = evento.OcurridoEn.ToUniversalTime(),
+                        CreadoEn = instanteRegistro,
+                        Correlacion = mensaje.Correlacion,
+                        Contenido = System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            registroId = evento.EventoId,
+                            accion = mensaje.Tipo,
+                            ocurridoEn = evento.OcurridoEn,
+                            actor = new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
+                            entidad = new { tipo = "SeguimientoAcademico", id = auditado.AgregadoId.ToString() },
+                            programaId = documento.RootElement.GetProperty("programaId"),
+                            estadoNuevo = "Recibido",
+                            datos = new { becaId = mensaje.Correlacion, periodo = documento.RootElement.GetProperty("periodo") }
+                        })
+                    });
+                }
             }
 
             db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -132,6 +158,7 @@ public sealed class UnidadDeTrabajo(
 
     public async Task RevertirAsync(CancellationToken ct = default)
     {
+        if (archivos != null) await archivos.Compensar();
         db.LimpiarAgregados();
         db.ChangeTracker.Clear();
 

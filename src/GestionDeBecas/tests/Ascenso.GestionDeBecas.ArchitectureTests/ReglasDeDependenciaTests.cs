@@ -85,6 +85,13 @@ public class ReglasDeDependenciaTests
         resultado.IsSuccessful.Should().BeTrue(Fallos(resultado));
     }
 
+    [Fact]
+    public void Dominio_y_aplicacion_desconocen_Firebase()
+    {
+        foreach (var capa in new[] { Domain, Application })
+            capa.GetReferencedAssemblies().Should().NotContain(x => x.Name!.StartsWith("Google."));
+    }
+
     private static string Fallos(TestResult r) =>
         r.FailingTypeNames is null ? "" : "Tipos que violan la regla: " + string.Join(", ", r.FailingTypeNames);
 }

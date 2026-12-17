@@ -40,6 +40,27 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<PeriodoReporteFila>(b =>
+        {
+            b.ToTable("periodos_de_reporte");
+            b.HasIndex(x => new { x.PeriodoAcademicoId, x.ProgramaId }).IsUnique().AreNullsDistinct(false);
+        });
+        modelBuilder.Entity<SeguimientoFila>(b =>
+        {
+            b.ToTable("seguimientos_academicos");
+            b.Property(x => x.Xmin).IsRowVersion();
+            b.HasIndex(x => new { x.BecaId, x.Periodo }).IsUnique();
+            b.HasIndex(x => new { x.BecaId, x.PeriodoAcademicoId }).IsUnique();
+            b.HasOne<BecaFila>().WithMany().HasForeignKey(x => x.BecaId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ReporteFila>(b =>
+        {
+            b.ToTable("reportes_academicos");
+            b.Property(x => x.Datos).HasColumnType("jsonb");
+            b.HasIndex(x => new { x.SeguimientoId, x.Version }).IsUnique();
+            b.HasIndex(x => x.SeguimientoId).IsUnique().HasFilter("es_vigente");
+            b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<BecaFila>(b =>
         {
             b.ToTable("becas");

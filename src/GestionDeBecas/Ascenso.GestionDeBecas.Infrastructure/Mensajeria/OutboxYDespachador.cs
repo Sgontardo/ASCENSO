@@ -42,6 +42,8 @@ public sealed class TraductorDeEventosDeOutbox
 
         var (tipo, correlacion, carga) = evento switch
         {
+            Domain.Seguimiento.ReporteAcademicoRecibido e => (nameof(Domain.Seguimiento.ReporteAcademicoRecibido), e.Contenido.BecaId.ToString(), (object)e.Contenido),
+            Domain.Seguimiento.ReporteAcademicoTardio e => (nameof(Domain.Seguimiento.ReporteAcademicoTardio), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             BecaOtorgada e => (
                 nameof(BecaOtorgada),
                 e.BecaId.ToString(),
@@ -146,10 +148,13 @@ public sealed class DespachadorDeOutbox(
             ? ResolverDestino(PrefijoEvaluacion) : null;
         var destinoAdministracion = ResolverDestino(PrefijoAdministracion);
         var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas && uri != destinoEvaluacion && uri != destinoAdministracion).ToArray();
+        var comunicaciones = ResolverDestino("GESTION_BECAS_COMUNICACIONES") ?? destinos.FirstOrDefault(x => x.Host == "comunicaciones");
+        var reporteria = ResolverDestino("GESTION_BECAS_REPORTERIA") ?? destinos.FirstOrDefault(x => x.Host == "reporteria");
         var hayDestinosGenerales = destinos.Length > 0;
+        var hayDestinoAcademico = comunicaciones != null || reporteria != null;
         var hayDestinoProgramas = destinoProgramas is not null;
         var hayDestinoEvaluacion = destinoEvaluacion is not null;
-        if (!hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion && destinoAdministracion is null)
+        if (!hayDestinoAcademico && !hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion && destinoAdministracion is null)
             return 0;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -165,9 +170,14 @@ public sealed class DespachadorDeOutbox(
                         AND tipo = 'OfertaAceptada' AND contenido::jsonb ->> 'usuarioId' IS NOT NULL)
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
-                        AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))))
+                        AND CASE tipo
+                            WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
+                            WHEN 'ReporteAcademicoRecibido' THEN {comunicaciones is not null && reporteria is not null}
+                            WHEN 'ReporteAcademicoTardio' THEN {comunicaciones is not null}
+                            ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
+                        END)
                 )
-                ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
@@ -195,7 +205,28 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo && mensaje.Tipo == "OfertaAceptada")
+                if (mensaje.Tipo is "ReporteAcademicoRecibido" or "ReporteAcademicoTardio" or "RegistroDeBitacora")
+                {
+                    var auditoria = mensaje.Tipo == "RegistroDeBitacora";
+                    var tardio = mensaje.Tipo == "ReporteAcademicoTardio";
+                    if (!auditoria && destinoProgramas != null && (tardio || !doc.RootElement.GetProperty("entregaTardia").GetBoolean()))
+                        await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
+                    if (!auditoria)
+                    {
+                        if (comunicaciones == null) throw new HttpRequestException("Falta destino de Comunicaciones.");
+                        var datos = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
+                        datos.Remove("promedio");
+                        using var envio = await cliente.PostAsJsonAsync(comunicaciones, sobre with { Contenido = JsonSerializer.SerializeToElement(datos) }, ct);
+                        envio.EnsureSuccessStatusCode();
+                    }
+                    if (!tardio)
+                    {
+                        if (reporteria == null) throw new HttpRequestException("Falta destino de Reportería.");
+                        using var envio = await cliente.PostAsJsonAsync(reporteria, sobre, ct);
+                        envio.EnsureSuccessStatusCode();
+                    }
+                }
+                else if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo && mensaje.Tipo == "OfertaAceptada")
                     await EntregarConJwtAsync(destinoAdministracion!, PrefijoAdministracion, sobre, ct);
                 else if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo)
                     await EntregarConJwtAsync(destinoEvaluacion!, PrefijoEvaluacion, sobre, ct);

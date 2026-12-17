@@ -23,7 +23,7 @@ public sealed class CompromisoDelTitularController(ConsultasDeOtorgamiento consu
     [HttpPost("versiones")]
     [Authorize(Roles = "Becario")]
     [RequestSizeLimit(EmisionDeEnsayo.TamanoMaximoDeCompromiso + 65536)]
-    public async Task<IActionResult> Cargar(Guid becaId, [FromForm] IFormFile archivo, CancellationToken ct)
+    public async Task<IActionResult> Cargar(Guid becaId, IFormFile archivo, CancellationToken ct)
     {
         if (!EmisionDeEnsayo.EscritorHabilitado(configuracion))
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
