@@ -127,7 +127,12 @@ public sealed class DespachadorDeOutbox(
     public const string NombreHttpClient = "OutboxEventos";
     public const string NombreHttpClientProgramas = "OutboxProgramas";
     private const string PrefijoProgramas = "GESTION_BECAS_PROGRAMAS";
+    private const string PrefijoAdministracion = "GESTION_BECAS_ADMINISTRACION";
     private const string PrefijoEvaluacion = "GESTION_BECAS_EVALUACION";
+    private static readonly string[] EventosDeHistorial =
+    [
+        "BecaOtorgada", "BecaActivada", "BecaRenovada", "BecaSuspendida", "BecaReactivada", "BecaRevocada", "BecaConcluida"
+    ];
     private const int TamanoDeLote = 25;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -136,13 +141,15 @@ public sealed class DespachadorDeOutbox(
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
         var destinoProgramas = ResolverDestino(PrefijoProgramas);
-        var destinoEvaluacion = ambiente is not null && EmisionDeEnsayo.Habilitado(configuracion, ambiente)
+        var destinoEvaluacion = EmisionDeEnsayo.EscritorHabilitado(configuracion)
+            || ambiente is not null && EmisionDeEnsayo.Habilitado(configuracion, ambiente)
             ? ResolverDestino(PrefijoEvaluacion) : null;
-        var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas && uri != destinoEvaluacion).ToArray();
+        var destinoAdministracion = ResolverDestino(PrefijoAdministracion);
+        var destinos = ResolverDestinos(configuracion).Where(uri => uri != destinoProgramas && uri != destinoEvaluacion && uri != destinoAdministracion).ToArray();
         var hayDestinosGenerales = destinos.Length > 0;
         var hayDestinoProgramas = destinoProgramas is not null;
         var hayDestinoEvaluacion = destinoEvaluacion is not null;
-        if (!hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion)
+        if (!hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion && destinoAdministracion is null)
             return 0;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -153,10 +160,12 @@ public sealed class DespachadorDeOutbox(
                 SELECT * FROM outbox_mensajes
                 WHERE procesado_en IS NULL AND (
                     (origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
-                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida'))
+                        AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida', 'OfertaRechazada', 'OfertaRevertida'))
+                    OR ({destinoAdministracion is not null} AND origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
+                        AND tipo = 'OfertaAceptada' AND contenido::jsonb ->> 'usuarioId' IS NOT NULL)
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
-                        AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = {nameof(BecaActivada)})))
+                        AND ({hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))))
                 )
                 ORDER BY creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
@@ -186,11 +195,13 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo)
+                if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo && mensaje.Tipo == "OfertaAceptada")
+                    await EntregarConJwtAsync(destinoAdministracion!, PrefijoAdministracion, sobre, ct);
+                else if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo)
                     await EntregarConJwtAsync(destinoEvaluacion!, PrefijoEvaluacion, sobre, ct);
                 else
                 {
-                    if (destinoProgramas is not null && mensaje.Tipo == nameof(BecaActivada))
+                    if (destinoProgramas is not null && EventosDeHistorial.Contains(mensaje.Tipo))
                         await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
 
                     foreach (var destino in destinos)
@@ -329,11 +340,17 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
             d => d.DespacharPendientesAsync(CancellationToken.None),
             "*/15 * * * * *");
 
-        if (EmisionDeEnsayo.Habilitado(configuracion, ambiente))
+        if (EmisionDeEnsayo.Habilitado(configuracion, ambiente) || EmisionDeEnsayo.EscritorHabilitado(configuracion))
             recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeRecuperacion,
                 emision => emision.RecuperarPendientesAsync(CancellationToken.None), Cron.Minutely());
         else
             recurringJobs.RemoveIfExists(EmisionDeEnsayo.TrabajoDeRecuperacion);
+
+        if (EmisionDeEnsayo.EscritorHabilitado(configuracion))
+            recurringJobs.AddOrUpdate<EmisionDeEnsayo>(EmisionDeEnsayo.TrabajoDeVencimiento,
+                emision => emision.VencerOfertasAsync(CancellationToken.None), "*/15 * * * * *");
+        else
+            recurringJobs.RemoveIfExists(EmisionDeEnsayo.TrabajoDeVencimiento);
 
         return Task.CompletedTask;
     }

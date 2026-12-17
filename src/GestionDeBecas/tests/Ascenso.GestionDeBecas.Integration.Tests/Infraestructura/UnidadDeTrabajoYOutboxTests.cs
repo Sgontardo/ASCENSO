@@ -345,7 +345,7 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Despachador_envia_solo_BecaActivada_a_Programas_con_Jwt_y_reintenta(bool destinoDuplicado)
+    public async Task Despachador_envia_BecaOtorgada_y_BecaActivada_a_Programas_con_Jwt_y_reintenta(bool destinoDuplicado)
     {
         const string destino = "https://programas.test/internos/eventos";
         var secreto = Guid.NewGuid().ToString("N");
@@ -399,25 +399,27 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
         alta.EsExito.Should().BeTrue();
 
         var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
-        var eventoId = await db.OutboxMensajes.AsNoTracking()
-            .Where(m => m.Tipo == "BecaActivada").Select(m => m.Id).SingleAsync();
+        var encolados = await db.OutboxMensajes.AsNoTracking().ToListAsync();
+        encolados.Select(m => m.Tipo).Should().BeEquivalentTo(["BecaOtorgada", "BecaActivada"]);
         var despachador = scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+
         (await despachador.DespacharPendientesAsync()).Should().Be(0);
         entregas.Should().BeEmpty();
-        (await db.OutboxMensajes.AsNoTracking().SingleAsync(m => m.Id == eventoId)).ProcesadoEn.Should().BeNull();
+        solicitudesDeToken.Should().Be(2);
+        var pendientes = await db.OutboxMensajes.AsNoTracking().ToListAsync();
+        pendientes.Should().HaveCount(2).And.OnlyContain(m => m.ProcesadoEn == null && m.Intentos == 1);
+        pendientes.Should().OnlyContain(m => !string.IsNullOrWhiteSpace(m.UltimoError));
 
         tokenDisponible = true;
-        (await despachador.DespacharPendientesAsync()).Should().Be(1);
+        (await despachador.DespacharPendientesAsync()).Should().Be(2);
         (await despachador.DespacharPendientesAsync()).Should().Be(0);
-        solicitudesDeToken.Should().Be(2);
-        var sobre = entregas.Should().ContainSingle().Which;
-        sobre.EventoId.Should().Be(eventoId);
-        sobre.Tipo.Should().Be("BecaActivada");
-        sobre.Contenido.GetProperty("becaId").GetGuid().Should().Be(becaId);
-        var enviado = await db.OutboxMensajes.AsNoTracking().SingleAsync(m => m.Id == eventoId);
-        enviado.ProcesadoEn.Should().NotBeNull();
-        enviado.Intentos.Should().Be(2);
-        enviado.UltimoError.Should().BeNull();
+        solicitudesDeToken.Should().Be(4);
+        entregas.Select(s => new { Id = s.EventoId, s.Tipo })
+            .Should().BeEquivalentTo(encolados.Select(m => new { m.Id, m.Tipo }));
+        entregas.Should().OnlyContain(s => s.Contenido.GetProperty("becaId").GetGuid() == becaId);
+        var enviados = await db.OutboxMensajes.AsNoTracking().ToListAsync();
+        enviados.Should().HaveCount(2).And.OnlyContain(m =>
+            m.ProcesadoEn != null && m.Intentos == 2 && m.UltimoError == null);
     }
 
     [Fact]

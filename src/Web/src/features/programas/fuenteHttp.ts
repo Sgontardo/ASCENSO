@@ -53,6 +53,8 @@ export function fuenteHttpDeProgramas(
   enviar: typeof fetch = (...argumentos) => fetch(...argumentos),
 ): FuenteDeProgramas {
   const http = cliente ?? new ClienteHttp({ baseUrl: BASE, obtenerToken: () => token ?? null });
+  const gestionEsEscritor = process.env.NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION === "true";
+  const otorgamiento = gestionEsEscritor ? "/seguimiento" : "/programas";
   const sinCache = { cache: "no-store" as const };
   const id = (valor: string) => encodeURIComponent(valor);
 
@@ -215,33 +217,33 @@ export function fuenteHttpDeProgramas(
     listarPostulacionesSeleccionadas: (programaId) =>
       http.obtener<PostulacionSeleccionada[]>(`/programas/${id(programaId)}/postulaciones-seleccionadas`, sinCache),
     emitirOfertas: (programaId, postulacionIds) =>
-      http.enviarPost<ResultadoDeEmision>(`/programas/${id(programaId)}/ofertas`, { postulacionIds }),
+      http.enviarPost<ResultadoDeEmision>(`${gestionEsEscritor ? "/seguimiento/programas" : "/programas"}/${id(programaId)}/ofertas`, { postulacionIds }),
 
     // ── HU-35 / HU-36 ──
-    obtenerMiOferta: (ofertaId) => http.obtener<MiOferta>(`/programas/ofertas/${id(ofertaId)}`, sinCache),
-    descargarCartaDeOferta: (ofertaId) => descargarDocumento(`/programas/ofertas/${id(ofertaId)}/carta`),
-    aceptarOferta: (ofertaId) => http.enviarPost<OfertaAceptada>(`/programas/ofertas/${id(ofertaId)}/aceptacion`, {}),
+    obtenerMiOferta: (ofertaId) => http.obtener<MiOferta>(`${otorgamiento}/ofertas/${id(ofertaId)}`, sinCache),
+    descargarCartaDeOferta: (ofertaId) => descargarDocumento(`${otorgamiento}/ofertas/${id(ofertaId)}/carta`),
+    aceptarOferta: (ofertaId) => http.enviarPost<OfertaAceptada>(`${otorgamiento}/ofertas/${id(ofertaId)}/aceptacion`, {}),
     rechazarOferta: (ofertaId, motivo) =>
-      http.enviarPost<OfertaRechazada>(`/programas/ofertas/${id(ofertaId)}/rechazo`, { motivo: motivo?.trim() || null }),
+      http.enviarPost<OfertaRechazada>(`${otorgamiento}/ofertas/${id(ofertaId)}/rechazo`, { motivo: motivo?.trim() || null }),
 
     // ── HU-37 ──
     obtenerCompromiso: (becaId) =>
-      http.obtener<CompromisoDelBecario>(`/programas/becas/${id(becaId)}/compromiso`, sinCache),
-    descargarCompromiso: (becaId) => descargarDocumento(`/programas/becas/${id(becaId)}/compromiso/documento`),
+      http.obtener<CompromisoDelBecario>(`${otorgamiento}/becas/${id(becaId)}/compromiso`, sinCache),
+    descargarCompromiso: (becaId) => descargarDocumento(`${otorgamiento}/becas/${id(becaId)}/compromiso/documento`),
     cargarCompromisoFirmado: (becaId, archivo) => {
       const formulario = new FormData();
       formulario.set("archivo", archivo, archivo.name);
-      return enviarFormulario<CompromisoCargado>(`/programas/becas/${id(becaId)}/compromiso/versiones`, formulario);
+      return enviarFormulario<CompromisoCargado>(`${otorgamiento}/becas/${id(becaId)}/compromiso/versiones`, formulario);
     },
 
     // ── HU-38 ──
     listarCompromisosPorRevisar: () =>
-      http.obtener<CompromisoPorRevisar[]>("/programas/compromisos/por-revisar", sinCache),
+      http.obtener<CompromisoPorRevisar[]>(`${otorgamiento}/compromisos/por-revisar`, sinCache),
     descargarCompromisoFirmado: (compromisoId, numero) =>
-      descargarDocumento(`/programas/compromisos/${id(compromisoId)}/versiones/${numero}/archivo`),
-    aprobarCompromiso: (compromisoId) => http.enviarPost<void>(`/programas/compromisos/${id(compromisoId)}/aprobacion`, {}),
+      descargarDocumento(`${otorgamiento}/compromisos/${id(compromisoId)}/versiones/${numero}/archivo`),
+    aprobarCompromiso: (compromisoId) => http.enviarPost<void>(`${otorgamiento}/compromisos/${id(compromisoId)}/aprobacion`, {}),
     rechazarCompromiso: (compromisoId, motivo) =>
-      http.enviarPost<void>(`/programas/compromisos/${id(compromisoId)}/rechazo`, { motivo }),
+      http.enviarPost<void>(`${otorgamiento}/compromisos/${id(compromisoId)}/rechazo`, { motivo }),
 
     // ── HU-39 ──
     consultarHistorial: (filtro) =>

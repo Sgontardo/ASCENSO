@@ -145,7 +145,7 @@ public sealed class ListaDeEspera : RaizDeAgregado
     /// posiciones y el orden relativo de las demás (RD-104). Si la lista ya está cerrada, o la postulación no está
     /// en la lista o ya era <c>Llamada</c> o <c>Rechazada</c>, termina sin error y devuelve <c>false</c>.
     /// </summary>
-    public bool RegistrarOfertaEmitida(PostulacionId postulacionId, DateTimeOffset ahora)
+    public bool RegistrarOfertaEmitida(PostulacionId postulacionId, DateTimeOffset ahora, Guid? ofertaId = null)
     {
         if (EstaCerrada)
             return false;
@@ -156,7 +156,19 @@ public sealed class ListaDeEspera : RaizDeAgregado
             || entrada.Estado == EstadoDeEntradaEnListaDeEspera.Rechazada)
             return false;
 
-        entrada.MarcarLlamada(ahora);
+        entrada.MarcarLlamada(ahora, ofertaId);
+        return true;
+    }
+
+    public Result<bool> RevertirOfertaEmitida(PostulacionId postulacionId, Guid ofertaId)
+    {
+        var entrada = _entradas.SingleOrDefault(e => e.PostulacionId == postulacionId);
+        if (entrada is null || entrada.Estado != EstadoDeEntradaEnListaDeEspera.Llamada
+            || entrada.OfertaQueOriginoLlamadaId != ofertaId)
+            return false;
+        if (EstaCerrada) return Error.ConflictoDeConcurrencia;
+
+        entrada.RestaurarTrasReversion();
         return true;
     }
 

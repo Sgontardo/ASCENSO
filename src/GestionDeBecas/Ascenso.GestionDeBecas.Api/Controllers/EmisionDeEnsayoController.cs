@@ -108,6 +108,23 @@ public sealed class EmisionDeEnsayoController(EmisionDeEnsayo emision, IConfigur
     public async Task<IActionResult> Revertir(Guid ofertaId, CancellationToken ct)
     {
         if (!EnsayoAutorizado()) return NotFound();
+        return await RevertirEmision(ofertaId, ct);
+    }
+
+    [HttpDelete("~/internos/otorgamiento/ofertas/{ofertaId:guid}")]
+    public async Task<IActionResult> RevertirOtorgamiento(Guid ofertaId, CancellationToken ct)
+    {
+        if (!EmisionDeEnsayo.EscritorHabilitado(configuracion)) return NotFound();
+        var sujeto = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(sujeto, out var actor) || actor == Guid.Empty
+            || !Guid.TryParse(configuracion["GESTION_BECAS_OTORGAMIENTO_ACTOR_ID"], out var autorizado)
+            || actor != autorizado)
+            return Forbid();
+        return await RevertirEmision(ofertaId, ct);
+    }
+
+    private async Task<IActionResult> RevertirEmision(Guid ofertaId, CancellationToken ct)
+    {
         try
         {
             var resultado = await emision.RevertirAsync(ofertaId, ct);
