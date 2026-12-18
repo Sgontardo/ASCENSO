@@ -9,7 +9,7 @@ namespace Ascenso.GestionDeBecas.Api.Controllers;
 [ApiExplorerSettings(IgnoreApi = true)]
 [Route("internos/becas/{becaId:guid}/periodos/{periodoId:guid}/reporte-certificado")]
 [Authorize(Policy = PoliticasDeAutorizacion.Integracion)]
-public sealed class ReportesAcademicosCertificadosController(ReportesAcademicosCertificados reportes,
+public sealed class ReportesAcademicosCertificadosController(CertificacionAcademica reportes,
     IConfiguration configuracion) : ControllerBase
 {
     [HttpPut]

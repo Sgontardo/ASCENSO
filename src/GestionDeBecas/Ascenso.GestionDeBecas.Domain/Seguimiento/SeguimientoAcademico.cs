@@ -3,7 +3,7 @@ using Ascenso.GestionDeBecas.Domain.Comun;
 namespace Ascenso.GestionDeBecas.Domain.Seguimiento;
 
 public record Condicion(string Nombre, int TipoDeDato, bool Obligatoria, bool EsPromedioMinimo = false);
-public record ConfiguracionAcademica(decimal EscalaMinima, decimal EscalaMaxima, Condicion[] Condiciones, Guid CoordinadorId);
+public record ConfiguracionAcademica(decimal EscalaMinima, decimal EscalaMaxima, Condicion[] Condiciones, Guid CoordinadorId, bool IntercambioDeDatosHabilitado = false, bool ConvenioVigente = false);
 public record Certificado(long Version, DatosAcademicos Datos, decimal EscalaMaxima, string Referencia);
 public record DatosAcademicos(decimal? Promedio, int? Aprobadas, int? Reprobadas, string? Matricula, Dictionary<string, string> Valores)
 {
@@ -30,7 +30,10 @@ public record DatosAcademicos(decimal? Promedio, int? Aprobadas, int? Reprobadas
 }
 
 public record ReporteAcademico(Guid Id, int Version, string Estado, DatosAcademicos Datos, Dictionary<string, string> Constancias,
-    bool EntregaTardia, DateTimeOffset EntregadoEn, Certificado? Certificacion, decimal EscalaMinima, decimal EscalaMaxima);
+    bool EntregaTardia, DateTimeOffset EntregadoEn, Certificado? Certificacion, decimal EscalaMinima, decimal EscalaMaxima)
+{
+    public string Origen => Certificacion == null ? "Becario" : "Universidad";
+}
 public record HechoAcademico(Guid BecaId, Guid BecarioId, Guid PersonaId, Guid ProgramaId, Guid PeriodoAcademicoId,
     string Periodo, Guid ReporteId, int Version, string Origen, decimal Promedio, decimal EscalaMaxima, bool EntregaTardia,
     Guid CoordinadorId, DateOnly FechaLimiteDeEntrega, DateTimeOffset Instante);
@@ -39,7 +42,7 @@ public record ReporteAcademicoRecibido(Guid AgregadoId, ContextoDeDecision Decis
 public record ReporteAcademicoTardio(Guid AgregadoId, ContextoDeDecision Decision, HechoAcademico Contenido)
     : EventoDeDominio(Decision.Instante), IEventoConDecision;
 
-public sealed class SeguimientoAcademico(Guid id, Guid becaId, Guid periodoId, string periodo, DateOnly limite, IEnumerable<ReporteAcademico> anteriores) : RaizDeAgregado
+public sealed partial class SeguimientoAcademico(Guid id, Guid becaId, Guid periodoId, string periodo, DateOnly limite, IEnumerable<ReporteAcademico> anteriores) : RaizDeAgregado
 {
     readonly List<ReporteAcademico> versiones = anteriores.ToList();
     public static Result<SeguimientoAcademico> Abrir(Guid beca, Guid periodoId, string periodo, DateOnly limite)
@@ -73,11 +76,15 @@ public sealed class SeguimientoAcademico(Guid id, Guid becaId, Guid periodoId, s
         if (errores.Length > 0) return Error.Validacion(string.Join(" ", errores));
         if (previo != null) versiones[versiones.IndexOf(previo)] = previo with { Estado = "Reemplazado" };
         var tarde = previo?.EntregaTardia ?? hoy > limite;
+        // HU-51 mantiene la escala de los certificados legados cuya matrícula faltaba.
+        var normalizar = certificado?.Datos.Matricula != null;
+        if (normalizar)
+            datos = datos with { Promedio = Seguimiento.Promedio.Crear(datos.Promedio, config.EscalaMinima, config.EscalaMaxima).Valor.NormalizarA20() };
         var nuevo = new ReporteAcademico(Guid.NewGuid(), versiones.Count + 1, "Recibido", datos, archivos, tarde, decision.Instante,
-            certificado, config.EscalaMinima, config.EscalaMaxima);
+            certificado, normalizar ? 0 : config.EscalaMinima, normalizar ? 20 : config.EscalaMaxima);
         versiones.Add(nuevo);
         var hecho = new HechoAcademico(becaId, becario, persona, programa, periodoId, periodo, nuevo.Id, nuevo.Version,
-            certificado == null ? "Becario" : "Universidad", datos.Promedio!.Value, config.EscalaMaxima, tarde, config.CoordinadorId, limite, decision.Instante);
+            certificado == null ? "Becario" : "Universidad", datos.Promedio!.Value, nuevo.EscalaMaxima, tarde, config.CoordinadorId, limite, decision.Instante);
         Registrar(new ReporteAcademicoRecibido(id, decision, hecho));
         if (tarde && previo == null) Registrar(new ReporteAcademicoTardio(id, decision, hecho));
         return Result.Exito();

@@ -99,6 +99,19 @@ public sealed class UnidadDeTrabajo(
             var evento = eventos[indice];
             var instanteRegistro = ahora.AddMicroseconds(indice);
             var mensaje = traductor.Traducir(evento);
+            if (evento is Domain.Seguimiento.ReporteAcademicoCertificadoPorUniversidad { Contenido.Pendientes.Length: 0 })
+            {
+                db.OutboxMensajes.Add(new OutboxMensajeFila
+                {
+                    Id = Guid.NewGuid(),
+                    Tipo = "ProyeccionAcademicaCertificada",
+                    Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
+                    OcurridoEn = evento.OcurridoEn.ToUniversalTime(),
+                    Correlacion = mensaje.Correlacion,
+                    Contenido = mensaje.ContenidoJson,
+                    CreadoEn = instanteRegistro
+                });
+            }
 
             if (evento is IEventoConDecision auditado)
             {
@@ -113,7 +126,7 @@ public sealed class UnidadDeTrabajo(
                         evento.OcurridoEn,
                         mensaje.ContenidoJson),
                     ct);
-                if (evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio)
+                if (evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio or Domain.Seguimiento.EventoUniversitario)
                 {
                     using var documento = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
                     db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -129,10 +142,12 @@ public sealed class UnidadDeTrabajo(
                             registroId = evento.EventoId,
                             accion = mensaje.Tipo,
                             ocurridoEn = evento.OcurridoEn,
-                            actor = new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
+                            actor = evento is Domain.Seguimiento.EventoUniversitario
+                                ? (object)new { tipo = "Sistema", nombre = $"Universidad {auditado.Decision.ActorId}", rol = "Universidad" }
+                                : new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
                             entidad = new { tipo = "SeguimientoAcademico", id = auditado.AgregadoId.ToString() },
                             programaId = documento.RootElement.GetProperty("programaId"),
-                            estadoNuevo = "Recibido",
+                            estadoNuevo = evento is Domain.Seguimiento.EventoUniversitario ? mensaje.Tipo : "Recibido",
                             datos = new { becaId = mensaje.Correlacion, periodo = documento.RootElement.GetProperty("periodo") }
                         })
                     });

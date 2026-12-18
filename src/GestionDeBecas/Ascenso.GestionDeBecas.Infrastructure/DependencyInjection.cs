@@ -67,10 +67,25 @@ public static class DependencyInjection
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
         services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<EmisionDeEnsayo>();
+        services.AddScoped<Application.Seguimiento.IIdentificacionAcademica>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ConsultasDeOtorgamiento>();
         services.AddScoped<IReservaDeRenovacion>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ContextosDeRenovacion>();
         services.AddScoped<ReportesAcademicosCertificados>();
+        services.AddScoped<CertificacionAcademica>();
+        services.AddScoped<Universidades.ProcesoDeConsultasAcademicas>();
+        services.AddScoped<Application.Seguimiento.ConsultarReportesDeUniversidades>();
+        int EnteroPositivo(string clave, int valor) =>
+            int.TryParse(configuracion["GESTION_BECAS_CONSULTAS:" + clave], out var n) && n > 0 ? n : valor;
+        services.AddSingleton(new Application.Seguimiento.PoliticaDeConsulta(
+            EnteroPositivo("INTENTOS", 3),
+            EnteroPositivo("INTERVALO_MINUTOS", 5)));
+        services.AddHttpClient("Academico", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(EnteroPositivo("TIMEOUT", 10));
+            c.MaxResponseContentBufferSize = 65536;
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<Domain.Seguimiento.IFabricaDeProveedores, Universidades.FabricaDeProveedoresAcademicos>();
         services.AddScoped<IContextosDeRenovacion>(sp => sp.GetRequiredService<ContextosDeRenovacion>());
         services.AddHttpClient(EmisionDeEnsayo.ClienteHttp, http => http.Timeout = TimeSpan.FromSeconds(8))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

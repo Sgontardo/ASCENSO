@@ -6,7 +6,7 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 
 public sealed record ReporteAcademicoCertificado(long Version, Guid UniversidadId, decimal Promedio,
     decimal EscalaMaxima, int MateriasAprobadas, int MateriasReprobadas, bool MatriculaVigente,
-    string ReferenciaDeCertificacion, IReadOnlyDictionary<string, ValorAcademico> Valores);
+    string ReferenciaDeCertificacion, IReadOnlyDictionary<string, ValorAcademico> Valores, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? EstadoMatricula = null);
 
 public sealed class ReportesAcademicosCertificados(GestionDeBecasDbContext db)
 {
@@ -15,6 +15,8 @@ public sealed class ReportesAcademicosCertificados(GestionDeBecasDbContext db)
     public async Task<bool> RegistrarAsync(Guid becaId, Guid periodoId, ReporteAcademicoCertificado reporte, CancellationToken ct)
     {
         if (becaId == Guid.Empty || periodoId == Guid.Empty || reporte.Version <= 0
+            || reporte.EstadoMatricula != null && (!Domain.Seguimiento.EstadoDeMatricula.Valido(reporte.EstadoMatricula)
+                || reporte.MatriculaVigente != (reporte.EstadoMatricula == "Inscrito"))
             || reporte.UniversidadId == Guid.Empty || reporte.EscalaMaxima <= 0
             || reporte.Promedio < 0 || reporte.Promedio > reporte.EscalaMaxima
             || reporte.MateriasAprobadas < 0 || reporte.MateriasReprobadas < 0

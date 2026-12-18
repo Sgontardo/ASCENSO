@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 
-public sealed partial class EmisionDeEnsayo
+public sealed partial class EmisionDeEnsayo : Application.Seguimiento.IIdentificacionAcademica
 {
     public async Task<HttpStatusCode> RechazarCompromisoAsync(Guid id, Guid coordinador, string? motivo, CancellationToken ct)
     {
@@ -72,8 +72,15 @@ public sealed partial class EmisionDeEnsayo
         if (fila is null || fila.PostulanteId != titular) return null;
         var datos = await DatosCompromisoAsync(fila, ct);
         using var respuesta = await EnviarRutaAsync(HttpMethod.Post, "/internos/otorgamiento/compromisos/documento",
-            new { fila.TextoDeObligaciones, datos.Identificacion, datos.Programa, fila.MontoPorPeriodo,
-                fila.DuracionEnPeriodos, fila.FechaLimiteDeEntrega }, ct);
+            new
+            {
+                fila.TextoDeObligaciones,
+                datos.Identificacion,
+                datos.Programa,
+                fila.MontoPorPeriodo,
+                fila.DuracionEnPeriodos,
+                fila.FechaLimiteDeEntrega
+            }, ct);
         respuesta.EnsureSuccessStatusCode();
         return await respuesta.Content.ReadAsByteArrayAsync(ct);
     }
@@ -101,6 +108,18 @@ public sealed partial class EmisionDeEnsayo
             respuesta.EnsureSuccessStatusCode();
         return respuesta.StatusCode;
     }
+
+    async Task<string?> Application.Seguimiento.IIdentificacionAcademica.Obtener(Guid oferta, Guid programa, CancellationToken ct)
+    {
+        var titular = await db.Database.SqlQuery<TitularAcademico>($"""
+            SELECT postulante_id AS "PostulanteId", postulacion_id AS "PostulacionId"
+            FROM ofertas_de_beca WHERE id={oferta} AND programa_id={programa}
+            """).SingleOrDefaultAsync(ct);
+        if (titular == null) return null;
+        using var respuesta = await EnviarRutaAsync(HttpMethod.Post, $"/internos/otorgamiento/programas/{programa}/datos-compromiso", titular, ct);
+        return respuesta.IsSuccessStatusCode ? (await respuesta.Content.ReadFromJsonAsync<DatosDeCompromiso>(ct))?.Identificacion : null;
+    }
+    private record TitularAcademico(Guid PostulanteId, Guid PostulacionId);
 
     private async Task<DatosDeCompromiso> DatosCompromisoAsync(CompromisoConsultado fila, CancellationToken ct)
     {
