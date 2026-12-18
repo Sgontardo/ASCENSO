@@ -5,6 +5,11 @@ namespace Ascenso.GestionDeBecas.Domain.Seguimiento;
 public sealed record ConsecuenciaPropuesta(Guid Id, Guid SeguimientoId, string Origen, Guid OrigenId,
     ConsecuenciaDePermanencia Consecuencia, string Estado)
 {
+    public ConsecuenciaPropuesta CerrarPorReemplazo() =>
+        Origen == "Evaluacion" && Estado == "Pendiente"
+            ? this with { Estado = "NoAplicable", Justificacion = "Reporte reemplazado" }
+            : throw new InvalidOperationException("Propuesta no reemplazable.");
+
     public DateTimeOffset PropuestaEn { get; init; }
     public ConsecuenciaDePermanencia? ConsecuenciaElegida { get; init; }
     public string? Justificacion { get; init; }

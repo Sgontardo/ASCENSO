@@ -54,14 +54,15 @@ public sealed partial class SeguimientoAcademico
             return Error.Validacion("Certificado inválido.");
         var previo = Vigente;
         if (previo?.Certificacion?.Version >= cert.Version) return Result.Exito();
-        if (previo?.Estado == "Evaluado") return Error.Conflicto("Seguimiento evaluado.");
+        if (!PuedeReemplazarse) return Error.Conflicto("Seguimiento evaluado.");
         var datos = cert.Datos with { Promedio = e.Nota };
-        var reglas = c.Condiciones.Where(x => !x.EsPromedioMinimo).ToArray();
+        var reglas = c.Condiciones.Where(x => !x.EsDatoBase).ToArray();
         foreach (var regla in reglas)
             if (datos.Valores.TryGetValue(regla.Nombre, out var valor) &&
                 !(regla.TipoDeDato == 3 ? ReferenciaDeArchivo.Valida(valor) : ValorDeCondicion.Valido(regla.TipoDeDato, valor, false)))
                 return Error.Validacion("Condición inválida.");
         var faltan = reglas.Where(x => x.Obligatoria && !datos.Valores.ContainsKey(x.Nombre)).Select(x => x.Nombre).ToArray();
+        CerrarPropuesta();
         var manual = versiones.LastOrDefault(x => x.Certificacion == null);
         Discrepancia = manual != null && ResolutorDeReporteVigente.Difieren(manual, datos);
         if (previo != null) versiones[versiones.IndexOf(previo)] = previo with { Estado = "Reemplazado" };

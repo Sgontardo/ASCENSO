@@ -18,6 +18,26 @@ public sealed record Promedio
 }
 public static class ValorDeCondicion
 {
+    public static CicloDeVida.Becas.ValorAcademico? Leer(ReporteAcademico reporte, Condicion c)
+    {
+        var datos = reporte.Datos;
+        if (c.EsPromedio) return new(Numero: Promedio.Crear(datos.Promedio, reporte.EscalaMinima, reporte.EscalaMaxima).Valor.NormalizarA20());
+        if (c.CampoAcademico == "Reprobadas") return new(Numero: datos.Reprobadas);
+        if (c.CampoAcademico == "Aprobadas") return new(Numero: datos.Aprobadas);
+        var valor = datos.Valores.GetValueOrDefault(c.Nombre);
+        if (c.TipoDeDato == 3) valor = reporte.Constancias.GetValueOrDefault(c.Nombre) ?? valor;
+        if (valor == null) return null;
+        return c.TipoDeDato switch
+        {
+            1 when decimal.TryParse(valor, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var numero) => new(Numero: numero),
+            2 when bool.TryParse(valor, out var respuesta) => new(SiNo: respuesta),
+            3 when ReferenciaDeArchivo.Valida(valor) => new(Archivo: "Presente"),
+            4 => new(Texto: string.IsNullOrWhiteSpace(valor) ? "" : "Presente"),
+            _ => new()
+        };
+    }
+
     public static bool Valido(int tipo, string? valor, bool hayArchivo) => tipo switch
     {
         1 => decimal.TryParse(valor, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _),

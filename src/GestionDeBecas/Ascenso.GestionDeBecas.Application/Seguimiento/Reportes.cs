@@ -77,7 +77,7 @@ public sealed class Reportes(ISeguimientos repo, IUsuarioActual usuario, IConfig
         var vigente = b.Seguimiento.Vigente;
         var d = b.Certificado?.Datos;
         return new Formulario(b.BecaId, q.Periodo, b.Seguimiento.Limite, c.EscalaMinima, c.EscalaMaxima,
-            c.Condiciones.Where(x => !x.EsPromedioMinimo && d?.Valores.ContainsKey(x.Nombre) != true).ToArray(),
+            c.Condiciones.Where(x => !x.EsDatoBase && d?.Valores.ContainsKey(x.Nombre) != true).ToArray(),
             d, d?.Matricula == null, vigente?.Id,
             vigente?.Certificacion is { } original ? vigente.Datos with { Promedio = original.Datos.Promedio } : vigente?.Datos, vigente?.Estado is "Recibido" or "Pendiente");
     }
@@ -90,7 +90,7 @@ public sealed class Reportes(ISeguimientos repo, IUsuarioActual usuario, IConfig
             !c.Condiciones.Any(x => x.Nombre == a.Campo && x.TipoDeDato == 3))) ||
             q.Archivos.DistinctBy(a => a.Campo).Count() != q.Archivos.Length)
             return Error.Validacion("Constancias únicas PDF, JPEG o PNG de hasta 10 MiB por archivo.");
-        if (q.Datos.Valores.Keys.Any(k => !c.Condiciones.Any(x => x.Nombre == k && !x.EsPromedioMinimo)))
+        if (q.Datos.Valores.Keys.Any(k => !c.Condiciones.Any(x => x.Nombre == k && !x.EsDatoBase)))
             return Error.Validacion("Condición desconocida.");
         var rutas = q.Archivos.ToDictionary(a => a.Campo, a => $"becas/{b.BecaId}/periodos/{b.PeriodoId}/{Guid.NewGuid():N}{Path.GetExtension(a.Nombre).ToLowerInvariant()}");
         var ahora = reloj.Ahora;
@@ -101,6 +101,7 @@ public sealed class Reportes(ISeguimientos repo, IUsuarioActual usuario, IConfig
                 zonaHoraria ?? TimeZoneInfo.FindSystemTimeZoneById("America/Caracas")).DateTime),
             decision.Valor, b.BecarioId, b.PersonaId, b.ProgramaId);
         if (resultado.EsFallo) return resultado.Error;
+        EvaluarPermanencia.AlRecibir(b, c);
         foreach (var archivo in q.Archivos) await almacen.Subir(rutas[archivo.Campo], archivo, ct);
         await repo.Guardar(b.Seguimiento, ct);
         var v = b.Seguimiento.Vigente!;

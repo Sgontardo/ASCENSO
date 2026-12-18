@@ -42,6 +42,7 @@ public sealed class TraductorDeEventosDeOutbox
 
         var (tipo, correlacion, carga) = evento switch
         {
+            Domain.Seguimiento.EventoDePermanencia e => (e.GetType().Name, e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoNoEntregado e => (nameof(Domain.Seguimiento.ReporteAcademicoNoEntregado), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.EventoUniversitario e => (e.GetType().Name, e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoRecibido e => (nameof(Domain.Seguimiento.ReporteAcademicoRecibido), e.Contenido.BecaId.ToString(), (object)e.Contenido),
@@ -215,6 +216,9 @@ public sealed class DespachadorDeOutbox(
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
                         AND CASE tipo
+                            WHEN 'PermanenciaCumplida' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'PermanenciaIncumplida' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'LlamadoDeAtencionRegistrado' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ReporteAcademicoNoEntregado' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ResumenDeReportesAcademicosNoEntregados' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ConsecuenciaPorReporteNoEntregadoPropuesta' THEN {comunicaciones is not null} AND intentos < 10
@@ -272,6 +276,17 @@ public sealed class DespachadorDeOutbox(
                         continue;
                     }
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, vigente, ct);
+                    envio.EnsureSuccessStatusCode();
+                }
+                else if (mensaje.Tipo is "PermanenciaCumplida" or "PermanenciaIncumplida" or "LlamadoDeAtencionRegistrado")
+                {
+                    var aviso = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
+                    if (aviso["condicionesIncumplidas"] is System.Text.Json.Nodes.JsonArray condiciones)
+                        foreach (var condicion in condiciones) condicion!.AsObject().Remove("obtenido");
+                    var incumple = mensaje.Tipo == "PermanenciaIncumplida";
+                    aviso["avisarBecario"] = !incumple || aviso["consecuencia"]?.ToString() != "LlamadoDeAtencion";
+                    aviso["avisarCoordinador"] = incumple && (aviso["propuestaId"] != null || aviso["incidencia"]?.GetValue<bool>() == true);
+                    using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre with { Contenido = JsonSerializer.SerializeToElement(aviso) }, ct);
                     envio.EnsureSuccessStatusCode();
                 }
                 else if (EventosUniversitarios.Contains(mensaje.Tipo))

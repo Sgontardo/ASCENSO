@@ -60,6 +60,15 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
             b.HasIndex(x => x.EventoResumenId);
             b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<EvaluacionFila>(b =>
+        {
+            b.ToTable("evaluaciones_permanencia");
+            b.Property(x => x.ResultadosCondiciones).HasColumnType("jsonb");
+            b.HasIndex(x => x.ReporteId).IsUnique();
+            b.HasIndex(x => new { x.SeguimientoId, x.EvaluadaEn });
+            b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ReporteFila>().WithMany().HasForeignKey(x => x.ReporteId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<Domain.Seguimiento.ConsecuenciaPropuesta>(b =>
         {
             b.ToTable("consecuencias_propuestas");
