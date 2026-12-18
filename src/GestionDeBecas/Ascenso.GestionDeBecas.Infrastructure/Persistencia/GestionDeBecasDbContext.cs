@@ -51,6 +51,22 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
             b.ToTable("periodos_de_reporte");
             b.HasIndex(x => new { x.PeriodoAcademicoId, x.ProgramaId }).IsUnique().AreNullsDistinct(false);
         });
+        modelBuilder.Entity<AvisoFila>(b =>
+        {
+            b.ToTable("avisos_de_reporte", t => t.HasCheckConstraint("ck_aviso_positivo", "numero_de_aviso > 0 AND dias_de_atraso > 0"));
+            b.HasIndex(x => new { x.BecaId, x.PeriodoAcademicoId, x.Dia }).IsUnique();
+            b.HasIndex(x => new { x.BecaId, x.PeriodoAcademicoId, x.NumeroDeAviso }).IsUnique();
+            b.HasIndex(x => x.EventoId).IsUnique();
+            b.HasIndex(x => x.EventoResumenId);
+            b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Domain.Seguimiento.ConsecuenciaPropuesta>(b =>
+        {
+            b.ToTable("consecuencias_propuestas");
+            b.HasIndex(x => x.SeguimientoId).IsUnique().HasFilter("origen = 'ReporteNoEntregado'");
+            b.HasIndex(x => new { x.Origen, x.OrigenId }).IsUnique();
+            b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<SeguimientoFila>(b =>
         {
             b.ToTable("seguimientos_academicos");

@@ -29,6 +29,7 @@ public interface IBecaRepository
 /// <summary>Puerto de consultas de lectura sin bloqueo sobre becas (CQRS ligero, design.md §6).</summary>
 public interface IBecasQueries
 {
+    Task<Seguimiento.CandidatoDeReporte[]> Vencidas(DateOnly dia, Guid despues, int lote, CancellationToken ct);
     Task<EstadoDeBecaParaPagosDto?> ObtenerEstadoParaPagosAsync(BecaId becaId, CancellationToken ct = default);
     Task<DetalleDeBecaDto?> ObtenerDetalleAsync(BecaId becaId, CancellationToken ct = default);
     Task<RenovacionesDeBecaDto?> ObtenerRenovacionesDelTitularAsync(BecaId becaId, PersonaId titular,

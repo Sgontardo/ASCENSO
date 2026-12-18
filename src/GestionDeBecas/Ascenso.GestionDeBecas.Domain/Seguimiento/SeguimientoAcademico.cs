@@ -3,7 +3,8 @@ using Ascenso.GestionDeBecas.Domain.Comun;
 namespace Ascenso.GestionDeBecas.Domain.Seguimiento;
 
 public record Condicion(string Nombre, int TipoDeDato, bool Obligatoria, bool EsPromedioMinimo = false);
-public record ConfiguracionAcademica(decimal EscalaMinima, decimal EscalaMaxima, Condicion[] Condiciones, Guid CoordinadorId, bool IntercambioDeDatosHabilitado = false, bool ConvenioVigente = false);
+public record ConfiguracionAcademica(decimal EscalaMinima, decimal EscalaMaxima, Condicion[] Condiciones, Guid CoordinadorId, bool IntercambioDeDatosHabilitado = false, bool ConvenioVigente = false,
+    [property: System.Text.Json.Serialization.JsonIgnore] CicloDeVida.Becas.ConsecuenciaDePermanencia? ConsecuenciaPorReporteNoEntregado = null);
 public record Certificado(long Version, DatosAcademicos Datos, decimal EscalaMaxima, string Referencia);
 public record DatosAcademicos(decimal? Promedio, int? Aprobadas, int? Reprobadas, string? Matricula, Dictionary<string, string> Valores)
 {

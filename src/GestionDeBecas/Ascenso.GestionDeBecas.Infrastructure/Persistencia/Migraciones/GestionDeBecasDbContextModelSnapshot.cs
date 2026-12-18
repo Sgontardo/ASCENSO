@@ -22,6 +22,144 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.Seguimiento.ConsecuenciaPropuesta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Consecuencia")
+                        .HasColumnType("integer")
+                        .HasColumnName("consecuencia");
+
+                    b.Property<int?>("ConsecuenciaElegida")
+                        .HasColumnType("integer")
+                        .HasColumnName("consecuencia_elegida");
+
+                    b.Property<DateTimeOffset?>("DecididaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decidida_en");
+
+                    b.Property<Guid?>("DecididaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decidida_por");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Justificacion")
+                        .HasColumnType("text")
+                        .HasColumnName("justificacion");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origen");
+
+                    b.Property<Guid>("OrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origen_id");
+
+                    b.Property<DateTimeOffset>("PropuestaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("propuesta_en");
+
+                    b.Property<Guid>("SeguimientoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seguimiento_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consecuencias_propuestas");
+
+                    b.HasIndex("SeguimientoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consecuencias_propuestas_seguimiento_id")
+                        .HasFilter("origen = 'ReporteNoEntregado'");
+
+                    b.HasIndex("Origen", "OrigenId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consecuencias_propuestas_origen_origen_id");
+
+                    b.ToTable("consecuencias_propuestas", (string)null);
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.AvisoFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid?>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinador_id");
+
+                    b.Property<DateOnly>("Dia")
+                        .HasColumnType("date")
+                        .HasColumnName("dia");
+
+                    b.Property<int>("DiasDeAtraso")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_de_atraso");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_id");
+
+                    b.Property<Guid?>("EventoResumenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_resumen_id");
+
+                    b.Property<DateTimeOffset>("Instante")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("instante");
+
+                    b.Property<int>("NumeroDeAviso")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_de_aviso");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<Guid>("SeguimientoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seguimiento_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_avisos_de_reporte");
+
+                    b.HasIndex("EventoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_avisos_de_reporte_evento_id");
+
+                    b.HasIndex("EventoResumenId")
+                        .HasDatabaseName("ix_avisos_de_reporte_evento_resumen_id");
+
+                    b.HasIndex("SeguimientoId")
+                        .HasDatabaseName("ix_avisos_de_reporte_seguimiento_id");
+
+                    b.HasIndex("BecaId", "PeriodoAcademicoId", "Dia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_avisos_de_reporte_beca_id_periodo_academico_id_dia");
+
+                    b.HasIndex("BecaId", "PeriodoAcademicoId", "NumeroDeAviso")
+                        .IsUnique()
+                        .HasDatabaseName("ix_avisos_de_reporte_beca_id_periodo_academico_id_numero_de_av");
+
+                    b.ToTable("avisos_de_reporte", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_aviso_positivo", "numero_de_aviso > 0 AND dias_de_atraso > 0");
+                        });
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.BecaFila", b =>
                 {
                     b.Property<Guid>("Id")
@@ -550,6 +688,26 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_seguimientos_academicos_beca_id_periodo_academico_id");
 
                     b.ToTable("seguimientos_academicos", (string)null);
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.Seguimiento.ConsecuenciaPropuesta", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", null)
+                        .WithMany()
+                        .HasForeignKey("SeguimientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consecuencias_propuestas_seguimiento_fila_seguimiento_id");
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.AvisoFila", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", null)
+                        .WithMany()
+                        .HasForeignKey("SeguimientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_avisos_de_reporte_seguimiento_fila_seguimiento_id");
                 });
 
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.RenovacionFila", b =>

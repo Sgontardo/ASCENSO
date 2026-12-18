@@ -141,6 +141,17 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
 /// <summary>Consultas de lectura sin seguimiento ni bloqueo sobre <c>becas</c> (design.md §6).</summary>
 public sealed class BecasQueries(GestionDeBecasDbContext db) : IBecasQueries
 {
+    public Task<Application.Seguimiento.CandidatoDeReporte[]> Vencidas(DateOnly dia, Guid despues, int lote, CancellationToken ct) =>
+        (from s in db.Set<SeguimientoFila>().AsNoTracking()
+         join b in db.Becas on s.BecaId equals b.Id
+         where s.Id.CompareTo(despues) > 0 && s.Limite < dia &&
+            (b.Estado == "Activa" || b.Estado == "Renovada" || b.Estado == "Suspendida") &&
+            !db.Set<ReporteFila>().FromSqlRaw("SELECT * FROM reportes_academicos WHERE datos->>'Estado' IN ('Recibido','Evaluado')")
+                .Any(r => r.SeguimientoId == s.Id && r.EsVigente)
+         orderby s.Id
+         select new Application.Seguimiento.CandidatoDeReporte(s.Id, b.Id, s.PeriodoAcademicoId, b.ProgramaId,
+            b.UniversidadId, b.TipoSuspension, b.SuspendidaEn, b.FinDePausa)).Take(lote).ToArrayAsync(ct);
+
     public async Task<RenovacionesDeBecaDto?> ObtenerRenovacionesDelTitularAsync(BecaId becaId, PersonaId titular,
         CancellationToken ct = default)
     {

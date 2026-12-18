@@ -42,6 +42,7 @@ public sealed class TraductorDeEventosDeOutbox
 
         var (tipo, correlacion, carga) = evento switch
         {
+            Domain.Seguimiento.ReporteAcademicoNoEntregado e => (nameof(Domain.Seguimiento.ReporteAcademicoNoEntregado), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.EventoUniversitario e => (e.GetType().Name, e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoRecibido e => (nameof(Domain.Seguimiento.ReporteAcademicoRecibido), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoTardio e => (nameof(Domain.Seguimiento.ReporteAcademicoTardio), e.Contenido.BecaId.ToString(), (object)e.Contenido),
@@ -214,6 +215,10 @@ public sealed class DespachadorDeOutbox(
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
                         AND CASE tipo
+                            WHEN 'ReporteAcademicoNoEntregado' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'ResumenDeReportesAcademicosNoEntregados' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'ConsecuenciaPorReporteNoEntregadoPropuesta' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'ConfiguracionDeReporteAcademicoFaltante' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ReporteAcademicoCertificadoPorUniversidad' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'DiscrepanciaDeReporteDetectada' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ConsultaAUniversidadFallida' THEN {comunicaciones is not null} AND intentos < 10
@@ -255,7 +260,21 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (EventosUniversitarios.Contains(mensaje.Tipo))
+                if (mensaje.Tipo is "ReporteAcademicoNoEntregado" or "ResumenDeReportesAcademicosNoEntregados"
+                    or "ConsecuenciaPorReporteNoEntregadoPropuesta" or "ConfiguracionDeReporteAcademicoFaltante")
+                {
+                    var vigente = await FiltrarAlertasAsync(sobre, ct);
+                    if (vigente == null)
+                    {
+                        mensaje.ProcesadoEn = reloj.Ahora;
+                        mensaje.UltimoError = null;
+                        mensaje.Intentos--;
+                        continue;
+                    }
+                    using var envio = await cliente.PostAsJsonAsync(comunicaciones!, vigente, ct);
+                    envio.EnsureSuccessStatusCode();
+                }
+                else if (EventosUniversitarios.Contains(mensaje.Tipo))
                 {
                     var aviso = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
                     aviso.Remove("promedio");
@@ -321,7 +340,7 @@ public sealed class DespachadorDeOutbox(
                 mensaje.UltimoError = null;
                 entregados++;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 mensaje.UltimoError = ex.Message;
                 logger.LogWarning(
@@ -336,6 +355,28 @@ public sealed class DespachadorDeOutbox(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return entregados;
+    }
+
+    // Una entrega tardía puede haberse confirmado mientras el mensaje esperaba un reintento.
+    private async Task<SobreDeEvento?> FiltrarAlertasAsync(SobreDeEvento sobre, CancellationToken ct)
+    {
+        if (sobre.Tipo is "ConfiguracionDeReporteAcademicoFaltante" or "ConsecuenciaPorReporteNoEntregadoPropuesta") return sobre;
+        var resumen = sobre.Tipo == "ResumenDeReportesAcademicosNoEntregados";
+        var items = resumen ? sobre.Contenido.GetProperty("becas").EnumerateArray().ToArray() : [sobre.Contenido];
+        var ids = items.Select(x => x.GetProperty("becaId").GetGuid()).ToArray();
+        var recibidos = await (from s in db.Set<SeguimientoFila>()
+            join r in db.Set<ReporteFila>().FromSqlRaw("SELECT * FROM reportes_academicos WHERE datos->>'Estado' IN ('Recibido','Evaluado')")
+                on s.Id equals r.SeguimientoId
+            where ids.Contains(s.BecaId) && r.EsVigente
+            select new { s.BecaId, s.PeriodoAcademicoId }).ToListAsync(ct);
+        var completos = recibidos.Select(x => (x.BecaId, x.PeriodoAcademicoId)).ToHashSet();
+        var becas = items.Where(x => !completos.Contains((x.GetProperty("becaId").GetGuid(),
+            x.GetProperty("periodoAcademicoId").GetGuid()))).ToArray();
+        if (becas.Length == 0) return null;
+        if (becas.Length == items.Length) return sobre;
+        var contenido = System.Text.Json.Nodes.JsonNode.Parse(sobre.Contenido.GetRawText())!.AsObject();
+        contenido["becas"] = JsonSerializer.SerializeToNode(becas);
+        return sobre with { Contenido = JsonSerializer.SerializeToElement(contenido) };
     }
 
     private async Task<SobreDeEvento[]?> LeerBaseAsync(string? correlacion, CancellationToken ct)
@@ -428,6 +469,14 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        const string alertas = "gestion-becas-alertar-reportes-no-entregados";
+        var opciones = configuracion.GetSection("GESTION_BECAS_ALERTAS_REPORTE");
+        if (bool.TryParse(opciones["HABILITADO"], out var habilitado) && habilitado)
+            recurringJobs.AddOrUpdate<Seguimiento.ProcesoDeAlertasDeReporte>(alertas,
+                p => p.Ejecutar(CancellationToken.None), string.IsNullOrWhiteSpace(opciones["CRON"]) ? "0 8 * * *" : opciones["CRON"]!,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas") });
+        else recurringJobs.RemoveIfExists(alertas);
+
         const string consultas = "gestion-becas-consultar-universidades";
         if (bool.TryParse(configuracion["GESTION_BECAS_CONSULTAS:HABILITADO"], out var activo) && activo)
             recurringJobs.AddOrUpdate<Universidades.ProcesoDeConsultasAcademicas>(consultas,
