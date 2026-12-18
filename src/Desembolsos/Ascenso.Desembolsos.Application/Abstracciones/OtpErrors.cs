@@ -6,6 +6,14 @@ public static class OtpErrors
 {
     public const string CodigoServicioNoDisponible = "Otp.ServicioNoDisponible";
 
+    public const string CodigoDemasiadasSolicitudes = "Otp.DemasiadasSolicitudes";
+
+    public static Error DemasiadasSolicitudes() =>
+        new(CodigoDemasiadasSolicitudes, "Demasiadas solicitudes de verificación. Intente más tarde.");
+
+    public static Error SinCorreo() =>
+        new("Otp.SinCorreo", "La cuenta no tiene correo para recibir el código.");
+
     public static Error Incorrecto(int intentosRestantes) =>
         new("Otp.Incorrecto", $"El código de verificación es incorrecto. Le quedan {intentosRestantes} intento(s).");
 

@@ -22,6 +22,8 @@ public class ResultadoHttpTests
     [InlineData("DatosDePago.SinCambios", 422)]
     [InlineData("DatosDePago.OtpRequerido", 422)]
     [InlineData("DatosDePago.NoEncontrado", 404)]
+    [InlineData("Otp.DemasiadasSolicitudes", 429)]
+    [InlineData("Otp.SinCorreo", 422)]
     [InlineData("Otp.Incorrecto", 422)]
     [InlineData("Otp.Vencido", 422)]
     [InlineData("Otp.IntentosAgotados", 422)]

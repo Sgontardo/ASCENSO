@@ -21,6 +21,8 @@ builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration, esDesarrollo);
 builder.Services.AgregarSeguridad(builder.Configuration);
 
+builder.Services.AgregarLimitesOtp(builder.Configuration);
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(swagger =>
 {
@@ -68,6 +70,7 @@ if (esDesarrollo)
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Ascenso.Desembolsos.Api.Http;
 using Ascenso.Desembolsos.Api.Seguridad;
 using Ascenso.Desembolsos.Application.Abstracciones;
@@ -45,6 +46,8 @@ public sealed class DatosDePagoController : ControllerBase
         (await _sender.Send(new ObtenerMisDatosDePago(), ct)).ARespuesta();
 
     [HttpPost("modificacion/solicitud")]
+    [EnableRateLimiting(ConfiguracionDeRateLimiting.Solicitud)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(EmisionDeOtp), StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -62,6 +65,8 @@ public sealed class DatosDePagoController : ControllerBase
     }
 
     [HttpPost("modificacion/confirmacion")]
+    [EnableRateLimiting(ConfiguracionDeRateLimiting.Confirmacion)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(DatosDePagoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

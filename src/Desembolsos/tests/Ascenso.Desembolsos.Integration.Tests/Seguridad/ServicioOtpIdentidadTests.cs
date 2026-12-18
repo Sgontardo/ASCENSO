@@ -21,7 +21,7 @@ public class ServicioOtpIdentidadTests
     private static ServicioOtpIdentidad Crear(Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
         var http = new HttpClient(new ManejadorHttpFalso(responder)) { BaseAddress = new Uri("http://identidad.test/") };
-        return new(http, new RelojManual(ApoyoDePersistencia.Ahora), NullLogger<ServicioOtpIdentidad>.Instance);
+        return new(http, NullLogger<ServicioOtpIdentidad>.Instance);
     }
 
     [Fact]
@@ -63,5 +63,40 @@ public class ServicioOtpIdentidadTests
         var svc = Crear(_ => throw new HttpRequestException("red caída"));
         var r = await svc.EmitirAsync(Guid.NewGuid(), "Op", "H", default);
         r.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
+    }
+
+    [Theory]
+    [InlineData(429, "Otp.DemasiadasSolicitudes", "Otp.DemasiadasSolicitudes")]
+    [InlineData(429, null, "Otp.DemasiadasSolicitudes")]
+    [InlineData(400, "Validacion.Datos", "Validacion.Datos")]
+    [InlineData(422, "Otp.SinCorreo", "Otp.SinCorreo")]
+    [InlineData(422, "Otp.Vencido", "Otp.Vencido")]
+    [InlineData(422, "Otp.IntentosAgotados", "Otp.IntentosAgotados")]
+    [InlineData(422, "Otp.YaUsado", "Otp.YaUsado")]
+    [InlineData(422, "Otp.NoSolicitado", "Otp.NoSolicitado")]
+    [InlineData(422, "Otro", "Otp.ServicioNoDisponible")]
+    [InlineData(503, "Integracion.DirectorioDeCuentasNoDisponible", "Otp.ServicioNoDisponible")]
+    [InlineData(503, "Integracion.EnvioDeCodigoNoDisponible", "Otp.ServicioNoDisponible")]
+    [InlineData(200, null, "Otp.ServicioNoDisponible")]
+    [InlineData(200, "Incompleto", "Otp.ServicioNoDisponible")]
+    public async Task Respeta_el_contrato_en_ambas_operaciones(int estado, string? codigo, string esperado)
+    {
+        var servicio = Crear(_ => new HttpResponseMessage((HttpStatusCode)estado)
+        {
+            Content = codigo is null ? new StringContent("") : JsonContent.Create(new { codigo })
+        });
+        var actor = Guid.NewGuid();
+        (await servicio.EmitirAsync(actor, "Op", "H", default)).Error.Codigo.Should().Be(esperado);
+        (await servicio.ValidarAsync(actor, "Op", "H", "123456", default)).Error.Codigo.Should().Be(esperado);
+    }
+
+    [Fact]
+    public async Task Distingue_timeout_de_cancelacion()
+    {
+        var servicio = Crear(_ => throw new TaskCanceledException());
+        var resultado = await servicio.EmitirAsync(Guid.NewGuid(), "Op", "H", default);
+        resultado.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            servicio.EmitirAsync(Guid.NewGuid(), "Op", "H", new CancellationToken(true)));
     }
 }

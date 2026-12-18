@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Infrastructure.Calendario;
@@ -56,13 +57,7 @@ public static class DependencyInjection
         services.AgregarTrabajosDeRevision(configuracion, esDesarrollo);
 
         // Si se pierden las claves, los números de cuenta cifrados no se pueden recuperar.
-        var claves = services.AddDataProtection().SetApplicationName("Ascenso.Desembolsos");
-        var ruta = configuracion[ClaveRutaDeClaves];
-        if (!string.IsNullOrWhiteSpace(ruta))
-            claves.PersistKeysToFileSystem(new DirectoryInfo(ruta));
-        else if (!esDesarrollo)
-            throw new InvalidOperationException(
-                $"Falta {ClaveRutaDeClaves}: sin claves persistentes los datos de pago cifrados se perderían al reiniciar.");
+        services.AgregarProteccionDeClaves(configuracion, esDesarrollo);
         services.AddSingleton<IProtectorDeDatos, ProtectorDeDatos>();
         services.AddScoped<IRegistroDeSeguridad, RegistroDeSeguridad>();
 
@@ -74,5 +69,36 @@ public static class DependencyInjection
         services.AgregarServicioOtp(configuracion, esDesarrollo);
         services.AgregarMensajeria(configuracion, cadena);
         return services;
+    }
+
+    public static void AgregarProteccionDeClaves(
+        this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
+    {
+        var claves = services.AddDataProtection().SetApplicationName("Ascenso.Desembolsos");
+        var ruta = configuracion[ClaveRutaDeClaves];
+        if (!string.IsNullOrWhiteSpace(ruta))
+            claves.PersistKeysToFileSystem(new DirectoryInfo(ruta));
+        else if (!esDesarrollo)
+            throw new InvalidOperationException(
+                $"Falta {ClaveRutaDeClaves}: sin claves persistentes los datos de pago cifrados se perderían al reiniciar.");
+
+        var archivo = configuracion["DESEMBOLSOS_CLAVES_CERTIFICADO_RUTA"];
+        var password = configuracion["DESEMBOLSOS_CLAVES_CERTIFICADO_PASSWORD"];
+        if (string.IsNullOrWhiteSpace(archivo))
+        {
+            if (!string.IsNullOrEmpty(password))
+                throw new InvalidOperationException("Falta la ruta del certificado de DataProtection.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ruta))
+            throw new InvalidOperationException($"Configure {ClaveRutaDeClaves} para usar el certificado.");
+
+        var certificado = new X509Certificate2(archivo, password, X509KeyStorageFlags.EphemeralKeySet);
+        using var rsa = certificado.GetRSAPrivateKey();
+        if (rsa is null)
+            throw new InvalidOperationException("El certificado de DataProtection requiere clave privada RSA.");
+
+        claves.ProtectKeysWithCertificate(certificado);
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Ascenso.Desembolsos.Api.Http;
 using Ascenso.Desembolsos.Api.Seguridad;
 using Ascenso.Desembolsos.Application.Abstracciones;
@@ -37,6 +38,8 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Valida los datos del pago y envía un código de verificación de un solo uso ligado a su huella (HU-43, paso 1).</summary>
     [HttpPost("{desembolsoId:guid}/confirmacion/solicitud")]
+    [EnableRateLimiting(ConfiguracionDeRateLimiting.Solicitud)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(EmisionDeOtp), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -55,6 +58,8 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Valida el código, verifica en Seguimiento que la beca esté Activa o Renovada y confirma el desembolso como Pagado (HU-43, paso 2).</summary>
     [HttpPost("{desembolsoId:guid}/confirmacion")]
+    [EnableRateLimiting(ConfiguracionDeRateLimiting.Confirmacion)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(ConfirmacionDeDesembolsoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
