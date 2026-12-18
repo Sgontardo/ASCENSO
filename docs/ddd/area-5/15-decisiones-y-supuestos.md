@@ -184,3 +184,25 @@ Solicitar en la configuración académica de HU-51 el campo opcional consecuenci
 Acordar con 6A plantillas y destinatarios para POST /internos/eventos. ReporteAcademicoNoEntregado identifica beca, becario, persona, programa, periodo, límite, atraso, número, instante y acción requerida. ResumenDeReportesAcademicosNoEntregados agrupa por coordinadorId y día con enlaces a las becas. ConsecuenciaPorReporteNoEntregadoPropuesta incluye propuestaId, consecuencia y enlace. ConfiguracionDeReporteAcademicoFaltante se dirige a Dirección por seguimiento y causa. Se omiten notas, documentos y respuestas universitarias. Deduplicar por eventoId. Sin destino no se consumen intentos. Revisar manualmente los mensajes de 6A con diez intentos fallidos.
 
 El historial local se consulta por beca y periodo en avisos_de_reporte. El evento, la bitácora inmutable de Sistema y los mensajes salientes se confirman juntos. Reportería recibe RegistroDeBitacora con el identificador de seguimiento, programa, beca, periodo, número, días de atraso e instante.
+
+## HU-54 · Evaluación de permanencia
+
+### D5 · Contrato por confirmar con Programas
+
+El GET interno de HU-51 conserva la identidad de servicio y los campos de HU-52 y HU-53. En cada condición se admiten minimo y maximo numéricos inclusivos, valorEsperado booleano (por defecto verdadero), consecuencia y campoAcademico. Se esperan los nombres LlamadoDeAtencion, Suspension y Revocacion. Un nombre de consecuencia desconocido o ausente se trata como falta de configuración. La consecuencia por reporte no entregado es independiente.
+
+Se propone campoAcademico con Promedio, Aprobadas, Reprobadas o Valores. También se reconocen MateriasAprobadas y MateriasReprobadas. Los campos base no se vuelven a pedir en el formulario. Para Valores se usa el nombre exacto de la condición. Acordar umbrales de promedio sobre 20. El reporte se normaliza desde su propia escala. En archivos y texto se evalúa presencia y se conserva ese resultado sin copiar el documento ni el texto.
+
+Con configuración legada sin criterios, campo desconocido o rangos numéricos incompletos o incoherentes, el reporte queda Recibido. No hay reproceso masivo en la migración. Queda por acordar la recuperación de esos reportes cuando D5 esté completo. Si se puede evaluar y falta una consecuencia entre los incumplimientos, se registra incidencia en PermanenciaIncumplida y se selecciona la más severa disponible. Sin consecuencias válidas no se aplica sanción.
+
+### Vigencia, corrección y consulta
+
+Cada versión completa evaluable se evalúa al recibirla dentro de la transacción. El historial por reporte conserva sus reglas. Una certificación posterior prevalece y cierra como NoAplicable la propuesta Pendiente de la evaluación sustituida, incluso si el nuevo certificado necesita datos adicionales. La nueva evaluación espera a que se complete. Se conserva el llamado histórico. Una propuesta decidida impide el reemplazo automático. Las propuestas ReporteNoEntregado siguen independientes. La corrección de una declaración manual por el Coordinador del programa queda en dominio y aplicación, sin endpoint de escritura.
+
+Mientras se resuelve D13 se usa GET /api/seguimiento/mi-beca/permanencia/{periodo} con política Becario y becaId opcional, obligatorio ante varias coincidencias. Se consulta solo la evaluación vigente del titular. Los valores obtenidos se muestran aquí y quedan en auditoría local.
+
+### Comunicaciones y Reportería
+
+Acordar con 6A las plantillas y destinatarios de PermanenciaCumplida, PermanenciaIncumplida y LlamadoDeAtencionRegistrado en POST /internos/eventos. Deduplicar por eventoId. El contenido identifica beca, becario, persona, programa, periodo, coordinador, reporte, evaluación, propuesta, consecuencia e instante. Incluye condiciones con nombre y esperado, sin obtenido. avisarBecario evita duplicar el aviso del llamado y avisarCoordinador identifica propuestas e incidencias. La discrepancia se advierte mediante DiscrepanciaDeReporteDetectada de HU-52. Sin destino se espera. Tras diez intentos fallidos de envío a 6A se requiere revisión operativa.
+
+6B recibe RegistroDeBitacora con registroId del evento, actor Sistema, acción, seguimiento, programa, beca, periodo, evaluación, reporte, nombres de condiciones incumplidas, consecuencia, incidencia e instante. Confirmar el consumo de esos campos con Reportería. La bitácora inmutable, la evaluación y los mensajes se confirman juntos antes del envío.

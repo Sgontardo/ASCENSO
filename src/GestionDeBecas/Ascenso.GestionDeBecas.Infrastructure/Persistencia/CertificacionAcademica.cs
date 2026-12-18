@@ -56,6 +56,7 @@ public sealed class CertificacionAcademica(GestionDeBecasDbContext db, ReportesA
                 return false;
             }
             var s = ctx.Valor.Seguimiento;
+            EvaluarPermanencia.AlRecibir(ctx.Valor, config);
             fila.VersionCertificada = r.Version;
             fila.Discrepancia = s.Discrepancia;
             fila.SinCertificacion = false;

@@ -37,7 +37,7 @@ internal class ReporteFila
     public bool EsVigente { get; set; }
     public required string Datos { get; set; }
 }
-internal sealed class Seguimientos(GestionDeBecasDbContext db, IRegistroDeEventosProcesados registro, IReloj reloj) : ISeguimientos
+internal sealed class Seguimientos(GestionDeBecasDbContext db, IRegistroDeEventosProcesados registro, IReloj reloj, EvaluacionesDePermanencia evaluaciones) : ISeguimientos
 {
     const string Manejador = nameof(ProcesarPeriodoDeReporteAbierto);
     public Task<bool> Procesado(Guid evento, CancellationToken ct) => registro.YaFueProcesadoAsync(evento, Manejador, ct);
@@ -93,6 +93,7 @@ internal sealed class Seguimientos(GestionDeBecasDbContext db, IRegistroDeEvento
         }
         var versiones = await db.Set<ReporteFila>().Where(r => r.SeguimientoId == f.s.Id).OrderBy(x => x.Version).ToListAsync(ct);
         var seguimiento = new SeguimientoAcademico(f.s.Id, id, pid, periodo, f.s.Limite, versiones.Select(x => JsonSerializer.Deserialize<ReporteAcademico>(x.Datos)!));
+        await evaluaciones.Restaurar(seguimiento, f.s.Discrepancia, ct);
         return new ContextoReporte(id, f.b.BecarioId, persona, f.b.ProgramaId, f.b.UniversidadId, pid, seguimiento, certificado);
     }
     public async Task Guardar(SeguimientoAcademico s, CancellationToken ct)
@@ -108,6 +109,7 @@ internal sealed class Seguimientos(GestionDeBecasDbContext db, IRegistroDeEvento
         await db.SaveChangesAsync(ct);
         var v = s.Vigente!;
         db.Add(new ReporteFila { Id = v.Id, SeguimientoId = s.Id, Version = v.Version, EsVigente = true, Datos = JsonSerializer.Serialize(v) });
+        evaluaciones.Guardar(s);
         db.RegistrarAgregado(s);
     }
 }

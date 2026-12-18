@@ -9,10 +9,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Ascenso.GestionDeBecas.Integration.Tests.Api;
 public partial class GestionDeBecasApiTests
 {
-    sealed class ProgramaPrueba : IConfiguracionDelPrograma
+    sealed class ProgramaPrueba(Condicion[]? reglas = null) : IConfiguracionDelPrograma
     {
         public Task<Result<ConfiguracionAcademica>> Obtener(Guid p, Guid u, CancellationToken ct) =>
-            Task.FromResult(Result.Exito(new ConfiguracionAcademica(0, 20, [new("Horas", 1, true)], p)));
+            Task.FromResult(Result.Exito(new ConfiguracionAcademica(0, 20, reglas ?? [new("Horas", 1, true)], p)));
     }
     sealed class ArchivosPrueba : IAlmacenDeArchivos
     {
@@ -24,7 +24,9 @@ public partial class GestionDeBecasApiTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Hu51_entrega_y_correccion(bool tarde)
+    public Task Hu51_entrega_y_correccion(bool tarde) => VerificarEntrega(tarde);
+
+    async Task VerificarEntrega(bool tarde, Condicion[]? reglas = null, string? esperado = null)
     {
         var pid = Guid.NewGuid();
         var persona = Guid.NewGuid();
@@ -33,7 +35,7 @@ public partial class GestionDeBecasApiTests
         await using var original = await CrearHostAsync(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { id = pid, codigo = "2026-2" }) });
         await using var host = original.WithWebHostBuilder(b => b.ConfigureServices((_, s) =>
         {
-            s.AddSingleton<IConfiguracionDelPrograma>(new ProgramaPrueba());
+            s.AddSingleton<IConfiguracionDelPrograma>(new ProgramaPrueba(reglas));
             s.AddSingleton<IAlmacenDeArchivos>(archivos);
         }));
         using var http = host.CreateClient();
@@ -94,11 +96,20 @@ public partial class GestionDeBecasApiTests
         Assert.Empty(await db.Set<ReporteFila>().ToListAsync());
         Assert.Empty(await db.OutboxMensajes.ToArrayAsync());
         Assert.Equal(1, archivos.Compensaciones);
+        Assert.Empty(await db.Set<EvaluacionFila>().ToListAsync());
+        Assert.Empty(await db.Set<ConsecuenciaPropuesta>().ToListAsync());
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE bitacora DROP CONSTRAINT falla_simulada");
         var respuesta = await http.PostAsync(ruta, Form(15));
         Assert.True(respuesta.StatusCode == HttpStatusCode.Created, await respuesta.Content.ReadAsStringAsync());
         var acuse = await respuesta.Content.ReadFromJsonAsync<Acuse>();
         Assert.Equal(tarde, acuse!.EntregaTardia);
+        if (reglas != null)
+        {
+            Assert.Equal("Evaluado", acuse.Estado);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, (await http.PutAsync(ruta + "/" + acuse.ReporteId, Form(16))).StatusCode);
+            await VerificarPermanencia(http, scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(), db, id, pid, persona, esperado!);
+            return;
+        }
         (await http.PutAsync(ruta + "/" + acuse.ReporteId, Form(16))).EnsureSuccessStatusCode();
         Assert.Equal(4, archivos.Rutas.Count);
         Assert.Equal(2, await db.Set<ReporteFila>().CountAsync());

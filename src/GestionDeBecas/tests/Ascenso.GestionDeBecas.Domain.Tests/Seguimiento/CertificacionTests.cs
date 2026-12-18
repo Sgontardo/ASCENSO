@@ -22,6 +22,8 @@ public class CertificacionTests
         Assert.Equal(2, s.Reportes.Count);
         Assert.Equal(diferencia, s.Discrepancia);
         Assert.Equal(diferencia ? 15m : 16.8m, s.Vigente!.Datos.Promedio);
+        s.Evaluar(c with { Condiciones = [new("Nota",1,true,true,15)] }, id,id,id,d.Instante);
+        Assert.Empty(s.Evaluaciones);
         Assert.Equal("Pendiente", s.Vigente.Estado);
         Assert.Equal("Reemplazado", s.Reportes[0].Estado);
         var completar = new DatosAcademicos(null, null, null, null, new() { { "Horas", "4" } });

@@ -394,6 +394,56 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.ToTable("consultas_academicas_universitarias", (string)null);
                 });
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.EvaluacionFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("Consecuencia")
+                        .HasColumnType("integer")
+                        .HasColumnName("consecuencia");
+
+                    b.Property<bool>("Discrepancia")
+                        .HasColumnType("boolean")
+                        .HasColumnName("discrepancia");
+
+                    b.Property<DateTimeOffset>("EvaluadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluada_en");
+
+                    b.Property<Guid>("ReporteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reporte_id");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("ResultadosCondiciones")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("resultados_condiciones");
+
+                    b.Property<Guid>("SeguimientoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seguimiento_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_evaluaciones_permanencia");
+
+                    b.HasIndex("ReporteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_evaluaciones_permanencia_reporte_id");
+
+                    b.HasIndex("SeguimientoId", "EvaluadaEn")
+                        .HasDatabaseName("ix_evaluaciones_permanencia_seguimiento_id_evaluada_en");
+
+                    b.ToTable("evaluaciones_permanencia", (string)null);
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.EventoProcesadoFila", b =>
                 {
                     b.Property<string>("Manejador")
@@ -708,6 +758,23 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_avisos_de_reporte_seguimiento_fila_seguimiento_id");
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.EvaluacionFila", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.ReporteFila", null)
+                        .WithMany()
+                        .HasForeignKey("ReporteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_evaluaciones_permanencia_reporte_fila_reporte_id");
+
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", null)
+                        .WithMany()
+                        .HasForeignKey("SeguimientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_evaluaciones_permanencia_seguimiento_fila_seguimiento_id");
                 });
 
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.RenovacionFila", b =>

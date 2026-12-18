@@ -150,6 +150,7 @@ public partial class GestionDeBecasApiTests
         }
         Assert.Single(await db.Set<ReporteFila>().ToListAsync());
         Assert.Single(await db.OutboxMensajes.Where(x => x.Tipo == "ReporteAcademicoCertificadoPorUniversidad").ToListAsync());
+        Assert.Empty(await db.Set<EvaluacionFila>().ToListAsync());
         var registroAuditado = await db.OutboxMensajes.SingleAsync(x => x.Tipo == "RegistroDeBitacora");
         using var json = System.Text.Json.JsonDocument.Parse(registroAuditado.Contenido);
         var actor = json.RootElement.GetProperty("actor");

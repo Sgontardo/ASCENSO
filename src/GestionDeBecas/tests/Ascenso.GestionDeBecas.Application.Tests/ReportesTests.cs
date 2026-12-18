@@ -31,6 +31,7 @@ public class ReportesTests
         Assert.Equal("Horas", Assert.Single(formulario.Condiciones).Nombre);
         var datos = new DatosAcademicos(null, null, null, null, new() { ["Horas"] = "20" });
         var entrega = await servicio.Handle(new EntregarReporteAcademico("2026-2", id, datos, []), default);
+        Assert.Equal("Recibido", entrega.Valor.Estado);
         Assert.Equal(tarde, entrega.Valor.EntregaTardia);
         Assert.Equal(tarde, raiz.EventosPendientes.OfType<ReporteAcademicoTardio>().Any());
     }

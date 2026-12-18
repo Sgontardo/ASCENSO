@@ -127,7 +127,8 @@ public sealed class UnidadDeTrabajo(
                         mensaje.ContenidoJson),
                     ct);
                 var alerta = evento as Domain.Seguimiento.ReporteAcademicoNoEntregado;
-                if (alerta != null || evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio or Domain.Seguimiento.EventoUniversitario)
+                var permanencia = (evento as Domain.Seguimiento.EventoDePermanencia)?.Contenido;
+                if (permanencia != null || alerta != null || evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio or Domain.Seguimiento.EventoUniversitario)
                 {
                     using var documento = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
                     db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -143,13 +144,19 @@ public sealed class UnidadDeTrabajo(
                             registroId = evento.EventoId,
                             accion = mensaje.Tipo,
                             ocurridoEn = evento.OcurridoEn,
-                            actor = alerta != null ? (object)new { tipo = "Sistema", nombre = "Gestión de Becas", rol = "Sistema" } : evento is Domain.Seguimiento.EventoUniversitario
+                            actor = permanencia != null || alerta != null ? (object)new { tipo = "Sistema", nombre = "Gestión de Becas", rol = "Sistema" } : evento is Domain.Seguimiento.EventoUniversitario
                                 ? (object)new { tipo = "Sistema", nombre = $"Universidad {auditado.Decision.ActorId}", rol = "Universidad" }
                                 : new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
                             entidad = new { tipo = "SeguimientoAcademico", id = auditado.AgregadoId.ToString() },
                             programaId = documento.RootElement.GetProperty("programaId"),
-                            estadoNuevo = alerta != null || evento is Domain.Seguimiento.EventoUniversitario ? mensaje.Tipo : "Recibido",
-                            datos = alerta != null ? (object)new { becaId = alerta.Contenido.BecaId,
+                            estadoNuevo = permanencia != null || alerta != null || evento is Domain.Seguimiento.EventoUniversitario ? mensaje.Tipo : "Recibido",
+                            datos = permanencia != null ? (object)new {
+                                becaId = permanencia.BecaId, periodoAcademicoId = permanencia.PeriodoAcademicoId,
+                                periodo = permanencia.Periodo, evaluacionId = permanencia.EvaluacionId,
+                                reporteId = permanencia.ReporteId, consecuencia = permanencia.Consecuencia,
+                                condicionesIncumplidas = permanencia.CondicionesIncumplidas.Select(x => x.Nombre),
+                                incidencia = permanencia.Incidencia, instante = permanencia.Instante
+                            } : alerta != null ? (object)new { becaId = alerta.Contenido.BecaId,
                                 periodoAcademicoId = alerta.Contenido.PeriodoAcademicoId, periodo = alerta.Contenido.Periodo,
                                 numeroDeAviso = alerta.Contenido.NumeroDeAviso, diasDeAtraso = alerta.Contenido.DiasDeAtraso,
                                 instante = alerta.Contenido.Instante } : new { becaId = mensaje.Correlacion, periodo = documento.RootElement.GetProperty("periodo") }

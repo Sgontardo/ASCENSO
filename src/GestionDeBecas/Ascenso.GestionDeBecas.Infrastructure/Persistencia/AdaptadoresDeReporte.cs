@@ -15,6 +15,32 @@ internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration
     internal static ConfiguracionAcademica? Leer(JsonElement json)
     {
         var c = json.Deserialize<ConfiguracionAcademica>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (c?.Condiciones != null && json.TryGetProperty("condiciones", out var condiciones) &&
+            condiciones.ValueKind == JsonValueKind.Array)
+        {
+            int indice = 0;
+            foreach (var item in condiciones.EnumerateArray())
+            {
+                var regla = c.Condiciones[indice];
+                if (regla == null) return null;
+                var nombreCampo = Texto(item, "campoAcademico");
+                var consecuencia = Texto(item, "consecuencia");
+                c.Condiciones[indice++] = regla with
+                {
+                    CampoAcademico = nombreCampo switch
+                    {
+                        "MateriasReprobadas" => "Reprobadas",
+                        "MateriasAprobadas" => "Aprobadas",
+                        "Promedio" or "Aprobadas" or "Reprobadas" or "Valores" or null => nombreCampo,
+                        _ => "Desconocido"
+                    },
+                    Consecuencia = Enum.TryParse<Domain.CicloDeVida.Becas.ConsecuenciaDePermanencia>(
+                        consecuencia, out var v) && Enum.GetName(v) == consecuencia ? v : null
+                };
+            }
+        }
+        static string? Texto(JsonElement item, string campo) => item.TryGetProperty(campo, out var valor)
+            && valor.ValueKind == JsonValueKind.String ? valor.GetString() : null;
         if (c == null || !json.TryGetProperty("consecuenciaPorReporteNoEntregado", out var campo) ||
             campo.ValueKind != JsonValueKind.String) return c;
         var nombre = campo.GetString();

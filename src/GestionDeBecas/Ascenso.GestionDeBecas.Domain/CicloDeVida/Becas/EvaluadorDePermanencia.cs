@@ -1,3 +1,4 @@
+using Ascenso.GestionDeBecas.Domain.Seguimiento;
 namespace Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
 
 public enum TipoDeCondicion
@@ -16,7 +17,7 @@ public enum ConsecuenciaDePermanencia
 }
 
 public sealed record ReglaDePermanencia(string Nombre, TipoDeCondicion Tipo, bool Obligatoria, bool EsPromedioMinimo,
-    decimal? Minimo, decimal? Maximo, ConsecuenciaDePermanencia? Consecuencia);
+    decimal? Minimo, decimal? Maximo, ConsecuenciaDePermanencia? Consecuencia, bool? ValorEsperado = null);
 
 public sealed record ValorAcademico(decimal? Numero = null, bool? SiNo = null, string? Texto = null,
     string? Archivo = null);
@@ -44,11 +45,23 @@ public static class EvaluadorDePermanencia
         }).ToArray();
 
         var incumplidas = resultados.Where(r => !r.Cumple).ToArray();
-        var consecuencia = incumplidas.Select(r => r.Condicion.Consecuencia).Max();
+        var consecuencia = MasSevera(incumplidas.Select(r => r.Condicion.Consecuencia));
         var evaluacion = new EvaluacionAcademicaVigente(beca.Id, periodoAcademicoId, incumplidas.Length == 0, promedio,
             hayConsecuenciaPendiente || consecuencia is ConsecuenciaDePermanencia.Suspension or ConsecuenciaDePermanencia.Revocacion);
         return new ResultadoDePermanencia(evaluacion, resultados, consecuencia);
     }
+
+    public static ConsecuenciaDePermanencia? MasSevera(IEnumerable<ConsecuenciaDePermanencia?> consecuencias) =>
+        consecuencias.Max();
+
+    public static ResultadoDeCondicion[] Evaluar(ReporteAcademico reporte, Condicion[] condiciones) =>
+        condiciones.Select(c =>
+        {
+            var regla = new ReglaDePermanencia(c.Nombre, (TipoDeCondicion)c.TipoDeDato, c.Obligatoria,
+                c.EsPromedio, c.Minimo, c.Maximo, c.Consecuencia, c.ValorEsperado);
+            var valor = ValorDeCondicion.Leer(reporte, c);
+            return new ResultadoDeCondicion(regla, valor, Cumple(regla, valor));
+        }).ToArray();
 
     private static bool Cumple(ReglaDePermanencia regla, ValorAcademico? valor)
     {
@@ -56,7 +69,7 @@ public static class EvaluadorDePermanencia
         {
             TipoDeCondicion.Numero when valor?.Numero is decimal numero =>
                 (!regla.Minimo.HasValue || numero >= regla.Minimo) && (!regla.Maximo.HasValue || numero <= regla.Maximo),
-            TipoDeCondicion.SiNo when valor?.SiNo is bool afirmativo => afirmativo,
+            TipoDeCondicion.SiNo when valor?.SiNo is bool afirmativo => afirmativo == (regla.ValorEsperado ?? true),
             TipoDeCondicion.Archivo when !string.IsNullOrWhiteSpace(valor?.Archivo) => true,
             TipoDeCondicion.Texto when !string.IsNullOrWhiteSpace(valor?.Texto) => true,
             _ => !regla.Obligatoria && !regla.EsPromedioMinimo && valor is null,

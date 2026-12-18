@@ -2,7 +2,16 @@ using Ascenso.GestionDeBecas.Domain.Comun;
 
 namespace Ascenso.GestionDeBecas.Domain.Seguimiento;
 
-public record Condicion(string Nombre, int TipoDeDato, bool Obligatoria, bool EsPromedioMinimo = false);
+public record Condicion(string Nombre, int TipoDeDato, bool Obligatoria, bool EsPromedioMinimo = false,
+    decimal? Minimo = null, decimal? Maximo = null, bool? ValorEsperado = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] string? CampoAcademico = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] CicloDeVida.Becas.ConsecuenciaDePermanencia? Consecuencia = null)
+{
+    internal bool EsPromedio => EsPromedioMinimo || CampoAcademico == "Promedio";
+    public bool EsDatoBase => EsPromedio || CampoAcademico is "Aprobadas" or "Reprobadas";
+    internal bool Evaluable => CampoAcademico != "Desconocido" && (!EsDatoBase || TipoDeDato == 1)
+        && (TipoDeDato != 1 || ((Minimo.HasValue || Maximo.HasValue) && !(Minimo > Maximo)));
+}
 public record ConfiguracionAcademica(decimal EscalaMinima, decimal EscalaMaxima, Condicion[] Condiciones, Guid CoordinadorId, bool IntercambioDeDatosHabilitado = false, bool ConvenioVigente = false,
     [property: System.Text.Json.Serialization.JsonIgnore] CicloDeVida.Becas.ConsecuenciaDePermanencia? ConsecuenciaPorReporteNoEntregado = null);
 public record Certificado(long Version, DatosAcademicos Datos, decimal EscalaMaxima, string Referencia);
@@ -18,7 +27,7 @@ public record DatosAcademicos(decimal? Promedio, int? Aprobadas, int? Reprobadas
         if (certificado is null)
             foreach (var nombre in new[] { "notas", "inscripcion" })
                 if (!archivos.Contains(nombre)) yield return $"Falta constancia {nombre}.";
-        foreach (var regla in c.Condiciones.Where(x => !x.EsPromedioMinimo))
+        foreach (var regla in c.Condiciones.Where(x => !x.EsDatoBase))
         {
             if (certificado?.Datos.Valores.ContainsKey(regla.Nombre) == true) continue;
             var valor = Valores.GetValueOrDefault(regla.Nombre);
@@ -62,7 +71,9 @@ public sealed partial class SeguimientoAcademico(Guid id, Guid becaId, Guid peri
     {
         if (archivos.Values.Any(r => !ReferenciaDeArchivo.Valida(r))) return Error.Validacion("Referencia de archivo inválida.");
         var previo = Vigente;
-        if (previo?.Estado == "Evaluado") return new Error("Seguimiento.Evaluado", "Solicite la corrección al Coordinador.");
+        var correccionAutorizada = decision.Rol == "Coordinador" && decision.ActorId == config.CoordinadorId &&
+            PuedeReemplazarse && previo?.Certificacion == null && certificado == null;
+        if (previo?.Estado == "Evaluado" && !correccionAutorizada) return new Error("Seguimiento.Evaluado", "Solicite la corrección al Coordinador.");
         if (previo?.Id != corregir) return new Error("Concurrencia.Conflicto", "Verifique la versión vigente.");
         if (certificado is { Datos: var d })
         {
@@ -75,6 +86,7 @@ public sealed partial class SeguimientoAcademico(Guid id, Guid becaId, Guid peri
         }
         var errores = datos.Errores(config, archivos.Keys, certificado).ToArray();
         if (errores.Length > 0) return Error.Validacion(string.Join(" ", errores));
+        if (correccionAutorizada) CerrarPropuesta();
         if (previo != null) versiones[versiones.IndexOf(previo)] = previo with { Estado = "Reemplazado" };
         var tarde = previo?.EntregaTardia ?? hoy > limite;
         // HU-51 mantiene la escala de los certificados legados cuya matrícula faltaba.
