@@ -12,6 +12,16 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 
 internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration config) : IConfiguracionDelPrograma
 {
+    internal static ConfiguracionAcademica? Leer(JsonElement json)
+    {
+        var c = json.Deserialize<ConfiguracionAcademica>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (c == null || !json.TryGetProperty("consecuenciaPorReporteNoEntregado", out var campo) ||
+            campo.ValueKind != JsonValueKind.String) return c;
+        var nombre = campo.GetString();
+        return c with { ConsecuenciaPorReporteNoEntregado = Enum.TryParse<Domain.CicloDeVida.Becas.ConsecuenciaDePermanencia>(
+            nombre, out var valor) && Enum.GetName(valor) == nombre ? valor : null };
+    }
+
     public async Task<Result<ConfiguracionAcademica>> Obtener(Guid programa, Guid universidad, CancellationToken ct)
     {
         var fallo = new Error("Seguimiento.Dependencia", "Configuración académica no disponible.");
@@ -22,7 +32,7 @@ internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration
             req.Headers.Authorization = await CredencialesDeServicio.ObtenerAsync(http, config, "GESTION_BECAS_CONFIGURACION_ACADEMICA", ct);
             using var respuesta = await http.SendAsync(req, ct);
             if (!respuesta.IsSuccessStatusCode) return fallo;
-            var c = await respuesta.Content.ReadFromJsonAsync<ConfiguracionAcademica>(ct);
+            var c = Leer(await respuesta.Content.ReadFromJsonAsync<JsonElement>(ct));
             if (c?.Condiciones == null || c.EscalaMaxima <= c.EscalaMinima || c.CoordinadorId == Guid.Empty ||
                 c.Condiciones.Any(x => x == null || string.IsNullOrWhiteSpace(x.Nombre) || x.TipoDeDato is < 1 or > 4) ||
                 c.Condiciones.DistinctBy(x => x.Nombre).Count() != c.Condiciones.Length) return fallo;

@@ -164,3 +164,23 @@ Activar Hangfire y GESTION_BECAS_CONSULTAS__HABILITADO. Por defecto el trabajo r
 Comunicaciones debe incorporar ReporteAcademicoCertificadoPorUniversidad para la persona becaria con pendientes, DiscrepanciaDeReporteDetectada, RetiroUniversitarioInformado, BecarioNoReconocidoPorUniversidad y DatosAcademicosInvalidosRecibidos para el coordinador y ConsultaAUniversidadFallida para coordinador y Dirección. El contenido incluye becaId, becarioId, personaId, programaId, universidadId, periodoAcademicoId, periodo, coordinadorId, instante, origen y pendientes. Los avisos excluyen promedio, documento y respuesta cruda. Faltan plantillas y resolución de destinatarios. Sin destino los mensajes esperan sin consumir intentos. Revisar manualmente mensajes universitarios con diez intentos sin entrega.
 
 Reportería recibe RegistroDeBitacora y la proyección del certificado completo mediante ReporteAcademicoRecibido. Confirmar deduplicación por beca y periodo frente a entregas anteriores. El historial local y la auditoría se confirman antes del envío.
+
+## HU-53 · Alertas de reporte académico vencido
+
+### Calendario y operación (D2 y D3)
+
+La apertura de HU-51 acredita la cobertura del periodo y conserva el límite inclusivo. Con el intervalo de siete días los avisos corresponden a D+1, D+8 y D+15. Si hay una interrupción se registra como máximo un aviso por beca, periodo y día local. Se cuenta desde el último aviso registrado. Una certificación pendiente exige completar las condiciones. Recibido o Evaluado detienen el proceso y se vuelven a comprobar antes del despacho. Si hay un certificado más reciente sin proyectar se espera la reconciliación de HU-52.
+
+Para PausaSolicitada, confirmar con Calendario que el GET de periodo devuelve id, fechaInicio y fechaFin (fechas ISO inclusivas). Se compara SuspendidaEn en la zona de la Fundación y FinDePausa con el periodo completo. Si faltan datos se pospone el caso y se registra una incidencia. HU-60 deberá aportar las pausas históricas una vez que dejen de figurar como vigentes.
+
+El trabajo gestion-becas-alertar-reportes-no-entregados se activa con GESTION_BECAS_ALERTAS_REPORTE__HABILITADO=true. En ese grupo CRON usa por defecto 0 8 * * *, INTERVALO_DIAS usa 7 y TAMANO_LOTE usa 100. Se aplica Fundacion__ZonaHoraria (America/Caracas por defecto). URL_BASE_BECAS debe apuntar a la ruta de detalle sin el identificador. Confirmar con el equipo la ruta relativa provisional /becas/{becaId}. No hay endpoint operativo adicional.
+
+### Programas (D4 y D5)
+
+Solicitar en la configuración académica de HU-51 el campo opcional consecuenciaPorReporteNoEntregado con el nombre LlamadoDeAtencion, Suspension o Revocacion. Otros valores se consideran ausentes. El tercer aviso origina una única propuesta Pendiente, sin cambiar la beca. Si falta D4 se informa a Dirección y se recupera la propuesta en una ejecución posterior mientras continúe el atraso. Si falla D5 se conserva el aviso al becario, se informa a Dirección y los resúmenes esperan la resolución de coordinadorId. HU-55 definirá el efecto de las decisiones sobre las alertas. HU-54 podrá asociar propuestas a evaluaciones por origen e identificador.
+
+### Comunicaciones y Reportería
+
+Acordar con 6A plantillas y destinatarios para POST /internos/eventos. ReporteAcademicoNoEntregado identifica beca, becario, persona, programa, periodo, límite, atraso, número, instante y acción requerida. ResumenDeReportesAcademicosNoEntregados agrupa por coordinadorId y día con enlaces a las becas. ConsecuenciaPorReporteNoEntregadoPropuesta incluye propuestaId, consecuencia y enlace. ConfiguracionDeReporteAcademicoFaltante se dirige a Dirección por seguimiento y causa. Se omiten notas, documentos y respuestas universitarias. Deduplicar por eventoId. Sin destino no se consumen intentos. Revisar manualmente los mensajes de 6A con diez intentos fallidos.
+
+El historial local se consulta por beca y periodo en avisos_de_reporte. El evento, la bitácora inmutable de Sistema y los mensajes salientes se confirman juntos. Reportería recibe RegistroDeBitacora con el identificador de seguimiento, programa, beca, periodo, número, días de atraso e instante.

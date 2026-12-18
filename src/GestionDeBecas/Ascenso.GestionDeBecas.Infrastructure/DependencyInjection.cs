@@ -49,6 +49,16 @@ public static class DependencyInjection
             http.Timeout = TimeSpan.FromSeconds(5);
         });
         services.AddScoped<IBecaRepository, BecaRepository>();
+        services.AddScoped<Application.Seguimiento.IAlertasDeReporte, AlertasDeReporte>();
+        services.AddScoped<Application.Seguimiento.INotificador, NotificadorDeAlertasDeReporte>();
+        services.AddScoped<Seguimiento.ProcesoDeAlertasDeReporte>();
+        services.AddScoped<Application.Seguimiento.AlertarReportesNoEntregados>();
+        services.TryAddScoped<Application.Seguimiento.IIntervaloAcademico, Seguimiento.IntervaloAcademicoHttp>();
+        int Positivo(string clave, int defecto) =>
+            int.TryParse(configuracion["GESTION_BECAS_ALERTAS_REPORTE:" + clave], out var valor) && valor > 0 ? valor : defecto;
+        services.AddSingleton(new Application.Seguimiento.OpcionesDeAlertas(
+            Positivo("INTERVALO_DIAS", 7), Positivo("TAMANO_LOTE", 100),
+            configuracion["GESTION_BECAS_ALERTAS_REPORTE:URL_BASE_BECAS"]));
         services.AddScoped<IBecasQueries, BecasQueries>();
         services.AddScoped<IBitacoraDeAuditoria, BitacoraDeAuditoria>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
