@@ -136,3 +136,31 @@ Falta acordar un único emisor. Área 5 recibe el sobre por `POST /internos/even
 ```
 
 El UUID del periodo debe corresponder al código del calendario. La fecha límite es inclusiva en la zona horaria de la Fundación. Si se omite `programaId` o vale `null`, la apertura es global. Si los plazos varían, emitir una apertura por programa con su propio UUID de evento. Reutilizar el mismo `eventoId` al reintentar. Un seguimiento ya abierto conserva su fecha límite.
+
+## HU-52 · Certificación universitaria
+
+### D2 y D3 · Apertura y calendario
+
+La consulta parte de un seguimiento abierto por HU-51. Se supone que el emisor de `PeriodoDeReporteAbierto` espera al fin académico. Falta confirmar emisor y fecha con Áreas 3 y 7. El adaptador de calendario actual solo consume el código. Se mantiene la población de becas activas, renovadas y suspendidas del periodo. Queda pendiente la cobertura histórica de becas que ya cambiaron de periodo.
+
+### D5 · Autorización del intercambio
+
+Área 3 debe ampliar la configuración académica de HU-51 con dos booleanos, `intercambioDeDatosHabilitado` y `convenioVigente`. Ambos deben ser verdaderos. Se mantiene la entrega manual sin intercambio. La habilitación requiere el contrato de configuración pendiente, las condiciones tipadas, la escala y el coordinador.
+
+Para las simulaciones se consulta la identificación documental con el contrato existente `POST /internos/otorgamiento/programas/{programaId}/datos-compromiso` a partir de postulante y postulación de la oferta. Confirmar con Programas el uso para seguimiento y con cada universidad el formato. Una identificación ausente o el marcador «—» impiden consultar. Un carnet requiere un contrato adicional.
+
+### D9 · Completitud e historial
+
+El certificado universitario prevalece y conserva la declaración anterior. Las condiciones obligatorias ausentes dejan el reporte en `Pendiente`. HU-51 permite completar las pendientes. La evaluación queda fuera de HU-52. Renovación conserva la referencia, versión, promedio y escala originales. El campo opcional `estadoMatricula` diferencia Inscrito, NoInscrito y Retirado. Un booleano falso legado exige aclaración. Si falta la apertura o D5, el PUT conserva el certificado para renovación y el proceso habilitado reconcilia la proyección posteriormente.
+
+### Proveedores simulados y operación
+
+Configurar las claves de .env.example solo en el entorno. Los dos proveedores usan POST HTTPS y Bearer. Ambos devuelven universidadId, periodo AAAA-N, version positiva, referencia y valores opcionales como diccionario de cadenas. A recibe identificacion y periodo y devuelve identificacion, promedio sobre 10, aprobadas, reprobadas y estadoMatricula. B recibe student.document y periodo y devuelve student.document, academic.average sobre 20, subjects.passed, subjects.failed y enrollment.status (active, inactive o withdrawn). HTTP 404 significa estudiante desconocido. La consulta de matrícula reutiliza el contrato completo. Las respuestas inválidas se restringen a revisión interna. Acordar acceso y plazo de conservación antes de usar datos reales.
+
+Activar Hangfire y GESTION_BECAS_CONSULTAS__HABILITADO. Por defecto el trabajo revisa pendientes cada minuto y utiliza tres intentos totales (inicial y dos reintentos), separados al menos cinco minutos, con timeout de diez segundos. La fecha diaria usa Fundacion__ZonaHoraria o America/Caracas. Una reserva interrumpida vence a los cinco minutos. Revisar incidencias de configuración antes de reintentar.
+
+### Áreas 6A y 6B
+
+Comunicaciones debe incorporar ReporteAcademicoCertificadoPorUniversidad para la persona becaria con pendientes, DiscrepanciaDeReporteDetectada, RetiroUniversitarioInformado, BecarioNoReconocidoPorUniversidad y DatosAcademicosInvalidosRecibidos para el coordinador y ConsultaAUniversidadFallida para coordinador y Dirección. El contenido incluye becaId, becarioId, personaId, programaId, universidadId, periodoAcademicoId, periodo, coordinadorId, instante, origen y pendientes. Los avisos excluyen promedio, documento y respuesta cruda. Faltan plantillas y resolución de destinatarios. Sin destino los mensajes esperan sin consumir intentos. Revisar manualmente mensajes universitarios con diez intentos sin entrega.
+
+Reportería recibe RegistroDeBitacora y la proyección del certificado completo mediante ReporteAcademicoRecibido. Confirmar deduplicación por beca y periodo frente a entregas anteriores. El historial local y la auditoría se confirman antes del envío.

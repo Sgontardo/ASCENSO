@@ -42,6 +42,7 @@ public sealed class TraductorDeEventosDeOutbox
 
         var (tipo, correlacion, carga) = evento switch
         {
+            Domain.Seguimiento.EventoUniversitario e => (e.GetType().Name, e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoRecibido e => (nameof(Domain.Seguimiento.ReporteAcademicoRecibido), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoTardio e => (nameof(Domain.Seguimiento.ReporteAcademicoTardio), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             BecaOtorgada e => (
@@ -66,13 +67,28 @@ public sealed class TraductorDeEventosDeOutbox
                 }),
             FechaDeRevisionModificada e => (nameof(FechaDeRevisionModificada), e.BecaId.ToString(), (object)new
             {
-                e.BecaId, e.SuspensionId, e.ProgramaId, e.NuevaFecha, e.VersionDeEstado, e.Instante
+                e.BecaId,
+                e.SuspensionId,
+                e.ProgramaId,
+                e.NuevaFecha,
+                e.VersionDeEstado,
+                e.Instante
             }),
             BecaSuspendida e => (nameof(BecaSuspendida), e.BecaId.ToString(), (object)new
             {
-                e.BecaId, e.SuspensionId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Tipo,
-                e.Motivo, e.AccionEsperada, e.FechaDeRevision, e.RevisionIndefinida,
-                e.VersionDeEstado, e.VersionFinancieraAnterior, e.Instante
+                e.BecaId,
+                e.SuspensionId,
+                e.BecarioId,
+                e.PersonaId,
+                e.ProgramaId,
+                e.Tipo,
+                e.Motivo,
+                e.AccionEsperada,
+                e.FechaDeRevision,
+                e.RevisionIndefinida,
+                e.VersionDeEstado,
+                e.VersionFinancieraAnterior,
+                e.Instante
             }),
             BecaActivada e => (
                 nameof(BecaActivada),
@@ -94,18 +110,42 @@ public sealed class TraductorDeEventosDeOutbox
                 }),
             BecaRenovada e => (nameof(BecaRenovada), e.BecaId.ToString(), new
             {
-                e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.UniversidadId, e.Periodo, e.PeriodoAcademicoId,
-                MontoAprobadoDelPeriodo = e.MontoAprobadoDelPeriodo.Monto, Moneda = e.MontoAprobadoDelPeriodo.Moneda,
-                e.CompromisoExigido, e.VersionDeEstado, e.Instante
+                e.BecaId,
+                e.BecarioId,
+                e.PersonaId,
+                e.ProgramaId,
+                e.UniversidadId,
+                e.Periodo,
+                e.PeriodoAcademicoId,
+                MontoAprobadoDelPeriodo = e.MontoAprobadoDelPeriodo.Monto,
+                Moneda = e.MontoAprobadoDelPeriodo.Moneda,
+                e.CompromisoExigido,
+                e.VersionDeEstado,
+                e.Instante
             }),
             RenovacionSolicitada e => (nameof(RenovacionSolicitada), e.RenovacionId.ToString(), new
             {
-                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId,
-                MontoSolicitado = e.MontoSolicitado.Monto, Moneda = e.MontoSolicitado.Moneda, e.Instante
+                e.RenovacionId,
+                e.BecaId,
+                e.BecarioId,
+                e.PersonaId,
+                e.ProgramaId,
+                e.Periodo,
+                e.PeriodoAcademicoId,
+                MontoSolicitado = e.MontoSolicitado.Monto,
+                Moneda = e.MontoSolicitado.Moneda,
+                e.Instante
             }),
             RenovacionAprobada e => (nameof(RenovacionAprobada), e.RenovacionId.ToString(), new
             {
-                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId, e.Instante
+                e.RenovacionId,
+                e.BecaId,
+                e.BecarioId,
+                e.PersonaId,
+                e.ProgramaId,
+                e.Periodo,
+                e.PeriodoAcademicoId,
+                e.Instante
             }),
             _ => (evento.GetType().Name, null, (object)evento),
         };
@@ -131,6 +171,9 @@ public sealed class DespachadorDeOutbox(
     private const string PrefijoProgramas = "GESTION_BECAS_PROGRAMAS";
     private const string PrefijoAdministracion = "GESTION_BECAS_ADMINISTRACION";
     private const string PrefijoEvaluacion = "GESTION_BECAS_EVALUACION";
+    private static readonly string[] EventosUniversitarios = ["ReporteAcademicoCertificadoPorUniversidad",
+        "DiscrepanciaDeReporteDetectada","ConsultaAUniversidadFallida","RetiroUniversitarioInformado",
+        "BecarioNoReconocidoPorUniversidad","DatosAcademicosInvalidosRecibidos"];
     private static readonly string[] EventosDeHistorial =
     [
         "BecaOtorgada", "BecaActivada", "BecaRenovada", "BecaSuspendida", "BecaReactivada", "BecaRevocada", "BecaConcluida"
@@ -171,6 +214,13 @@ public sealed class DespachadorDeOutbox(
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
                         AND CASE tipo
+                            WHEN 'ReporteAcademicoCertificadoPorUniversidad' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'DiscrepanciaDeReporteDetectada' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'ConsultaAUniversidadFallida' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'RetiroUniversitarioInformado' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'BecarioNoReconocidoPorUniversidad' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'DatosAcademicosInvalidosRecibidos' THEN {comunicaciones is not null} AND intentos < 10
+                            WHEN 'ProyeccionAcademicaCertificada' THEN {reporteria is not null} AND intentos < 10
                             WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
                             WHEN 'ReporteAcademicoRecibido' THEN {comunicaciones is not null && reporteria is not null}
                             WHEN 'ReporteAcademicoTardio' THEN {comunicaciones is not null}
@@ -205,7 +255,19 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Tipo is "ReporteAcademicoRecibido" or "ReporteAcademicoTardio" or "RegistroDeBitacora")
+                if (EventosUniversitarios.Contains(mensaje.Tipo))
+                {
+                    var aviso = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
+                    aviso.Remove("promedio");
+                    using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre with { Contenido = JsonSerializer.SerializeToElement(aviso) }, ct);
+                    envio.EnsureSuccessStatusCode();
+                }
+                else if (mensaje.Tipo == "ProyeccionAcademicaCertificada")
+                {
+                    using var envio = await cliente.PostAsJsonAsync(reporteria!, sobre with { Tipo = "ReporteAcademicoRecibido" }, ct);
+                    envio.EnsureSuccessStatusCode();
+                }
+                else if (mensaje.Tipo is "ReporteAcademicoRecibido" or "ReporteAcademicoTardio" or "RegistroDeBitacora")
                 {
                     var auditoria = mensaje.Tipo == "RegistroDeBitacora";
                     var tardio = mensaje.Tipo == "ReporteAcademicoTardio";
@@ -366,6 +428,12 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        const string consultas = "gestion-becas-consultar-universidades";
+        if (bool.TryParse(configuracion["GESTION_BECAS_CONSULTAS:HABILITADO"], out var activo) && activo)
+            recurringJobs.AddOrUpdate<Universidades.ProcesoDeConsultasAcademicas>(consultas,
+                p => p.Ejecutar(CancellationToken.None), string.IsNullOrWhiteSpace(configuracion["GESTION_BECAS_CONSULTAS:CRON"]) ? Cron.Minutely() : configuracion["GESTION_BECAS_CONSULTAS:CRON"]!);
+        else recurringJobs.RemoveIfExists(consultas);
+
         recurringJobs.AddOrUpdate<DespachadorDeOutbox>(
             IdTrabajoRecurrente,
             d => d.DespacharPendientesAsync(CancellationToken.None),

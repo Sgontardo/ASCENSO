@@ -40,6 +40,12 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ConsultaUniversitaria>(b =>
+        {
+            b.ToTable("consultas_academicas_universitarias");
+            b.HasIndex(x => new { x.BecaId, x.PeriodoId, x.Dia }).IsUnique();
+        });
+        modelBuilder.Entity<RevisionUniversitaria>().ToTable("respuestas_academicas_para_revision");
         modelBuilder.Entity<PeriodoReporteFila>(b =>
         {
             b.ToTable("periodos_de_reporte");

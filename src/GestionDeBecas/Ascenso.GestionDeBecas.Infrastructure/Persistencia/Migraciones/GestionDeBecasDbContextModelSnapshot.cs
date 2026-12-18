@@ -214,6 +214,48 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.ToTable("bitacora", (string)null);
                 });
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.ConsultaUniversitaria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<DateOnly>("Dia")
+                        .HasColumnType("date")
+                        .HasColumnName("dia");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos");
+
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_id");
+
+                    b.Property<DateTimeOffset?>("Proxima")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proxima");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consultas_academicas_universitarias");
+
+                    b.HasIndex("BecaId", "PeriodoId", "Dia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consultas_academicas_universitarias_beca_id_periodo_id_dia");
+
+                    b.ToTable("consultas_academicas_universitarias", (string)null);
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.EventoProcesadoFila", b =>
                 {
                     b.Property<string>("Manejador")
@@ -420,6 +462,32 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.ToTable("reportes_academicos", (string)null);
                 });
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.RevisionUniversitaria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConsultaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consulta_id");
+
+                    b.Property<DateTimeOffset>("RecibidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recibida_en");
+
+                    b.Property<string>("Respuesta")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("respuesta");
+
+                    b.HasKey("Id")
+                        .HasName("pk_respuestas_academicas_para_revision");
+
+                    b.ToTable("respuestas_academicas_para_revision", (string)null);
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.SeguimientoFila", b =>
                 {
                     b.Property<Guid>("Id")
@@ -430,6 +498,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid>("BecaId")
                         .HasColumnType("uuid")
                         .HasColumnName("beca_id");
+
+                    b.Property<bool>("Discrepancia")
+                        .HasColumnType("boolean")
+                        .HasColumnName("discrepancia");
 
                     b.Property<DateOnly>("Limite")
                         .HasColumnType("date")
@@ -444,9 +516,21 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("periodo_academico_id");
 
+                    b.Property<bool>("RetiroInformado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("retiro_informado");
+
+                    b.Property<bool>("SinCertificacion")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sin_certificacion");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version");
+
+                    b.Property<long>("VersionCertificada")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_certificada");
 
                     b.Property<uint>("Xmin")
                         .IsConcurrencyToken()

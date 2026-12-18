@@ -42,10 +42,18 @@ public class SeguimientoTests(PostgresFixture postgres)
         {
             db.Becas.Add(new BecaFila
             {
-                Id = Guid.NewGuid(), ProgramaId = db.Becas.Local.Count == 6 ? Guid.NewGuid() : programa,
-                UniversidadId = Guid.NewGuid(), PersonaId = Guid.NewGuid(), BecarioId = Guid.NewGuid(),
-                OfertaId = Guid.NewGuid(), PeriodoAcademicoId = e.PeriodoAcademicoId, PeriodoActual = e.Periodo,
-                Estado = estado, DuracionEnPeriodos = 4, PeriodosCubiertos = 1, MontoAprobadoDelPeriodo = 100
+                Id = Guid.NewGuid(),
+                ProgramaId = db.Becas.Local.Count == 6 ? Guid.NewGuid() : programa,
+                UniversidadId = Guid.NewGuid(),
+                PersonaId = Guid.NewGuid(),
+                BecarioId = Guid.NewGuid(),
+                OfertaId = Guid.NewGuid(),
+                PeriodoAcademicoId = e.PeriodoAcademicoId,
+                PeriodoActual = e.Periodo,
+                Estado = estado,
+                DuracionEnPeriodos = 4,
+                PeriodosCubiertos = 1,
+                MontoAprobadoDelPeriodo = 100
             });
         }
         await db.SaveChangesAsync();
@@ -114,8 +122,11 @@ public class SeguimientoTests(PostgresFixture postgres)
         foreach (var tipo in new[] { "ReporteAcademicoRecibido", "RegistroDeBitacora", "ReporteAcademicoTardio" })
             db.OutboxMensajes.Add(new OutboxMensajeFila
             {
-                Id = Guid.NewGuid(), Tipo = tipo, Origen = "Ascenso.GestionDeBecas",
-                CreadoEn = DateTimeOffset.UtcNow, OcurridoEn = DateTimeOffset.UtcNow
+                Id = Guid.NewGuid(),
+                Tipo = tipo,
+                Origen = "Ascenso.GestionDeBecas",
+                CreadoEn = DateTimeOffset.UtcNow,
+                OcurridoEn = DateTimeOffset.UtcNow
             });
         await db.SaveChangesAsync();
         var d = scope.ServiceProvider.GetRequiredService<Infrastructure.Mensajeria.DespachadorDeOutbox>();
@@ -125,6 +136,30 @@ public class SeguimientoTests(PostgresFixture postgres)
         Assert.Equal(listo, Assert.Single(filas.Where(x => x.ProcesadoEn != null)).Tipo);
         Assert.All(filas.Where(x => x.Tipo != listo), x => Assert.Equal(0, x.Intentos));
         Assert.Equal(comunicaciones ? 2 : 1, destino.Intentos);
+    }
+
+    [Fact]
+    public async Task Aviso_universitario_reintenta_sin_exponer_nota()
+    {
+        var destino = new Destino();
+        await using var bd = await postgres.CrearBaseMigradaAsync(s =>
+            s.AddHttpClient("OutboxEventos").ConfigurePrimaryHttpMessageHandler(() => destino),
+            new Dictionary<string, string?> { ["GESTION_BECAS_COMUNICACIONES_EVENTOS_URL"] = "https://comunicaciones/internos/eventos" });
+        await using var scope = bd.CrearScope();
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        db.OutboxMensajes.Add(new OutboxMensajeFila
+        {
+            Id = Guid.NewGuid(),
+            Tipo = "ReporteAcademicoCertificadoPorUniversidad",
+            Origen = "Ascenso.GestionDeBecas",
+            Contenido = "{\"promedio\":19}",
+            CreadoEn = DateTimeOffset.UtcNow,
+            OcurridoEn = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var d = scope.ServiceProvider.GetRequiredService<Infrastructure.Mensajeria.DespachadorDeOutbox>();
+        Assert.Equal(0, await d.DespacharPendientesAsync());
+        Assert.Equal(1, await d.DespacharPendientesAsync());
     }
 
     [Fact]

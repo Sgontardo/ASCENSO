@@ -78,7 +78,8 @@ public sealed class Reportes(ISeguimientos repo, IUsuarioActual usuario, IConfig
         var d = b.Certificado?.Datos;
         return new Formulario(b.BecaId, q.Periodo, b.Seguimiento.Limite, c.EscalaMinima, c.EscalaMaxima,
             c.Condiciones.Where(x => !x.EsPromedioMinimo && d?.Valores.ContainsKey(x.Nombre) != true).ToArray(),
-            d, d?.Matricula == null, vigente?.Id, vigente?.Datos, vigente?.Estado == "Recibido");
+            d, d?.Matricula == null, vigente?.Id,
+            vigente?.Certificacion is { } original ? vigente.Datos with { Promedio = original.Datos.Promedio } : vigente?.Datos, vigente?.Estado is "Recibido" or "Pendiente");
     }
     public async Task<Result<Acuse>> Handle(EntregarReporteAcademico q, CancellationToken ct)
     {

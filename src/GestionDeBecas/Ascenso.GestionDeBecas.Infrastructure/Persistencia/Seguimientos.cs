@@ -23,6 +23,10 @@ internal class SeguimientoFila
     public required string Periodo { get; set; }
     public DateOnly Limite { get; set; }
     public int Version { get; set; }
+    public long VersionCertificada { get; set; }
+    public bool Discrepancia { get; set; }
+    public bool RetiroInformado { get; set; }
+    public bool SinCertificacion { get; set; }
     public uint Xmin { get; set; }
 }
 internal class ReporteFila
@@ -84,7 +88,7 @@ internal sealed class Seguimientos(GestionDeBecasDbContext db, IRegistroDeEvento
             var c = JsonSerializer.Deserialize<ReporteAcademicoCertificado>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
             var valores = c.Valores.ToDictionary(x => x.Key, x => x.Value.Numero?.ToString(CultureInfo.InvariantCulture) ??
                 x.Value.SiNo?.ToString() ?? x.Value.Texto ?? x.Value.Archivo ?? "");
-            certificado = new(c.Version, new(c.Promedio, c.MateriasAprobadas, c.MateriasReprobadas, c.MatriculaVigente ? "Inscrito" : null, valores),
+            certificado = new(c.Version, new(c.Promedio, c.MateriasAprobadas, c.MateriasReprobadas, c.EstadoMatricula ?? (c.MatriculaVigente ? "Inscrito" : null), valores),
                 c.EscalaMaxima, c.ReferenciaDeCertificacion);
         }
         var versiones = await db.Set<ReporteFila>().Where(r => r.SeguimientoId == f.s.Id).OrderBy(x => x.Version).ToListAsync(ct);
