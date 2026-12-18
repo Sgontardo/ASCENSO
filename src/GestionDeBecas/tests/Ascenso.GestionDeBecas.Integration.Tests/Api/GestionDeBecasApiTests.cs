@@ -649,7 +649,10 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         if (azp is not null)
             claims.Add(new Claim("azp", azp));
         if (otp)
-            claims.Add(new Claim("amr", "otp"));
+        {
+            claims.Add(new Claim("amr", "pwd"));
+            claims.Add(new Claim("amr", "OTP"));
+        }
 
         var credenciales = new SigningCredentials(ClaveFirma, SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(

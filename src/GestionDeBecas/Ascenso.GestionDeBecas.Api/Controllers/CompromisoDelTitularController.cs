@@ -44,7 +44,7 @@ public sealed class CompromisoDelTitularController(ConsultasDeOtorgamiento consu
         if (!EmisionDeEnsayo.EscritorHabilitado(configuracion))
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         var sujeto = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!User.HasClaim("amr", "otp") || !Guid.TryParse(sujeto, out var coordinador) || coordinador == Guid.Empty)
+        if (!ConfiguracionDeSeguridad.TieneSegundoFactor(User) || !Guid.TryParse(sujeto, out var coordinador) || coordinador == Guid.Empty)
             return Forbid();
         return StatusCode((int)await otorgamiento.AprobarCompromisoAsync(id, coordinador, ct));
     }
@@ -62,7 +62,7 @@ public sealed class CompromisoDelTitularController(ConsultasDeOtorgamiento consu
     [Authorize(Roles = "Coordinador")]
     public async Task<IActionResult> Bandeja(CancellationToken ct)
     {
-        if (!Sujeto(out var coordinador) || !User.HasClaim("amr", "otp")) return Forbid();
+        if (!Sujeto(out var coordinador) || !ConfiguracionDeSeguridad.TieneSegundoFactor(User)) return Forbid();
         return Ok(await otorgamiento.ListarCompromisosPorRevisarAsync(coordinador, ct));
     }
 
@@ -71,7 +71,7 @@ public sealed class CompromisoDelTitularController(ConsultasDeOtorgamiento consu
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Archivo(Guid id, int numero, CancellationToken ct)
     {
-        if (!Sujeto(out var coordinador) || !User.HasClaim("amr", "otp")) return Forbid();
+        if (!Sujeto(out var coordinador) || !ConfiguracionDeSeguridad.TieneSegundoFactor(User)) return Forbid();
         var archivo = await otorgamiento.DescargarParaRevisionAsync(id, numero, coordinador, ct);
         return archivo is { } a ? File(a.Contenido, a.Mime, a.Nombre) : NotFound();
     }
@@ -82,7 +82,7 @@ public sealed class CompromisoDelTitularController(ConsultasDeOtorgamiento consu
     {
         if (!EmisionDeEnsayo.EscritorHabilitado(configuracion))
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        if (!Sujeto(out var coordinador) || !User.HasClaim("amr", "otp")) return Forbid();
+        if (!Sujeto(out var coordinador) || !ConfiguracionDeSeguridad.TieneSegundoFactor(User)) return Forbid();
         return StatusCode((int)await otorgamiento.RechazarCompromisoAsync(id, coordinador, solicitud.Motivo, ct));
     }
 

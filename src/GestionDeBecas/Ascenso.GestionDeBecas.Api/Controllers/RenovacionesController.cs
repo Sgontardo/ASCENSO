@@ -33,7 +33,7 @@ public sealed class RenovacionesController(ISender sender) : ControllerBase
     [HttpPost("{renovacionId:guid}/aprobar")]
     [Authorize(Roles = "Coordinador")]
     public Task<IActionResult> Aprobar(Guid becaId, Guid renovacionId, CancellationToken ct) =>
-        User.HasClaim("amr", "otp")
+        ConfiguracionDeSeguridad.TieneSegundoFactor(User)
             ? Ejecutar(actor => new AprobarRenovacion(becaId, renovacionId, actor), ct)
             : Task.FromResult<IActionResult>(Forbid());
 

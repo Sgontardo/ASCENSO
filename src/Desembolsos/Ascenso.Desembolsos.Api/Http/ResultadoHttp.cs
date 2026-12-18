@@ -20,6 +20,7 @@ public static class ResultadoHttp
         "DatosDePago.YaRegistrados" => StatusCodes.Status409Conflict,
         "Calendario.YaProgramado" => StatusCodes.Status409Conflict,
         "Desembolso.YaProcesado" => StatusCodes.Status409Conflict,
+        OtpErrors.CodigoDemasiadasSolicitudes => StatusCodes.Status429TooManyRequests,
         OtpErrors.CodigoServicioNoDisponible => StatusCodes.Status503ServiceUnavailable,
         "Calendario.EstadoDeBecaNoVerificable" => StatusCodes.Status503ServiceUnavailable,
         "Convenio.ServicioNoDisponible" => StatusCodes.Status503ServiceUnavailable,

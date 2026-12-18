@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Ascenso.Desembolsos.Infrastructure.Seguridad;
 
 /// <summary>
-/// ACL hacia el OTP de operaciones sensibles de Identidad (Área 7). CONTRATO PROPUESTO, por acordar:
+/// ACL hacia el OTP de operaciones sensibles de Identidad (Área 7).:
 ///   POST api/identidad/otp/emitir  {actorId, operacion, huella}         -> 200 {venceEn}
 ///   POST api/identidad/otp/validar {actorId, operacion, huella, codigo} -> 200 {validadoEn}
 ///   Error de negocio: 4xx con {codigo, intentosRestantes?} (Otp.Incorrecto, Otp.Vencido, ...)
@@ -20,13 +20,11 @@ public sealed class ServicioOtpIdentidad : IServicioOtp
     private sealed record ErrorDto(string? Codigo, int? IntentosRestantes);
 
     private readonly HttpClient _http;
-    private readonly IReloj _reloj;
     private readonly ILogger<ServicioOtpIdentidad> _log;
 
-    public ServicioOtpIdentidad(HttpClient http, IReloj reloj, ILogger<ServicioOtpIdentidad> log)
+    public ServicioOtpIdentidad(HttpClient http, ILogger<ServicioOtpIdentidad> log)
     {
         _http = http;
-        _reloj = reloj;
         _log = log;
     }
 
@@ -41,7 +39,7 @@ public sealed class ServicioOtpIdentidad : IServicioOtp
                 return Result.Fallo<EmisionDeOtp>(await MapearErrorAsync(resp, ct));
 
             var cuerpo = await resp.Content.ReadFromJsonAsync<EmisionDto>(ct);
-            return cuerpo is null
+            return cuerpo is null || cuerpo.VenceEn == default
                 ? Result.Fallo<EmisionDeOtp>(OtpErrors.ServicioNoDisponible())
                 : Result.Exito(new EmisionDeOtp(cuerpo.VenceEn));
         }
@@ -63,7 +61,10 @@ public sealed class ServicioOtpIdentidad : IServicioOtp
                 return Result.Fallo<ComprobanteOtp>(await MapearErrorAsync(resp, ct));
 
             var cuerpo = await resp.Content.ReadFromJsonAsync<ValidacionDto>(ct);
-            return Result.Exito(new ComprobanteOtp(proposito, actorId, huella, cuerpo?.ValidadoEn ?? _reloj.Ahora));
+            if (cuerpo?.ValidadoEn is not { } fecha || fecha == default)
+                return Result.Fallo<ComprobanteOtp>(OtpErrors.ServicioNoDisponible());
+
+            return Result.Exito(new ComprobanteOtp(proposito, actorId, huella, fecha));
         }
         catch (Exception ex) when (EsFalloDeTransporte(ex, ct))
         {
@@ -76,13 +77,21 @@ public sealed class ServicioOtpIdentidad : IServicioOtp
         ex is HttpRequestException or JsonException or NotSupportedException
         || (ex is TaskCanceledException && !ct.IsCancellationRequested);
 
-    private static async Task<Error> MapearErrorAsync(HttpResponseMessage resp, CancellationToken ct)
+    private async Task<Error> MapearErrorAsync(HttpResponseMessage resp, CancellationToken ct)
     {
-        if ((int)resp.StatusCode >= 500)
+        if ((int)resp.StatusCode == 429)
+            return OtpErrors.DemasiadasSolicitudes();
+        if ((int)resp.StatusCode is not (400 or 422))
             return OtpErrors.ServicioNoDisponible();
 
         ErrorDto? e = null;
         try { e = await resp.Content.ReadFromJsonAsync<ErrorDto>(ct); } catch (JsonException) { }
+
+        if ((int)resp.StatusCode == 400 && e?.Codigo == "Validacion.Datos")
+            return Error.Validacion("Los datos de verificación no son válidos.");
+
+        if ((int)resp.StatusCode != 422)
+            return Incompatible(resp);
 
         return e?.Codigo switch
         {
@@ -90,7 +99,15 @@ public sealed class ServicioOtpIdentidad : IServicioOtp
             "Otp.Vencido" => OtpErrors.Vencido(),
             "Otp.IntentosAgotados" => OtpErrors.IntentosAgotados(),
             "Otp.YaUsado" => OtpErrors.YaUsado(),
-            _ => OtpErrors.NoSolicitado()
+            "Otp.NoSolicitado" => OtpErrors.NoSolicitado(),
+            "Otp.SinCorreo" => OtpErrors.SinCorreo(),
+            _ => Incompatible(resp)
         };
+    }
+
+    private Error Incompatible(HttpResponseMessage respuesta)
+    {
+        _log.LogWarning("Respuesta OTP inesperada de Identidad (HTTP {Estado}).", (int)respuesta.StatusCode);
+        return OtpErrors.ServicioNoDisponible();
     }
 }

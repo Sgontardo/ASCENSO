@@ -1,3 +1,4 @@
+using Ascenso.GestionDeBecas.Api.Seguridad;
 using System.Security.Claims;
 using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Microsoft.AspNetCore.Authorization;
@@ -17,7 +18,7 @@ public sealed class EmisionDeOtorgamientoController(IServiceScopeFactory scopes,
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Escritura de Otorgamiento deshabilitada");
 
         var sujeto = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!User.HasClaim("amr", "otp") || !Guid.TryParse(sujeto, out var actorId) || actorId == Guid.Empty)
+        if (!ConfiguracionDeSeguridad.TieneSegundoFactor(User) || !Guid.TryParse(sujeto, out var actorId) || actorId == Guid.Empty)
             return Forbid();
         if (solicitud.PostulacionIds is null || solicitud.PostulacionIds.Count == 0
             || solicitud.PostulacionIds.Any(id => id == Guid.Empty))

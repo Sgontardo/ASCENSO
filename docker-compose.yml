@@ -162,11 +162,13 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ascenso
       KEYCLOAK_AUDIENCIA: desembolsos-api
+      IDENTIDAD_URL: http://administracion:8080
+      IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       SEGUIMIENTO_URL: http://gestion-de-becas:8080
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-};${DESEMBOLSOS_EVENTOS_DESTINO_URL:-}"
       Hangfire__Habilitado: "true"
     ports: ["5004:8080"]
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
 
   gestion-de-becas:       # Área 5 · :5005 · /api/seguimiento (primera etapa de Gestión de la Beca)
     build: ./src/GestionDeBecas

@@ -14,6 +14,11 @@ public static class PoliticasDeAutorizacion
 
 public static class ConfiguracionDeSeguridad
 {
+    public static bool TieneSegundoFactor(ClaimsPrincipal usuario) =>
+        usuario.Claims.Any(c =>
+            c.Type is "amr" or "http://schemas.microsoft.com/claims/authnmethodsreferences"
+            && string.Equals(c.Value, "otp", StringComparison.OrdinalIgnoreCase));
+
     public static IServiceCollection AddSeguridadKeycloak(
         this IServiceCollection services,
         IHostEnvironment ambiente)
@@ -31,15 +36,15 @@ public static class ConfiguracionDeSeguridad
                     ? []
                     : audienciasCrudas.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-                if (!string.IsNullOrWhiteSpace(autoridad))
-                    options.Authority = autoridad;
+                if (string.IsNullOrWhiteSpace(autoridad) || audiencias.Length == 0)
+                    throw new InvalidOperationException("Configure la autoridad y la audiencia de Keycloak.");
 
+                options.Authority = autoridad;
                 options.RequireHttpsMetadata = !ambiente.IsDevelopment();
                 options.MapInboundClaims = false;
-                options.TokenValidationParameters.ValidateAudience = audiencias.Length > 0;
-                if (audiencias.Length > 0)
-                    options.TokenValidationParameters.ValidAudiences = audiencias;
-            });
+                options.TokenValidationParameters.ValidateAudience = true;
+                options.TokenValidationParameters.ValidAudiences = audiencias;
+            }).ValidateOnStart();
 
         services.AddTransient<IClaimsTransformation, TransformadorDeRolesKeycloak>();
 
@@ -50,9 +55,7 @@ public static class ConfiguracionDeSeguridad
                 .RequireAssertion(c => Guid.TryParse(c.User.FindFirstValue("sub"), out var id) && id != Guid.Empty))
             .AddPolicy("SuspenderBeca", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
                 .RequireAssertion(ctx =>
-                    ctx.User.Claims.Any(c =>
-                        c.Type is "amr" or "http://schemas.microsoft.com/claims/authnmethodsreferences"
-                        && string.Equals(c.Value, "otp", StringComparison.Ordinal))
+                    TieneSegundoFactor(ctx.User)
                     && Guid.TryParse(
                         ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),
                         out var id)

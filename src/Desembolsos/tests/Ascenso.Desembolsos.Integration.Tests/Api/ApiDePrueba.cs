@@ -58,12 +58,17 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
     public ApiDePrueba(PostgresFixture pg) => _pg = pg;
 
+    public bool LimitarOtp { get; init; }
+
     public SeguimientoFalso Seguimiento { get; } = new();
     public CapturaDeLogs Logs { get; } = new();
     public ControlDeOtp Otp { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("DESEMBOLSOS_OTP_RATE_LIMIT_HABILITADO", LimitarOtp.ToString());
+        builder.UseSetting("DESEMBOLSOS_OTP_RATE_LIMIT_SOLICITUDES", "1");
+        builder.UseSetting("DESEMBOLSOS_OTP_RATE_LIMIT_CONFIRMACIONES", "1");
         builder.UseEnvironment("Development");
         builder.ConfigureLogging(l => l.AddProvider(Logs));
 
