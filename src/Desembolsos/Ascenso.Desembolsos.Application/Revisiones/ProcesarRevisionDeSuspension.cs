@@ -16,7 +16,7 @@ public sealed record ResolverRevisionesPorEstadoDeBeca(Guid EventoId, Guid BecaI
     long VersionDeEstado) : IComando;
 
 public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRepository revisiones,
-    IEventosProcesados procesados) : IRequestHandler<RegistrarRevisionPorSuspension, Result>,
+    IEventosProcesados procesados, IBecasParaPagosRepository? becas = null) : IRequestHandler<RegistrarRevisionPorSuspension, Result>,
     IRequestHandler<AplicarFechaDeRevisionModificada, Result>, IRequestHandler<ResolverRevisionesPorEstadoDeBeca, Result>
 {
     private const string Manejador = "revision-por-beca-suspendida";
@@ -74,6 +74,25 @@ public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRep
         else if (Coincide(revision, evento))
         {
             revision.PosponerRevision(evento.NuevaFecha, evento.VersionDeEstado);
+        }
+
+        if (becas is not null)
+        {
+            var replica = await becas.ObtenerAsync(new BecaId(evento.BecaId), ct);
+            if (replica is not null
+                && replica.Estado == EstadoDeLaBeca.Suspendida
+                && replica.Suspension?.SuspensionId == evento.SuspensionId)
+            {
+                await becas.ActualizarAsync(
+                    replica with
+                    {
+                        Suspension = replica.Suspension with
+                        {
+                            FechaDeRevision = evento.NuevaFecha,
+                            RevisionIndefinida = false
+                        }
+                    }, ct);
+            }
         }
 
         await procesados.MarcarAsync(manejador, evento.EventoId, ct);

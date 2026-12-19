@@ -48,6 +48,7 @@ public static class DependencyInjection
             sp => sp.GetRequiredService<CalendarioDeDesembolsosQueries>());
         services.AddScoped<IDesembolsosPorResolverQueries>(
             sp => sp.GetRequiredService<CalendarioDeDesembolsosQueries>());
+        services.AddScoped<IMisDesembolsosQueries, MisDesembolsosQueries>();
         services.AddScoped<IConciliacionDePagosRepository, ConciliacionDePagosRepository>();
         services.AddScoped<IBecasParaPagosRepository, BecasParaPagosRepository>();
         services.AddScoped<IEventosProcesados, EventosProcesadosRepository>();

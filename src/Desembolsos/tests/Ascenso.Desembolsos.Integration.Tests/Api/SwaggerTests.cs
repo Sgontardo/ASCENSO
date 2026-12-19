@@ -29,6 +29,7 @@ public sealed class SwaggerTests : IDisposable
             "/api/desembolsos/mi-beca/datos-de-pago/modificacion/solicitud",
             "/api/desembolsos/mi-beca/datos-de-pago/modificacion/confirmacion",
             "/api/desembolsos/mi-beca/datos-de-pago/historial",
+            "/api/desembolsos/mi-beca/desembolsos",
             "/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/solicitud",
             "/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/confirmacion",
             "/api/desembolsos/becarios/{becarioId}/datos-de-pago/historial",
@@ -56,6 +57,8 @@ public sealed class SwaggerTests : IDisposable
             .TryGetProperty("post", out _).Should().BeTrue();
         rutas.GetProperty("/api/desembolsos/mi-beca/datos-de-pago/historial")
             .TryGetProperty("get", out _).Should().BeTrue();
+        rutas.GetProperty("/api/desembolsos/mi-beca/desembolsos")
+            .GetProperty("get").GetProperty("summary").GetString().Should().NotBeNullOrWhiteSpace();
         rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/solicitud")
             .TryGetProperty("post", out _).Should().BeTrue();
         rutas.GetProperty("/api/desembolsos/becarios/{becarioId}/datos-de-pago/modificacion/confirmacion")
