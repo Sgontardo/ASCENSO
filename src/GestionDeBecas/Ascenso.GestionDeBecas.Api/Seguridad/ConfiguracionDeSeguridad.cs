@@ -42,6 +42,14 @@ public static class ConfiguracionDeSeguridad
                 options.Authority = autoridad;
                 options.RequireHttpsMetadata = !ambiente.IsDevelopment();
                 options.MapInboundClaims = false;
+                var emisorPublicoCrudo = configuracion["GESTION_BECAS_KEYCLOAK_ISSUER"];
+                if (string.IsNullOrWhiteSpace(emisorPublicoCrudo))
+                    emisorPublicoCrudo = configuracion["KEYCLOAK_ISSUER"];
+                var emisorPublico = emisorPublicoCrudo?.Trim().TrimEnd('/');
+                if (!string.IsNullOrWhiteSpace(emisorPublico))
+                    options.TokenValidationParameters.ValidIssuers = new[] { autoridad, emisorPublico }
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
                 options.TokenValidationParameters.ValidateAudience = true;
                 options.TokenValidationParameters.ValidAudiences = audiencias;
             }).ValidateOnStart();
@@ -81,11 +89,31 @@ public static class ConfiguracionDeSeguridad
         return services;
     }
 
+    public static void ValidarConfiguracionDeIdentidad(IConfiguration configuracion, IHostEnvironment ambiente)
+    {
+        if (configuracion.GetValue<bool>("IDENTIDAD_SIMULADO"))
+        {
+            if (!ambiente.IsDevelopment())
+                throw new InvalidOperationException("IDENTIDAD_SIMULADO requiere Development.");
+            return;
+        }
+
+        if (ambiente.IsDevelopment())
+            return;
+
+        var identidadUrl = configuracion["IDENTIDAD_URL"];
+        if (!Uri.TryCreate(identidadUrl, UriKind.Absolute, out var url)
+            || url.Scheme is not ("http" or "https")
+            || url.UserInfo.Length != 0)
+            throw new InvalidOperationException(
+                "Falta IDENTIDAD_URL o no es una URL http(s) válida sin credenciales: fuera de Development es obligatoria.");
+    }
+
     private static string? ResolverAutoridad(IConfiguration configuracion)
     {
         var explicita = configuracion["KEYCLOAK_AUTHORITY"];
         if (!string.IsNullOrWhiteSpace(explicita))
-            return explicita.Trim();
+            return explicita.Trim().TrimEnd('/');
 
         var url = configuracion["KEYCLOAK_URL"];
         if (string.IsNullOrWhiteSpace(url))

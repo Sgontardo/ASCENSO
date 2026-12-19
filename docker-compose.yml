@@ -153,15 +153,18 @@ services:
 
   desembolsos:
     build: ./src/Desembolsos
+    container_name: ascenso-desembolsos
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Desembolsos__AplicarMigracionesAlIniciar: "true"
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
       POSTGRES_DB: ascenso_desembolsos
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ascenso
       KEYCLOAK_AUDIENCIA: desembolsos-api
+      DESEMBOLSOS_KEYCLOAK_ISSUER: ${DESEMBOLSOS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       IDENTIDAD_URL: http://administracion:8080
       IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       SEGUIMIENTO_URL: http://gestion-de-becas:8080
@@ -169,6 +172,7 @@ services:
       Hangfire__Habilitado: "true"
     ports: ["5004:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
+    restart: unless-stopped
 
   gestion-de-becas:       # Área 5 · :5005 · /api/seguimiento (primera etapa de Gestión de la Beca)
     build: ./src/GestionDeBecas
@@ -188,6 +192,7 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-gestion-becas-api,seguimiento-api}
+      GESTION_BECAS_KEYCLOAK_ISSUER: ${GESTION_BECAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       IDENTIDAD_URL: http://administracion:8080
       IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
@@ -279,6 +284,7 @@ services:
         NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO: ${NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO:-}
         POSTULACIONES_API_URL: http://postulacion:8080
         PROGRAMAS_API_URL: http://programas:8080
+        DESEMBOLSOS_API_URL: http://desembolsos:8080
         GESTION_BECAS_API_URL: http://gestion-de-becas:8080
         NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION: ${NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION:-false}
     container_name: ascenso-web
@@ -287,12 +293,15 @@ services:
       HOSTNAME: 0.0.0.0
       POSTULACIONES_API_URL: http://postulacion:8080
       PROGRAMAS_API_URL: http://programas:8080
+      DESEMBOLSOS_API_URL: http://desembolsos:8080
       GESTION_BECAS_API_URL: http://gestion-de-becas:8080
     ports: ["${WEB_PORT:-3000}:3000"]
     depends_on:
       postulacion: { condition: service_started }
       evaluacion: { condition: service_started }
       programas: { condition: service_started }
+      desembolsos: { condition: service_started }
+      gestion-de-becas: { condition: service_started }
       keycloak: { condition: service_started }
     restart: unless-stopped
 

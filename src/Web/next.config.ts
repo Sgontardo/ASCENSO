@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const directorioRaiz = path.dirname(fileURLToPath(import.meta.url));
 const postulaciones = (process.env.POSTULACIONES_API_URL ?? "http://127.0.0.1:5001").replace(/\/+$/, "");
+const desembolsos = (process.env.DESEMBOLSOS_API_URL?.trim() || "http://127.0.0.1:5004").replace(/\/+$/, "");
 const gestionDeBecas = (process.env.GESTION_BECAS_API_URL?.trim() || "http://127.0.0.1:5005").replace(/\/+$/, "");
 const programas = (process.env.PROGRAMAS_API_URL ?? "http://127.0.0.1:5003").replace(/\/+$/, "");
 
@@ -30,6 +31,7 @@ const nextConfig: NextConfig = {
         source: `/api/postulaciones${ruta}`,
         destination: `${postulaciones}${ruta}`,
       })),
+      { source: "/api/desembolsos/:ruta*", destination: `${desembolsos}/api/desembolsos/:ruta*` },
       { source: "/api/seguimiento/:ruta*", destination: `${gestionDeBecas}/api/seguimiento/:ruta*` },
       // Programas (Área 3) ya publica sus rutas bajo /api/programas y no habilita CORS.
       { source: "/api/programas", destination: `${programas}/api/programas` },
