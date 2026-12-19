@@ -251,7 +251,8 @@ internal sealed class ManejadorDeRolDeBecario : IManejadorDeEventoRecibido
     {
         if (CamposDeLaCuenta.Select(c => Id(evento.Contenido, c)).FirstOrDefault(id => id is not null) is not { } cuenta)
             return Result.Exito(); // sin la cuenta no hay a quién asignar el rol
-        return await _sender.Send(new AsignarRolDeBecario(cuenta), ct);
+        var becarioId = Id(evento.Contenido, "becarioId");
+        return await _sender.Send(new AsignarRolDeBecario(cuenta, becarioId), ct);
     }
 
     private static Guid? Id(JsonElement contenido, string nombre)

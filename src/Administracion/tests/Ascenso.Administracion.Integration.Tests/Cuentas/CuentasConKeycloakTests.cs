@@ -85,10 +85,11 @@ public sealed class CuentasConKeycloakTests
         var creada = await Crear(correo);
         await KeycloakDePrueba.CompletarAccion(await _api.EnlaceDelUltimoCorreo(correo));
 
+        var becarioId = Guid.NewGuid();
         var sobre = new
         {
             eventoId = Guid.NewGuid(), tipo = "BecarioHabilitado", origen = "Ascenso.Programas", ocurridoEn = DateTimeOffset.UtcNow,
-            correlacion = "prueba-hu73", contenido = new { becarioId = Guid.NewGuid(), usuarioId = creada.Id }
+            correlacion = "prueba-hu73", contenido = new { becarioId, usuarioId = creada.Id }
         };
         (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
@@ -96,6 +97,22 @@ public sealed class CuentasConKeycloakTests
         var (estado, cuerpo) = await _api.IniciarSesion(correo, Contrasena);
         estado.Should().Be(HttpStatusCode.OK);
         KeycloakDePrueba.RolesDelToken(cuerpo).Should().Contain(new[] { "Postulante", "Becario" });
+        KeycloakDePrueba.CargaDelJwt(cuerpo.GetProperty("access_token").GetString()!)
+            .GetProperty("becarioId").GetString().Should().Be(becarioId.ToString());
+
+        // Reintento idempotente cuando el usuario ya tiene atributos previos en Keycloak.
+        var reintento = new
+        {
+            eventoId = Guid.NewGuid(), tipo = "BecarioHabilitado", origen = "Ascenso.Programas", ocurridoEn = DateTimeOffset.UtcNow,
+            correlacion = "prueba-hu73-reintento", contenido = new { becarioId, usuarioId = creada.Id }
+        };
+        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", reintento)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
+
+        var (estado2, cuerpo2) = await _api.IniciarSesion(correo, Contrasena);
+        estado2.Should().Be(HttpStatusCode.OK);
+        KeycloakDePrueba.CargaDelJwt(cuerpo2.GetProperty("access_token").GetString()!)
+            .GetProperty("becarioId").GetString().Should().Be(becarioId.ToString());
     }
 
     private static string Correo() => $"postulante-{Guid.NewGuid():N}@prueba.test";

@@ -20,8 +20,8 @@ public sealed record ReenviarVerificacionDeCorreo(string? Correo) : IRequest<Res
 /// <summary>Pedir el enlace para definir una contraseña nueva (FA-5). Responde igual exista o no la cuenta.</summary>
 public sealed record SolicitarRecuperacionDeContrasena(string? Correo) : IRequest<Result>, IConsulta;
 
-/// <summary>Al aceptar una oferta, la misma cuenta recibe el rol Becario (FA-6, CA-73.5). Idempotente.</summary>
-public sealed record AsignarRolDeBecario(Guid CuentaId) : IRequest<Result>, IComando;
+/// <summary>Al aceptar una oferta, la misma cuenta recibe el rol Becario y, si viene, el atributo becarioId (FA-6, CA-73.5). Idempotente.</summary>
+public sealed record AsignarRolDeBecario(Guid CuentaId, Guid? BecarioId = null) : IRequest<Result>, IComando;
 
 /// <summary>Traduce los eventos nuevos de Keycloak a la bitácora (trabajo cada minuto).</summary>
 public sealed record TraducirEventosDeIdentidad : IRequest<Result<int>>, IComando;
@@ -85,6 +85,11 @@ internal sealed class CasosDeCuentas :
         var id = new UsuarioId(comando.CuentaId);
         var rol = await _identidad.AgregarRolAsync(id, Cuenta.RolBecario, ct);
         if (rol.EsFallo) return rol;
+        if (comando.BecarioId is { } b && b != Guid.Empty)
+        {
+            var atributo = await _identidad.EstablecerAtributoAsync(id, "becarioId", b.ToString(), ct);
+            if (atributo.EsFallo) return atributo;
+        }
         if (await _cuentas.ObtenerAsync(id, ct) is { } cuenta) cuenta.AsignarRolBecario(_reloj.Ahora);
         return Result.Exito();
     }

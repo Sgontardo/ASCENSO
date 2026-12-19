@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Ascenso.Administracion.Application.Usuarios;
 using Ascenso.Administracion.Domain.Comun;
@@ -131,6 +132,23 @@ internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
 
     public Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default) =>
         Intentar("agregar el rol", () => AgregarRol(id, rol, ct), ct);
+
+    public Task<Result> EstablecerAtributoAsync(UsuarioId id, string nombre, string valor, CancellationToken ct = default) =>
+        Intentar("establecer el atributo del usuario", async () =>
+        {
+            using var get = await Enviar(HttpMethod.Get, $"/users/{id}", null, ct);
+            get.EnsureSuccessStatusCode();
+            var usuario = JsonNode.Parse(await get.Content.ReadAsStringAsync(ct))?.AsObject()
+                          ?? throw new HttpRequestException("Keycloak no devolvió la representación del usuario.");
+            if (usuario["attributes"] is not JsonObject atributos)
+            {
+                atributos = new JsonObject();
+                usuario["attributes"] = atributos;
+            }
+            atributos[nombre] = new JsonArray(valor);
+            using var put = await Enviar(HttpMethod.Put, $"/users/{id}", usuario, ct);
+            put.EnsureSuccessStatusCode();
+        }, ct);
 
     /// <summary>
     /// Correo de Keycloak con el enlace de la acción (vence a las 24 horas). Con <c>Cuentas:ClienteDelPortal</c> y
@@ -299,6 +317,9 @@ public sealed class ProveedorDeIdentidadSimulado : IProveedorDeIdentidad
 
     public Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default) => Hacer(id, c => c.Roles.Add(rol));
 
+    public Task<Result> EstablecerAtributoAsync(UsuarioId id, string nombre, string valor, CancellationToken ct = default) =>
+        Hacer(id, c => c.Atributos[nombre] = valor);
+
     private Task<Result<T>> Responder<T>(Func<T> accion)
     {
         if (Fallar) return Task.FromResult(Result.Fallo<T>(ErroresDeIdentidad.ProveedorNoDisponible));
@@ -327,6 +348,7 @@ public sealed class CuentaSimulada(UsuarioId id, string correo, HashSet<string> 
     public bool SegundoFactorPendiente { get; set; }
     public int Verificaciones { get; set; }
     public int Recuperaciones { get; set; }
+    public Dictionary<string, string> Atributos { get; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>Sin cuenta de servicio de Keycloak configurada no se pueden gestionar cuentas: todo responde 503.</summary>
@@ -345,4 +367,5 @@ internal sealed class ProveedorDeIdentidadNoDisponible : IProveedorDeIdentidad
     public Task<Result> EnviarVerificacionAsync(UsuarioId id, CancellationToken ct = default) => No();
     public Task<Result> EnviarRecuperacionAsync(UsuarioId id, CancellationToken ct = default) => No();
     public Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default) => No();
+    public Task<Result> EstablecerAtributoAsync(UsuarioId id, string nombre, string valor, CancellationToken ct = default) => No();
 }
