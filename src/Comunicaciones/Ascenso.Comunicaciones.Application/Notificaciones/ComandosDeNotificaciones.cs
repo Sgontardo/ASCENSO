@@ -57,7 +57,11 @@ internal sealed class ManejadoresDeNotificaciones :
         try
         {
             solicitudes = _catalogo.Traducir(comando.Tipo, comando.Contenido);
-            if (comando.Tipo == CatalogoDeNotificaciones.ResumenDeReanudaciones)
+            if (comando.Tipo == CatalogoDeNotificaciones.ResumenDeCancelaciones)
+                hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("eventoDeFinDeBecaId");
+            else if (comando.Tipo == CatalogoDeNotificaciones.PagoPosterior)
+                hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("desembolsoId");
+            else if (comando.Tipo == CatalogoDeNotificaciones.ResumenDeReanudaciones)
                 hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("reactivacionId");
             else if (comando.Tipo != CatalogoDeNotificaciones.BecaReactivada &&
                      CatalogoDeNotificaciones.EsAvisoDeSuspension(comando.Tipo))

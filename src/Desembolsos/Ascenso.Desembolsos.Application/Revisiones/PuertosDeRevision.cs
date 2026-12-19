@@ -9,6 +9,7 @@ public interface IRevisionDeSuspensionRepository
     Task<RevisionDeSuspension?> ObtenerAsync(Guid suspensionId, CancellationToken ct);
     Task<IReadOnlyList<RevisionDeSuspension>> VigentesPorBecaAsync(Guid becaId, CancellationToken ct);
     void Agregar(RevisionDeSuspension revision);
+    Task<bool> BecaFinalizadaAsync(Guid becaId, CancellationToken ct);
     Task BloquearBecaAsync(Guid becaId, CancellationToken ct);
     Task<AplicarFechaDeRevisionModificada?> PosposicionAsync(Guid suspensionId, CancellationToken ct);
     void Conservar(AplicarFechaDeRevisionModificada evento);

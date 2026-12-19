@@ -96,7 +96,7 @@ public sealed class BecaEventosAdapter
         catch (JsonException) { return error; }
     }
 
-    public Result<IComando?> TraducirRevision(SobreDeEvento? sobre)
+    public Result<IComando?> TraducirRevisionOCierre(SobreDeEvento? sobre)
     {
         var tipo = sobre?.Tipo?.Trim().ToLowerInvariant() switch
         {
@@ -115,6 +115,15 @@ public sealed class BecaEventosAdapter
             return error;
         try
         {
+            if (tipo is "BecaRevocada" or "BecaConcluida")
+            {
+                var datos = sobre.Contenido.Deserialize<FinDeBeca>(Json);
+                if (datos is null || datos.Instante == default || !sobre.Contenido.TryGetProperty("causa", out var causa)
+                    || causa.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(causa.GetString())) return error;
+                var fin = datos with { EventoId = sobre.EventoId, Instante = datos.Instante.ToUniversalTime() };
+                IComando comando = tipo == "BecaRevocada" ? new AplicarRevocacionDeBeca(fin) : new AplicarConclusionDeBeca(fin);
+                return Result.Exito<IComando?>(comando);
+            }
             var c = sobre.Contenido.Deserialize<ContenidoRevision>(Json);
             if (c is null || c.BecaId == Guid.Empty || c.VersionDeEstado < 1)
                 return error;

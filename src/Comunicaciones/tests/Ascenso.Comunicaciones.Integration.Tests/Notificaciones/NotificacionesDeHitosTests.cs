@@ -110,6 +110,36 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task FinDeBecaGeneraAvisosLegalesResumenYConciliacionSinDuplicados()
+    {
+        var becaId = Guid.NewGuid();
+        var pagos = Enumerable.Range(0, 2).Select(_ => new { desembolsoId = Guid.NewGuid(),
+            periodo = "2026-1", monto = 300, moneda = "USD" }).ToList();
+        var legal = Sobre("BecaRevocada", new { becaId, becarioId = Guid.NewGuid(), motivo = "Motivo", causa = "Otra" });
+        var resumen = Sobre("DesembolsosCanceladosPorFinDeBeca", new { eventoDeFinDeBecaId = legal.eventoId,
+            becaId, causa = "Revocacion", desembolsos = pagos });
+        var pago = Guid.NewGuid();
+        var alerta = Sobre("PagoPosteriorAlCambioDeEstado", new { becaId, desembolsoId = pago, monto = 100,
+            moneda = "USD", estadoDeLaBeca = "Revocada", instanteDelCambio = DateTimeOffset.UtcNow.AddSeconds(-2),
+            confirmadoEn = DateTimeOffset.UtcNow });
+        foreach (var sobre in new[] { resumen, legal, alerta })
+        {
+            await Publicar(sobre);
+            await Publicar(sobre);
+        }
+        await ProcesarBandeja();
+        await using var scope = _api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        var avisos = await db.Notificaciones.AsNoTracking()
+            .Where(n => n.EventoOrigen.Id == legal.eventoId || n.EventoOrigen.Id == pago).ToListAsync();
+        Assert.Equal(4, avisos.Count(n => n.Tipo == legal.tipo));
+        Assert.Equal(2, avisos.Count(n => n.Tipo == alerta.tipo));
+        Assert.Equal(2, avisos.Count(n => n.Tipo == resumen.tipo));
+        foreach (var aviso in avisos.Where(n => n.Tipo == resumen.tipo))
+            foreach (var d in pagos) Assert.Contains(d.desembolsoId.ToString(), aviso.Contenido.QueOcurrio);
+    }
+
+    [Fact]
     public async Task ReactivacionAgrupaPagosYNotificaUnaVezPorCuenta()
     {
         var cuenta = ApiDePrueba.AdministradorFinanciero;

@@ -62,7 +62,7 @@ Estos efectos se disparan al recibir, de forma asíncrona e idempotente, `BecaSu
 |---|---|---|---|
 | HU-45 | `Beca.Suspender` | `DetenerProgramados` | El comprometido no cambia (CA-45.2). |
 | HU-47 | `Beca.Reactivar` | `ReanudarDetenidos` | Lo cancelado por periodo cerrado vuelve al disponible (CA-47.4). |
-| HU-48 | `Beca.Revocar` | `CancelarPendientesPorFinDeBeca` | El Área 3 libera el comprometido y el cupo al recibir `DesembolsoCancelado` / `BecaRevocada`; este servicio no los modifica. Los `Pagado` se conservan (CA-48.1). |
+| HU-48 | `Beca.Revocar` o conclusión de HU-58 | `CancelarPendientesPorFinDeBeca` | Programas cierra la reserva al recibir `BecaRevocada` o `BecaConcluida`. Cada `DesembolsoCancelado` terminal conserva la trazabilidad sin otra liberación. Los Pagados permanecen intactos (CA-48.1). |
 
 ## Ejemplo (C#)
 

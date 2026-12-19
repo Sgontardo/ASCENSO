@@ -197,7 +197,8 @@ public class CompromisoHandlersTests
         _compromisos.ObtenerIdsPorAlertarAsync(Ahora, Arg.Any<CancellationToken>()).Returns([vencido.Id, _compromiso.Id, Guid.NewGuid()]);
         _compromisos.ObtenerPorIdAsync(vencido.Id, Arg.Any<CancellationToken>()).Returns(vencido);
         _compromisos.ObtenerPorIdAsync(_compromiso.Id, Arg.Any<CancellationToken>()).Returns(_compromiso);
-        var servicio = new AlertaDeCompromisosVencidos(_compromisos, uow, _reloj, _publisher);
+        _becas.EstaOtorgadaAsync(vencido.BecaId, Arg.Any<CancellationToken>()).Returns(true);
+        var servicio = new AlertaDeCompromisosVencidos(_compromisos, uow, _reloj, _publisher, _becas);
 
         (await servicio.AlertarAsync(CancellationToken.None)).Should().Be(1);
 

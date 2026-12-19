@@ -564,7 +564,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
     public Guid? ReservaDelDesembolso(Guid desembolsoId)
         => _movimientosDeDesembolso.Find(m => m.OperacionId == desembolsoId && !m.EsLiberacionParcial && m.PagoOriginalId is null)?.ReservaId;
 
-    /// <summary>Traslada a desembolsado un monto comprometido en la reserva vigente de una beca.</summary>
+    /// <summary>Imputa el pago por su instante de confirmación, incluso si se notificó tras el cierre terminal.</summary>
     public Result ImputarDesembolso(Guid reservaId, decimal monto, Guid operacionId, DateTimeOffset ahora)
     {
         if (operacionId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
@@ -576,9 +576,14 @@ public sealed class ProgramaDeBeca : AggregateRoot
         if (previo is not null)
             return previo == movimiento ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
 
-        var reserva = _reservas.Find(r => r.Id == reservaId && r.EstaVigente
+        var reserva = _reservas.Find(r => r.Id == reservaId
             && (r.Origen == OrigenDeReserva.Beca || r.BecaDeRenovacionId.HasValue));
-        if (reserva is null || monto > reserva.Pendiente)
+        // El cierre terminal usa la reserva como clave. No reabrir liberaciones ordinarias
+        // ni consumir presupuesto ya comprometido en otra beca.
+        if (reserva is null || monto > reserva.Pendiente ||
+            (!reserva.EstaVigente && (reserva.OperacionDeLiberacionId != reserva.Id ||
+                reserva.LiberadaEn is not { } cierre || ahora < reserva.ReservadaEn ||
+                ahora > cierre || monto > Disponible.Valor)))
             return Result.Failure(ReservaErrors.DesembolsoSinReserva);
 
         reserva.AplicarMovimientoDeDesembolso(monto);

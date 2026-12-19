@@ -17,6 +17,13 @@ public sealed record SolicitudDeNotificacion(
 public sealed class CatalogoDeNotificaciones
 {
     public const string TipoDestinatarioSinCorreo = "DestinatarioSinCorreo";
+    public const string BecaRevocada = "BecaRevocada";
+    public const string ResumenDeCancelaciones = "DesembolsosCanceladosPorFinDeBeca";
+    public const string PagoPosterior = "PagoPosteriorAlCambioDeEstado";
+
+    public static bool EsAvisoDeFinOConciliacion(string tipo) =>
+        tipo is BecaRevocada or ResumenDeCancelaciones or PagoPosterior;
+
     public const string BecaReactivada = "BecaReactivada";
     public const string ResumenDeReanudaciones = "DesembolsosReanudadosPorReactivacion";
     public const string BecaSuspendida = "BecaSuspendida";
@@ -33,6 +40,7 @@ public sealed class CatalogoDeNotificaciones
     public CatalogoDeNotificaciones()
     {
         AgregarHitosDePostulaciones();
+        AgregarFinDeBecaYConciliacion();
         Agregar(RevisionDeSuspensionVencida, "Revisión de suspensión vencida", e =>
         {
             var texto = $"Venció la revisión de la suspensión de {e.Texto("nombreDelBecario")} en {e.Texto("nombreDelPrograma")}. " +
@@ -438,6 +446,38 @@ public sealed class CatalogoDeNotificaciones
         TipoDestinatarioSinCorreo, DestinatarioSolicitado.CoordinadorDe(programaId),
         $"Una notificación para {nombre} quedó solo en la plataforma porque no tiene un correo válido.",
         "Pida a la persona que actualice su correo", null, "/programas", programaId);
+
+    private void AgregarFinDeBecaYConciliacion()
+    {
+        Agregar(BecaRevocada, "Revocación definitiva de beca", e =>
+        {
+            var beca = e.Id("becaId");
+            return [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    $"Se revocó definitivamente su beca. Motivo: {e.Texto("motivo")}", null, null, $"/becas/{beca}"),
+                Para(e, DestinatarioSolicitado.ConRol("Direccion"),
+                    $"El Coordinador revocó la beca {beca}. Causa: {e.Texto("causa")}.", null, null, $"/becas/{beca}"),
+                Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                    $"Se confirmó la revocación definitiva de la beca {beca}. No autorice nuevos pagos.",
+                    null, null, "/desembolsos")
+            ];
+        });
+        Agregar(ResumenDeCancelaciones, "Desembolsos cancelados", e =>
+        {
+            var detalles = e.Lista("desembolsos").Select(d =>
+                $"{d.Id("desembolsoId")} ({d.Texto("periodo")}, {d.Monto("monto")} {d.Texto("moneda")})").ToList();
+            if (detalles.Count == 0) return [];
+            return [Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                $"Se cancelaron los siguientes desembolsos de la beca {e.Id("becaId")}:\n{string.Join("\n", detalles)}",
+                null, null, "/desembolsos")];
+        });
+        Agregar(PagoPosterior, "Pago pendiente de conciliación", e =>
+            [Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                $"El pago {e.Id("desembolsoId")} de {e.Monto("monto")} {e.Texto("moneda")} se confirmó " +
+                $"el {e.Fecha("confirmadoEn"):u}, después del cambio de la beca {e.Id("becaId")} a " +
+                $"{e.Texto("estadoDeLaBeca")} el {e.Fecha("instanteDelCambio"):u}. El pago se conserva.",
+                "Revise el pago para su conciliación.", null, "/desembolsos")]);
+    }
 
     private void Agregar(string tipo, string titulo, Traduccion traducir) => _entradas[tipo] = (titulo, traducir);
 

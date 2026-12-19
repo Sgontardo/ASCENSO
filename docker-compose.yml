@@ -188,11 +188,13 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: ${KEYCLOAK_AUDIENCIA:-gestion-becas-api,seguimiento-api}
+      IDENTIDAD_URL: http://administracion:8080
+      IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
       AREA7_CALENDARIO_URL: http://administracion:8080   # resolución de periodoAcademicoId → código AAAA-N (D1)
       Hangfire__Habilitado: "true"
     ports: ["${GESTION_BECAS_PORT:-5005}:8080"]
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
 
   comunicaciones:         # Área 6 · :5006 · /api/comunicaciones

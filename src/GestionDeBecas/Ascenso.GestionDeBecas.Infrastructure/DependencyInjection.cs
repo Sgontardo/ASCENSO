@@ -48,6 +48,19 @@ public static class DependencyInjection
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
         });
+        services.AddHttpClient<IAutorizacionDeRevocacion, AutorizacionDeRevocacionHttp>(http =>
+        {
+            if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
+                http.BaseAddress = url;
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddHttpClient<IServicioOtp, Seguridad.ServicioOtpIdentidad>(http =>
+        {
+            if (Uri.TryCreate(configuracion["IDENTIDAD_URL"], UriKind.Absolute, out var url)
+                && url.Scheme is "http" or "https" && url.UserInfo.Length == 0)
+                http.BaseAddress = url;
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
         services.AddScoped<IBecaRepository, BecaRepository>();
         services.AddScoped<Application.Seguimiento.IAlertasDeReporte, AlertasDeReporte>();
         services.AddScoped<Application.Seguimiento.INotificador, NotificadorDeAlertasDeReporte>();

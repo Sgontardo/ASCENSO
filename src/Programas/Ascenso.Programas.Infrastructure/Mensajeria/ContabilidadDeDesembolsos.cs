@@ -14,7 +14,7 @@ namespace Ascenso.Programas.Infrastructure.Mensajeria;
 
 /// <summary>
 /// Contabiliza en la reserva de la beca los pagos y devoluciones que confirma Desembolsos. Un movimiento que Programas
-/// no puede asentar nunca (beca finalizada o sin reserva, otra moneda, periodo inexistente, devolución de un pago no
+/// no puede asentar nunca (pago posterior al cierre o sin reserva, otra moneda, periodo inexistente, devolución de un pago no
 /// asentado) se confirma al emisor sin tocar los saldos y queda en la bitácora como
 /// <see cref="EventoDeConciliacion"/>. Solo los fallos transitorios (base de datos, Calendario caído) se propagan
 /// para que el outbox de Desembolsos reintente.
@@ -91,7 +91,7 @@ internal sealed class ContabilidadDeDesembolsos(string tipo, BecasDbContext db, 
         if (reservaDelPago is Guid reservaExistente)
             reservas = reservas.Where(r => r.Id == reservaExistente);
         else if (Tipo == DesembolsoPagado && periodo.HasValue)
-            reservas = reservas.Where(r => r.EstaVigente);
+            reservas = reservas.Where(r => r.EstaVigente || r.OperacionDeLiberacionId == r.Id);
         var candidatas = reservas.ToList();
         if (candidatas.Count != 1)
         {
@@ -102,10 +102,13 @@ internal sealed class ContabilidadDeDesembolsos(string tipo, BecasDbContext db, 
         }
 
         var reserva = candidatas[0];
+        // Desembolsos fecha el sobre al guardar el outbox. El contenido lleva la confirmación bancaria.
+        var confirmadoEn = Tipo == DesembolsoPagado && contenido.TryGetProperty("ocurridoEn", out var fecha)
+            ? fecha.GetDateTimeOffset().ToUniversalTime() : sobre.OcurridoEn.ToUniversalTime();
         var resultado = Tipo == DesembolsoCancelado
             ? programa.LiberarPorPeriodoCerrado(reserva.Id, desembolsoId, monto, sobre.OcurridoEn)
             : Tipo == DesembolsoPagado
-            ? programa.ImputarDesembolso(reserva.Id, monto, desembolsoId, sobre.OcurridoEn)
+            ? programa.ImputarDesembolso(reserva.Id, monto, desembolsoId, confirmadoEn)
             : programa.RevertirDesembolso(desembolsoId, monto, sobre.EventoId, sobre.OcurridoEn, reserva.Id);
         if (resultado.EsFallo)
         {

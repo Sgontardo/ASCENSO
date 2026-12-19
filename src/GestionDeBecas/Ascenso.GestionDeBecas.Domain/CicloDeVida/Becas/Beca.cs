@@ -296,6 +296,31 @@ public sealed class Beca : RaizDeAgregado
         return Result.Exito();
     }
 
+    public Result Revocar(CausaDeRevocacion causa, string? motivo, ComprobanteOtp otp,
+        string huellaEsperada, ContextoDeDecision decision)
+    {
+        if (!Estado.PuedePasarA(EstadoBeca.Revocada))
+            return BecaErrors.TransicionNoPermitida(Estado, EstadoBeca.Revocada);
+        if (!Enum.IsDefined(causa) || string.IsNullOrWhiteSpace(motivo) || decision is null ||
+            string.IsNullOrWhiteSpace(decision.Justificacion))
+            return BecaErrors.RevocacionInvalida;
+        if (otp is null || otp.Exigir(Operacion.RevocarBeca, decision.ActorId, huellaEsperada).EsFallo)
+            return ComprobanteOtpErrors.OtpRequerido;
+
+        // La única base deducible en filas antiguas es el otorgamiento inicial sin activar.
+        var anterior = VersionFinanciera ?? (Estado == EstadoBeca.Otorgada && VersionDeEstado == 1 ? 1 : 0);
+        if (anterior < 1 || anterior > VersionDeEstado) return BecaErrors.BaseFinancieraAmbigua;
+        var estadoAnterior = Estado;
+        var suspensionId = SuspensionVigente?.Id;
+        SuspensionVigente = null;
+        Estado = EstadoBeca.Revocada;
+        VersionDeEstado++;
+        VersionFinanciera = VersionDeEstado;
+        Registrar(new BecaRevocada(Id.Valor, suspensionId, BecarioId.Valor, PersonaId.Valor, ProgramaId.Valor,
+            estadoAnterior, causa, motivo.Trim(), PeriodoAcademicoId, VersionDeEstado, anterior, decision));
+        return Result.Exito();
+    }
+
     public Result Reactivar(VerificacionDeMatricula evidencia, ContextoDeDecision decision)
     {
         if (Estado != EstadoBeca.Suspendida || SuspensionVigente is not { } suspension)

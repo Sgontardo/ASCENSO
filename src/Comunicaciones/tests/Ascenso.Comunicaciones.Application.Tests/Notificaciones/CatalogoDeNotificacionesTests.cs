@@ -9,6 +9,19 @@ public class CatalogoDeNotificacionesTests
 
     private static JsonElement Json(object contenido) => JsonSerializer.SerializeToElement(contenido, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
+    [Fact]
+    public void FinDeBecaDistingueDecisionLegalDePagosYReservaElMotivoAlBecario()
+    {
+        var avisos = _catalogo.Traducir("BecaRevocada", Json(new { becaId = Guid.NewGuid(),
+            becarioId = Guid.NewGuid(), motivo = "Motivo privado", causa = "Otra" }));
+        Assert.Equal(3, avisos.Count);
+        Assert.Single(avisos.Where(a => a.QueOcurrio.Contains("Motivo privado")));
+        var financiero = avisos.Single(a => a.Destinatario == DestinatarioSolicitado.ConRol("AdministradorFinanciero"));
+        Assert.Contains("revocación", financiero.QueOcurrio);
+        Assert.Empty(_catalogo.Traducir("DesembolsosCanceladosPorFinDeBeca", Json(new { desembolsos = Array.Empty<object>() })));
+        Assert.Empty(_catalogo.Traducir("DesembolsoCancelado", Json(new { causa = "Revocacion" })));
+    }
+
     [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 2)]

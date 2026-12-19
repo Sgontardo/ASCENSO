@@ -367,6 +367,23 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
     private bool EstaResuelto(DesembolsoId origenId) =>
         _desembolsos.Any(d => d.DesembolsoOrigenId == origenId);
 
+    public Result CancelarPendientesPorFinDeBeca(CausaDeCancelacion causa, DateTimeOffset ahora)
+    {
+        if (causa is not (CausaDeCancelacion.Revocacion or CausaDeCancelacion.Conclusion) || ahora == default)
+            return Error.Validacion("Se requiere la causa y el instante de fin de beca.");
+
+        foreach (var pago in _desembolsos)
+        {
+            var pendiente = pago.Estado is EstadoDesembolso.Programado or EstadoDesembolso.Detenido ||
+                (pago.Estado is EstadoDesembolso.Fallido or EstadoDesembolso.Devuelto && !EstaResuelto(pago.Id));
+            if (!pendiente) continue;
+            pago.MarcarCancelado(causa, ahora);
+            Registrar(new DesembolsoCancelado(BecaId, BecarioId, pago.Id, pago.Monto.Monto,
+                pago.Monto.Moneda, causa.ToString(), ahora, Periodo.Codigo));
+        }
+        return Result.Exito();
+    }
+
     public Result DetenerProgramados(DateTimeOffset instante)
     {
         foreach (var desembolso in _desembolsos.Where(d => d.Estado == EstadoDesembolso.Programado))

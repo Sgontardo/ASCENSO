@@ -103,7 +103,10 @@ Columnas: **Notif.** = genera notificación (catálogo de HU-62) · **Plazo** = 
 | `RevisionDeSuspensionVencida` | 4 | Coordinador por ID y Dirección por rol desde el aviso configurado · becario, programa, motivo, días suspendida y enlace | — | ✓ |
 | `BecaReactivada` | 5 | Becario · reactivación y periodo vigente | — | ✓ |
 | `DesembolsosReanudadosPorReactivacion` | 4 | Administrador financiero · lista de pagos reanudados con fechas, importes y monedas | — | ✓ |
-| `BecaRevocada` | 4 | Becario, Administrador financiero, Dirección | X todos de la beca | ✓ |
+| `BecaRevocada` | 5 | Becario con motivo, Dirección con causa y Administrador financiero con el aviso legal de cese de pagos | X todos de la beca | ✓ |
+| `DesembolsoCancelado` | 4 | Trazabilidad individual. Las cancelaciones terminales se notifican agrupadas | — | — |
+| `DesembolsosCanceladosPorFinDeBeca` | 4 | Administrador financiero recibe una lista por `eventoDeFinDeBecaId` si hubo cancelaciones | — | — |
+| `PagoPosteriorAlCambioDeEstado` | 4 | Administrador financiero recibe una alerta de conciliación por `desembolsoId` con ambos instantes | — | — |
 | `PeriodoDeReporteAbierto` ⚠️ | 5 | — | A ReporteAcademico | — |
 | `ReporteAcademicoRecibido` / `ReporteAcademicoCertificadoPorUniversidad` | 5 | Becario (confirmación) | C ReporteAcademico | ✓ (promedio) |
 | `ReporteAcademicoNoEntregado` | 5 | Becario, Coordinador | — | ✓ (riesgo) |

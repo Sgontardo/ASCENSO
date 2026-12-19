@@ -128,6 +128,67 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
         mensajes.Should().Contain(c => c.Contains(p.Id.ToString()) && c.Contains("4000"));
     }
 
+    [Theory]
+    [InlineData("BecaRevocada", true)]
+    [InlineData("BecaRevocada", false)]
+    [InlineData("BecaConcluida", true)]
+    [InlineData("BecaConcluida", false)]
+    public async Task FinDeBecaConParcialYPagoTardio(string terminal, bool cierrePrimero)
+    {
+        var p = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 1);
+        var ahora = DateTimeOffset.UtcNow.AddMinutes(-3);
+        var cierre = ahora.AddMinutes(1);
+        var becaId = Guid.NewGuid();
+        var periodoAcademicoId = Guid.NewGuid();
+        var oferta = Guid.NewGuid();
+        await ConfirmarMovimientoAsync(programa =>
+        {
+            var reserva = programa.Reservar(new SolicitudDeReserva(
+                OrigenDeReserva.Oferta, oferta, periodoAcademicoId, 1200m, Guid.NewGuid()), ahora);
+            return programa.VincularReservaABeca(reserva.Valor.ReservaId!.Value, oferta, becaId);
+        });
+
+        using var cliente = _api.Cliente("Integracion", con2FA: false);
+        async Task Enviar(string tipo, object contenido)
+        {
+            var evento = new { eventoId = Guid.NewGuid(), tipo, ocurridoEn = DateTimeOffset.UtcNow, contenido,
+                origen = tipo == terminal ? "Ascenso.GestionDeBecas" : "Ascenso.Desembolsos" };
+            foreach (var e in new[] { evento, evento, evento with { eventoId = Guid.NewGuid() } })
+                (await cliente.PostAsJsonAsync("/internos/eventos", e)).EnsureSuccessStatusCode();
+        }
+
+        var fin = new { becaId, instante = cierre };
+        if (cierrePrimero) await Enviar(terminal, fin);
+        await Enviar("DesembolsoCancelado", new { becaId, periodoAcademicoId, desembolsoId = Guid.NewGuid(),
+            causa = "PeriodoCerrado", monto = 200m, moneda = "USD" });
+        if (!cierrePrimero) await Enviar(terminal, fin);
+        await Enviar("DesembolsoPagado", new { becaId, periodoAcademicoId, desembolsoId = Guid.NewGuid(),
+            ocurridoEn = cierre.AddSeconds(-2), monto = 600m, moneda = "USD" });
+        var actual = (await DetalleAsync(p.Id)).GetProperty("cifras");
+        actual.GetProperty("comprometido").GetDecimal().Should().Be(0);
+        actual.GetProperty("desembolsado").GetDecimal().Should().Be(600);
+        actual.GetProperty("disponible").GetDecimal().Should().Be(4400);
+        actual.GetProperty("cupoDisponible").GetInt32().Should().Be(1);
+        await using var scope = _api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        var reserva = await db.Set<ReservaDePresupuesto>().SingleAsync(r => r.OrigenId == becaId);
+        reserva.LiberadaEn.Should().BeCloseTo(cierre, TimeSpan.FromMilliseconds(1));
+
+        async Task ConfirmarMovimientoAsync(Func<ProgramaDeBeca, Result> aplicar)
+        {
+            await using var alcance = _api.Services.CreateAsyncScope();
+            var servicios = alcance.ServiceProvider;
+            var uow = servicios.GetRequiredService<IUnitOfWork>();
+            await using var transaccion = await uow.BeginAsync(CancellationToken.None);
+            var programa = await servicios.GetRequiredService<IProgramaRepository>().ObtenerParaReservarAsync(p.Id);
+            aplicar(programa!).EsExito.Should().BeTrue();
+            await PublicadorDeEventosDeDominio.PublicarAsync(servicios.GetRequiredService<IPublisher>(),
+                UsuarioSistema.Instancia, programa!, "Prueba de proyección de movimientos de presupuesto", CancellationToken.None);
+            await uow.SaveChangesAsync(CancellationToken.None);
+            await transaccion.CommitAsync(CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task PagoDevolucionYRevocacion_ActualizanLaVistaSinLiberarDosVeces()
     {

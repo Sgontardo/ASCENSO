@@ -76,6 +76,12 @@ public sealed class TraductorDeEventosDeOutbox
                 e.VersionDeEstado,
                 e.Instante
             }),
+            BecaRevocada e => (nameof(BecaRevocada), e.BecaId.ToString(), (object)new
+            {
+                e.BecaId, e.SuspensionId, e.BecarioId, e.PersonaId, e.ProgramaId, e.PeriodoAcademicoId,
+                EstadoAnterior = e.EstadoAnterior.ToString(), Causa = e.Causa.ToString(), e.Motivo,
+                e.VersionDeEstado, e.VersionFinancieraAnterior, e.Instante
+            }),
             BecaReactivada e => (nameof(BecaReactivada), e.BecaId.ToString(), (object)new
             {
                 e.BecaId, e.SuspensionId, e.BecarioId, e.PersonaId, e.ProgramaId, e.PeriodoVigente,
@@ -241,7 +247,7 @@ public sealed class DespachadorDeOutbox(
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
