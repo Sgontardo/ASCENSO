@@ -32,7 +32,7 @@ public sealed class Desembolso
     public DesembolsoId Id { get; }
     /// <summary>Monto programado; al confirmar un pago parcial pasa a ser el monto efectivamente pagado.</summary>
     public Dinero Monto { get; private set; }
-    public DateOnly FechaProgramada { get; }
+    public DateOnly FechaProgramada { get; private set; }
     public Destinatario Destinatario { get; }
     public EstadoDesembolso Estado { get; private set; }
     public DesembolsoId? DesembolsoOrigenId { get; }
@@ -121,6 +121,13 @@ public sealed class Desembolso
         CausaDeCancelacion = causa;
         CanceladoEn = ahora;
         Estado = EstadoDesembolso.Cancelado;
+    }
+
+    internal void Reanudar(DateOnly hoy)
+    {
+        ExigirTransicion(EstadoDesembolso.Programado);
+        if (FechaProgramada < hoy) FechaProgramada = hoy;
+        Estado = EstadoDesembolso.Programado;
     }
 
     internal void Detener()

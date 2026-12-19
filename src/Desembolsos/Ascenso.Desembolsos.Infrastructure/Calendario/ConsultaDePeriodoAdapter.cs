@@ -46,12 +46,31 @@ public sealed class ConsultaDePeriodoAdapter : IConsultaDePeriodo
         return periodo.Valor;
     }
 
-    private sealed record RespuestaDePeriodo(string? Codigo, DateOnly? FechaInicio, DateOnly? FechaFin);
+    public async Task<bool> CoincideAsync(Guid id, PeriodoAcademico codigo, DateOnly fecha, CancellationToken ct)
+    {
+        using var respuesta = await _http.GetAsync($"api/calendario/periodos/{id}", ct);
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+            return false;
+        respuesta.EnsureSuccessStatusCode();
+
+        var dto = await respuesta.Content.ReadFromJsonAsync<RespuestaDePeriodo>(ct);
+        if (dto?.Id != id || dto.FechaInicio is not DateOnly inicio || dto.FechaFin is not DateOnly fin ||
+            fecha > fin || (fecha < inicio && dto.Estado != "Activo")) return false;
+        var periodo = PeriodoAcademico.Crear(dto.Codigo);
+        return periodo.EsExito && periodo.Valor == codigo;
+    }
+
+    private sealed record RespuestaDePeriodo(string? Codigo, DateOnly? FechaInicio, DateOnly? FechaFin, Guid? Id,
+        string? Estado);
 }
 
 /// <summary>Solo Development. Periodo 1: 1-mar a 30-jun; periodo 2: 1-sep a 31-dic; otros números no existen.</summary>
 public sealed class ConsultaDePeriodoSimulada : IConsultaDePeriodo
 {
+    // El simulador de fechas no acredita identificadores de periodos reales.
+    public Task<bool> CoincideAsync(Guid id, PeriodoAcademico codigo, DateOnly fecha, CancellationToken ct)
+        => Task.FromResult(false);
+
     public Task<PeriodoDelCalendario?> ObtenerAsync(PeriodoAcademico codigo, CancellationToken ct)
     {
         var (inicio, fin) = codigo.Numero switch

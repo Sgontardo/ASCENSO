@@ -57,7 +57,10 @@ internal sealed class ManejadoresDeNotificaciones :
         try
         {
             solicitudes = _catalogo.Traducir(comando.Tipo, comando.Contenido);
-            if (CatalogoDeNotificaciones.EsAvisoDeSuspension(comando.Tipo))
+            if (comando.Tipo == CatalogoDeNotificaciones.ResumenDeReanudaciones)
+                hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("reactivacionId");
+            else if (comando.Tipo != CatalogoDeNotificaciones.BecaReactivada &&
+                     CatalogoDeNotificaciones.EsAvisoDeSuspension(comando.Tipo))
                 hechoId = new CatalogoDeNotificaciones.Lector(comando.Tipo, comando.Contenido).Id("suspensionId");
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException)

@@ -562,7 +562,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
     }
 
     public Guid? ReservaDelDesembolso(Guid desembolsoId)
-        => _movimientosDeDesembolso.Find(m => m.OperacionId == desembolsoId && m.PagoOriginalId is null)?.ReservaId;
+        => _movimientosDeDesembolso.Find(m => m.OperacionId == desembolsoId && !m.EsLiberacionParcial && m.PagoOriginalId is null)?.ReservaId;
 
     /// <summary>Traslada a desembolsado un monto comprometido en la reserva vigente de una beca.</summary>
     public Result ImputarDesembolso(Guid reservaId, decimal monto, Guid operacionId, DateTimeOffset ahora)
@@ -602,7 +602,7 @@ public sealed class ProgramaDeBeca : AggregateRoot
                 && (reservaEsperadaId is null || previo.ReservaId == reservaEsperadaId)
                 ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
 
-        var pago = _movimientosDeDesembolso.Find(m => m.OperacionId == pagoOriginalId && m.PagoOriginalId is null);
+        var pago = _movimientosDeDesembolso.Find(m => m.OperacionId == pagoOriginalId && !m.EsLiberacionParcial && m.PagoOriginalId is null);
         if (pago is null || (reservaEsperadaId is not null && pago.ReservaId != reservaEsperadaId))
             return Result.Failure(ReservaErrors.DesembolsoNoEncontrado);
 
@@ -614,6 +614,28 @@ public sealed class ProgramaDeBeca : AggregateRoot
         _movimientosDeDesembolso.Add(new MovimientoDeDesembolso(operacionId, reserva.Id, monto, pagoOriginalId));
         RegistrarCambio();
         Raise(new DesembolsoRevertido(Id, reserva.Id, reserva.BecaDeRenovacionId ?? reserva.OrigenId, operacionId, pagoOriginalId, monto, ahora));
+        return Result.Success();
+    }
+
+    public Result LiberarPorPeriodoCerrado(Guid reservaId, Guid desembolsoId, decimal monto, DateTimeOffset ahora)
+    {
+        if (desembolsoId == Guid.Empty) return Result.Failure(ReservaErrors.OperacionRequerida);
+        var importe = Dinero.CrearPositivo(monto);
+        if (importe.EsFallo) return Result.Failure(importe.Error);
+        var movimiento = new MovimientoDeDesembolso(desembolsoId, reservaId, monto, null, EsLiberacionParcial: true);
+        var previo = _movimientosDeDesembolso.Find(m => m.OperacionId == desembolsoId);
+        if (previo != null)
+            return previo == movimiento ? Result.Success() : Result.Failure(ReservaErrors.OperacionEnConflicto);
+        var reserva = _reservas.Find(r => r.Id == reservaId &&
+            (r.Origen == OrigenDeReserva.Beca || r.BecaDeRenovacionId.HasValue));
+        if (reserva is null) return Result.Failure(ReservaErrors.DesembolsoSinReserva);
+        if (!reserva.EstaVigente) return Result.Success();
+        if (monto > reserva.Pendiente) return Result.Failure(ReservaErrors.MontoInvalido);
+        reserva.LiberarParcialmente(monto);
+        _movimientosDeDesembolso.Add(movimiento);
+        RegistrarCambio();
+        Raise(new SaldoDePeriodoLiberado(Id, reservaId, reserva.BecaDeRenovacionId ?? reserva.OrigenId,
+            desembolsoId, monto, ahora));
         return Result.Success();
     }
 

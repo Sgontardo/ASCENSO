@@ -377,6 +377,26 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         return Result.Exito();
     }
 
+    public Result ReanudarDetenidos(PeriodoAcademico periodoVigente, DateOnly hoy, DateTimeOffset ahora)
+    {
+        if (Periodo > periodoVigente) return Result.Exito();
+        foreach (var d in _desembolsos.Where(d => d.Estado == EstadoDesembolso.Detenido))
+        {
+            if (Periodo < periodoVigente)
+            {
+                d.MarcarCancelado(CausaDeCancelacion.PeriodoCerrado, ahora);
+                Registrar(new DesembolsoCancelado(BecaId, BecarioId, d.Id, d.Monto.Monto, d.Monto.Moneda,
+                    nameof(CausaDeCancelacion.PeriodoCerrado), ahora, Periodo.Codigo));
+                continue;
+            }
+            var anterior = d.FechaProgramada;
+            d.Reanudar(hoy);
+            Registrar(new DesembolsoReanudado(BecaId, BecarioId, d.Id, d.Monto.Monto, d.Monto.Moneda,
+                anterior, d.FechaProgramada, ahora));
+        }
+        return Result.Exito();
+    }
+
     private void RegistrarDesembolsoProgramado(Desembolso d, DateTimeOffset ahora) =>
         Registrar(new DesembolsoProgramado(
             BecaId, BecarioId, d.Id, d.Monto.Monto, d.Monto.Moneda,

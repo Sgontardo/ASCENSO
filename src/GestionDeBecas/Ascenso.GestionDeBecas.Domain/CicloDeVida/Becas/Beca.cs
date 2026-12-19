@@ -287,11 +287,30 @@ public sealed class Beca : RaizDeAgregado
         MontoAprobadoDelPeriodo = renovacion.Monto;
         PeriodosCubiertos++;
         VersionDeEstado++;
+        VersionFinanciera = VersionDeEstado;
         Registrar(new RenovacionAprobada(renovacion.Id, Id.Valor, BecarioId.Valor, PersonaId.Valor,
             ProgramaId.Valor, PeriodoActual.Codigo, PeriodoAcademicoId, decision));
         Registrar(new BecaRenovada(Id.Valor, BecarioId.Valor, PersonaId.Valor, ProgramaId.Valor,
             UniversidadId.Valor, PeriodoActual.Codigo, PeriodoAcademicoId, MontoAprobadoDelPeriodo,
             CompromisoExigido, VersionDeEstado, decision));
+        return Result.Exito();
+    }
+
+    public Result Reactivar(VerificacionDeMatricula evidencia, ContextoDeDecision decision)
+    {
+        if (Estado != EstadoBeca.Suspendida || SuspensionVigente is not { } suspension)
+            return BecaErrors.TransicionNoPermitida(Estado, EstadoBeca.Activa);
+        if (VersionFinanciera is not long anterior) return BecaErrors.BaseFinancieraAmbigua;
+        if (string.IsNullOrWhiteSpace(decision.Justificacion) || evidencia.BecaId != Id.Valor ||
+            evidencia.Periodo < PeriodoActual ||
+            (evidencia.Periodo.Equals(PeriodoActual) != (evidencia.PeriodoId == PeriodoAcademicoId)))
+            return Error.Validacion("La evidencia de matrícula o la decisión no corresponde a la beca.");
+        SuspensionVigente = null;
+        Estado = EstadoBeca.Activa;
+        VersionDeEstado++;
+        VersionFinanciera = VersionDeEstado;
+        Registrar(new BecaReactivada(Id.Valor, suspension.Id, BecarioId.Valor, PersonaId.Valor, ProgramaId.Valor,
+            evidencia.Periodo.Codigo, evidencia.PeriodoId, VersionDeEstado, anterior, decision));
         return Result.Exito();
     }
 

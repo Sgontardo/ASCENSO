@@ -33,7 +33,8 @@ public sealed record SolicitudDeReserva(
     Guid? BecaDeRenovacionId = null);
 
 /// <summary>Movimiento aplicado. Una devolución identifica el pago cuyo saldo revierte.</summary>
-public sealed record MovimientoDeDesembolso(Guid OperacionId, Guid ReservaId, decimal Monto, Guid? PagoOriginalId);
+public sealed record MovimientoDeDesembolso(Guid OperacionId, Guid ReservaId, decimal Monto, Guid? PagoOriginalId,
+    bool EsLiberacionParcial = false);
 
 /// <summary>
 /// HU-33 pasos 5–6 y FA-1/FA-2: resultado del negocio. Un rechazo no es un error: deja su evento en la bitácora
@@ -111,6 +112,9 @@ public sealed class ReservaDePresupuesto
     public bool CorrespondeABeca(Guid becaId) =>
         (Origen == OrigenDeReserva.Beca && OrigenId == becaId)
         || (Origen == OrigenDeReserva.Renovacion && BecaDeRenovacionId == becaId);
+
+    internal void LiberarParcialmente(decimal monto)
+        => MontoReservado = Dinero.CrearNoNegativo(MontoReservado.Valor - monto).Valor;
 
     internal void AplicarMovimientoDeDesembolso(decimal diferencia)
         => MontoDesembolsado = Dinero.CrearNoNegativo(MontoDesembolsado.Valor + diferencia).Valor;

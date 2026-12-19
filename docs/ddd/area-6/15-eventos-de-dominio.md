@@ -101,7 +101,8 @@ Columnas: **Notif.** = genera notificación (catálogo de HU-62) · **Plazo** = 
 | `DatosDePagoModificados` | 4 | Becario · avisar si no lo hizo él | — | — |
 | `BecaSuspendida` | 4, 5 | Becario · lo que debe resolver para reanudar | X ReporteAcademico si es pausa | ✓ |
 | `RevisionDeSuspensionVencida` | 4 | Coordinador por ID y Dirección por rol desde el aviso configurado · becario, programa, motivo, días suspendida y enlace | — | ✓ |
-| `BecaReactivada` | 4 | Becario | — | ✓ |
+| `BecaReactivada` | 5 | Becario · reactivación y periodo vigente | — | ✓ |
+| `DesembolsosReanudadosPorReactivacion` | 4 | Administrador financiero · lista de pagos reanudados con fechas, importes y monedas | — | ✓ |
 | `BecaRevocada` | 4 | Becario, Administrador financiero, Dirección | X todos de la beca | ✓ |
 | `PeriodoDeReporteAbierto` ⚠️ | 5 | — | A ReporteAcademico | — |
 | `ReporteAcademicoRecibido` / `ReporteAcademicoCertificadoPorUniversidad` | 5 | Becario (confirmación) | C ReporteAcademico | ✓ (promedio) |

@@ -118,6 +118,7 @@ public sealed class ProyectorDelPresupuesto :
     INotificationHandler<DomainEventNotification<OfertaAceptada>>,
     INotificationHandler<DomainEventNotification<PresupuestoReservado>>,
     INotificationHandler<DomainEventNotification<PresupuestoLiberado>>,
+    INotificationHandler<DomainEventNotification<SaldoDePeriodoLiberado>>,
     INotificationHandler<DomainEventNotification<DesembolsoImputado>>,
     INotificationHandler<DomainEventNotification<DesembolsoRevertido>>
 {
@@ -141,6 +142,7 @@ public sealed class ProyectorDelPresupuesto :
     public Task Handle(DomainEventNotification<OfertaAceptada> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<PresupuestoReservado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<PresupuestoLiberado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
+    public Task Handle(DomainEventNotification<SaldoDePeriodoLiberado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<DesembolsoImputado> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
     public Task Handle(DomainEventNotification<DesembolsoRevertido> n, CancellationToken ct) => Proyectar(n.DomainEvent.ProgramaId, n, ct);
 

@@ -31,5 +31,5 @@ Cuando el Coordinador reactiva una beca suspendida (RF-21, RF-27), la beca debe 
   - `Ascenso.GestionDeBecas`: `Beca.Reactivar`, handler `ReactivarBeca` y endpoint `POST /api/seguimiento/becas/{becaId}/reactivar`; publica `BecaReactivada` por outbox (acuerdo A2; depende de HU-52 para la verificación vía proveedor; mantiene la constancia verificada como vía alternativa).
   - `Ascenso.Desembolsos`: método `ReanudarDetenidos`, manejador de `BecaReactivada`.
   - Programas y presupuesto (Área 3): ya proyecta `BecaReactivada`; esta HU incorpora el consumo financiero de `DesembolsoCancelado` por periodo cerrado.
-  - Comunicaciones (Área 6): notifica al becario y a finanzas (pendiente incorporar el aviso a finanzas en el catálogo del Área 6, donde `BecaReactivada` hoy solo notifica al Becario).
+  - Comunicaciones (Área 6): notifica al becario con `BecaReactivada` y al Administrador financiero con el resumen `DesembolsosReanudadosPorReactivacion`.
 - **Documentación de referencia:** `docs/ddd/area-4/06-agregado-calendario-de-desembolsos.md`, `docs/ddd/area-5/06-agregado-beca.md`, `10-eventos-de-dominio.md`, `12-consistencia-y-concurrencia.md`.

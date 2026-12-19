@@ -55,6 +55,7 @@ public interface IBecaOtorgadaPort
 /// <summary>Calendario Académico (Área 7). Null si el periodo no existe.</summary>
 public interface IConsultaDePeriodo
 {
+    Task<bool> CoincideAsync(Guid id, PeriodoAcademico codigo, DateOnly fecha, CancellationToken ct);
     Task<PeriodoDelCalendario?> ObtenerAsync(PeriodoAcademico codigo, CancellationToken ct);
     Task<PeriodoDelCalendario?> ObtenerActualAsync(CancellationToken ct);
 }

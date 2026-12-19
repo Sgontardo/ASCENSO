@@ -23,10 +23,11 @@ internal sealed class ContabilidadDeDesembolsos(string tipo, BecasDbContext db, 
     IPublisher publisher, PeriodosParaDesembolsosHttp periodos, IBitacora bitacora, IReloj reloj,
     ILogger<ContabilidadDeDesembolsos> logger) : IManejadorDeEventoDeIntegracion
 {
+    private const string DesembolsoCancelado = "DesembolsoCancelado";
     private const string DesembolsoPagado = "DesembolsoPagado";
     private const string DesembolsoDevuelto = "DesembolsoDevuelto";
     internal const string EventoDeConciliacion = "DesembolsoPendienteDeConciliacion";
-    internal static IReadOnlyList<string> Tipos { get; } = [DesembolsoPagado, DesembolsoDevuelto];
+    internal static IReadOnlyList<string> Tipos { get; } = [DesembolsoPagado, DesembolsoDevuelto, DesembolsoCancelado];
 
     public string Tipo => tipo;
 
@@ -39,9 +40,11 @@ internal sealed class ContabilidadDeDesembolsos(string tipo, BecasDbContext db, 
             return;
 
         var contenido = sobre.Contenido;
+        if (Tipo == DesembolsoCancelado && (!contenido.TryGetProperty("causa", out var causa) ||
+            causa.ValueKind != JsonValueKind.String || causa.GetString() != "PeriodoCerrado")) return;
         var becaId = contenido.GetProperty("becaId").GetGuid();
         var desembolsoId = contenido.GetProperty("desembolsoId").GetGuid();
-        var monto = contenido.GetProperty(Tipo == DesembolsoPagado ? "monto" : "montoDevuelto").GetDecimal();
+        var monto = contenido.GetProperty(Tipo == DesembolsoDevuelto ? "montoDevuelto" : "monto").GetDecimal();
         var moneda = contenido.TryGetProperty("moneda", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
         var movimiento = new Movimiento(sobre, becaId, desembolsoId, monto, moneda);
 
@@ -62,6 +65,12 @@ internal sealed class ContabilidadDeDesembolsos(string tipo, BecasDbContext db, 
                 await ConciliarAsync(movimiento, null, $"El periodo {periodoCodigo} no existe en el calendario académico.", ct);
                 return;
             }
+        }
+
+        if (Tipo == DesembolsoCancelado && (periodo is null || periodo == Guid.Empty))
+        {
+            await ConciliarAsync(movimiento, null, "Falta el periodo del desembolso cancelado.", ct);
+            return;
         }
 
         var programaId = await db.Set<ReservaDePresupuesto>().AsNoTracking()
@@ -93,7 +102,9 @@ internal sealed class ContabilidadDeDesembolsos(string tipo, BecasDbContext db, 
         }
 
         var reserva = candidatas[0];
-        var resultado = Tipo == DesembolsoPagado
+        var resultado = Tipo == DesembolsoCancelado
+            ? programa.LiberarPorPeriodoCerrado(reserva.Id, desembolsoId, monto, sobre.OcurridoEn)
+            : Tipo == DesembolsoPagado
             ? programa.ImputarDesembolso(reserva.Id, monto, desembolsoId, sobre.OcurridoEn)
             : programa.RevertirDesembolso(desembolsoId, monto, sobre.EventoId, sobre.OcurridoEn, reserva.Id);
         if (resultado.EsFallo)

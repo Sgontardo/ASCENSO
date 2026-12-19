@@ -153,8 +153,19 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
         devuelto.GetProperty("disponible").GetDecimal().Should().Be(inicial.GetProperty("disponible").GetDecimal());
         devuelto.GetProperty("cupoDisponible").GetInt32().Should().Be(inicial.GetProperty("cupoDisponible").GetInt32());
 
+        var cancelado = new { becaId, desembolsoId = Guid.NewGuid(), monto = 300m, moneda = "USD",
+            periodoAcademicoId = periodoAcademicoId ?? inicial.GetProperty("reservas")[0].GetProperty("periodoAcademicoId").GetGuid(),
+            causa = "PeriodoCerrado" };
+        await Recibir("DesembolsoCancelado", Guid.NewGuid(), cancelado);
+        await Recibir("DesembolsoCancelado", Guid.NewGuid(), cancelado);
+        var parcial = await direccion.GetFromJsonAsync<JsonElement>(ruta);
+        parcial.GetProperty("disponible").GetDecimal().Should().Be(devuelto.GetProperty("disponible").GetDecimal() + 300m);
+        parcial.GetProperty("desembolsado").GetDecimal().Should().Be(450m);
+        parcial.GetProperty("cupoDisponible").GetInt32().Should().Be(devuelto.GetProperty("cupoDisponible").GetInt32());
+
         await Recibir(finalizacion, Guid.NewGuid(), new { becaId }, "Ascenso.GestionDeBecas");
         await Recibir(finalizacion, Guid.NewGuid(), new { becaId }, "Ascenso.GestionDeBecas");
+        await Recibir("DesembolsoCancelado", Guid.NewGuid(), cancelado with { desembolsoId = Guid.NewGuid() });
         var cerrada = await direccion.GetFromJsonAsync<JsonElement>(ruta);
         cerrada.GetProperty("comprometido").GetDecimal().Should().Be(0m);
         cerrada.GetProperty("desembolsado").GetDecimal().Should().Be(450m);

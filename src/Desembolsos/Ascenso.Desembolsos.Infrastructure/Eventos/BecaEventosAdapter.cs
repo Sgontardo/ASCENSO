@@ -82,6 +82,20 @@ public sealed class BecaEventosAdapter
         }
     }
 
+    public Result<AplicarReactivacionDeBeca> Reactivacion(SobreDeEvento sobre)
+    {
+        var error = Error.Validacion("Sobre de reactivación inválido.");
+        if (sobre.Origen != "Ascenso.GestionDeBecas" || sobre.EventoId == Guid.Empty ||
+            sobre.OcurridoEn is null || sobre.Contenido.ValueKind != JsonValueKind.Object) return error;
+        try
+        {
+            var datos = sobre.Contenido.Deserialize<AplicarReactivacionDeBeca>(Json);
+            if (datos is null || datos.Instante == default) return error;
+            return datos with { EventoId = sobre.EventoId, Instante = datos.Instante.ToUniversalTime() };
+        }
+        catch (JsonException) { return error; }
+    }
+
     public Result<IComando?> TraducirRevision(SobreDeEvento? sobre)
     {
         var tipo = sobre?.Tipo?.Trim().ToLowerInvariant() switch

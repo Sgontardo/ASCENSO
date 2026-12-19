@@ -247,6 +247,7 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
         var postulante = Guid.NewGuid();
         var b = await BecaAsync(identificacion, postulante);
         await EventoAsync("BecaRevocada", new { becaId = b.BecaId, motivo = "Incumplimiento" });
+        await EventoAsync("BecaReactivada", new { becaId = b.BecaId });
 
         using (var scope = _api.Services.CreateScope())
         {

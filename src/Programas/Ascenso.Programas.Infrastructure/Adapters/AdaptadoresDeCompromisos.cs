@@ -94,6 +94,7 @@ public sealed class ManejadorDeEstadoDeBeca : IManejadorDeEventoDeIntegracion
             await _db.EstadosDeBeca.AddAsync(fila, ct);
         }
 
+        if (fila.Estado is "Revocada" or "Concluida") return;
         fila.Estado = _estado;
         fila.ActualizadoEn = _reloj.Ahora;
     }

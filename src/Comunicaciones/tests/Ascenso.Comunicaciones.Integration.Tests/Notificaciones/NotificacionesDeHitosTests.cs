@@ -110,6 +110,33 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
+    public async Task ReactivacionAgrupaPagosYNotificaUnaVezPorCuenta()
+    {
+        var cuenta = ApiDePrueba.AdministradorFinanciero;
+        var suspensionId = Guid.NewGuid();
+        var becaId = Guid.NewGuid();
+        var pagos = Enumerable.Range(0, 2).Select(_ => new { calendarioId = Guid.NewGuid(),
+            desembolsoId = Guid.NewGuid(), fechaProgramada = "2027-02-01", monto = 100, moneda = "USD" }).ToList();
+        var personal = Sobre("BecaReactivada", new { suspensionId, becaId, becarioId = cuenta, periodoVigente = "2027-1" });
+        var resumen = Sobre("DesembolsosReanudadosPorReactivacion", new { reactivacionId = personal.eventoId,
+            becaId, desembolsos = pagos });
+        foreach (var sobre in new[] { personal, resumen })
+        {
+            await Publicar(sobre);
+            await Publicar(sobre);
+        }
+        await ProcesarBandeja();
+        await using var scope = _api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        var avisos = await db.Notificaciones.AsNoTracking().Where(n => n.EventoOrigen.Id == personal.eventoId).ToListAsync();
+        avisos.Should().ContainSingle(n => n.Tipo == personal.tipo);
+        var financieros = avisos.Where(n => n.Tipo == resumen.tipo).ToList();
+        financieros.Should().HaveCount(2);
+        foreach (var aviso in financieros)
+            foreach (var pago in pagos) aviso.Contenido.QueOcurrio.Should().Contain(pago.desembolsoId.ToString());
+    }
+
+    [Fact]
     public async Task UnEventoRepetidoGeneraUnaSolaNotificacionQueSeEnviaYElDestinatarioLaVeYLaMarcaLeida()
     {
         var postulante = Guid.NewGuid();

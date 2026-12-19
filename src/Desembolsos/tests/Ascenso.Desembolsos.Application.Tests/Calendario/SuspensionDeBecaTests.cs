@@ -1,3 +1,4 @@
+using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Application.Calendario;
 using Ascenso.Desembolsos.Application.Desembolsos;
@@ -43,6 +44,34 @@ public class SuspensionDeBecaTests
 
     private AplicarSuspensionDeBeca Suspension() => new(Guid.NewGuid(), id, 3, 2, instante,
         new(Guid.NewGuid(), "PorIncumplimientoORevision", "Motivo", "Entregar informe", null, true));
+
+    [Fact]
+    public async Task ReactivacionEsCausalYNoDuplicaElCierre()
+    {
+        var periodos = Substitute.For<IConsultaDePeriodo>();
+        var revisiones = Substitute.For<IRevisionDeSuspensionRepository>();
+        var handler = new BecaReactivadaHandler(puerto, becas, eventos, periodos, revisiones, reloj, TimeZoneInfo.Utc);
+        var e = new AplicarReactivacionDeBeca(Guid.NewGuid(), id.Valor, becario.Valor, Guid.NewGuid(), Guid.NewGuid(),
+            "2026-1", Guid.NewGuid(), 5, 3, instante);
+        (await handler.Handle(e, ct)).EsFallo.Should().BeTrue();
+        replica = new(id, becario, e.ProgramaId, null, EstadoDeLaBeca.Suspendida, Dinero.Crear(600,"USD").Valor,
+            PeriodoAcademico.Crear("2026-1").Valor, false, false, 3, instante, 3, Suspension().Suspension);
+        (await handler.Handle(e with { PeriodoAcademicoId = Guid.Empty }, ct)).EsFallo.Should().BeTrue();
+        (await handler.Handle(e with { PeriodoVigente = null }, ct)).EsFallo.Should().BeTrue();
+        (await handler.Handle(e, ct)).EsFallo.Should().BeTrue();
+        replica.VersionFinanciera.Should().Be(3);
+        periodos.CoincideAsync(e.PeriodoAcademicoId, replica.Periodo, DateOnly.FromDateTime(instante.Date), ct).Returns(true);
+        (await handler.Handle(e, ct)).EsExito.Should().BeTrue();
+        (await handler.Handle(e, ct)).EsExito.Should().BeTrue();
+        replica.Estado.Should().Be(EstadoDeLaBeca.Activa);
+        replica.Suspension.Should().BeNull();
+        replica.VersionFinanciera.Should().Be(5);
+        revisiones.Received(1).ConservarCierre(e.BecaId, 5);
+        replica = replica with { Estado = EstadoDeLaBeca.Revocada, VersionDeEstado = 6, VersionFinanciera = 6 };
+        (await handler.Handle(e with { EventoId = Guid.NewGuid() }, ct)).EsExito.Should().BeTrue();
+        replica.Estado.Should().Be(EstadoDeLaBeca.Revocada);
+        await becas.Received(1).ActualizarAsync(Arg.Any<BecaParaPagos>(), ct);
+    }
 
     [Theory]
     [InlineData(true)]

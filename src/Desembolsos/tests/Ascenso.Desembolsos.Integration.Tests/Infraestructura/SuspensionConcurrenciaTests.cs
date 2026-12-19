@@ -1,3 +1,4 @@
+using NSubstitute;
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Application.Calendario;
 using Ascenso.Desembolsos.Domain.Calendario;
@@ -24,6 +25,54 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
         var huella = HuellaDeConfirmacionDePago.Calcular(id, pago, false);
         return cal.ConfirmarPago(id, pago, new EstadoBecaParaPagos(cal.BecaId, EstadoDeBecaParaCalendario.Activa),
             new ComprobanteOtp(OperacionesSensibles.ConfirmarDesembolso, actor.Valor, huella, Ahora), false, actor, Ahora);
+    }
+
+    [Fact]
+    public async Task ReactivacionRevierteBitacoraYReintentaAmbosPeriodosUnaVez()
+    {
+        var (id, becario, programa, cal, _) = await SembrarCalendarioProgramadoAsync();
+        var (db, repo) = CrearRepositorio();
+        await using var limpieza = db;
+        var previo = CalendarioDeDesembolsos.Reconstituir(CalendarioId.Nuevo(), id, becario,
+            PeriodoAcademico.Crear("2025-2").Valor, ModalidadDePago.Mensual, cal.MontoAprobadoDelPeriodo,
+            [Desembolso.Programar(Dinero.Crear(300, "USD").Valor, FechaPago, Destinatario.ParaBecario(becario))]);
+        await repo.AgregarAsync(previo, Ct);
+        await db.SaveChangesAsync();
+        await db.BecasParaPagos.Where(b => b.BecaId == id.Valor)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.VersionDeEstado, 2L).SetProperty(b => b.VersionFinanciera, 2L));
+        var periodo = Guid.NewGuid();
+        var consulta = Substitute.For<IConsultaDePeriodo>();
+        consulta.CoincideAsync(periodo, cal.Periodo, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(true);
+        await using var proveedor = CrearProveedor(UsuarioId.Nuevo, periodos: consulta);
+        async Task<Result> Aplicar(IComando cmd)
+        {
+            await using var intento = proveedor.CreateAsyncScope();
+            return await intento.ServiceProvider.GetRequiredService<ISender>().Send(cmd, Ct);
+        }
+        var e = new AplicarReactivacionDeBeca(Guid.NewGuid(), id.Valor, becario.Valor, Guid.NewGuid(), programa,
+            "2026-1", periodo, 5, 3, Ahora);
+        (await Aplicar(e)).EsFallo.Should().BeTrue();
+        (await Aplicar(Suspender(id))).EsExito.Should().BeTrue();
+        var antes = await db.Outbox.CountAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE desembolsos.bitacora ADD CONSTRAINT prueba_hu47 CHECK (evento <> 'DesembolsoReanudado') NOT VALID");
+        try
+        {
+            Func<Task> fallo = () => Aplicar(e);
+            await fallo.Should().ThrowAsync<DbUpdateException>();
+            (await db.Outbox.CountAsync()).Should().Be(antes);
+            (await db.EventosProcesados.AnyAsync(x => x.EventoId == e.EventoId)).Should().BeFalse();
+            (await db.BecasParaPagos.AsNoTracking().SingleAsync(x => x.BecaId == id.Valor)).Estado.Should().Be("Suspendida");
+        }
+        finally { await db.Database.ExecuteSqlRawAsync("ALTER TABLE desembolsos.bitacora DROP CONSTRAINT prueba_hu47"); }
+        (await Aplicar(e)).EsExito.Should().BeTrue();
+        (await Aplicar(e)).EsExito.Should().BeTrue();
+        (await db.Outbox.CountAsync()).Should().Be(antes + 3);
+        var estados = await (from pago in db.Desembolsos join c in db.Calendarios on pago.CalendarioId equals c.CalendarioId
+            where c.BecaId == id.Valor select pago.Estado).ToListAsync();
+        estados.Should().BeEquivalentTo("Cancelado", "Programado");
+        (await db.Outbox.AnyAsync(x => x.TipoEvento == "DesembolsosReanudadosPorReactivacion")).Should().BeTrue();
+        (await db.Outbox.AnyAsync(x => x.TipoEvento == "DesembolsoCancelado")).Should().BeTrue();
     }
 
     [Theory]
