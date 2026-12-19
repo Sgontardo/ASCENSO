@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Ascenso.Desembolsos.Api.Seguridad;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Ascenso.Desembolsos.Integration.Tests.Seguridad;
 
@@ -101,4 +103,58 @@ public class ConfiguracionDeSeguridadTests
         (await PermiteFinanzas(Usuario(
             new Claim(ClaimTypes.Role, rol),
             new Claim(ClaimsDeAscenso.MetodosDeAutenticacion, ClaimsDeAscenso.SegundoFactor)))).Should().BeFalse();
+
+    private static JwtBearerOptions OpcionesJwt(Dictionary<string, string?> extras)
+    {
+        var datos = new Dictionary<string, string?>
+        {
+            ["KEYCLOAK_URL"] = "http://keycloak:8080",
+            ["KEYCLOAK_REALM"] = "ascenso",
+            ["KEYCLOAK_AUDIENCIA"] = "desembolsos-api"
+        };
+        foreach (var (clave, valor) in extras)
+            datos[clave] = valor;
+
+        var servicios = new ServiceCollection();
+        servicios.AddLogging();
+        servicios.AgregarSeguridad(new ConfigurationBuilder().AddInMemoryCollection(datos).Build());
+        using var sp = servicios.BuildServiceProvider();
+        return sp.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+    }
+
+    [Fact]
+    public void Desembolsos_keycloak_issuer_configura_ambos_emisores_validos()
+    {
+        var opciones = OpcionesJwt(new()
+        {
+            ["DESEMBOLSOS_KEYCLOAK_ISSUER"] = "http://localhost:8080/realms/ascenso/"
+        });
+
+        opciones.Authority.Should().Be("http://keycloak:8080/realms/ascenso");
+        opciones.TokenValidationParameters.ValidIssuers.Should().Equal(
+            "http://keycloak:8080/realms/ascenso",
+            "http://localhost:8080/realms/ascenso");
+    }
+
+    [Fact]
+    public void Keycloak_issuer_actua_como_respaldo_cuando_falta_el_especifico()
+    {
+        var opciones = OpcionesJwt(new()
+        {
+            ["DESEMBOLSOS_KEYCLOAK_ISSUER"] = "",
+            ["KEYCLOAK_ISSUER"] = "http://localhost:8080/realms/ascenso"
+        });
+
+        opciones.TokenValidationParameters.ValidIssuers.Should().Equal(
+            "http://keycloak:8080/realms/ascenso",
+            "http://localhost:8080/realms/ascenso");
+    }
+
+    [Fact]
+    public void Sin_emisor_publico_no_fuerza_lista_de_emisores()
+    {
+        var opciones = OpcionesJwt(new());
+
+        opciones.TokenValidationParameters.ValidIssuers.Should().BeNull();
+    }
 }

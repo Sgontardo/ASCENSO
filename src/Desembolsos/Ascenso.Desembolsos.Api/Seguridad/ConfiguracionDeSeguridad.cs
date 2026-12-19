@@ -16,13 +16,23 @@ public static class ConfiguracionDeSeguridad
                 "Falta la configuración de Keycloak para validar los JWT: defina KEYCLOAK_URL, KEYCLOAK_REALM y " +
                 "KEYCLOAK_AUDIENCIA (o KEYCLOAK_CLIENT_ID). Ver .env.example.");
 
+        var emisorInterno = $"{url}/realms/{realm}";
+        var emisorPublicoCrudo = configuracion["DESEMBOLSOS_KEYCLOAK_ISSUER"];
+        if (string.IsNullOrWhiteSpace(emisorPublicoCrudo))
+            emisorPublicoCrudo = configuracion["KEYCLOAK_ISSUER"];
+        var emisorPublico = emisorPublicoCrudo?.Trim().TrimEnd('/');
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(opciones =>
             {
-                opciones.Authority = $"{url}/realms/{realm}";
+                opciones.Authority = emisorInterno;
                 opciones.Audience = audiencia;
                 opciones.RequireHttpsMetadata = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                 opciones.MapInboundClaims = false; // conservar "sub", "amr", "becarioId" tal como vienen
+                if (!string.IsNullOrWhiteSpace(emisorPublico))
+                    opciones.TokenValidationParameters.ValidIssuers = new[] { emisorInterno, emisorPublico }
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
                 opciones.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sujeto;
                 opciones.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
                 opciones.Events = new JwtBearerEvents

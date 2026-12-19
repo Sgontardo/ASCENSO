@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Ascenso.GestionDeBecas.Api.Comun;
 using Ascenso.GestionDeBecas.Api.Seguridad;
 using Ascenso.GestionDeBecas.Application;
 using Ascenso.GestionDeBecas.Infrastructure;
@@ -12,14 +13,16 @@ builder.Services.AddGestionDeBecasApplication();
 builder.Services.AddGestionDeBecasInfrastructure(builder.Configuration);
 builder.Services.AddSeguridadKeycloak(builder.Environment);
 builder.Services.AgregarLimitesOtp(builder.Configuration);
+ConfiguracionDeSeguridad.ValidarConfiguracionDeIdentidad(builder.Configuration, builder.Environment);
 if (builder.Configuration.GetValue<bool>("IDENTIDAD_SIMULADO"))
 {
-    if (!builder.Environment.IsDevelopment())
-        throw new InvalidOperationException("IDENTIDAD_SIMULADO requiere Development.");
     builder.Services.AddSingleton<Ascenso.GestionDeBecas.Infrastructure.Seguridad.AlmacenDeOtpSimulado>();
     builder.Services.AddScoped<Ascenso.GestionDeBecas.Application.Abstracciones.IServicioOtp,
         Ascenso.GestionDeBecas.Infrastructure.Seguridad.ServicioOtpSimulado>();
 }
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ManejadorDeExcepciones>();
 
 builder.Services
     .AddControllers()
@@ -82,6 +85,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
