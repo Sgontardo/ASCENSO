@@ -14,8 +14,9 @@
 | `DesembolsoFallido` | `CalendarioDeDesembolsos` | `desembolsoId`, motivo | Notifica al becario; bandeja "por resolver" | Asinc. |
 | `DesembolsoDevuelto` | `CalendarioDeDesembolsos` | `desembolsoId`, monto devuelto, motivo | El Área 3 revierte el desembolsado; pide verificar datos | Asinc. |
 | `DesembolsoReprogramado` | `CalendarioDeDesembolsos` | `desembolsoNuevoId`, `origenId`, fecha | Bitácora | Asinc. |
-| `DesembolsoDetenido` / `DesembolsoReanudado` | `CalendarioDeDesembolsos` | `desembolsoId` | Notifica a finanzas | Asinc. |
-| `DesembolsoCancelado` | `CalendarioDeDesembolsos` | `desembolsoId`, causa, monto | El Área 3 libera el comprometido al recibirlo (#12) | Asinc. |
+| `DesembolsoDetenido` / `DesembolsoReanudado` | `CalendarioDeDesembolsos` | Beca y desembolso. La reanudación incluye monto, moneda, fecha anterior y fecha programada | Bitácora por desembolso | Asinc. |
+| `DesembolsosReanudadosPorReactivacion` | Consumidor de HU-47 | `reactivacionId`, `becaId`, `programaId`, `periodoVigente`, `periodoAcademicoId`, `desembolsos` | Área 6 avisa a finanzas una vez por reactivación con pagos reanudados | Asinc. |
+| `DesembolsoCancelado` | `CalendarioDeDesembolsos` | `becaId`, `desembolsoId`, causa, monto, moneda y periodo de origen para HU-47 | Con `PeriodoCerrado` el Área 3 libera solo ese importe pendiente y conserva cupo y pagos | Asinc. |
 | `RevisionDeSuspensionVencida` | `RevisionDeSuspension` | `suspensionId`, `becaId`, `programaId`, `tipo`, `numeroDeAviso`, `informarADireccion`, `diasSuspendida`, `fechaDeRevision` | Notifica al Coordinador responsable y, desde el 3er aviso, a Dirección (HU-46) | Asinc. |
 | `ReporteFinancieroExportado` | Caso de uso HU-50 | usuario, criterios, formato, fecha de corte | Bitácora | Asinc. |
 
@@ -29,7 +30,7 @@ Del servicio de OTP, que registra la bitácora: `CodigoDeVerificacionEnviado`, `
 | `BecaActivada` | Marca la beca Activa y el compromiso aprobado en la réplica; habilita programar (requiere `becaId`, `periodo`, `montoAprobadoDelPeriodo`, `versionDeEstado` en `BecaEventosAdapter`) | Asinc. |
 | `BecaSuspendida` | `DetenerProgramados`; `RevisionDeSuspension.Registrar` (espera `becaId`, `suspensionId`, `programaId`, `tipo`, `motivo`, `accionEsperada`, `fechaDeRevision?`/`revisionIndefinida`, `versionDeEstado`, `instante`; HU-45 y HU-46) | Asinc. |
 | `FechaDeRevisionModificada` | `RevisionDeSuspension.PosponerRevision`: actualiza la fecha de revisión de la suspensión (alerta de HU-46; emitido desde el endpoint de HU-46 en `Ascenso.Seguimiento`) | Asinc. |
-| `BecaReactivada` | `ReanudarDetenidos`; `RevisionDeSuspension.Resolver` (espera `becaId`, `periodoVigente`, `versionDeEstado`, `instante`; emitido desde el endpoint de HU-47 en `Ascenso.Seguimiento`) | Asinc. |
+| `BecaReactivada` | `ReanudarDetenidos`; `RevisionDeSuspension.Resolver` (espera `becaId`, `becarioId`, `personaId`, `programaId`, `periodoVigente`, `periodoAcademicoId`, `versionDeEstado`, `versionFinancieraAnterior`, `instante`; emitido por `Ascenso.GestionDeBecas`) | Asinc. |
 | `BecaRevocada` | `CancelarPendientesPorFinDeBeca`; `RevisionDeSuspension.Resolver` (espera `becaId`, `causa`, `versionDeEstado`, `instante`) | Asinc. |
 | `BecaConcluida` | `CancelarPendientesPorFinDeBeca` (espera `becaId`, `causa`, `versionDeEstado`, `instante`) | Asinc. |
 | `BecaRenovada` | Habilita la programación del nuevo periodo con `becaId`, `periodo`, `montoAprobadoDelPeriodo`, `versionDeEstado` (aviso a finanzas) | Asinc. |

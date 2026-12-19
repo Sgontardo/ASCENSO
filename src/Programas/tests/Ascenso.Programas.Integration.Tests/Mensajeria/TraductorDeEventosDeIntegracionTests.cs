@@ -33,7 +33,7 @@ public class TraductorDeEventosDeIntegracionTests
             .ToList();
 
         sinTraduccion.Should().BeEquivalentTo(
-            new[] { nameof(DesembolsoImputado), nameof(DesembolsoRevertido) },
+            new[] { nameof(DesembolsoImputado), nameof(DesembolsoRevertido), nameof(SaldoDePeriodoLiberado) },
             "los movimientos de presupuesto son internos hasta que se defina su integración");
     }
 

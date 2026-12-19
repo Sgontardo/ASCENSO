@@ -17,6 +17,36 @@ public class ConsultaDePeriodoAdapterTests
         new { codigo, fechaInicio = inicio, fechaFin = fin };
 
     [Fact]
+    public async Task Coincide_devuelve_false_si_el_periodo_no_existe()
+    {
+        var id = Guid.NewGuid();
+        var manejador = new ManejadorHttpFalso(_ => ManejadorHttpFalso.Vacia(HttpStatusCode.NotFound));
+        var coincide = await Crear(manejador).CoincideAsync(id, PeriodoAcademico.Crear("2026-1").Valor,
+            new DateOnly(2026, 3, 1), Ct);
+
+        coincide.Should().BeFalse();
+        manejador.Rutas.Should().Equal($"/api/calendario/periodos/{id}");
+    }
+
+    [Theory]
+    [InlineData("Activo", 2, 28, true)]
+    [InlineData("Planificado", 2, 28, false)]
+    [InlineData(null, 3, 1, true)]
+    [InlineData("Cerrado", 6, 30, true)]
+    [InlineData("Activo", 7, 1, false)]
+    public async Task Coincide_admite_activacion_anticipada_y_respeta_el_fin(
+        string? estado, int mes, int dia, bool esperado)
+    {
+        var id = Guid.NewGuid();
+        var manejador = new ManejadorHttpFalso(_ => ManejadorHttpFalso.Json(HttpStatusCode.OK,
+            new { id, codigo = "2026-I", fechaInicio = "2026-03-01", fechaFin = "2026-06-30", estado }));
+        var coincide = await Crear(manejador).CoincideAsync(id, PeriodoAcademico.Crear("2026-1").Valor,
+            new DateOnly(2026, mes, dia), Ct);
+
+        coincide.Should().Be(esperado);
+    }
+
+    [Fact]
     public async Task Obtener_por_codigo_traduce_el_periodo_con_sus_fechas()
     {
         var manejador = new ManejadorHttpFalso(_ => ManejadorHttpFalso.Json(HttpStatusCode.OK, Cuerpo()));

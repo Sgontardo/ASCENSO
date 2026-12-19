@@ -78,7 +78,8 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
     }
 
     private ServiceProvider CrearProveedor(
-        Func<UsuarioId> actorActual, IConsultaEstadoBeca? seguimiento = null, AlmacenDeOtpSimulado? almacenOtp = null)
+        Func<UsuarioId> actorActual, IConsultaEstadoBeca? seguimiento = null, AlmacenDeOtpSimulado? almacenOtp = null,
+        IConsultaDePeriodo? periodos = null)
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -109,6 +110,7 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
             return u;
         });
         servicios.Replace(ServiceDescriptor.Singleton(reloj));
+        if (periodos is not null) servicios.AddSingleton(periodos);
         servicios.Replace(ServiceDescriptor.Singleton(ApoyoDePersistencia.Protector));
         if (almacenOtp is not null)
             servicios.Replace(ServiceDescriptor.Singleton(almacenOtp));

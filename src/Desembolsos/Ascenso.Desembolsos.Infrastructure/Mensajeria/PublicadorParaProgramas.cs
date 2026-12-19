@@ -40,7 +40,10 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
 
     public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
     {
-        if (mensaje.TipoEvento is nameof(DesembolsoPagado) or nameof(DesembolsoDevuelto))
+        if (mensaje.TipoEvento is nameof(DesembolsoPagado) or nameof(DesembolsoDevuelto) ||
+            mensaje.TipoEvento == nameof(DesembolsoCancelado) &&
+            JsonSerializer.Deserialize<JsonElement>(mensaje.PayloadJson).TryGetProperty("causa", out var causa) &&
+            causa.ValueKind == JsonValueKind.String && causa.GetString() == "PeriodoCerrado")
         {
             using var cliente = clientes.CreateClient(NombreCliente);
             cliente.DefaultRequestHeaders.Authorization = await ObtenerToken(cliente, ct);

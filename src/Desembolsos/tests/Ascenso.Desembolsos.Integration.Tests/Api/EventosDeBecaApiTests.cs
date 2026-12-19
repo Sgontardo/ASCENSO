@@ -15,6 +15,28 @@ public class EventosDeBecaApiTests
 
     public EventosDeBecaApiTests(PostgresFixture pg) => _pg = pg;
 
+    [Fact]
+    public async Task ReactivacionSinPeriodoOPredecesorNoAdelantaElCierre()
+    {
+        await using var api = new ApiDePrueba(_pg);
+        using var http = api.ConToken(TokenDeIntegracion());
+        await using var db = _pg.CrearContexto();
+        var evento = new
+        {
+            eventoId = Guid.NewGuid(), tipo = "BecaReactivada", origen = "Ascenso.GestionDeBecas",
+            ocurridoEn = DateTimeOffset.UtcNow, contenido = new
+            {
+                becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(), programaId = Guid.NewGuid(),
+                periodoAcademicoId = Guid.NewGuid(), periodoVigente = "2026-2", versionDeEstado = 5,
+                versionFinancieraAnterior = 3, instante = DateTimeOffset.UtcNow
+            }
+        };
+        var incompleto = evento with { contenido = evento.contenido with { periodoAcademicoId = Guid.Empty } };
+        (await http.PostAsJsonAsync("/internos/eventos", incompleto, Ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await http.PostAsJsonAsync("/internos/eventos", evento, Ct)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await db.EventosProcesados.AnyAsync(x => x.EventoId == evento.eventoId)).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

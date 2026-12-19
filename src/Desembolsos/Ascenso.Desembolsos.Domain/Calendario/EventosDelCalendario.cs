@@ -121,4 +121,9 @@ public sealed record DesembolsoCancelado(
     decimal Monto,
     string Moneda,
     string Causa,
-    DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
+    DateTimeOffset OcurridoEn,
+    string? Periodo = null) : EventoDeDominio(OcurridoEn), IEventoDeBecario;
+
+public sealed record DesembolsoReanudado(BecaId BecaId, BecarioId BecarioId, DesembolsoId DesembolsoId,
+    decimal Monto, string Moneda, DateOnly FechaAnterior, DateOnly FechaProgramada, DateTimeOffset OcurridoEn)
+    : EventoDeDominio(OcurridoEn), IEventoDeBecario;

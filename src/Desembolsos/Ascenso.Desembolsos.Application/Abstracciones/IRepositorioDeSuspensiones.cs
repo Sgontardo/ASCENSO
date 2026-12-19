@@ -16,9 +16,16 @@ public interface IRepositorioDeSuspensiones
     Task BloquearAsync(BecaId becaId, CancellationToken ct);
     Task<IReadOnlyList<CalendarioDeDesembolsos>> CalendariosConBloqueoAsync(BecaId becaId, CancellationToken ct);
     Task GuardarAsync(CalendarioDeDesembolsos calendario, CancellationToken ct);
+    void EncolarReanudaciones(DesembolsosReanudadosPorReactivacion resumen, DateTimeOffset instante);
     void EncolarResumen(DesembolsosDetenidosPorSuspension resumen, DateTimeOffset instante);
     /// <summary>Inserción idempotente por eventoId.</summary>
     Task ConservarAsync(AplicarSuspensionDeBeca evento, CancellationToken ct);
     Task<IReadOnlyList<AplicarSuspensionDeBeca>> PendientesAsync(BecaId becaId, CancellationToken ct);
     Task RetirarAsync(Guid eventoId, CancellationToken ct);
 }
+
+public sealed record ReanudacionFinanciera(Guid CalendarioId, Guid DesembolsoId, DateOnly FechaAnterior,
+    DateOnly FechaProgramada, decimal Monto, string Moneda);
+
+public sealed record DesembolsosReanudadosPorReactivacion(Guid ReactivacionId, Guid BecaId, Guid ProgramaId,
+    string PeriodoVigente, Guid PeriodoAcademicoId, IReadOnlyList<ReanudacionFinanciera> Desembolsos);

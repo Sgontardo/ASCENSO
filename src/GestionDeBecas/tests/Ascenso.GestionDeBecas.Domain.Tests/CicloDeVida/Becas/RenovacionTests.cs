@@ -43,6 +43,7 @@ public class RenovacionTests
         beca.PeriodoAcademicoId.Should().Be(periodoId);
         beca.PeriodosCubiertos.Should().Be(2);
         beca.VersionDeEstado.Should().Be(3);
+        beca.VersionFinanciera.Should().Be(3);
     }
 
     [Fact]

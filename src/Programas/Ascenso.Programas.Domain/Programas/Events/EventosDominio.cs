@@ -161,3 +161,6 @@ public sealed record PresupuestoDelProgramaActualizado(
     int Cupo,
     int CupoDisponible,
     DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);
+
+public sealed record SaldoDePeriodoLiberado(Guid ProgramaId, Guid ReservaId, Guid BecaId, Guid DesembolsoId,
+    decimal Monto, DateTimeOffset OcurridoEn) : DomainEvent(OcurridoEn);

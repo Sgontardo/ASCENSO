@@ -58,6 +58,13 @@ public sealed class IntegracionEventosController : ControllerBase
                 datos.Suspension.FechaDeRevision, datos.Instante.ToUniversalTime(), datos.VersionDeEstado), ct);
             return alta.EsExito ? Accepted() : ResultadoHttp.Problema(alta.Error);
         }
+        if (sobre is not null && string.Equals(sobre.Tipo?.Trim(), "BecaReactivada", StringComparison.OrdinalIgnoreCase))
+        {
+            var reactivacion = _adaptador.Reactivacion(sobre);
+            if (reactivacion.EsFallo) return ResultadoHttp.Problema(reactivacion.Error);
+            var aplicado = await _mediator.Send(reactivacion.Valor, ct);
+            return aplicado.EsExito ? Accepted() : ResultadoHttp.Problema(aplicado.Error);
+        }
         var revision = _adaptador.TraducirRevision(sobre);
         if (revision.EsFallo)
             return ResultadoHttp.Problema(revision.Error);

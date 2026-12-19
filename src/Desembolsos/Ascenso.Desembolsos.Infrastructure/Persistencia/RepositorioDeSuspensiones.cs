@@ -26,6 +26,13 @@ public sealed class RepositorioDeSuspensiones(DesembolsosDbContext db, Calendari
             PayloadJson = JsonSerializer.Serialize(resumen, Mensajeria.OpcionesDeMensajeria.Json)
         });
 
+    public void EncolarReanudaciones(DesembolsosReanudadosPorReactivacion resumen, DateTimeOffset instante) =>
+        db.Outbox.Add(new OutboxFila
+        {
+            Id = Guid.NewGuid(), TipoEvento = nameof(DesembolsosReanudadosPorReactivacion), CreadoEn = instante.ToUniversalTime(),
+            PayloadJson = JsonSerializer.Serialize(resumen, Mensajeria.OpcionesDeMensajeria.Json)
+        });
+
     public async Task ConservarAsync(AplicarSuspensionDeBeca evento, CancellationToken ct)
     {
         var contenido = JsonSerializer.Serialize(evento, Mensajeria.OpcionesDeMensajeria.Json);

@@ -81,6 +81,9 @@ public static class DependencyInjection
         services.AddScoped<ConsultasDeOtorgamiento>();
         services.AddScoped<IReservaDeRenovacion>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ContextosDeRenovacion>();
+        services.AddScoped<IConflictoDeInteresPort, AutorizacionParaReactivar>();
+        services.AddScoped<IPeriodoDeReactivacion, ConsultaDePeriodosHttp>();
+        services.AddScoped<IConstanciasDeMatricula, ReportesAcademicosCertificados>();
         services.AddScoped<ReportesAcademicosCertificados>();
         services.AddScoped<EvaluacionesDePermanencia>();
         services.AddScoped<CertificacionAcademica>();

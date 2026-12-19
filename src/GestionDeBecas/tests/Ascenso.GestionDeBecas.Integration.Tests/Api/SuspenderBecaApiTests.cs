@@ -18,6 +18,16 @@ namespace Ascenso.GestionDeBecas.Integration.Tests.Api;
 public partial class GestionDeBecasApiTests
 {
     [Fact]
+    public async Task ReactivarSinTokenDevuelve401()
+    {
+        await using var host = await CrearHostAsync();
+        using var cliente = host.CreateClient();
+        using var respuesta = await cliente.PostAsJsonAsync($"/api/seguimiento/becas/{Guid.NewGuid()}/reactivar",
+            new { justificacion = "Revisión", origenVerificacion = "Proveedor" });
+        respuesta.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task PosponerRevisionSinTokenDevuelve401()
     {
         await using var host = await CrearHostAsync();
@@ -57,15 +67,23 @@ public partial class GestionDeBecasApiTests
         var programa = Guid.NewGuid();
         var beca = Guid.NewGuid();
         var actor = Guid.NewGuid();
+        var periodoId = Guid.NewGuid();
         var consultas = 0;
         var entregas = new List<JsonElement>();
         await using var fabrica = await CrearHostAsync();
         await using var host = fabrica.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("AREA7_CALENDARIO_URL", "http://calendario");
             builder.UseSetting("EVENTOS_DESTINOS", "http://receptor/internos/eventos");
             builder.UseSetting("Fundacion:ZonaHoraria", "America/Caracas");
             builder.ConfigureServices(services =>
             {
+                services.AddHttpClient(Infrastructure.Calendario.ConsultaDePeriodosHttp.NombreHttpClient)
+                    .ConfigurePrimaryHttpMessageHandler(() => new ReceptorDePrueba(req =>
+                        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = JsonContent.Create(new { id = periodoId, codigo = "2026-2" })
+                        })));
                 services.AddSingleton<IReloj>(new RelojEnMedianoche(caso == "medianocheExacta"));
                 services.AddHttpClient<IAutorizacionDeSuspension, AutorizacionDeSuspensionHttp>(http =>
                     http.BaseAddress = new Uri("http://administracion/"))
@@ -101,7 +119,7 @@ public partial class GestionDeBecasApiTests
             {
                 becaId = beca, ofertaId = Guid.NewGuid(), programaId = programa, personaId = persona,
                 postulanteId = postulante, becarioId = Guid.NewGuid(), universidadId = Guid.NewGuid(),
-                periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", montoPorPeriodo = 600m,
+                periodoAcademicoId = periodoId, periodo = "2026-2", montoPorPeriodo = 600m,
                 duracionEnPeriodos = 2, exigeCompromiso = caso == "otorgada"
             }
         };
@@ -162,6 +180,27 @@ public partial class GestionDeBecasApiTests
                 .GetProperty("contenido");
             modificacion.GetProperty("suspensionId").GetGuid().Should().Be(fila.SuspensionId.Value);
             modificacion.GetProperty("nuevaFecha").GetString().Should().Be(nuevaFecha);
+
+            var certificados = scope.ServiceProvider.GetRequiredService<ReportesAcademicosCertificados>();
+            (await certificados.RegistrarAsync(beca, periodoId, new(1, fila.UniversidadId, 15, 20, 3, 0, true,
+                "documento-47", new Dictionary<string, Domain.CicloDeVida.Becas.ValorAcademico>(), "Inscrito"), default))
+                .Should().BeTrue();
+            var reactivar = $"/api/seguimiento/becas/{beca}/reactivar";
+            var evidencia = new { origenVerificacion = "Constancia", referenciaConstancia = "documento-47",
+                justificacion = "Matrícula verificada" };
+            (await client.PostAsJsonAsync(reactivar, evidencia with { referenciaConstancia = "ajena" }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await client.PostAsJsonAsync(reactivar, evidencia)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var activa = await db.Becas.AsNoTracking().SingleAsync();
+            activa.Estado.Should().Be("Activa");
+            activa.SuspensionId.Should().BeNull();
+            activa.VersionFinanciera.Should().Be(5);
+            (await db.Bitacora.CountAsync(b => b.TipoDeEvento == "BecaReactivada")).Should().Be(1);
+            await scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>().DespacharPendientesAsync();
+            var evento = entregas.Single(e => e.GetProperty("tipo").GetString() == "BecaReactivada").GetProperty("contenido");
+            evento.GetProperty("versionFinancieraAnterior").GetInt64().Should().Be(3);
+            evento.GetProperty("periodoVigente").GetString().Should().Be("2026-2");
+            evento.GetProperty("periodoAcademicoId").GetGuid().Should().Be(periodoId);
         }
     }
 }

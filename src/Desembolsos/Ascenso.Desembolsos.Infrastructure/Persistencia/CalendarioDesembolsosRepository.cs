@@ -166,6 +166,7 @@ public sealed class CalendarioDesembolsosRepository
             else
             {
                 existente.Monto = d.Monto.Monto;
+                existente.FechaProgramada = d.FechaProgramada;
                 existente.Estado = d.Estado.ToString();
                 existente.ConfirmadoEn = d.ConfirmadoEn;
                 CopiarPago(existente, d.Pago);

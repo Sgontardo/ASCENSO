@@ -8,7 +8,7 @@ public sealed record ReporteAcademicoCertificado(long Version, Guid UniversidadI
     decimal EscalaMaxima, int MateriasAprobadas, int MateriasReprobadas, bool MatriculaVigente,
     string ReferenciaDeCertificacion, IReadOnlyDictionary<string, ValorAcademico> Valores, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? EstadoMatricula = null);
 
-public sealed class ReportesAcademicosCertificados(GestionDeBecasDbContext db)
+public sealed class ReportesAcademicosCertificados(GestionDeBecasDbContext db) : Application.CicloDeVida.IConstanciasDeMatricula
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -40,11 +40,21 @@ public sealed class ReportesAcademicosCertificados(GestionDeBecasDbContext db)
         return afectadas == 1;
     }
 
-    internal async Task<ReporteAcademicoCertificado?> ObtenerAsync(Beca beca, CancellationToken ct)
+    public async Task<bool> VerificadaAsync(Beca beca, Guid periodo, string referencia, CancellationToken ct)
+    {
+        var r = await LeerAsync(beca, periodo, ct);
+        return r is { MatriculaVigente: true, EstadoMatricula: null or "Inscrito" } &&
+            r.UniversidadId == beca.UniversidadId.Valor && r.ReferenciaDeCertificacion == referencia;
+    }
+
+    internal Task<ReporteAcademicoCertificado?> ObtenerAsync(Beca beca, CancellationToken ct)
+        => LeerAsync(beca, beca.PeriodoAcademicoId, ct);
+
+    private async Task<ReporteAcademicoCertificado?> LeerAsync(Beca beca, Guid periodo, CancellationToken ct)
     {
         var datos = await db.Database.SqlQuery<string>($"""
             SELECT datos::text AS "Value" FROM reportes_academicos_certificados
-            WHERE beca_id = {beca.Id.Valor} AND periodo_academico_id = {beca.PeriodoAcademicoId}
+            WHERE beca_id = {beca.Id.Valor} AND periodo_academico_id = {periodo}
             """).SingleOrDefaultAsync(ct);
         return datos is null ? null : JsonSerializer.Deserialize<ReporteAcademicoCertificado>(datos, Json);
     }

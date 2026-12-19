@@ -63,3 +63,30 @@ Desembolsos MUST usar el periodo identificado en BecaReactivada y MUST esperar l
 - **GIVEN** una beca suspendida con pagos Detenidos y una réplica con un periodo anterior
 - **WHEN** llega BecaReactivada sin un periodo válido
 - **THEN** el evento queda pendiente de corrección y los pagos permanecen Detenidos
+
+#### Scenario: Reactivación antes de la suspensión
+- **GIVEN** una réplica sin el predecesor financiero de la reactivación
+- **WHEN** llega BecaReactivada
+- **THEN** el emisor conserva el mensaje para reintentar sin adelantar la réplica ni cerrar revisiones
+- **AND** tras la suspensión el reintento aplica el cambio una sola vez aunque se haya pospuesto la revisión
+
+### Requirement: Reactivación autorizada y matrícula acreditada
+Gestión MUST exigir Coordinador con segundo factor, alcance de programa, ausencia de conflicto, justificación y matrícula vigente verificada para reactivar una beca suspendida.
+
+#### Scenario: CA-47.2 Evidencia de matrícula
+- **GIVEN** una beca suspendida y una decisión autorizada
+- **WHEN** el proveedor certifica la inscripción o la referencia coincide con la certificación de la beca y periodo vigentes
+- **THEN** la beca queda Activa, la suspensión queda resuelta y se publica BecaReactivada por outbox
+
+#### Scenario: CA-47.3 Estado final
+- **GIVEN** una beca Revocada o Concluida
+- **WHEN** se solicita reactivarla
+- **THEN** se rechaza la transición sin emitir BecaReactivada
+
+### Requirement: Liberación parcial por periodo cerrado
+Programas MUST liberar una sola vez el importe pendiente cancelado del periodo indicado y conservar el cupo y los pagos realizados.
+
+#### Scenario: Cancelación repetida o posterior al cierre
+- **GIVEN** una reserva ya cerrada o una cancelación ya aplicada
+- **WHEN** llega DesembolsoCancelado por PeriodoCerrado para el mismo desembolso
+- **THEN** el disponible permanece sin cambios

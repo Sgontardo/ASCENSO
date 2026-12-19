@@ -33,6 +33,25 @@ public class ReservasDePresupuestoTests
     // ── Reservar (CA-33.1) ────────────────────────────────────────────────────
 
     [Fact]
+    public void PeriodoCerradoSoloLiberaSaldoUnaVez()
+    {
+        var p = Vigente();
+        var (beca, reserva) = ReservarParaBeca(p, 1200m);
+        var id = Guid.NewGuid();
+        p.ImputarDesembolso(reserva, 600m, Guid.NewGuid(), Ahora);
+        p.LiberarPorPeriodoCerrado(reserva, id, 300m, Ahora).EsExito.Should().BeTrue();
+        p.LiberarPorPeriodoCerrado(reserva, id, 300m, Ahora).EsExito.Should().BeTrue();
+        p.LiberarPorPeriodoCerrado(reserva, id, 200m, Ahora).EsFallo.Should().BeTrue();
+        p.LiberarPorPeriodoCerrado(reserva, Guid.NewGuid(), 301m, Ahora).EsFallo.Should().BeTrue();
+        p.RevertirDesembolso(id, 20m, Guid.NewGuid(), Ahora).EsFallo.Should().BeTrue();
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.Disponible.Valor, p.CupoDisponible)
+            .Should().Be((300m, 600m, 4100m, 0));
+        p.Liberar(beca, Guid.NewGuid(), Ahora).Valor.Should().Be(300m);
+        p.LiberarPorPeriodoCerrado(reserva, Guid.NewGuid(), 100m, Ahora).EsExito.Should().BeTrue();
+        p.Disponible.Valor.Should().Be(4400m);
+    }
+
+    [Fact]
     public void CA331_ReservaValida_BajaElDisponibleYOcupaElCupo()
     {
         var p = Vigente(5_000m, cupo: 1);

@@ -10,7 +10,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
 {
     public async Task<Beca?> ObtenerPorIdAsync(BecaId becaId, CancellationToken ct = default)
     {
-        var fila = await db.Becas.SingleOrDefaultAsync(x => x.Id == becaId.Valor, ct);
+        var fila = await db.Becas.AsNoTracking().SingleOrDefaultAsync(x => x.Id == becaId.Valor, ct);
         return fila is null ? null : await MapearADominioAsync(fila, ct);
     }
 
@@ -101,6 +101,13 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             existente.FinDePausa = suspension.FinDePausa;
             existente.ActorSuspension = suspension.Decision.ActorId;
             existente.SuspendidaEn = suspension.Decision.Instante.ToUniversalTime();
+        }
+        else
+        {
+            existente.SuspensionId = existente.ActorSuspension = null;
+            existente.TipoSuspension = existente.MotivoSuspension = existente.AccionEsperada = null;
+            existente.FechaDeRevision = existente.FinDePausa = null;
+            existente.SuspendidaEn = null;
         }
         existente.VersionDeEstado = beca.VersionDeEstado;
     }

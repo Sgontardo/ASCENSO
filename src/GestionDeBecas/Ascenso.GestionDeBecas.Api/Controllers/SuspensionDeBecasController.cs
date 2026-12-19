@@ -12,6 +12,16 @@ namespace Ascenso.GestionDeBecas.Api.Controllers;
 [Authorize(Policy = "SuspenderBeca")]
 public sealed class SuspensionDeBecasController(ISender sender) : ControllerBase
 {
+    public sealed record Reactivacion(string? Justificacion, string? OrigenVerificacion, string? ReferenciaConstancia);
+
+    [HttpPost("{becaId:guid}/reactivar")]
+    public async Task<IActionResult> Reactivar(Guid becaId, Reactivacion solicitud, CancellationToken ct)
+    {
+        var actor = Guid.Parse((User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier))!);
+        return ResultadoHttp.De(await sender.Send(new ReactivarBeca(becaId, actor, solicitud.Justificacion,
+            solicitud.OrigenVerificacion, solicitud.ReferenciaConstancia), ct));
+    }
+
     public sealed record Solicitud(string? Motivo, string? AccionEsperada, DateOnly? FechaDeRevision, bool RevisionIndefinida);
     public sealed record Posposicion(DateOnly NuevaFecha, string? Justificacion);
 

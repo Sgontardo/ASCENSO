@@ -17,12 +17,14 @@ public sealed record SolicitudDeNotificacion(
 public sealed class CatalogoDeNotificaciones
 {
     public const string TipoDestinatarioSinCorreo = "DestinatarioSinCorreo";
+    public const string BecaReactivada = "BecaReactivada";
+    public const string ResumenDeReanudaciones = "DesembolsosReanudadosPorReactivacion";
     public const string BecaSuspendida = "BecaSuspendida";
     public const string ResumenDeDetenciones = "DesembolsosDetenidosPorSuspension";
     public const string RevisionDeSuspensionVencida = "RevisionDeSuspensionVencida";
 
     public static bool EsAvisoDeSuspension(string tipo) =>
-        tipo is BecaSuspendida or ResumenDeDetenciones or RevisionDeSuspensionVencida;
+        tipo is BecaReactivada or ResumenDeReanudaciones or BecaSuspendida or ResumenDeDetenciones or RevisionDeSuspensionVencida;
 
     private delegate IEnumerable<SolicitudDeNotificacion> Traduccion(Lector evento);
 
@@ -48,6 +50,18 @@ public sealed class CatalogoDeNotificaciones
             return [Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
                 $"Se suspendió su beca. Motivo: {e.Texto("motivo")}. {revision}", e.Texto("accionEsperada"),
                 null, $"/becas/{e.Id("becaId")}")];
+        });
+        Agregar(BecaReactivada, "Reactivación de su beca", e =>
+            [Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se reactivó su beca para el periodo {e.Texto("periodoVigente")}.", null, null, $"/becas/{e.Id("becaId")}")]);
+        Agregar(ResumenDeReanudaciones, "Desembolsos reanudados", e =>
+        {
+            var detalles = e.Lista("desembolsos").Select(d =>
+                $"{d.Id("desembolsoId")} (calendario {d.Id("calendarioId")}, {d.FechaTexto("fechaProgramada")}, {d.Monto("monto")} {d.Texto("moneda")})").ToList();
+            if (detalles.Count == 0) return [];
+            return [Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                $"Desembolsos reanudados de la beca {e.Id("becaId")}:\n{string.Join("\n", detalles)}",
+                "Revise las fechas programadas y ajústelas si corresponde.", null, "/desembolsos")];
         });
         Agregar(ResumenDeDetenciones, "Desembolsos detenidos por suspensión", e =>
         {

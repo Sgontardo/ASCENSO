@@ -145,6 +145,7 @@ public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
         var fila = await db.HistorialBecas.FirstOrDefaultAsync(b => b.BecaId == id, ct);
         if (fila is null) return;                                                                    // la beca nace con OfertaAceptada
 
+        if (fila.Estado is "Revocada" or "Concluida") return;
         if (estado == "Renovada" && Id(c, "periodoAcademicoId") is Guid periodo)
             fila.PeriodoAcademicoId = periodo;
         fila.Estado = estado;
