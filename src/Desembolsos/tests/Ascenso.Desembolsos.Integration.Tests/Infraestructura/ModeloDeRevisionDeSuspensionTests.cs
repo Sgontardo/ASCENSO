@@ -28,16 +28,17 @@ public sealed class ModeloDeRevisionDeSuspensionTests
     [Theory]
     [InlineData("FechaDeRevisionModificada", typeof(AplicarFechaDeRevisionModificada))]
     [InlineData("BecaReactivada", typeof(ResolverRevisionesPorEstadoDeBeca))]
-    [InlineData("BecaRevocada", typeof(ResolverRevisionesPorEstadoDeBeca))]
-    [InlineData("BecaConcluida", typeof(ResolverRevisionesPorEstadoDeBeca))]
+    [InlineData("BecaRevocada", typeof(Ascenso.Desembolsos.Application.Calendario.AplicarRevocacionDeBeca))]
+    [InlineData("BecaConcluida", typeof(Ascenso.Desembolsos.Application.Calendario.AplicarConclusionDeBeca))]
     public void TraduceLosEventosDeSeguimiento(string tipo, Type comando)
     {
         var sobre = new SobreDeEvento(Guid.NewGuid(), tipo, "Ascenso.GestionDeBecas", DateTimeOffset.UtcNow, null,
             JsonSerializer.SerializeToElement(new { becaId = Guid.NewGuid(), suspensionId = Guid.NewGuid(),
-                programaId = Guid.NewGuid(), versionDeEstado = 4, nuevaFecha = new DateOnly(2027, 1, 15) }));
+                programaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), instante = DateTimeOffset.UtcNow,
+                causa = "Otra", versionFinancieraAnterior = 3, versionDeEstado = 4, nuevaFecha = new DateOnly(2027, 1, 15) }));
         var adaptador = new BecaEventosAdapter(new ConfigurationBuilder().Build());
-        Assert.IsType(comando, adaptador.TraducirRevision(sobre).Valor);
-        Assert.True(adaptador.TraducirRevision(sobre with { Origen = "Otro" }).EsFallo);
+        Assert.IsType(comando, adaptador.TraducirRevisionOCierre(sobre).Valor);
+        Assert.True(adaptador.TraducirRevisionOCierre(sobre with { Origen = "Otro" }).EsFallo);
     }
 
     [Fact]

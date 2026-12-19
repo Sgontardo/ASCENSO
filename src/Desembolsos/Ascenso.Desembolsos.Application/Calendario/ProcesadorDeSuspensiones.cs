@@ -37,6 +37,15 @@ public sealed class ProcesadorDeSuspensiones(IRepositorioDeSuspensiones reposito
         if (pendientes.Count == 0)
             return Result.Exito();
         var replica = await becas.ObtenerAsync(becaId, ct);
+        if (replica?.Estado is EstadoDeLaBeca.Revocada or EstadoDeLaBeca.Concluida)
+        {
+            foreach (var pendiente in pendientes)
+            {
+                await procesados.MarcarAsync(Manejador, pendiente.EventoId, ct);
+                await repositorio.RetirarAsync(pendiente.EventoId, ct);
+            }
+            return Result.Exito();
+        }
         if (replica?.VersionFinanciera is null)
             return Result.Exito();
 

@@ -5,13 +5,19 @@ using Ascenso.GestionDeBecas.Domain.Comun;
 
 namespace Ascenso.GestionDeBecas.Infrastructure.Autorizacion;
 
-public sealed class AutorizacionDeSuspensionHttp(HttpClient cliente) : IAutorizacionDeSuspension
+public sealed class AutorizacionDeSuspensionHttp(HttpClient cliente)
+    : AutorizacionDeBecaHttp(cliente, "SuspenderBecas"), IAutorizacionDeSuspension;
+
+public sealed class AutorizacionDeRevocacionHttp(HttpClient cliente)
+    : AutorizacionDeBecaHttp(cliente, "RevocarBecas"), IAutorizacionDeRevocacion;
+
+public abstract class AutorizacionDeBecaHttp(HttpClient cliente, string permiso)
 {
     private sealed record Decision(bool Permitido);
 
     public async Task<Result> VerificarAsync(Guid coordinador, Guid programa, Guid persona, CancellationToken ct)
     {
-        var fallo = new Error("Transitorio.Autorizacion", "No se pudo verificar la autorización de la suspensión.");
+        var fallo = new Error("Transitorio.Autorizacion", "No se pudo verificar la autorización sobre la beca.");
         if (cliente.BaseAddress is null)
             return fallo;
         try
@@ -19,7 +25,7 @@ public sealed class AutorizacionDeSuspensionHttp(HttpClient cliente) : IAutoriza
             using var respuesta = await cliente.PostAsJsonAsync("internos/autorizacion/decidir", new
             {
                 usuarioId = coordinador, roles = new[] { "Coordinador" }, segundoFactor = true,
-                permiso = "SuspenderBecas", programaId = programa, personaId = persona,
+                permiso, programaId = programa, personaId = persona,
                 sensible = true, servicio = "Ascenso.GestionDeBecas"
             }, ct);
             if (!respuesta.IsSuccessStatusCode)
@@ -27,7 +33,7 @@ public sealed class AutorizacionDeSuspensionHttp(HttpClient cliente) : IAutoriza
             var decision = await respuesta.Content.ReadFromJsonAsync<Decision>(ct);
             return decision?.Permitido == true ? Result.Exito() : Error.AccesoDenegado;
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or NotSupportedException ||
             ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
             return fallo;

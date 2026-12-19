@@ -12,16 +12,24 @@ namespace Ascenso.Programas.Infrastructure.Mensajeria;
 
 /// <summary>Libera el saldo pendiente de la reserva de una beca finalizada dentro de la transacción del receptor.</summary>
 internal sealed class LiberacionDeReservaPorBecaFinalizada(
-    string tipo, BecasDbContext db, IProgramaRepository programas, IReloj reloj, IPublisher publisher) : IManejadorDeEventoDeIntegracion
+    string tipo, BecasDbContext db, IProgramaRepository programas, IPublisher publisher) : IManejadorDeEventoDeIntegracion
 {
     internal static IReadOnlyList<string> Tipos { get; } = ["BecaRevocada", "BecaConcluida"];
     public string Tipo => tipo;
 
-    public async Task ManejarAsync(JsonElement contenido, CancellationToken ct)
+    public Task ManejarAsync(JsonElement contenido, CancellationToken ct) =>
+        throw new InvalidOperationException("El cierre requiere el sobre de integración.");
+
+    public async Task ManejarSobreAsync(SobreDeEvento sobre, CancellationToken ct)
     {
+        var contenido = sobre.Contenido;
+        var instante = contenido.TryGetProperty("instante", out var fecha)
+            ? fecha.GetDateTimeOffset() : sobre.OcurridoEn;
+        if (instante == default) throw new JsonException("Falta el instante efectivo de cierre.");
         var becaId = contenido.GetProperty("becaId").GetGuid();
         var programaId = await db.Set<ReservaDePresupuesto>().AsNoTracking()
-            .Where(r => r.Origen == OrigenDeReserva.Beca && r.OrigenId == becaId)
+            .Where(r => (r.Origen == OrigenDeReserva.Beca && r.OrigenId == becaId)
+                || (r.Origen == OrigenDeReserva.Renovacion && r.BecaDeRenovacionId == becaId))
             .Select(r => (Guid?)r.ProgramaId)
             .Distinct()
             .SingleOrDefaultAsync(ct);
@@ -30,7 +38,7 @@ internal sealed class LiberacionDeReservaPorBecaFinalizada(
         var programa = await programas.ObtenerParaReservarAsync(programaId.Value, ct);
         if (programa is null) return;
 
-        var ahora = reloj.Ahora;
+        var ahora = instante.ToUniversalTime();
         foreach (var reserva in programa.Reservas.Where(r => r.EstaVigente && r.CorrespondeABeca(becaId)).ToArray())
         {
             // El ID de la reserva identifica la liberación terminal, incluso si cambia el ID del mensaje.
@@ -39,6 +47,7 @@ internal sealed class LiberacionDeReservaPorBecaFinalizada(
         }
 
         await PublicadorDeEventosDeDominio.PublicarAsync(publisher, UsuarioSistema.Instancia, programa,
-            $"Liberación de presupuesto y cupo por {Tipo}.", ct);
+            Tipo == "BecaRevocada" ? "Liberación de presupuesto y cupo por revocación de beca."
+                : "Cierre del saldo pendiente por conclusión de beca.", ct);
     }
 }

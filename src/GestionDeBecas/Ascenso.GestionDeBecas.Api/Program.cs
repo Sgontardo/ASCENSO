@@ -11,6 +11,15 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddGestionDeBecasApplication();
 builder.Services.AddGestionDeBecasInfrastructure(builder.Configuration);
 builder.Services.AddSeguridadKeycloak(builder.Environment);
+builder.Services.AgregarLimitesOtp(builder.Configuration);
+if (builder.Configuration.GetValue<bool>("IDENTIDAD_SIMULADO"))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("IDENTIDAD_SIMULADO requiere Development.");
+    builder.Services.AddSingleton<Ascenso.GestionDeBecas.Infrastructure.Seguridad.AlmacenDeOtpSimulado>();
+    builder.Services.AddScoped<Ascenso.GestionDeBecas.Application.Abstracciones.IServicioOtp,
+        Ascenso.GestionDeBecas.Infrastructure.Seguridad.ServicioOtpSimulado>();
+}
 
 builder.Services
     .AddControllers()
@@ -75,6 +84,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/salud", () => Results.Ok(new
 {

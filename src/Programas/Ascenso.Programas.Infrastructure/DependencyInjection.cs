@@ -85,7 +85,7 @@ public static class DependencyInjection
         foreach (var tipo in LiberacionDeReservaPorBecaFinalizada.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 new LiberacionDeReservaPorBecaFinalizada(tipo, sp.GetRequiredService<BecasDbContext>(),
-                    sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IReloj>(), sp.GetRequiredService<IPublisher>()));
+                    sp.GetRequiredService<IProgramaRepository>(), sp.GetRequiredService<IPublisher>()));
         foreach (var tipo in ContabilidadDeDesembolsos.Tipos)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 new ContabilidadDeDesembolsos(tipo, sp.GetRequiredService<BecasDbContext>(),

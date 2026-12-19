@@ -154,11 +154,13 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Pago_y_suspension_releen_tras_el_bloqueo(bool pagoPrimero)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Pago_y_cambio_de_estado_releen_tras_el_bloqueo(bool pagoPrimero, bool revocar)
     {
-        var (id, _, _, _, desembolso) = await SembrarCalendarioProgramadoAsync();
+        var (id, becario, programa, _, desembolso) = await SembrarCalendarioProgramadoAsync();
         await using var proveedor = CrearProveedor(UsuarioId.Nuevo);
         await using var scope = proveedor.CreateAsyncScope();
         var servicios = scope.ServiceProvider;
@@ -167,8 +169,10 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
             .ExecuteUpdateAsync(s => s.SetProperty(b => b.VersionFinanciera, 2L).SetProperty(b => b.VersionDeEstado, 2L));
         var uow = servicios.GetRequiredService<IUnidadDeTrabajo>();
         await uow.IniciarTransaccionAsync(Ct);
-        var procesador = servicios.GetRequiredService<IRequestHandler<AplicarSuspensionDeBeca, Result>>();
-        var cmd = Suspender(id);
+        Task<Result> Procesar() => revocar
+            ? servicios.GetRequiredService<IRequestHandler<AplicarRevocacionDeBeca, Result>>()
+                .Handle(new(new(Guid.NewGuid(), id.Valor, becario.Valor, programa, 3, 2, Ahora.AddSeconds(-2))), Ct)
+            : servicios.GetRequiredService<IRequestHandler<AplicarSuspensionDeBeca, Result>>().Handle(Suspender(id), Ct);
         var (dbPago, pagos) = CrearRepositorio();
         await using var disposePago = dbPago;
         await using var txPago = await dbPago.Database.BeginTransactionAsync();
@@ -178,7 +182,7 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
             Pagar(cal, desembolso).EsExito.Should().BeTrue();
             await pagos.ActualizarAsync(cal, Ct);
             await dbPago.SaveChangesAsync();
-            var esperando = procesador.Handle(cmd, Ct);
+            var esperando = Procesar();
             await EsperarBloqueo(((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID);
             await txPago.CommitAsync();
             (await esperando).EsExito.Should().BeTrue();
@@ -186,7 +190,7 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
         }
         else
         {
-            (await procesador.Handle(cmd, Ct)).EsExito.Should().BeTrue();
+            (await Procesar()).EsExito.Should().BeTrue();
             var esperando = pagos.ObtenerPorDesembolsoConBloqueoAsync(desembolso, Ct);
             await EsperarBloqueo(((NpgsqlConnection)dbPago.Database.GetDbConnection()).ProcessID);
             await uow.ConfirmarAsync(Ct);
@@ -195,7 +199,7 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
         }
         await using var lectura = _pg.CrearContexto();
         (await lectura.Desembolsos.SingleAsync(d => d.DesembolsoId == desembolso.Valor)).Estado.Should()
-            .Be(pagoPrimero ? "Pagado" : "Detenido");
+            .Be(pagoPrimero ? "Pagado" : revocar ? "Cancelado" : "Detenido");
         (await lectura.ConciliacionesDePago.CountAsync(c => c.BecaId == id.Valor)).Should().Be(pagoPrimero ? 1 : 0);
     }
 

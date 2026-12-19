@@ -33,6 +33,7 @@ public sealed class AlertasDeRevisionApiTests(PostgresFixture postgres)
             s.RemoveAll<IAlcanceDeAlertasDeRevision>();
             s.AddSingleton(alcance);
         }));
+        var becario = Guid.NewGuid();
         var becas = new List<Guid>();
         var ahora = new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero);
         var hoy = DateOnly.FromDateTime(ahora.DateTime);
@@ -45,7 +46,7 @@ public sealed class AlertasDeRevisionApiTests(PostgresFixture postgres)
                 var suspension = Guid.NewGuid();
                 db.Add(new BecaParaPagosFila
                 {
-                    BecaId = beca, BecarioId = Guid.NewGuid(), ProgramaId = programa, Estado = "Suspendida", Periodo = "2027-1",
+                    BecaId = beca, BecarioId = becario, ProgramaId = programa, Estado = "Suspendida", Periodo = "2027-1",
                     Moneda = "USD", ActualizadaEn = ahora, VersionDeEstado = 3, VersionFinanciera = 3,
                     Suspension = JsonSerializer.Serialize(new SuspensionParaPagos(suspension, "PausaSolicitada", "Motivo", "Revisar", hoy, false))
                 });
@@ -64,7 +65,8 @@ public sealed class AlertasDeRevisionApiTests(PostgresFixture postgres)
         using var integracion = host.CreateClient();
         integracion.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token(UsuarioId.Nuevo(), ["Integracion"], null));
         var cierre = new { eventoId = Guid.NewGuid(), tipo = "BecaConcluida", origen = "Ascenso.GestionDeBecas",
-            ocurridoEn = ahora, contenido = new { becaId = becas[0], versionDeEstado = 4 } };
+            ocurridoEn = ahora, contenido = new { becaId = becas[0], becarioId = becario, programaId = programas[0],
+                causa = "FinDePeriodo", instante = ahora, versionFinancieraAnterior = 3, versionDeEstado = 4 } };
         Assert.Equal(HttpStatusCode.Accepted, (await integracion.PostAsJsonAsync("/internos/eventos", cierre)).StatusCode);
         Assert.Equal(HttpStatusCode.Accepted, (await integracion.PostAsJsonAsync("/internos/eventos", cierre)).StatusCode);
         alertas = await cliente.GetFromJsonAsync<AlertaDeRevisionDto[]>(Ruta);

@@ -53,7 +53,11 @@
 | D13 | Confirmar prefijo API, aliases, nombre de base y esquema. Validar las lecturas de pagos, no doble beneficio, enlaces anteriores y cambio de productor de eventos antes de conmutar. | HU-02, HU-34 a HU-39, HU-42 y HU-43 | Postulaciones, Desembolsos y Web |
 | D14 | Acordar la consulta de pagos programados. HU-58 difiere la conclusión si falla la consulta. HU-60 muestra la bandeja con el detalle financiero temporalmente indisponible. | HU-58 y HU-60 | Desembolsos |
 
-En la rama revisada se encontró un manejador de liberación por `BecaRevocada` y una proyección de historial por `BecaConcluida`. Verificar o incorporar la liberación por conclusión antes del retiro en Programas.
+### HU-48 · Revocación directa (A1/A2, D7 y D12)
+
+El Coordinador solicita el código en `POST /api/seguimiento/becas/{becaId}/revocar/otp` con causa y motivo. Confirma en `POST /api/seguimiento/becas/{becaId}/revocar` añadiendo `codigoOtp`. Ambas rutas requieren JWT, segundo factor, alcance por programa y ausencia de conflicto sobre la persona mediante `RevocarBecas`. La huella vincula operación, actor, beca, versión, programa, persona, causa y motivo normalizado. Identidad registra cada intento en una transacción independiente. El bloqueo local protege la segunda comprobación de la huella y `Beca.Revocar`, reutilizable por HU-55.
+
+Una beca Otorgada sin activar tiene versión financiera 1. Solo se deduce esa base para una fila histórica Otorgada de versión 1. `BecaRevocada` incluye el predecesor financiero y el instante de la decisión. Programas cierra las reservas iniciales y de renovación por revocación o conclusión y conserva el historial del compromiso pendiente. La réplica terminal impide nuevas cargas y alertas de vencimiento. Los importes liberados se consultan en los movimientos de Programas.
 
 ## Contratos pendientes de HU-51
 

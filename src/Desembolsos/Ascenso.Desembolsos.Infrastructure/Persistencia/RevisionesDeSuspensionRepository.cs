@@ -7,6 +7,10 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia;
 public sealed class RevisionesDeSuspensionRepository(DesembolsosDbContext db, RegistroDeAgregados registro)
     : IRevisionDeSuspensionRepository, IRevisionesDeSuspensionQueries, IAlertasDeRevisionRepository
 {
+    public Task<bool> BecaFinalizadaAsync(Guid becaId, CancellationToken ct) =>
+        db.BecasParaPagos.AnyAsync(b => b.BecaId == becaId &&
+            (b.Estado == "Revocada" || b.Estado == "Concluida"), ct);
+
     public Task BloquearBecaAsync(Guid becaId, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync(
         $"SELECT pg_advisory_xact_lock(hashtextextended({becaId.ToString()}, 45))", ct);
 

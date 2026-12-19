@@ -240,8 +240,12 @@ public sealed class AlertaDeCompromisosVencidos
     private readonly IReloj _reloj;
     private readonly IPublisher _publisher;
 
-    public AlertaDeCompromisosVencidos(ICompromisoRepository compromisos, IUnitOfWork uow, IReloj reloj, IPublisher publisher)
+    private readonly IConsultaEstadoBeca _estado;
+
+    public AlertaDeCompromisosVencidos(ICompromisoRepository compromisos, IUnitOfWork uow, IReloj reloj,
+        IPublisher publisher, IConsultaEstadoBeca estado)
     {
+        _estado = estado;
         _compromisos = compromisos;
         _uow = uow;
         _reloj = reloj;
@@ -256,7 +260,8 @@ public sealed class AlertaDeCompromisosVencidos
         {
             await using var tx = await _uow.BeginAsync(ct);
             var compromiso = await _compromisos.ObtenerPorIdAsync(id, ct);
-            if (compromiso is null || !compromiso.AlertarVencimiento(ahora)) continue;
+            if (compromiso is null || !await _estado.EstaOtorgadaAsync(compromiso.BecaId, ct)
+                || !compromiso.AlertarVencimiento(ahora)) continue;
 
             await PublicadorDeEventosDeDominio.PublicarAsync(_publisher, UsuarioSistema.Instancia, compromiso,
                 "Compromiso no entregado a tiempo (HU-37 FA-3).", ct);

@@ -26,7 +26,15 @@ public sealed class ManejadorDelHistorial : IManejadorDeEventoDeIntegracion
 
     public string Tipo { get; }
 
-    public Task ManejarAsync(JsonElement contenido, CancellationToken ct) => _proyectar(_db, contenido, _reloj.Ahora, ct);
+    public Task ManejarAsync(JsonElement contenido, CancellationToken ct)
+    {
+        var instante = _reloj.Ahora;
+        if (Tipo is "BecaRevocada" or "BecaConcluida" && contenido.TryGetProperty("instante", out var cierre))
+            instante = cierre.GetDateTimeOffset().ToUniversalTime();
+        if (Tipo == "DesembolsoPagado" && contenido.TryGetProperty("ocurridoEn", out var pago))
+            instante = pago.GetDateTimeOffset().ToUniversalTime();
+        return _proyectar(_db, contenido, instante, ct);
+    }
 
     /// <summary>Tipos de evento que proyecta el historial.</summary>
     public static IReadOnlyCollection<string> Tipos => Proyecciones.Keys;

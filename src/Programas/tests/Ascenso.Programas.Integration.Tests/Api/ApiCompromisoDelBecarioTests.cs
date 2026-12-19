@@ -187,6 +187,13 @@ public class ApiCompromisoDelBecarioTests : IClassFixture<ApiDePrueba>
             contenido = new { becaId = b.BecaId }
         })).EnsureSuccessStatusCode();
 
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE programas.compromisos_del_becario SET fecha_limite_de_entrega = {DateTimeOffset.UtcNow.AddDays(-1)} WHERE beca_id = {b.BecaId}");
+        await scope.ServiceProvider.GetRequiredService<AlertaDeCompromisosVencidos>().AlertarAsync(CancellationToken.None);
+        (await db.Compromisos.AsNoTracking().SingleAsync(c => c.BecaId == b.BecaId)).AlertaDeVencimientoEmitida.Should().BeFalse();
+
         var r = await CargarAsync(b, PdfFirmado);
 
         r.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);

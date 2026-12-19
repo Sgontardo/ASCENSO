@@ -10,6 +10,43 @@ namespace Ascenso.Programas.Domain.Tests.Programas.Reservas;
 /// </summary>
 public class ReservasDePresupuestoTests
 {
+    [Theory]
+    [InlineData(-2, true)]
+    [InlineData(0, true)]
+    [InlineData(2, false)]
+    public void FinDeBecaSoloAdmiteElPagoConfirmadoHastaElCierre(int segundos, bool valido)
+    {
+        var p = Vigente();
+        var (beca, reserva) = ReservarParaBeca(p, 1200m);
+        var cierre = Ahora.AddHours(1);
+        p.Liberar(beca, reserva, cierre).EsExito.Should().BeTrue();
+        var id = Guid.NewGuid();
+        for (int i = 0; i < 2; i++)
+            p.ImputarDesembolso(reserva, 600m, id, cierre.AddSeconds(segundos)).EsExito.Should().Be(valido);
+        p.Desembolsado.Valor.Should().Be(valido ? 600 : 0);
+        p.Comprometido.Valor.Should().Be(0);
+        p.CupoDisponible.Should().Be(1);
+        p.Disponible.Valor.Should().Be(valido ? 4400 : 5000);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ElCierreYPeriodoCerradoLiberanSoloElRemanente(bool primeroParcial)
+    {
+        var p = Vigente();
+        var (beca, reserva) = ReservarParaBeca(p, 1200m);
+        var cuota = Guid.NewGuid();
+        p.ImputarDesembolso(reserva, 600m, Guid.NewGuid(), Ahora).EsExito.Should().BeTrue();
+        if (primeroParcial)
+            p.LiberarPorPeriodoCerrado(reserva, cuota, 200m, Ahora).EsExito.Should().BeTrue();
+        p.Liberar(beca, reserva, Ahora).Valor.Should().Be(primeroParcial ? 400m : 600m);
+        p.LiberarPorPeriodoCerrado(reserva, cuota, 200m, Ahora).EsExito.Should().BeTrue();
+        p.Liberar(beca, reserva, Ahora).Valor.Should().Be(0);
+        (p.Comprometido.Valor, p.Desembolsado.Valor, p.Disponible.Valor, p.CupoDisponible)
+            .Should().Be((0m, 600m, 4400m, 1));
+    }
+
     private static readonly Guid Periodo = Guid.NewGuid();
 
     /// <summary>Programa Vigente con presupuesto total y cupo dados.</summary>

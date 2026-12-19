@@ -24,7 +24,8 @@ public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRep
     public async Task<Result> Handle(RegistrarRevisionPorSuspension evento, CancellationToken ct)
     {
         await revisiones.BloquearBecaAsync(evento.BecaId, ct);
-        if (await procesados.YaProcesadoAsync(Manejador, evento.EventoId, ct))
+        if (await procesados.YaProcesadoAsync(Manejador, evento.EventoId, ct) ||
+            await revisiones.BecaFinalizadaAsync(evento.BecaId, ct))
             return Result.Exito();
 
         if (await revisiones.ObtenerAsync(evento.SuspensionId, ct) is null)
@@ -58,7 +59,8 @@ public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRep
             return Error.Validacion("La modificación no contiene los datos obligatorios.");
 
         await revisiones.BloquearBecaAsync(evento.BecaId, ct);
-        if (await procesados.YaProcesadoAsync(manejador, evento.EventoId, ct))
+        if (await procesados.YaProcesadoAsync(manejador, evento.EventoId, ct) ||
+            await revisiones.BecaFinalizadaAsync(evento.BecaId, ct))
             return Result.Exito();
 
         var revision = await revisiones.ObtenerAsync(evento.SuspensionId, ct);

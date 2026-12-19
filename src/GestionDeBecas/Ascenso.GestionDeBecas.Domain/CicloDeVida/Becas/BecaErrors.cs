@@ -4,6 +4,9 @@ namespace Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
 
 public static class BecaErrors
 {
+    public static readonly Error RevocacionInvalida =
+        new("Beca.RevocacionInvalida", "Indique una causa válida y un motivo de revocación.");
+
     public static readonly Error IdentificadorRequerido =
         new("Beca.IdentificadorRequerido", "Todos los identificadores de otorgamiento de la beca son obligatorios.");
 

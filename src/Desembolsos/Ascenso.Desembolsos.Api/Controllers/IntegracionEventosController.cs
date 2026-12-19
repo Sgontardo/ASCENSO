@@ -65,12 +65,12 @@ public sealed class IntegracionEventosController : ControllerBase
             var aplicado = await _mediator.Send(reactivacion.Valor, ct);
             return aplicado.EsExito ? Accepted() : ResultadoHttp.Problema(aplicado.Error);
         }
-        var revision = _adaptador.TraducirRevision(sobre);
+        var revision = _adaptador.TraducirRevisionOCierre(sobre);
         if (revision.EsFallo)
             return ResultadoHttp.Problema(revision.Error);
-        if (revision.Valor is { } comandoDeRevision)
+        if (revision.Valor is { } comandoDeRevisionOCierre)
         {
-            var aplicado = await _mediator.Send(comandoDeRevision, ct);
+            var aplicado = await _mediator.Send(comandoDeRevisionOCierre, ct);
             return aplicado.EsExito ? Accepted() : ResultadoHttp.Problema(aplicado.Error);
         }
         var comando = _adaptador.Traducir(sobre);
