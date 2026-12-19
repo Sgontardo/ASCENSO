@@ -1,4 +1,5 @@
 using Ascenso.Desembolsos.Application.Calendario;
+using Ascenso.Desembolsos.Application.Desembolsos;
 using Ascenso.Desembolsos.Domain.Calendario;
 using Ascenso.Desembolsos.Domain.Comun;
 
@@ -35,6 +36,13 @@ public interface ICalendarioDeDesembolsosQueries
     /// Sin calendario devuelve false.
     /// </summary>
     Task<bool> TodosVanALaUniversidadAsync(BecaId becaId, CancellationToken ct);
+}
+
+/// <summary>HU-49: consulta de solo lectura del calendario y desembolsos del Becario autenticado.</summary>
+public interface IMisDesembolsosQueries
+{
+    Task<MisDesembolsosDto?> ObtenerMisDesembolsosAsync(
+        BecarioId becarioId, PeriodoAcademico? periodo, CancellationToken ct);
 }
 
 public interface IBecasParaPagosRepository

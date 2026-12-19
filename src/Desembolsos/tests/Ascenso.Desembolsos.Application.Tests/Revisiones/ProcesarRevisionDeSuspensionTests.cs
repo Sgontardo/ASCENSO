@@ -1,5 +1,7 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Application.Calendario;
 using Ascenso.Desembolsos.Application.Revisiones;
+using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Domain.Revisiones;
 using NSubstitute;
 
@@ -77,5 +79,38 @@ public sealed class ProcesarRevisionDeSuspensionTests
 
         Assert.True((await handler.Handle(evento, default)).EsExito);
         _revisiones.DidNotReceive().Agregar(Arg.Any<RevisionDeSuspension>());
+    }
+
+    [Fact]
+    public async Task FechaDeRevisionModificada_propaga_nueva_fecha_a_la_replica_suspendida()
+    {
+        var becas = Substitute.For<IBecasParaPagosRepository>();
+        var replica = new BecaParaPagos(
+            new BecaId(_becaId),
+            BecarioId.Nuevo(),
+            _programaId,
+            null,
+            EstadoDeLaBeca.Suspendida,
+            Dinero.Crear(1000m, "USD").Valor,
+            PeriodoAcademico.Crear("2026-1").Valor,
+            true,
+            true,
+            3,
+            DateTimeOffset.UtcNow,
+            3,
+            new SuspensionParaPagos(_suspensionId, "Academica", "Motivo", "Accion", null, true));
+        becas.ObtenerAsync(new BecaId(_becaId), default).Returns(replica);
+
+        var handler = new ProcesarRevisionDeSuspensionHandler(_revisiones, _procesados, becas);
+        var nuevaFecha = new DateOnly(2027, 3, 20);
+        var evento = new AplicarFechaDeRevisionModificada(
+            Guid.NewGuid(), _becaId, _suspensionId, _programaId, nuevaFecha, 4);
+
+        Assert.True((await handler.Handle(evento, default)).EsExito);
+        await becas.Received(1).ActualizarAsync(Arg.Is<BecaParaPagos>(b =>
+            b.Suspension != null
+            && b.Suspension.SuspensionId == _suspensionId
+            && b.Suspension.FechaDeRevision == nuevaFecha
+            && !b.Suspension.RevisionIndefinida), default);
     }
 }
