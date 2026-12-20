@@ -112,7 +112,7 @@ public sealed class ConfirmarDesembolsoHandler
         {
             return await _becas.EstadoParaPagosAsync(becaId, ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             return Result.Fallo<EstadoBecaParaPagos>(CalendarioErrors.EstadoDeBecaNoVerificable);
         }

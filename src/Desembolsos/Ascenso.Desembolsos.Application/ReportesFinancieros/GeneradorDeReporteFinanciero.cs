@@ -11,6 +11,7 @@ public sealed class GeneradorDeReporteFinanciero(IReportes reportes, IPresupuest
     {
         var solicitud = await reportes.Iniciar(id, ct);
         if (solicitud == null) return;
+        string? ruta = null;
         try
         {
             var c = solicitud.Criterios;
@@ -29,7 +30,6 @@ public sealed class GeneradorDeReporteFinanciero(IReportes reportes, IPresupuest
                     if (Calculador.Consolidar(p, local, c.Donante) is { } r) filas.Add(r);
                 }
             var resultado = new RespuestaReporte(id, filas.Count == 0 ? "Sin datos" : "Completado", c, corte, filas.ToArray());
-            string? ruta = null;
             if (filas.Count > 0 && c.Exportar && c.Formato != null)
             {
                 var exportador = exportadores.Single(x => x.Formato == c.Formato);
@@ -40,6 +40,11 @@ public sealed class GeneradorDeReporteFinanciero(IReportes reportes, IPresupuest
         }
         catch
         {
+            if (ruta != null)
+            {
+                try { await almacen.Eliminar(ruta, CancellationToken.None); }
+                catch { /* Mejor esfuerzo: el lifecycle del bucket cubre cualquier residuo. */ }
+            }
             await reportes.Fallar(id, CancellationToken.None);
             throw;
         }

@@ -273,7 +273,7 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
                 : CausaDeCancelacion.Conclusion;
             origen.MarcarCancelado(causa, ahora);
             Registrar(new DesembolsoCancelado(
-                BecaId, BecarioId, origen.Id, montoPendiente.Monto, montoPendiente.Moneda, causa.ToString(), ahora));
+                BecaId, BecarioId, origen.Id, montoPendiente.Monto, montoPendiente.Moneda, causa.ToString(), ahora, Periodo.Codigo));
             return new ResultadoDeReprogramacion(origen, null);
         }
 
@@ -335,9 +335,14 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
             return CalendarioErrors.BecaInconsistente;
         if (beca is { EstaHabilitada: false })
             return CalendarioErrors.BecaNoHabilitada(beca.Estado, beca.Motivo);
+        if (!pago.Destinatario.EsUniversidadAliada && pago.Destinatario.Id != BecarioId.Valor)
+            return Error.Validacion("El destinatario becario no corresponde a la beca.");
+        if (pago.Destinatario.EsUniversidadAliada && desembolso.Destinatario.EsUniversidadAliada
+            && pago.Destinatario.Id != desembolso.Destinatario.Id)
+            return Error.Validacion("La universidad aliada destinataria no corresponde al desembolso.");
         if (pago.Monto.Moneda != desembolso.Monto.Moneda)
             return CalendarioErrors.MonedaDistinta;
-        if (pago.FechaDePago > DateOnly.FromDateTime(ahora.Date))
+        if (pago.FechaDePago > DateOnly.FromDateTime(ahora.UtcDateTime))
             return CalendarioErrors.FechaDePagoFutura;
         if (pago.Monto > desembolso.Monto)
             return CalendarioErrors.MontoSuperaLoProgramado(desembolso.Monto);
@@ -377,9 +382,12 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
             var pendiente = pago.Estado is EstadoDesembolso.Programado or EstadoDesembolso.Detenido ||
                 (pago.Estado is EstadoDesembolso.Fallido or EstadoDesembolso.Devuelto && !EstaResuelto(pago.Id));
             if (!pendiente) continue;
+            var montoCancelado = pago.Estado == EstadoDesembolso.Devuelto
+                ? pago.MontoPendienteDeResolver()
+                : pago.Monto;
             pago.MarcarCancelado(causa, ahora);
-            Registrar(new DesembolsoCancelado(BecaId, BecarioId, pago.Id, pago.Monto.Monto,
-                pago.Monto.Moneda, causa.ToString(), ahora, Periodo.Codigo));
+            Registrar(new DesembolsoCancelado(BecaId, BecarioId, pago.Id, montoCancelado.Monto,
+                montoCancelado.Moneda, causa.ToString(), ahora, Periodo.Codigo));
         }
         return Result.Exito();
     }

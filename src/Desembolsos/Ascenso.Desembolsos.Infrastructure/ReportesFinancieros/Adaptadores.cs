@@ -39,8 +39,6 @@ public sealed class PresupuestoProgramaAdapter(HttpClient http, IConfiguration c
     {
         var raiz = config["AREA3_PROGRAMAS_URL"]?.TrimEnd('/') ?? throw new HttpRequestException();
         using var req = new HttpRequestMessage(HttpMethod.Get, $"{raiz}/api/programas/{ruta}");
-        if (config["DESEMBOLSOS_PROGRAMAS_TOKEN"] is { Length: > 0 } token)
-            req.Headers.Authorization = new("Bearer", token);
         using var res = await http.SendAsync(req, ct);
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadFromJsonAsync<T>(ct) ?? throw new HttpRequestException();

@@ -16,13 +16,15 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
 
     private readonly HttpClient _http;
     private readonly IReadOnlyList<Uri> _destinos;
+    private readonly IEntregasDeOutbox? _entregas;
 
-    public PublicadorDeIntegracionHttp(HttpClient http) : this(http, Array.Empty<Uri>()) { }
+    public PublicadorDeIntegracionHttp(HttpClient http) : this(http, Array.Empty<Uri>(), null) { }
 
-    public PublicadorDeIntegracionHttp(HttpClient http, IReadOnlyList<Uri> destinos)
+    public PublicadorDeIntegracionHttp(HttpClient http, IReadOnlyList<Uri> destinos, IEntregasDeOutbox? entregas = null)
     {
         _http = http;
         _destinos = destinos;
+        _entregas = entregas;
     }
 
     public static IReadOnlyList<Uri> DestinosDesde(string? valorPrimario, string? valorRespaldo = null)
@@ -52,16 +54,40 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
 
         if (_destinos.Count == 0)
         {
-            var respuesta = await _http.PostAsJsonAsync(string.Empty, sobre, ct);
+            using var respuesta = await _http.PostAsJsonAsync(string.Empty, sobre, ct);
             respuesta.EnsureSuccessStatusCode();
             return;
         }
 
+        List<Exception>? fallos = null;
         foreach (var destino in _destinos)
         {
-            using var respuesta = await _http.PostAsJsonAsync(destino, sobre, ct);
-            respuesta.EnsureSuccessStatusCode();
+            var claveDestino = destino.AbsoluteUri;
+            if (_entregas is not null && await _entregas.YaCompletadoAsync(mensaje.Id, claveDestino, ct))
+                continue;
+
+            try
+            {
+                using var respuesta = await _http.PostAsJsonAsync(destino, sobre, ct);
+                respuesta.EnsureSuccessStatusCode();
+                if (_entregas is not null)
+                    await _entregas.RegistrarEntregaAsync(mensaje.Id, claveDestino, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                if (_entregas is not null)
+                    await _entregas.RegistrarFallaAsync(mensaje.Id, claveDestino, ex.Message, ct);
+                fallos ??= new List<Exception>();
+                fallos.Add(ex);
+            }
         }
+
+        if (fallos is { Count: > 0 })
+            throw fallos.Count == 1 ? fallos[0] : new AggregateException("Falló el envío a uno o más destinos.", fallos);
     }
 }
 

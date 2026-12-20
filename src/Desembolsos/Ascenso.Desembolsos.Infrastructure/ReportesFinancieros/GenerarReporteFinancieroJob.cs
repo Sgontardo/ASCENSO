@@ -23,6 +23,8 @@ public sealed class GenerarReporteFinancieroJob(GeneradorDeReporteFinanciero gen
         await generador.Ejecutar(id, limite.Token);
     }
 
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task Mantener(CancellationToken ct)
     {
         var ahora = reloj.Ahora;
@@ -39,9 +41,20 @@ public sealed class GenerarReporteFinancieroJob(GeneradorDeReporteFinanciero gen
             .OrderBy(x => x.ExpiraEn).Take(100).ToListAsync(ct);
         foreach (var fila in caducados)
         {
-            await almacen.Eliminar(fila.RutaArchivo!, ct);
-            fila.RutaArchivo = null;
+            try
+            {
+                await almacen.Eliminar(fila.RutaArchivo!, ct);
+                fila.RutaArchivo = null;
+                await db.SaveChangesAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Se reintentará en la próxima corrida de mantenimiento sin bloquear el resto del lote.
+            }
         }
-        await db.SaveChangesAsync(ct);
     }
 }

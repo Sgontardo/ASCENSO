@@ -14,6 +14,7 @@ public sealed class DesembolsosDbContext : DbContext
     public DbSet<BitacoraFila> Bitacora => Set<BitacoraFila>();
     public DbSet<ReporteFinancieroFila> ReportesFinancieros => Set<ReporteFinancieroFila>();
     public DbSet<OutboxFila> Outbox => Set<OutboxFila>();
+    public DbSet<OutboxEntregaFila> OutboxEntregas => Set<OutboxEntregaFila>();
     public DbSet<EventoProcesadoFila> EventosProcesados => Set<EventoProcesadoFila>();
     public DbSet<CalendarioFila> Calendarios => Set<CalendarioFila>();
     public DbSet<DesembolsoFila> Desembolsos => Set<DesembolsoFila>();
@@ -23,6 +24,19 @@ public sealed class DesembolsosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         mb.HasDefaultSchema(Esquema);
+        mb.Entity<OutboxEntregaFila>(e =>
+        {
+            e.ToTable("outbox_entregas");
+            e.HasKey(x => new { x.OutboxId, x.Destino });
+            e.Property(x => x.Destino).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Estado).HasMaxLength(30).IsRequired();
+            e.Property(x => x.UltimoError).HasMaxLength(2000);
+            e.HasIndex(x => new { x.Destino, x.Estado });
+            e.HasOne<OutboxFila>()
+                .WithMany()
+                .HasForeignKey(x => x.OutboxId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         mb.Entity<ReporteFinancieroFila>(e =>
         {
             e.ToTable("reportes_financieros");

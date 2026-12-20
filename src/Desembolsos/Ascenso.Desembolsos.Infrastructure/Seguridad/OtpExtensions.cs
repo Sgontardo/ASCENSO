@@ -1,4 +1,5 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Infrastructure.Integracion;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,7 +14,7 @@ public static class OtpExtensions
     public static IServiceCollection AgregarServicioOtp(
         this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
     {
-        var simulado = configuracion.GetValue<bool>(ClaveSimulado);
+        var simulado = configuracion.LeerBooleano(ClaveSimulado);
         var url = configuracion[ClaveUrl];
 
         if (simulado)

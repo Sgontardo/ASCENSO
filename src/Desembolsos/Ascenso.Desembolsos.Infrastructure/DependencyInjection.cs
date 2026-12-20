@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Ascenso.Desembolsos.Application.ReportesFinancieros;
+using Ascenso.Desembolsos.Infrastructure.Integracion;
 using Ascenso.Desembolsos.Infrastructure.ReportesFinancieros;
 
 namespace Ascenso.Desembolsos.Infrastructure;
@@ -69,6 +70,7 @@ public static class DependencyInjection
         services.AgregarBecaOtorgadaPort(configuracion, esDesarrollo);
         services.AgregarConsultaDePeriodo(configuracion, esDesarrollo);
         services.AgregarDatosDePagoDelConvenio(configuracion, esDesarrollo);
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         services.AddScoped<IAvisosAlBecario, AvisosAlBecario>();
         services.AgregarServicioOtp(configuracion, esDesarrollo);
         services.AgregarMensajeria(configuracion, cadena);
@@ -83,12 +85,18 @@ public static class DependencyInjection
             services.AddSingleton<IAlcanceDeProgramas>(new AlcanceSimulado(asignacion));
         else
             services.AddHttpClient<IAlcanceDeProgramas, AlcanceDeProgramasHttp>(c => c.Timeout = TimeSpan.FromSeconds(10));
-        if (esDesarrollo && configuracion.GetValue<bool?>("DESEMBOLSOS_PRESUPUESTO_SIMULADO") == true)
+        if (esDesarrollo && configuracion.LeerBooleano("DESEMBOLSOS_PRESUPUESTO_SIMULADO"))
             services.AddSingleton<IPresupuestoProgramaPort, PresupuestoProgramaSimulado>();
         else
             services.AddHttpClient<IPresupuestoProgramaPort, PresupuestoProgramaAdapter>(c => c.Timeout = TimeSpan.FromSeconds(15))
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        if (esDesarrollo && configuracion.GetValue<bool?>("DESEMBOLSOS_ARCHIVOS_SIMULADOS") == true)
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(),
+                    configuracion,
+                    "DESEMBOLSOS_PROGRAMAS_CLIENT_ID",
+                    "DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET",
+                    "DESEMBOLSOS_PROGRAMAS_TOKEN"));
+        if (esDesarrollo && configuracion.LeerBooleano("DESEMBOLSOS_ARCHIVOS_SIMULADOS"))
             services.AddSingleton<IAlmacenDeArchivos, AlmacenSimulado>();
         else
             services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosFirebase>();

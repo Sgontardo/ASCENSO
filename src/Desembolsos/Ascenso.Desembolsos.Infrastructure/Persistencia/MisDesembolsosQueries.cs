@@ -95,6 +95,7 @@ public sealed class MisDesembolsosQueries : IMisDesembolsosQueries
                     d.FechaProgramada,
                     d.Monto,
                     d.DestinatarioTipo,
+                    d.PagoDestinatarioTipo,
                     d.Estado,
                     d.DesembolsoOrigenId,
                     d.PagoFecha,
@@ -131,7 +132,8 @@ public sealed class MisDesembolsosQueries : IMisDesembolsosQueries
 
             var desembolsos = filas.Select(d =>
             {
-                var destinatario = d.DestinatarioTipo == universidad ? "mi universidad" : "yo";
+                var destinatarioEfectivo = d.PagoDestinatarioTipo ?? d.DestinatarioTipo;
+                var destinatario = destinatarioEfectivo == universidad ? "mi universidad" : "yo";
                 var esPagado = d.Estado == pagado;
                 var esFallido = d.Estado == fallido;
                 var esDevuelto = d.Estado == devuelto;

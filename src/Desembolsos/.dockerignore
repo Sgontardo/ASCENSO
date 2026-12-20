@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/TestResults/
+tests/
+*.user
+*.suo
+*.log
+.git/
+.gitignore
+Dockerfile
+.dockerignore
+README.md
+HU-50.md
+CONTRATOS-PENDIENTES.md

@@ -16,7 +16,9 @@ namespace Ascenso.Desembolsos.Infrastructure.Mensajeria;
 /// el reintento del outbox no los duplique. Un rechazo permanente (otro 4xx) se registra y no bloquea a los demás.
 /// </summary>
 internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, IHttpClientFactory clientes,
-    IConfiguration configuracion, Uri destino, ILogger<PublicadorParaProgramas> logger) : IPublicadorDeIntegracion
+    IConfiguration configuracion, Uri destino, ILogger<PublicadorParaProgramas> logger,
+    Seguridad.ProveedorDeTokenDeServicio? proveedorDeToken = null,
+    IEntregasDeOutbox? entregas = null) : IPublicadorDeIntegracion
 {
     internal const string NombreCliente = "EventosDeDesembolsosParaProgramas";
     private const string ClaveDestino = "DESEMBOLSOS_PROGRAMAS_EVENTOS_URL";
@@ -38,32 +40,90 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
         && destino.Port == otro.Port
         && string.Equals(destino.AbsolutePath.TrimEnd('/'), otro.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal);
 
-    public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
+    internal static bool EsMovimientoParaProgramas(OutboxFila mensaje) =>
+        mensaje.TipoEvento is nameof(DesembolsoPagado) or nameof(DesembolsoDevuelto) ||
+        mensaje.TipoEvento == nameof(DesembolsoCancelado) &&
+        JsonSerializer.Deserialize<JsonElement>(mensaje.PayloadJson).TryGetProperty("causa", out var causa) &&
+        causa.ValueKind == JsonValueKind.String && causa.GetString() == "PeriodoCerrado";
+
+    public async Task PublicarSoloEnProgramasAsync(OutboxFila mensaje, CancellationToken ct = default)
     {
-        if (mensaje.TipoEvento is nameof(DesembolsoPagado) or nameof(DesembolsoDevuelto) ||
-            mensaje.TipoEvento == nameof(DesembolsoCancelado) &&
-            JsonSerializer.Deserialize<JsonElement>(mensaje.PayloadJson).TryGetProperty("causa", out var causa) &&
-            causa.ValueKind == JsonValueKind.String && causa.GetString() == "PeriodoCerrado")
+        if (!EsMovimientoParaProgramas(mensaje))
+            return;
+
+        var claveDestino = destino.AbsoluteUri;
+        if (entregas is not null && await entregas.YaCompletadoAsync(mensaje.Id, claveDestino, ct))
+            return;
+
+        using var cliente = clientes.CreateClient(NombreCliente);
+        cliente.DefaultRequestHeaders.Authorization = await ObtenerToken(cliente, ct);
+        using var contenido = JsonDocument.Parse(mensaje.PayloadJson);
+        using var respuesta = await cliente.PostAsJsonAsync(destino, new
         {
-            using var cliente = clientes.CreateClient(NombreCliente);
-            cliente.DefaultRequestHeaders.Authorization = await ObtenerToken(cliente, ct);
-            using var contenido = JsonDocument.Parse(mensaje.PayloadJson);
-            using var respuesta = await cliente.PostAsJsonAsync(destino, new
-            {
-                eventoId = mensaje.Id,
-                tipo = mensaje.TipoEvento,
-                origen = "Ascenso.Desembolsos",
-                ocurridoEn = mensaje.CreadoEn,
-                contenido = contenido.RootElement
-            }, ct);
-            if (EsTransitorio(respuesta.StatusCode))
-                respuesta.EnsureSuccessStatusCode();
-            else if (!respuesta.IsSuccessStatusCode)
-                logger.LogError("Programas rechazó {Tipo} {EventoId} con {Estado}; no se reintenta y se publica a los demás destinos",
-                    mensaje.TipoEvento, mensaje.Id, (int)respuesta.StatusCode);
+            eventoId = mensaje.Id,
+            tipo = mensaje.TipoEvento,
+            origen = "Ascenso.Desembolsos",
+            ocurridoEn = mensaje.CreadoEn,
+            contenido = contenido.RootElement
+        }, ct);
+
+        if (respuesta.IsSuccessStatusCode)
+        {
+            if (entregas is not null)
+                await entregas.RegistrarEntregaAsync(mensaje.Id, claveDestino, ct);
+            return;
         }
 
+        if (EsTransitorio(respuesta.StatusCode))
+        {
+            try { respuesta.EnsureSuccessStatusCode(); }
+            catch (Exception ex)
+            {
+                if (entregas is not null)
+                    await entregas.RegistrarFallaAsync(mensaje.Id, claveDestino, ex.Message, ct);
+                throw;
+            }
+        }
+        else
+        {
+            var msg = $"HTTP {(int)respuesta.StatusCode}";
+            logger.LogError("Programas rechazó {Tipo} {EventoId} con {Estado}; no se reintenta y se publica a los demás destinos",
+                mensaje.TipoEvento, mensaje.Id, (int)respuesta.StatusCode);
+            if (entregas is not null)
+                await entregas.RegistrarRechazoPermanenteAsync(mensaje.Id, claveDestino, msg, ct);
+        }
+    }
+
+    public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
+    {
+        Exception? errorProgramas = null;
+        if (EsMovimientoParaProgramas(mensaje))
+        {
+            try
+            {
+                await PublicarSoloEnProgramasAsync(mensaje, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                if (entregas is not null)
+                    await entregas.RegistrarFallaAsync(mensaje.Id, destino.AbsoluteUri, ex.Message, ct);
+                errorProgramas = ex;
+            }
+        }
+
+        // Si tenemos registro independiente por destino, continuamos entregando a los demás receptores
+        // para que una caída de Programas no bloquee Comunicaciones ni Reportería.
+        if (errorProgramas is not null && entregas is null)
+            throw errorProgramas;
+
         await general.Publicar(mensaje, ct);
+
+        if (errorProgramas is not null)
+            throw errorProgramas;
     }
 
     private static bool EsTransitorio(HttpStatusCode estado) =>
@@ -72,10 +132,13 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
 
     private async Task<AuthenticationHeaderValue> ObtenerToken(HttpClient cliente, CancellationToken ct)
     {
-        var url = configuracion["KEYCLOAK_URL"];
-        var realm = configuracion["KEYCLOAK_REALM"] ?? "ascenso";
         var id = configuracion["DESEMBOLSOS_PROGRAMAS_CLIENT_ID"];
         var secreto = configuracion["DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET"];
+        if (proveedorDeToken is not null && !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(secreto))
+            return await proveedorDeToken.ObtenerAsync(id, secreto, ct);
+
+        var url = configuracion["KEYCLOAK_URL"];
+        var realm = configuracion["KEYCLOAK_REALM"] ?? "ascenso";
         if (!Uri.TryCreate(url, UriKind.Absolute, out var autoridad) || autoridad.Scheme is not ("https" or "http")
             || autoridad.UserInfo.Length != 0 || string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secreto))
             throw new HttpRequestException("Falta configurar la cuenta de servicio de Desembolsos para Programas.");

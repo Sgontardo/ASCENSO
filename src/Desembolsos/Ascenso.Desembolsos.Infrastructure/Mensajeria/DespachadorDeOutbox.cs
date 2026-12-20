@@ -44,7 +44,63 @@ public sealed class DespachadorDeOutbox
             if (await ProcesarAsync(id, ct))
                 procesados++;
 
+        procesados += await ReenviarPendientesParaProgramasAsync(lote, ct);
         return procesados;
+    }
+
+    /// <summary>
+    /// F2: si Programas estuvo deshabilitado al procesarse un pago/devolución/cancelación por cierre de periodo,
+    /// al habilitarlo posteriormente detecta los movimientos sin entrega registrada para ese destino y los reenvía.
+    /// </summary>
+    public async Task<int> ReenviarPendientesParaProgramasAsync(int lote = 50, CancellationToken ct = default)
+    {
+        await using var alcance = _alcances.CreateAsyncScope();
+        var sp = alcance.ServiceProvider;
+        var configuracion = sp.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+        var destino = configuracion is null ? null : PublicadorParaProgramas.DestinoDesde(configuracion);
+        if (destino is null || sp.GetService<IPublicadorDeIntegracion>() is not PublicadorParaProgramas publicador)
+            return 0;
+
+        var db = sp.GetRequiredService<DesembolsosDbContext>();
+        var claveDestino = destino.AbsoluteUri;
+        var pagado = nameof(Domain.Calendario.DesembolsoPagado);
+        var devuelto = nameof(Domain.Calendario.DesembolsoDevuelto);
+        var cancelado = nameof(Domain.Calendario.DesembolsoCancelado);
+
+        var candidatos = await db.Outbox.AsNoTracking()
+            .Where(o => o.ProcesadoEn != null
+                && (o.TipoEvento == pagado
+                    || o.TipoEvento == devuelto
+                    || (o.TipoEvento == cancelado && EF.Functions.JsonContains(o.PayloadJson, """{"causa":"PeriodoCerrado"}""")))
+                && !db.OutboxEntregas.Any(e => e.OutboxId == o.Id && e.Destino == claveDestino
+                    && (e.Estado == OutboxEntregaFila.EstadoEntregado
+                        || e.Estado == OutboxEntregaFila.EstadoRechazado
+                        || e.Intentos >= MaximoDeIntentos)))
+            .OrderBy(o => o.CreadoEn)
+            .Take(lote)
+            .ToListAsync(ct);
+
+        var reenviados = 0;
+        foreach (var mensaje in candidatos)
+        {
+            if (!PublicadorParaProgramas.EsMovimientoParaProgramas(mensaje))
+                continue;
+            try
+            {
+                await publicador.PublicarSoloEnProgramasAsync(mensaje, ct);
+                reenviados++;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "No se pudo reenviar el movimiento histórico {MensajeId} a Programas; se reintentará.", mensaje.Id);
+            }
+        }
+
+        return reenviados;
     }
 
     public async Task<bool> ProcesarAsync(Guid mensajeId, CancellationToken ct = default)
@@ -57,9 +113,9 @@ public sealed class DespachadorDeOutbox
 
             await using var transaccion = await db.Database.BeginTransactionAsync(ct);
 
-            // Bloquea la fila; si otro despachador la tiene, no se devuelve y no se publica dos veces.
+            // FOR NO KEY UPDATE serializa el despacho sin bloquear el FOR KEY SHARE de la FK en outbox_entregas.
             var mensaje = (await db.Outbox
-                .FromSql($"SELECT * FROM desembolsos.outbox WHERE id = {mensajeId} AND procesado_en IS NULL FOR UPDATE SKIP LOCKED")
+                .FromSql($"SELECT * FROM desembolsos.outbox WHERE id = {mensajeId} AND procesado_en IS NULL FOR NO KEY UPDATE SKIP LOCKED")
                 .ToListAsync(ct)).SingleOrDefault();
             if (mensaje is null)
                 return true;
@@ -83,6 +139,10 @@ public sealed class DespachadorDeOutbox
             await transaccion.CommitAsync(ct);
             return true;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "No se pudo despachar el mensaje {MensajeId} del outbox; se reintentará", mensajeId);
@@ -102,6 +162,11 @@ public sealed class DespachadorDeOutbox
         mensaje.Intentos++;
         mensaje.UltimoError = ex.Message.Length > 2000 ? ex.Message[..2000] : ex.Message;
         await db.SaveChangesAsync(ct);
+
+        if (mensaje.Intentos >= MaximoDeIntentos)
+            _logger.LogError(ex,
+                "El mensaje {MensajeId} ({TipoEvento}) alcanzó el máximo de {MaxIntentos} intentos y requiere intervención manual.",
+                mensaje.Id, mensaje.TipoEvento, MaximoDeIntentos);
     }
 }
 
@@ -115,5 +180,5 @@ public sealed class TrabajoDespacharOutbox
 
     [DisableConcurrentExecution(timeoutInSeconds: 120)]
     [AutomaticRetry(Attempts = 0)]
-    public Task Ejecutar() => _despachador.ProcesarPendientesAsync();
+    public Task Ejecutar(CancellationToken ct = default) => _despachador.ProcesarPendientesAsync(ct: ct);
 }

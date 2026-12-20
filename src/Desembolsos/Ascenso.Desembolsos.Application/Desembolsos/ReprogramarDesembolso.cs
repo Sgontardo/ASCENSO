@@ -103,16 +103,17 @@ public sealed class ReprogramarDesembolsoHandler
 
         if (parseado == TipoDeDestinatario.Becario)
         {
-            var id = destinatarioId is { } b && b != Guid.Empty ? new BecarioId(b) : beca.BecarioId;
-            return Result.Exito<Destinatario?>(Destinatario.ParaBecario(id));
+            if (destinatarioId is { } b && b != Guid.Empty && b != beca.BecarioId.Valor)
+                return Result.Fallo<Destinatario?>(Error.Validacion("El destinatario becario no corresponde a la beca."));
+            return Result.Exito<Destinatario?>(Destinatario.ParaBecario(beca.BecarioId));
         }
 
-        if (destinatarioId is { } u && u != Guid.Empty)
-            return Result.Exito<Destinatario?>(Destinatario.ParaUniversidad(new UniversidadId(u)));
-        if (beca.UniversidadId is { } universidad)
-            return Result.Exito<Destinatario?>(Destinatario.ParaUniversidad(universidad));
+        if (beca.UniversidadId is not { } universidad)
+            return Result.Fallo<Destinatario?>(PlanificacionErrors.SinUniversidadAliada);
+        if (destinatarioId is { } u && u != Guid.Empty && u != universidad.Valor)
+            return Result.Fallo<Destinatario?>(Error.Validacion("La universidad aliada destinataria no corresponde a la beca."));
 
-        return Result.Fallo<Destinatario?>(PlanificacionErrors.SinUniversidadAliada);
+        return Result.Exito<Destinatario?>(Destinatario.ParaUniversidad(universidad));
     }
 
     private static Result<ReprogramacionDeDesembolsoDto> Fallo(Error error) =>

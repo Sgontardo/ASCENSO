@@ -4,6 +4,7 @@ using System.Text.Json;
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Infrastructure.Integracion;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -75,7 +76,7 @@ public static class DatosDePagoDelConvenioExtensions
     public static IServiceCollection AgregarDatosDePagoDelConvenio(
         this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
     {
-        var simulado = configuracion.GetValue<bool>(ClaveSimulado);
+        var simulado = configuracion.LeerBooleano(ClaveSimulado);
         var url = configuracion[ClaveUrl];
 
         if (simulado && !esDesarrollo)
@@ -91,11 +92,16 @@ public static class DatosDePagoDelConvenioExtensions
         }
 
         var baseUri = UrlsDeServicios.BaseHttp(ClaveUrl, url);
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         services.AddHttpClient<IDatosDePagoDelConvenioPort, DatosDePagoDelConvenioAdapter>(http =>
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
+            sp.GetRequiredService<Seguridad.ProveedorDeTokenDeServicio>(),
+            configuracion,
+            "DESEMBOLSOS_PROGRAMAS_CLIENT_ID",
+            "DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET"));
         return services;
     }
 }

@@ -29,7 +29,7 @@ public sealed class DatosDePagoController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Registrar([FromBody] RegistrarDatosDePago? comando, CancellationToken ct)
     {
-        if (comando is null)
+        if (comando is null || !ModelState.IsValid)
             return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
 
         var resultado = await _sender.Send(comando, ct);
@@ -57,7 +57,7 @@ public sealed class DatosDePagoController : ControllerBase
     public async Task<IActionResult> SolicitarModificacion(
         [FromBody] SolicitudDeModificacionHttp? cuerpo, CancellationToken ct)
     {
-        if (cuerpo is null)
+        if (cuerpo is null || !ModelState.IsValid)
             return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
 
         return (await _sender.Send(cuerpo.AComando(comoFinanzas: false, becarioIdObjetivo: null), ct))
@@ -77,7 +77,7 @@ public sealed class DatosDePagoController : ControllerBase
     public async Task<IActionResult> ConfirmarModificacion(
         [FromBody] ConfirmacionDeModificacionHttp? cuerpo, CancellationToken ct)
     {
-        if (cuerpo is null)
+        if (cuerpo is null || !ModelState.IsValid)
             return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
 
         return (await _sender.Send(cuerpo.AComando(comoFinanzas: false, becarioIdObjetivo: null), ct))

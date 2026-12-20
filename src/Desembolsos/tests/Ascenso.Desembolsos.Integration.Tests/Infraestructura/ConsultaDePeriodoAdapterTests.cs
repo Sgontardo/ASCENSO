@@ -29,11 +29,13 @@ public class ConsultaDePeriodoAdapterTests
     }
 
     [Theory]
-    [InlineData("Activo", 2, 28, true)]
+    [InlineData("Actual", 2, 28, true)]
+    [InlineData("Activo", 2, 28, false)]
+    [InlineData("Futuro", 2, 28, false)]
     [InlineData("Planificado", 2, 28, false)]
     [InlineData(null, 3, 1, true)]
-    [InlineData("Cerrado", 6, 30, true)]
-    [InlineData("Activo", 7, 1, false)]
+    [InlineData("Anterior", 6, 30, true)]
+    [InlineData("Actual", 7, 1, false)]
     public async Task Coincide_admite_activacion_anticipada_y_respeta_el_fin(
         string? estado, int mes, int dia, bool esperado)
     {

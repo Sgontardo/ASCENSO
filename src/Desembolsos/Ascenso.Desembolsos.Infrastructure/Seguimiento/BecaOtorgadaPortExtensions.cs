@@ -1,5 +1,6 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Infrastructure.Integracion;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,7 +12,7 @@ public static class BecaOtorgadaPortExtensions
     public static IServiceCollection AgregarBecaOtorgadaPort(
         this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
     {
-        var simulado = configuracion.GetValue<bool>(SeguimientoExtensions.ClaveSimulado);
+        var simulado = configuracion.LeerBooleano(SeguimientoExtensions.ClaveSimulado);
         var url = configuracion[SeguimientoExtensions.ClaveUrl];
 
         if (simulado && !esDesarrollo)
@@ -28,11 +29,16 @@ public static class BecaOtorgadaPortExtensions
         }
 
         var baseUri = UrlsDeServicios.BaseHttp(SeguimientoExtensions.ClaveUrl, url);
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         services.AddHttpClient<IBecaOtorgadaPort, BecaOtorgadaPortAdapter>(http =>
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
+            sp.GetRequiredService<Seguridad.ProveedorDeTokenDeServicio>(),
+            configuracion,
+            "DESEMBOLSOS_SEGUIMIENTO_CLIENT_ID",
+            "DESEMBOLSOS_SEGUIMIENTO_CLIENT_SECRET"));
         return services;
     }
 }

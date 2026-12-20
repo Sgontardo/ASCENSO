@@ -36,7 +36,7 @@ public sealed class DatosDePagoFinanzasController : ControllerBase
     public async Task<IActionResult> SolicitarModificacion(
         Guid becarioId, [FromBody] SolicitudDeModificacionHttp? cuerpo, CancellationToken ct)
     {
-        if (cuerpo is null)
+        if (cuerpo is null || !ModelState.IsValid)
             return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
 
         return (await _sender.Send(cuerpo.AComando(comoFinanzas: true, becarioIdObjetivo: becarioId), ct))
@@ -56,7 +56,7 @@ public sealed class DatosDePagoFinanzasController : ControllerBase
     public async Task<IActionResult> ConfirmarModificacion(
         Guid becarioId, [FromBody] ConfirmacionDeModificacionHttp? cuerpo, CancellationToken ct)
     {
-        if (cuerpo is null)
+        if (cuerpo is null || !ModelState.IsValid)
             return ResultadoHttp.Problema(Error.Validacion("El cuerpo de la solicitud no es válido."));
 
         return (await _sender.Send(cuerpo.AComando(comoFinanzas: true, becarioIdObjetivo: becarioId), ct))
