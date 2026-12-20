@@ -72,4 +72,55 @@ public sealed class CasosDeCuentasTests
         resultado.Error.Should().Be(ErroresDeIdentidad.ProveedorNoDisponible);
         await _cuentas.DidNotReceiveWithAnyArgs().ObtenerAsync(default, default);
     }
+
+    [Fact]
+    public async Task PropagarIdentificacionDeCuenta_ConDatosValidos_EstableceElAtributoEnKeycloak()
+    {
+        var cuentaId = Guid.NewGuid();
+        var resultado = await _casos.Handle(new PropagarIdentificacionDeCuenta(cuentaId, "V-12345678"), CancellationToken.None);
+
+        resultado.EsExito.Should().BeTrue();
+        await _identidad.Received(1).EstablecerAtributoAsync(
+            new UsuarioId(cuentaId), "identificacion", "V-12345678", Arg.Any<CancellationToken>());
+        _cuentas.DidNotReceiveWithAnyArgs().Agregar(default!);
+    }
+
+    [Fact]
+    public async Task PropagarIdentificacionDeCuenta_NormalizaEspacios()
+    {
+        var cuentaId = Guid.NewGuid();
+        var resultado = await _casos.Handle(new PropagarIdentificacionDeCuenta(cuentaId, "  V-12345678  "), CancellationToken.None);
+
+        resultado.EsExito.Should().BeTrue();
+        await _identidad.Received(1).EstablecerAtributoAsync(
+            new UsuarioId(cuentaId), "identificacion", "V-12345678", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PropagarIdentificacionDeCuenta_SiKeycloakFalla_DevuelveElError()
+    {
+        var cuentaId = Guid.NewGuid();
+        _identidad.EstablecerAtributoAsync(default, default!, default!, default)
+            .ReturnsForAnyArgs(Result.Fallo(ErroresDeIdentidad.ProveedorNoDisponible));
+
+        var resultado = await _casos.Handle(new PropagarIdentificacionDeCuenta(cuentaId, "V-12345678"), CancellationToken.None);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Should().Be(ErroresDeIdentidad.ProveedorNoDisponible);
+        _cuentas.DidNotReceiveWithAnyArgs().Agregar(default!);
+    }
+
+    [Theory]
+    [InlineData(true, "V-12345678")]
+    [InlineData(false, "")]
+    [InlineData(false, "   ")]
+    public async Task PropagarIdentificacionDeCuenta_ConDatosVacios_NoLlamaAlProveedor(bool guidVacio, string identificacion)
+    {
+        var cuentaId = guidVacio ? Guid.Empty : Guid.NewGuid();
+
+        var resultado = await _casos.Handle(new PropagarIdentificacionDeCuenta(cuentaId, identificacion), CancellationToken.None);
+
+        resultado.EsExito.Should().BeTrue();
+        await _identidad.DidNotReceiveWithAnyArgs().EstablecerAtributoAsync(default, default!, default!, default);
+    }
 }

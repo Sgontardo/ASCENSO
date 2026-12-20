@@ -129,6 +129,8 @@ public static class DependencyInjection
         services.AddTransient<TrabajoTraducirEventosDeIdentidad>();
         foreach (var tipo in new[] { "BecarioHabilitado", "OfertaAceptada", "OfertaDeBecaAceptada" })
             services.AddScoped<IManejadorDeEventoRecibido>(sp => new ManejadorDeRolDeBecario(sp.GetRequiredService<MediatR.ISender>(), tipo));
+        foreach (var tipo in new[] { "PerfilDePostulanteActualizado", "PerfilDePostulanteRegistrado" })
+            services.AddScoped<IManejadorDeEventoRecibido>(sp => new ManejadorDeIdentificacionDeCuenta(sp.GetRequiredService<MediatR.ISender>(), tipo));
 
         if (configuracion.GetValue<bool>(ProveedorDeIdentidadSimulado.ClaveUsar))
             services.AddSingleton<FuenteDeEventosSimulada>()

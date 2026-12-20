@@ -136,6 +136,19 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
         return Guid.Parse(id);
     }
 
+    /// <summary>Atributos del usuario en Keycloak (lectura directa con la cuenta de administración).</summary>
+    public async Task<Dictionary<string, string[]>> AtributosDeUsuario(Guid usuarioId)
+    {
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenDeAdministrador(http));
+        var usuario = await http.GetFromJsonAsync<JsonElement>($"{UrlDeKeycloak}/admin/realms/ascenso/users/{usuarioId}");
+        var atributos = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (usuario.TryGetProperty("attributes", out var propiedades) && propiedades.ValueKind == JsonValueKind.Object)
+            foreach (var propiedad in propiedades.EnumerateObject())
+                atributos[propiedad.Name] = propiedad.Value.EnumerateArray().Select(v => v.GetString() ?? string.Empty).ToArray();
+        return atributos;
+    }
+
     /// <summary>Código TOTP de 6 dígitos (RFC 6238, HMAC-SHA1, 30 s) para el instante dado.</summary>
     public static string CodigoTotp(string secreto, DateTimeOffset instante)
     {

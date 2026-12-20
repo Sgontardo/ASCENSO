@@ -61,6 +61,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Administracion:AplicarMigracionesAlIniciar", "true");
         builder.UseSetting("UsoDePeriodo:UsarSimulado", "true");
         builder.UseSetting("Hangfire:Habilitado", "false");
+        builder.UseSetting("Autorizacion:PermitirPersonalSinAlta", "true");
         builder.UseSetting("DirectorioDePersonal:UsarSimulado", "true");
         builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:0:UsuarioId", CoordinadorActivo.ToString());
         builder.UseSetting("DirectorioDePersonalSimulado:Usuarios:0:Rol", "Coordinador");
