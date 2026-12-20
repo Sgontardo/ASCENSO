@@ -8,7 +8,35 @@ namespace Ascenso.GestionDeBecas.Api.Seguridad;
 public static class ConfiguracionDeRateLimiting
 {
     public const string Solicitud = "OtpSolicitud";
-    public const string Confirmacion = "OtpConfirmacion";
+
+    private sealed class LimiteDeValidaciones(IHttpContextAccessor contexto, bool activo, int limite, TimeSpan ventana)
+        : ILimiteDeValidacionesOtp, IDisposable
+    {
+        private readonly PartitionedRateLimiter<Guid> porActor = PartitionedRateLimiter.Create<Guid, Guid>(actor =>
+            RateLimitPartition.GetFixedWindowLimiter(actor, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limite,
+                Window = ventana,
+                QueueLimit = 0
+            }));
+
+        public bool Excedido(Guid actor)
+        {
+            if (!activo) return false;
+            using var intento = porActor.AttemptAcquire(actor);
+            if (intento.IsAcquired) return false;
+            if (contexto.HttpContext is { } http) IndicarEspera(http, intento);
+            return true;
+        }
+
+        public void Dispose() => porActor.Dispose();
+    }
+
+    private static void IndicarEspera(HttpContext http, RateLimitLease intento)
+    {
+        if (intento.TryGetMetadata(MetadataName.RetryAfter, out var espera))
+            http.Response.Headers.RetryAfter = Math.Ceiling(espera.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+    }
 
     public static void AgregarLimitesOtp(this IServiceCollection servicios, IConfiguration config)
     {
@@ -24,32 +52,31 @@ public static class ConfiguracionDeRateLimiting
         var solicitudes = Leer("SOLICITUDES", 5);
         var confirmaciones = Leer("CONFIRMACIONES", 10);
 
+        servicios.AddHttpContextAccessor();
+        servicios.AddSingleton<ILimiteDeValidacionesOtp>(sp => new LimiteDeValidaciones(
+            sp.GetRequiredService<IHttpContextAccessor>(), activo, confirmaciones, ventana));
+
         servicios.AddRateLimiter(opciones =>
         {
-            void Politica(string nombre, int limite) =>
-                opciones.AddPolicy(nombre, contexto =>
+            opciones.AddPolicy(Solicitud, contexto =>
+            {
+                if (!activo)
+                    return RateLimitPartition.GetNoLimiter(Solicitud);
+
+                var sujeto = contexto.User.FindFirst("sub")?.Value
+                    ?? contexto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                var clave = Solicitud + ":" + (Guid.TryParse(sujeto, out var id) ? id.ToString() : sujeto);
+                return RateLimitPartition.GetFixedWindowLimiter(clave, _ => new FixedWindowRateLimiterOptions
                 {
-                    if (!activo)
-                        return RateLimitPartition.GetNoLimiter(nombre);
-
-                    var sujeto = contexto.User.FindFirst("sub")?.Value
-                        ?? contexto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                    var clave = nombre + ":" + (Guid.TryParse(sujeto, out var id) ? id.ToString() : sujeto);
-                    return RateLimitPartition.GetFixedWindowLimiter(clave, _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = limite,
-                        Window = ventana,
-                        QueueLimit = 0
-                    });
+                    PermitLimit = solicitudes,
+                    Window = ventana,
+                    QueueLimit = 0
                 });
+            });
 
-            Politica(Solicitud, solicitudes);
-            Politica(Confirmacion, confirmaciones);
             opciones.OnRejected = async (rechazo, ct) =>
             {
-                if (rechazo.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
-                    rechazo.HttpContext.Response.Headers.RetryAfter =
-                        Math.Ceiling(espera.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+                IndicarEspera(rechazo.HttpContext, rechazo.Lease);
 
                 var error = OtpErrors.DemasiadasSolicitudes();
                 await Results.Problem(title: error.Codigo, detail: error.Mensaje, statusCode: 429)

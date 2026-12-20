@@ -42,6 +42,9 @@ public sealed class TraductorDeEventosDeOutbox
 
         var (tipo, correlacion, carga) = evento switch
         {
+            Domain.Seguimiento.EventoDeConsecuencia e => (
+                e is Domain.Seguimiento.LlamadoPorAjuste ? "LlamadoDeAtencionRegistrado" : e.GetType().Name,
+                e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.EventoDePermanencia e => (e.GetType().Name, e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.ReporteAcademicoNoEntregado e => (nameof(Domain.Seguimiento.ReporteAcademicoNoEntregado), e.Contenido.BecaId.ToString(), (object)e.Contenido),
             Domain.Seguimiento.EventoUniversitario e => (e.GetType().Name, e.Contenido.BecaId.ToString(), (object)e.Contenido),
@@ -227,6 +230,7 @@ public sealed class DespachadorDeOutbox(
                     OR (origen <> {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND tipo <> {EmisionDeEnsayo.EventoDeEmision}
                         AND CASE tipo
+                            WHEN 'ConsecuenciaDescartada' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'PermanenciaCumplida' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'PermanenciaIncumplida' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'LlamadoDeAtencionRegistrado' THEN {comunicaciones is not null} AND intentos < 10
@@ -289,7 +293,7 @@ public sealed class DespachadorDeOutbox(
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, vigente, ct);
                     envio.EnsureSuccessStatusCode();
                 }
-                else if (mensaje.Tipo is "PermanenciaCumplida" or "PermanenciaIncumplida" or "LlamadoDeAtencionRegistrado")
+                else if (mensaje.Tipo is "ConsecuenciaDescartada" or "PermanenciaCumplida" or "PermanenciaIncumplida" or "LlamadoDeAtencionRegistrado")
                 {
                     var aviso = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
                     if (aviso["condicionesIncumplidas"] is System.Text.Json.Nodes.JsonArray condiciones)

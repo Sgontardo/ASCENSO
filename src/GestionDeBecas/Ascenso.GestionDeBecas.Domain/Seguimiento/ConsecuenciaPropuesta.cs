@@ -15,4 +15,7 @@ public sealed record ConsecuenciaPropuesta(Guid Id, Guid SeguimientoId, string O
     public string? Justificacion { get; init; }
     public DateTimeOffset? DecididaEn { get; init; }
     public Guid? DecididaPor { get; init; }
+    internal ConsecuenciaPropuesta Decidir(string estado, ConsecuenciaDePermanencia? elegida, Comun.ContextoDeDecision d)
+        => this with { Estado = estado, ConsecuenciaElegida = elegida, Justificacion = d.Justificacion,
+            DecididaPor = d.ActorId, DecididaEn = d.Instante };
 }

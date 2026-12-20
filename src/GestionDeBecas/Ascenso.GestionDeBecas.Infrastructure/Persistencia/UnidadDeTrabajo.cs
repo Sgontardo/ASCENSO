@@ -126,9 +126,10 @@ public sealed class UnidadDeTrabajo(
                         evento.OcurridoEn,
                         mensaje.ContenidoJson),
                     ct);
+                var consecuencia = (evento as Domain.Seguimiento.EventoDeConsecuencia)?.Contenido;
                 var alerta = evento as Domain.Seguimiento.ReporteAcademicoNoEntregado;
                 var permanencia = (evento as Domain.Seguimiento.EventoDePermanencia)?.Contenido;
-                if (permanencia != null || alerta != null || evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio or Domain.Seguimiento.EventoUniversitario)
+                if (consecuencia != null || permanencia != null || alerta != null || evento is Domain.Seguimiento.ReporteAcademicoRecibido or Domain.Seguimiento.ReporteAcademicoTardio or Domain.Seguimiento.EventoUniversitario)
                 {
                     using var documento = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
                     db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -149,8 +150,13 @@ public sealed class UnidadDeTrabajo(
                                 : new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
                             entidad = new { tipo = "SeguimientoAcademico", id = auditado.AgregadoId.ToString() },
                             programaId = documento.RootElement.GetProperty("programaId"),
-                            estadoNuevo = permanencia != null || alerta != null || evento is Domain.Seguimiento.EventoUniversitario ? mensaje.Tipo : "Recibido",
-                            datos = permanencia != null ? (object)new {
+                            justificacion = consecuencia == null ? null : auditado.Decision.Justificacion,
+                            estadoNuevo = consecuencia != null || permanencia != null || alerta != null || evento is Domain.Seguimiento.EventoUniversitario ? mensaje.Tipo : "Recibido",
+                            datos = consecuencia != null ? (object)new {
+                                becaId = consecuencia.BecaId, propuestaId = consecuencia.PropuestaId,
+                                original = consecuencia.Original, elegida = consecuencia.Elegida,
+                                periodoAcademicoId = consecuencia.PeriodoAcademicoId, instante = consecuencia.Instante
+                            } : permanencia != null ? (object)new {
                                 becaId = permanencia.BecaId, periodoAcademicoId = permanencia.PeriodoAcademicoId,
                                 periodo = permanencia.Periodo, evaluacionId = permanencia.EvaluacionId,
                                 reporteId = permanencia.ReporteId, consecuencia = permanencia.Consecuencia,
@@ -165,6 +171,9 @@ public sealed class UnidadDeTrabajo(
                 }
             }
 
+            // El cambio de beca o el llamado ya notifica al becario. La decisión viaja en RegistroDeBitacora.
+            if (evento is Domain.Seguimiento.ConsecuenciaConfirmada or Domain.Seguimiento.ConsecuenciaAjustada)
+                continue;
             db.OutboxMensajes.Add(new OutboxMensajeFila
             {
                 Id = evento.EventoId,

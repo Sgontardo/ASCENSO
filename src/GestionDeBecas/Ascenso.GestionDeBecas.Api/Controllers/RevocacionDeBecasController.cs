@@ -25,7 +25,6 @@ public sealed class RevocacionDeBecasController(ISender sender) : ControllerBase
         ResultadoHttp.De(await sender.Send(new SolicitarOtpDeRevocacion(becaId, Actor, datos.Causa, datos.Motivo), ct));
 
     [HttpPost]
-    [EnableRateLimiting(ConfiguracionDeRateLimiting.Confirmacion)]
     public async Task<IActionResult> Revocar(Guid becaId, ConfirmacionDeRevocacion datos, CancellationToken ct) =>
         ResultadoHttp.De(await sender.Send(new RevocarBeca(becaId, Actor, datos.Causa, datos.Motivo, datos.CodigoOtp), ct));
 }
