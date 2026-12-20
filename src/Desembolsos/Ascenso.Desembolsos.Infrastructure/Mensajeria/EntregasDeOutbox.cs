@@ -41,38 +41,49 @@ public sealed class EntregasDeOutboxRepository(IServiceScopeFactory scopes) : IE
 
     private async Task GuardarAsync(Guid outboxId, string destino, string estado, string? error, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<DesembolsosDbContext>();
-        var ahora = scope.ServiceProvider.GetRequiredService<IReloj>().Ahora;
-        var truncado = error is { Length: > 2000 } ? error[..2000] : error;
-
-        var fila = await db.OutboxEntregas
-            .SingleOrDefaultAsync(e => e.OutboxId == outboxId && e.Destino == destino, ct);
-
-        if (fila is null)
+        for (var intento = 0; intento < 2; intento++)
         {
-            fila = new OutboxEntregaFila
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<DesembolsosDbContext>();
+            var ahora = scope.ServiceProvider.GetRequiredService<IReloj>().Ahora;
+            var truncado = error is { Length: > 2000 } ? error[..2000] : error;
+
+            var fila = await db.OutboxEntregas
+                .SingleOrDefaultAsync(e => e.OutboxId == outboxId && e.Destino == destino, ct);
+
+            if (fila is null)
             {
-                OutboxId = outboxId,
-                Destino = destino,
-                Estado = estado,
-                Intentos = 1,
-                UltimoError = truncado,
-                EntregadoEn = estado == OutboxEntregaFila.EstadoEntregado ? ahora : null,
-                ActualizadoEn = ahora
-            };
-            db.OutboxEntregas.Add(fila);
-        }
-        else
-        {
-            fila.Estado = estado;
-            fila.Intentos++;
-            fila.UltimoError = truncado;
-            fila.ActualizadoEn = ahora;
-            if (estado == OutboxEntregaFila.EstadoEntregado)
-                fila.EntregadoEn ??= ahora;
-        }
+                fila = new OutboxEntregaFila
+                {
+                    OutboxId = outboxId,
+                    Destino = destino,
+                    Estado = estado,
+                    Intentos = 1,
+                    UltimoError = truncado,
+                    EntregadoEn = estado == OutboxEntregaFila.EstadoEntregado ? ahora : null,
+                    ActualizadoEn = ahora
+                };
+                db.OutboxEntregas.Add(fila);
+            }
+            else
+            {
+                fila.Estado = estado;
+                fila.Intentos++;
+                fila.UltimoError = truncado;
+                fila.ActualizadoEn = ahora;
+                if (estado == OutboxEntregaFila.EstadoEntregado)
+                    fila.EntregadoEn ??= ahora;
+            }
 
-        await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException ex) when (intento == 0 && ErroresDePersistencia.EsClaveDuplicada(ex))
+            {
+                // Otro worker insertó la fila en paralelo; reintentar como actualización.
+            }
+        }
     }
 }

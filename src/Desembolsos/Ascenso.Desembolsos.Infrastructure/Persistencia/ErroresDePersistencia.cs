@@ -8,6 +8,9 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia;
 
 public static class ErroresDePersistencia
 {
+    public static bool EsClaveDuplicada(DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
     /// <summary>Traduce un error de guardado a un error de negocio, o null si no es uno conocido.</summary>
     public static Error? Traducir(DbUpdateException ex) => ex switch
     {

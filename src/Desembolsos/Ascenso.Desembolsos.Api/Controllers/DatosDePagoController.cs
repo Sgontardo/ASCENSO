@@ -12,6 +12,7 @@ namespace Ascenso.Desembolsos.Api.Controllers;
 
 /// <summary>Sin reglas de negocio: traduce HTTP a casos de uso. El becario sale del token, nunca de la URL.</summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos/mi-beca/datos-de-pago")]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaBecario)]
 public sealed class DatosDePagoController : ControllerBase

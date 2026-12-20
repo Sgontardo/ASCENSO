@@ -36,9 +36,18 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
     private static List<Uri> Dividir(string? valor) =>
         (valor ?? string.Empty)
             .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(u => new Uri(u, UriKind.Absolute))
+            .Select(ValidarDestino)
             .Distinct()
             .ToList();
+
+    private static Uri ValidarDestino(string texto)
+    {
+        if (!Uri.TryCreate(texto, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(uri.UserInfo))
+            throw new InvalidOperationException($"Destino de eventos inválido: '{texto}'. Debe ser http(s) sin credenciales.");
+        return uri;
+    }
 
     public async Task Publicar(OutboxFila mensaje, CancellationToken ct = default)
     {

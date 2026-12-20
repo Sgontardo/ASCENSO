@@ -19,7 +19,52 @@ namespace Ascenso.Desembolsos.Integration.Tests.Mensajeria;
 public sealed class OutboxEntregasPostgresTests(PostgresFixture pg)
 {
     [Fact]
-    public async Task Despachador_con_FOR_NO_KEY_UPDATE_no_bloquea_insercion_en_outbox_entregas()
+    public async Task Reserva_vencida_se_recupera_y_el_envio_no_retiene_transaccion()
+    {
+        var id = Guid.NewGuid();
+        await using var db = pg.CrearContexto();
+        db.Outbox.Add(new OutboxFila { Id = id, TipoEvento = "PruebaReserva",
+            CreadoEn = DateTimeOffset.UtcNow, ReservadoHasta = DateTimeOffset.UtcNow.AddMinutes(-1),
+            ReservaId = Guid.NewGuid() });
+        await db.SaveChangesAsync();
+
+        var services = new ServiceCollection();
+        services.AddScoped(_ => pg.CrearContexto());
+        services.AddSingleton(Substitute.For<IReloj>());
+        var inicio = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var envios = 0;
+        services.AddScoped<IPublicadorDeIntegracion>(sp =>
+        {
+            var publicador = Substitute.For<IPublicadorDeIntegracion>();
+            publicador.Publicar(Arg.Any<OutboxFila>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            {
+                Assert.Null(sp.GetRequiredService<DesembolsosDbContext>().Database.CurrentTransaction);
+                Interlocked.Increment(ref envios);
+                inicio.TrySetResult();
+                return fin.Task;
+            });
+            return publicador;
+        });
+        await using var proveedor = services.BuildServiceProvider();
+        var trabajo = new DespachadorDeOutbox(proveedor.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<DespachadorDeOutbox>.Instance);
+        var primero = trabajo.ProcesarAsync(id);
+        try
+        {
+            await inicio.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await trabajo.ProcesarAsync(id).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, envios);
+        }
+        finally { fin.TrySetResult(); }
+        Assert.True(await primero);
+        var fila = await db.Outbox.AsNoTracking().SingleAsync(x => x.Id == id);
+        Assert.Null(fila.ReservaId);
+        Assert.NotNull(fila.ProcesadoEn);
+    }
+
+    [Fact]
+    public async Task Despachador_no_bloquea_insercion_en_outbox_entregas()
     {
         var mensajeId = Guid.NewGuid();
         var llamadas = new List<string>();

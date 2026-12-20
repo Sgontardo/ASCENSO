@@ -1,0 +1,13 @@
+services:
+  desembolsos:
+    environment:
+      FIREBASE_CREDENTIALS_PATH: /run/secrets/desembolsos-firebase.json
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:?Falta el bucket de Firebase}
+      DESEMBOLSOS_ARCHIVOS_SIMULADOS: "false"
+    volumes:
+      - type: bind
+        source: ${DESEMBOLSOS_FIREBASE_ARCHIVO:?Falta la ruta del archivo de credenciales}
+        target: /run/secrets/desembolsos-firebase.json
+        read_only: true
+        bind:
+          create_host_path: false

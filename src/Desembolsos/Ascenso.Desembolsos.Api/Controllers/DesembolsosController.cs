@@ -13,6 +13,7 @@ namespace Ascenso.Desembolsos.Api.Controllers;
 
 /// <summary>Gestión de desembolsos: confirmación con OTP (HU-43), fallas, devoluciones y reprogramación (HU-44). Solo Administrador financiero con 2FA (consulta de programados también admite Integracion para Área 5).</summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos")]
 [Produces("application/json")]
 public sealed class DesembolsosController : ControllerBase

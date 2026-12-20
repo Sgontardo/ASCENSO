@@ -34,19 +34,21 @@ public sealed class SolicitarConfirmacionDeDesembolsoHandler
     private readonly IServicioOtp _otp;
     private readonly IRegistroDeSeguridad _registroSeguridad;
     private readonly IReloj _reloj;
+    private readonly TimeZoneInfo _zona;
 
     public SolicitarConfirmacionDeDesembolsoHandler(
         IUsuarioActual usuario,
         ICalendarioPorDesembolsoRepository calendarios,
         IServicioOtp otp,
         IRegistroDeSeguridad registroSeguridad,
-        IReloj reloj)
+        IReloj reloj, TimeZoneInfo? zona = null)
     {
         _usuario = usuario;
         _calendarios = calendarios;
         _otp = otp;
         _registroSeguridad = registroSeguridad;
         _reloj = reloj;
+        _zona = zona ?? TimeZoneInfo.Utc;
     }
 
     public async Task<Result<EmisionDeOtp>> Handle(SolicitarConfirmacionDeDesembolso cmd, CancellationToken ct)
@@ -65,7 +67,7 @@ public sealed class SolicitarConfirmacionDeDesembolsoHandler
             return Result.Fallo<EmisionDeOtp>(pago.Error);
 
         // Valida antes de enviar el código: un código nunca se emite para datos que se van a rechazar.
-        var validacion = calendario.ValidarConfirmacion(desembolsoId, pago.Valor, cmd.ConfirmaPagoParcial, _reloj.Ahora);
+        var validacion = calendario.ValidarConfirmacion(desembolsoId, pago.Valor, cmd.ConfirmaPagoParcial, _reloj.Ahora, _zona);
         if (validacion.EsFallo)
             return Result.Fallo<EmisionDeOtp>(validacion.Error);
 

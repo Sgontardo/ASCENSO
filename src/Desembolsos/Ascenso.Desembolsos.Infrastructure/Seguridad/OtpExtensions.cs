@@ -42,7 +42,7 @@ public static class OtpExtensions
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         return services;
     }
 

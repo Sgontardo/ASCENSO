@@ -288,6 +288,12 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.HasKey("BecaId")
                         .HasName("pk_becas_para_pagos");
 
+                    b.HasIndex("BecarioId")
+                        .HasDatabaseName("ix_becas_para_pagos_becario_id");
+
+                    b.HasIndex("ProgramaId")
+                        .HasDatabaseName("ix_becas_para_pagos_programa_id");
+
                     b.HasIndex("PeriodoAnio", "PeriodoNumero", "Estado")
                         .HasDatabaseName("ix_becas_para_pagos_periodo_anio_periodo_numero_estado");
 
@@ -404,6 +410,9 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("CalendarioId")
                         .HasName("pk_calendarios_de_desembolsos");
+
+                    b.HasIndex("BecarioId")
+                        .HasDatabaseName("ix_calendarios_de_desembolsos_becario_id");
 
                     b.HasIndex("BecaId", "PeriodoAnio", "PeriodoNumero")
                         .IsUnique()
@@ -707,6 +716,12 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("devuelto_en");
 
+                    b.Property<bool>("EsRemanenteParcial")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("es_remanente_parcial");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -878,6 +893,14 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("procesado_en");
 
+                    b.Property<Guid?>("ReservaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reserva_id");
+
+                    b.Property<DateTimeOffset?>("ReservadoHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reservado_hasta");
+
                     b.Property<string>("TipoEvento")
                         .IsRequired()
                         .HasColumnType("text")
@@ -892,6 +915,9 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("ProcesadoEn")
                         .HasDatabaseName("ix_outbox_procesado_en");
+
+                    b.HasIndex("TipoEvento", "ProcesadoEn")
+                        .HasDatabaseName("ix_outbox_tipo_evento_procesado_en");
 
                     b.ToTable("outbox", "desembolsos");
                 });
@@ -946,6 +972,10 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                         .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("iniciado_en");
+
+                    b.Property<DateTimeOffset?>("ReencoladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reencolado_en");
 
                     b.Property<string>("Resultado")
                         .HasColumnType("jsonb")

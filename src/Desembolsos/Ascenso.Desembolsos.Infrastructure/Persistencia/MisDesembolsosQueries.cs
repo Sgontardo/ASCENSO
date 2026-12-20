@@ -98,6 +98,7 @@ public sealed class MisDesembolsosQueries : IMisDesembolsosQueries
                     d.PagoDestinatarioTipo,
                     d.Estado,
                     d.DesembolsoOrigenId,
+                    d.EsRemanenteParcial,
                     d.PagoFecha,
                     d.PagoMonto,
                     d.PagoReferencia,
@@ -108,7 +109,7 @@ public sealed class MisDesembolsosQueries : IMisDesembolsosQueries
                 .ToListAsync(ct);
 
             var reprogramados = filas
-                .Where(d => d.DesembolsoOrigenId.HasValue)
+                .Where(d => d.DesembolsoOrigenId.HasValue && !d.EsRemanenteParcial)
                 .Select(d => d.DesembolsoOrigenId!.Value)
                 .ToHashSet();
 

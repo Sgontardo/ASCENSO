@@ -51,7 +51,8 @@ public static class SeguimientoExtensions
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromMilliseconds(timeoutMs); // consulta de lectura con espera corta y sin reintentos
-        }).AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+        .AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
             sp.GetRequiredService<Seguridad.ProveedorDeTokenDeServicio>(),
             configuracion,
             "DESEMBOLSOS_SEGUIMIENTO_CLIENT_ID",

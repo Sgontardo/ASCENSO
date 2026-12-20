@@ -37,6 +37,9 @@ public sealed class DatosDePagoDelConvenioAdapter : IDatosDePagoDelConvenioPort
                 return Result.Fallo<DatosDePagoDelConvenio>(ServicioNoDisponible);
 
             var cuerpo = await respuesta.Content.ReadFromJsonAsync<RespuestaDeUniversidad>(ct);
+            if (cuerpo?.Disponible == false)
+                return Result.Fallo<DatosDePagoDelConvenio>(SinDatosDePago);
+
             var banco = cuerpo?.DatosBancarios?.Banco ?? cuerpo?.Banco;
             var cuenta = cuerpo?.DatosBancarios?.CuentaEnmascarada ?? cuerpo?.CuentaEnmascarada;
 
@@ -56,7 +59,7 @@ public sealed class DatosDePagoDelConvenioAdapter : IDatosDePagoDelConvenioPort
     }
 
     private sealed record RespuestaDeUniversidad(
-        DatosBancariosJson? DatosBancarios, string? Banco, string? CuentaEnmascarada);
+        DatosBancariosJson? DatosBancarios, string? Banco, string? CuentaEnmascarada, bool? Disponible = null);
 
     private sealed record DatosBancariosJson(string? Banco, string? CuentaEnmascarada);
 }
@@ -97,7 +100,8 @@ public static class DatosDePagoDelConvenioExtensions
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+        .AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
             sp.GetRequiredService<Seguridad.ProveedorDeTokenDeServicio>(),
             configuracion,
             "DESEMBOLSOS_PROGRAMAS_CLIENT_ID",

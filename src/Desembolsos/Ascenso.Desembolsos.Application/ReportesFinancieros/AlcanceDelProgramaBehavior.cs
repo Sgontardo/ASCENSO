@@ -4,9 +4,16 @@ using Ascenso.Desembolsos.Domain.Comun;
 using MediatR;
 namespace Ascenso.Desembolsos.Application.ReportesFinancieros;
 
+public readonly record struct AlcancePermitido(bool Todos, Guid[] Programas);
+
 public interface IAlcanceDeProgramas
 {
     Task<Guid[]> Obtener(Guid usuario, CancellationToken ct);
+}
+
+public interface IAlcanceDeProgramasGlobal : IAlcanceDeProgramas
+{
+    Task<AlcancePermitido> ObtenerAlcance(Guid usuario, CancellationToken ct);
 }
 
 public abstract record SolicitudReporte : IRequest<Result<RespuestaReporte>>
@@ -37,9 +44,14 @@ public sealed class AlcanceDelProgramaBehavior<T, R>(IUsuarioActual usuario, IAl
         request.Rol = rol;
         if (rol == "Coordinador")
         {
-            var programas = await alcance.Obtener(usuario.UsuarioId.Valor, ct);
-            request.Autorizados = AlcanceDelProgramaBehavior.Filtrar((request as GenerarReporteFinanciero)?.Criterios.Programas, programas);
-            if (request.Autorizados == null) return ResultadoDeFallo.Crear<R>(Error.AccesoDenegado);
+            var permitido = alcance is IAlcanceDeProgramasGlobal global
+                ? await global.ObtenerAlcance(usuario.UsuarioId.Valor, ct)
+                : new AlcancePermitido(false, await alcance.Obtener(usuario.UsuarioId.Valor, ct));
+            if (!permitido.Todos)
+            {
+                request.Autorizados = AlcanceDelProgramaBehavior.Filtrar((request as GenerarReporteFinanciero)?.Criterios.Programas, permitido.Programas);
+                if (request.Autorizados == null) return ResultadoDeFallo.Crear<R>(Error.AccesoDenegado);
+            }
         }
         return await next();
     }

@@ -118,6 +118,7 @@ public class ConfirmarDesembolsoHandlerTests
     public async Task Pago_a_la_universidad_se_resuelve_con_los_datos_del_convenio_del_destinatario_usado()
     {
         var destinatario = Destinatario.ParaUniversidad(EscenarioDeConfirmacion.Universidad);
+        _e.UsarProgramado(300m, destino: destinatario);
         OtpValido(_e.Pago(300m, destinatario: destinatario));
 
         var resultado = await Handler().Handle(Comando(tipo: "UniversidadAliada"), CancellationToken.None);
@@ -128,6 +129,15 @@ public class ConfirmarDesembolsoHandlerTests
         evento.DestinatarioId.Should().Be(EscenarioDeConfirmacion.Universidad.Valor);
         evento.CuentaDestinoEnmascarada.Should().Be("**** 9876");
         await _e.DatosDePago.DidNotReceiveWithAnyArgs().ObtenerPorBecarioAsync(default, default);
+    }
+
+    [Fact]
+    public async Task Cambio_a_universidad_no_consulta_el_convenio_ni_consume_otp()
+    {
+        var resultado = await Handler().Handle(Comando(tipo: "UniversidadAliada"), default);
+        resultado.EsFallo.Should().BeTrue();
+        await _e.Convenios.DidNotReceiveWithAnyArgs().ObtenerAsync(default, default);
+        await _e.Otp.DidNotReceiveWithAnyArgs().ValidarAsync(default, default!, default!, default!, default);
     }
 
     [Fact]
@@ -146,6 +156,7 @@ public class ConfirmarDesembolsoHandlerTests
     [Fact]
     public async Task Convenio_sin_datos_de_pago_no_consume_el_codigo()
     {
+        _e.UsarProgramado(300m, destino: Destinatario.ParaUniversidad(EscenarioDeConfirmacion.Universidad));
         var error = new Error("Convenio.SinDatosDePago", "La universidad no tiene datos de pago.");
         _e.Convenios.ObtenerAsync(Arg.Any<UniversidadId>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result.Fallo<DatosDePagoDelConvenio>(error)));

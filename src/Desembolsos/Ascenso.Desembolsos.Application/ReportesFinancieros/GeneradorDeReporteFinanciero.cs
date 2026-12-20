@@ -17,9 +17,14 @@ public sealed class GeneradorDeReporteFinanciero(IReportes reportes, IPresupuest
             var c = solicitud.Criterios;
             var corte = reloj.Ahora;
             var programas = c.Programas is { Length: > 0 } ? c.Programas : await presupuesto.Listar(ct);
-            if (solicitud.SegundoPlano && solicitud.Rol == "Coordinador" &&
-                programas.Except(await alcance.Obtener(solicitud.Usuario, ct)).Any())
-                throw new UnauthorizedAccessException();
+            if (solicitud.SegundoPlano && solicitud.Rol == "Coordinador")
+            {
+                var permitido = alcance is IAlcanceDeProgramasGlobal global
+                    ? await global.ObtenerAlcance(solicitud.Usuario, ct)
+                    : new AlcancePermitido(false, await alcance.Obtener(solicitud.Usuario, ct));
+                if (!permitido.Todos && programas.Except(permitido.Programas).Any())
+                    throw new UnauthorizedAccessException();
+            }
             var filas = new List<ReporteFinancieroDto>();
             foreach (var programa in programas.Distinct())
                 foreach (var periodo in c.Periodos)

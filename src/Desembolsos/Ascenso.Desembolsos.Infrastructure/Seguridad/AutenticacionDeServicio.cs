@@ -41,6 +41,13 @@ public sealed class ProveedorDeTokenDeServicio : IDisposable
         _configuracion = configuracion;
     }
 
+    // Una respuesta tardía no debe desalojar un token ya renovado por otra petición.
+    public void Invalidar(string? clientId, string? token)
+    {
+        if (clientId is not null && _cache.TryGetValue(clientId, out var actual) && actual.Token == token)
+            _cache.TryRemove(new KeyValuePair<string, Entrada>(clientId, actual));
+    }
+
     public async Task<AuthenticationHeaderValue> ObtenerAsync(string clientId, string clientSecret, CancellationToken ct)
     {
         var ahora = DateTimeOffset.UtcNow;
@@ -135,16 +142,23 @@ public sealed class ManejadorTokenDeServicio : DelegatingHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
+        string? cliente = null;
         if (request.Headers.Authorization is null)
         {
             var id = _configuracion[_claveClientId];
             var secreto = _configuracion[_claveClientSecret];
             if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(secreto))
+            {
+                cliente = id;
                 request.Headers.Authorization = await _proveedor.ObtenerAsync(id, secreto, ct);
+            }
             else if (_claveTokenEstatico is not null && _configuracion[_claveTokenEstatico] is { Length: > 0 } token)
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        return await base.SendAsync(request, ct);
+        var respuesta = await base.SendAsync(request, ct);
+        if (respuesta.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            _proveedor.Invalidar(cliente, request.Headers.Authorization?.Parameter);
+        return respuesta;
     }
 }

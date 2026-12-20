@@ -12,8 +12,8 @@ namespace Ascenso.Desembolsos.Infrastructure.Mensajeria;
 
 /// <summary>
 /// Entrega con JWT de servicio los movimientos financieros a Programas y luego publica a los demás destinos (Área 6).
-/// Un fallo transitorio de Programas (red, 5xx, 401/403, 408, 429) se propaga antes de tocar los demás destinos para que
-/// el reintento del outbox no los duplique. Un rechazo permanente (otro 4xx) se registra y no bloquea a los demás.
+/// Con registro por destino se intenta también la publicación general ante un fallo de Programas.
+/// Un rechazo permanente se registra y no se vuelve a enviar.
 /// </summary>
 internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, IHttpClientFactory clientes,
     IConfiguration configuracion, Uri destino, ILogger<PublicadorParaProgramas> logger,
@@ -55,6 +55,19 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
         if (entregas is not null && await entregas.YaCompletadoAsync(mensaje.Id, claveDestino, ct))
             return;
 
+        try
+        {
+            await EnviarAsync(mensaje, claveDestino, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && entregas is not null)
+        {
+            await entregas.RegistrarFallaAsync(mensaje.Id, claveDestino, ex.Message, ct);
+            throw;
+        }
+    }
+
+    private async Task EnviarAsync(OutboxFila mensaje, string claveDestino, CancellationToken ct)
+    {
         using var cliente = clientes.CreateClient(NombreCliente);
         cliente.DefaultRequestHeaders.Authorization = await ObtenerToken(cliente, ct);
         using var contenido = JsonDocument.Parse(mensaje.PayloadJson);
@@ -67,6 +80,9 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
             contenido = contenido.RootElement
         }, ct);
 
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+            proveedorDeToken?.Invalidar(configuracion["DESEMBOLSOS_PROGRAMAS_CLIENT_ID"],
+                cliente.DefaultRequestHeaders.Authorization?.Parameter);
         if (respuesta.IsSuccessStatusCode)
         {
             if (entregas is not null)
@@ -76,13 +92,7 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
 
         if (EsTransitorio(respuesta.StatusCode))
         {
-            try { respuesta.EnsureSuccessStatusCode(); }
-            catch (Exception ex)
-            {
-                if (entregas is not null)
-                    await entregas.RegistrarFallaAsync(mensaje.Id, claveDestino, ex.Message, ct);
-                throw;
-            }
+            respuesta.EnsureSuccessStatusCode();
         }
         else
         {
@@ -109,8 +119,6 @@ internal sealed class PublicadorParaProgramas(IPublicadorDeIntegracion general, 
             }
             catch (Exception ex)
             {
-                if (entregas is not null)
-                    await entregas.RegistrarFallaAsync(mensaje.Id, destino.AbsoluteUri, ex.Message, ct);
                 errorProgramas = ex;
             }
         }

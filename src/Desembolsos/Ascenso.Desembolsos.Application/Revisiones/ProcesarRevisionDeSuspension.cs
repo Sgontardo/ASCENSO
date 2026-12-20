@@ -40,8 +40,9 @@ public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRep
             var cambio = await revisiones.PosposicionAsync(evento.SuspensionId, ct);
             if (cambio is not null)
             {
-                if (Coincide(alta, cambio))
-                    alta.PosponerRevision(cambio.NuevaFecha, cambio.VersionDeEstado);
+                if (Coincide(alta, cambio) && alta.PosponerRevision(cambio.NuevaFecha, cambio.VersionDeEstado).EsExito)
+                    await SincronizarFechaEnReplicaAsync(evento.BecaId, evento.SuspensionId,
+                        cambio.NuevaFecha, cambio.VersionDeEstado, ct);
                 revisiones.RetirarPosposicion(evento.SuspensionId);
             }
             revisiones.Agregar(alta);
@@ -63,37 +64,26 @@ public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRep
             await revisiones.BecaFinalizadaAsync(evento.BecaId, ct))
             return Result.Exito();
 
+        var aplicar = false;
         var revision = await revisiones.ObtenerAsync(evento.SuspensionId, ct);
         if (revision is null)
         {
             var anterior = await revisiones.PosposicionAsync(evento.SuspensionId, ct);
             if ((anterior is null || anterior.VersionDeEstado < evento.VersionDeEstado) &&
                 await revisiones.VersionDeCierreAsync(evento.BecaId, ct) < evento.VersionDeEstado)
-                revisiones.Conservar(evento);
-        }
-        else if (Coincide(revision, evento))
-        {
-            revision.PosponerRevision(evento.NuevaFecha, evento.VersionDeEstado);
-        }
-
-        if (becas is not null)
-        {
-            var replica = await becas.ObtenerAsync(new BecaId(evento.BecaId), ct);
-            if (replica is not null
-                && replica.Estado == EstadoDeLaBeca.Suspendida
-                && replica.Suspension?.SuspensionId == evento.SuspensionId)
             {
-                await becas.ActualizarAsync(
-                    replica with
-                    {
-                        Suspension = replica.Suspension with
-                        {
-                            FechaDeRevision = evento.NuevaFecha,
-                            RevisionIndefinida = false
-                        }
-                    }, ct);
+                revisiones.Conservar(evento);
+                aplicar = true;
             }
         }
+        else if (Coincide(revision, evento) && evento.VersionDeEstado > revision.VersionDeEstado)
+        {
+            aplicar = revision.PosponerRevision(evento.NuevaFecha, evento.VersionDeEstado).EsExito;
+        }
+
+        if (aplicar)
+            await SincronizarFechaEnReplicaAsync(evento.BecaId, evento.SuspensionId,
+                evento.NuevaFecha, evento.VersionDeEstado, ct);
 
         await procesados.MarcarAsync(manejador, evento.EventoId, ct);
         return Result.Exito();
@@ -118,6 +108,28 @@ public sealed class ProcesarRevisionDeSuspensionHandler(IRevisionDeSuspensionRep
 
         await procesados.MarcarAsync(manejador, evento.EventoId, ct);
         return Result.Exito();
+    }
+
+    private async Task SincronizarFechaEnReplicaAsync(
+        Guid becaId, Guid suspensionId, DateOnly nuevaFecha, long versionDeEstado, CancellationToken ct)
+    {
+        if (becas is null) return;
+        var replica = await becas.ObtenerAsync(new BecaId(becaId), ct);
+        if (replica is not null
+            && replica.VersionDeEstado <= versionDeEstado
+            && replica.Estado == EstadoDeLaBeca.Suspendida
+            && replica.Suspension?.SuspensionId == suspensionId)
+        {
+            await becas.ActualizarAsync(
+                replica with
+                {
+                    Suspension = replica.Suspension with
+                    {
+                        FechaDeRevision = nuevaFecha,
+                        RevisionIndefinida = false
+                    }
+                }, ct);
+        }
     }
 
     private static bool Coincide(RevisionDeSuspension revision, AplicarFechaDeRevisionModificada evento) =>

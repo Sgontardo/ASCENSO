@@ -8,7 +8,8 @@ using Microsoft.Extensions.Configuration;
 
 namespace Ascenso.Desembolsos.Infrastructure.Revisiones;
 
-public sealed class ContextoDeBecaAdapter(HttpClient http, IConfiguration config) : IContextoDeBecaPort
+public sealed class ContextoDeBecaAdapter(HttpClient http, IConfiguration config,
+    Seguridad.ProveedorDeTokenDeServicio? proveedor = null) : IContextoDeBecaPort
 {
     public async Task<Result<ContextoDeBeca>> Obtener(Guid becaId, Guid programaId, CancellationToken ct)
     {
@@ -53,6 +54,9 @@ public sealed class ContextoDeBecaAdapter(HttpClient http, IConfiguration config
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
             return null;
 
+        if (proveedor is not null)
+            return (await proveedor.ObtenerAsync(clientId, clientSecret, ct)).Parameter;
+
         var clave = (clientId, clientSecret);
         if (cache.TryGetValue(clave, out var existente))
             return existente;
@@ -80,6 +84,15 @@ public sealed class ContextoDeBecaAdapter(HttpClient http, IConfiguration config
         using var solicitud = new HttpRequestMessage(HttpMethod.Get, Ruta(clave, ruta));
         solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var respuesta = await http.SendAsync(solicitud, ct);
+        if (respuesta.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            var prefijo = clave[..^4];
+            var idEspecifico = config[prefijo + "_CLIENT_ID"];
+            var secretoEspecifico = config[prefijo + "_CLIENT_SECRET"];
+            var id = string.IsNullOrWhiteSpace(idEspecifico) || string.IsNullOrWhiteSpace(secretoEspecifico)
+                ? config["REVISIONES_CLIENT_ID"] : idEspecifico;
+            proveedor?.Invalidar(id, token);
+        }
         respuesta.EnsureSuccessStatusCode();
         return await respuesta.Content.ReadFromJsonAsync<T>(ct);
     }

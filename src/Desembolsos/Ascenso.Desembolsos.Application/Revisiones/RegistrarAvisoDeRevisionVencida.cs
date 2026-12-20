@@ -6,7 +6,12 @@ using MediatR;
 
 namespace Ascenso.Desembolsos.Application.Revisiones;
 
-public sealed record RegistrarAvisoDeRevisionVencida(Guid SuspensionId) : IComando;
+public sealed record RegistrarAvisoDeRevisionVencida(Guid SuspensionId) : IComando
+{
+    public ContextoPrevio? Contexto { get; init; }
+}
+
+public sealed record ContextoPrevio(Guid BecaId, Guid ProgramaId, ContextoDeBeca Datos);
 
 public sealed class RegistrarAvisoDeRevisionVencidaHandler(IRevisionDeSuspensionRepository revisiones,
     IBecasParaPagosRepository becas, IContextoDeBecaPort contexto, IAlertasDeRevisionRepository alertas,
@@ -15,6 +20,8 @@ public sealed class RegistrarAvisoDeRevisionVencidaHandler(IRevisionDeSuspension
 {
     public async Task<Result> Handle(RegistrarAvisoDeRevisionVencida comando, CancellationToken ct)
     {
+        if (comando.Contexto is { } previo)
+            await revisiones.BloquearBecaAsync(previo.BecaId, ct);
         var revision = await revisiones.ObtenerAsync(comando.SuspensionId, ct);
         if (revision is null)
             return Result.Exito();
@@ -24,13 +31,23 @@ public sealed class RegistrarAvisoDeRevisionVencidaHandler(IRevisionDeSuspension
         if (!revision.PuedeAvisar(hoy, politica))
             return Result.Exito();
 
-        await revisiones.BloquearBecaAsync(revision.BecaId, ct);
+        if (comando.Contexto is null)
+        {
+            await revisiones.BloquearBecaAsync(revision.BecaId, ct);
+            revision = await revisiones.ObtenerAsync(comando.SuspensionId, ct);
+            if (revision is null || !revision.PuedeAvisar(hoy, politica))
+                return Result.Exito();
+        }
+        else if (comando.Contexto.BecaId != revision.BecaId || comando.Contexto.ProgramaId != revision.ProgramaId)
+            return Result.Exito();
         var replica = await becas.ObtenerAsync(new BecaId(revision.BecaId), ct);
         if (replica?.Estado != EstadoDeLaBeca.Suspendida ||
             replica.Suspension?.SuspensionId != revision.SuspensionId || replica.ProgramaId != revision.ProgramaId)
             return Result.Exito();
 
-        var resultado = await contexto.Obtener(revision.BecaId, revision.ProgramaId, ct);
+        var resultado = comando.Contexto is { } precargado
+            ? Result.Exito(precargado.Datos)
+            : await contexto.Obtener(revision.BecaId, revision.ProgramaId, ct);
         if (resultado.EsFallo)
             return resultado.Error;
 

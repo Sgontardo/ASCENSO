@@ -51,6 +51,8 @@ public sealed class BitacoraFila
 
 public sealed class OutboxFila
 {
+    public Guid? ReservaId { get; set; }
+    public DateTimeOffset? ReservadoHasta { get; set; }
     public Guid Id { get; set; }
     public string TipoEvento { get; set; } = "";
     public string PayloadJson { get; set; } = "{}";
@@ -92,6 +94,7 @@ public sealed class DesembolsoFila
     public Guid DestinatarioId { get; set; }
     public string Estado { get; set; } = "";
     public Guid? DesembolsoOrigenId { get; set; }
+    public bool EsRemanenteParcial { get; set; }
     public DateTimeOffset? ConfirmadoEn { get; set; }
     public DateOnly? PagoFecha { get; set; }
     public decimal? PagoMonto { get; set; }

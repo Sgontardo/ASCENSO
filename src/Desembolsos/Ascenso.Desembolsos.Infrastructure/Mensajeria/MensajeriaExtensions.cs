@@ -33,7 +33,8 @@ public static class MensajeriaExtensions
             .Where(uri => destinoProgramas is null || !PublicadorParaProgramas.EsMismoDestino(uri, destinoProgramas))
             .ToArray();
         if (destinos.Length > 0)
-            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), c => c.Timeout = TimeSpan.FromSeconds(15))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         if (destinoProgramas is not null)
             services.AddHttpClient(PublicadorParaProgramas.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(15))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

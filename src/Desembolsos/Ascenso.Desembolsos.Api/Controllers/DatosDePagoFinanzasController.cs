@@ -16,6 +16,7 @@ namespace Ascenso.Desembolsos.Api.Controllers;
 /// El becario objetivo sale de la ruta; el actor y su 2FA, del token.
 /// </summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos/becarios/{becarioId:guid}/datos-de-pago")]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
 public sealed class DatosDePagoFinanzasController : ControllerBase

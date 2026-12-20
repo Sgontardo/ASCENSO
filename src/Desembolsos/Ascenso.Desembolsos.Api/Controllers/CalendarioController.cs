@@ -10,6 +10,7 @@ namespace Ascenso.Desembolsos.Api.Controllers;
 
 /// <summary>Programación del calendario de desembolsos (HU-42). Solo Administrador financiero con 2FA.</summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos")]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
 public sealed class CalendarioController : ControllerBase

@@ -21,6 +21,7 @@ public sealed class ConfirmarDesembolsoHandler
     private readonly IDatosDePagoRepository _datosDePago;
     private readonly IDatosDePagoDelConvenioPort _convenios;
     private readonly IReloj _reloj;
+    private readonly TimeZoneInfo _zona;
 
     public ConfirmarDesembolsoHandler(
         IUsuarioActual usuario,
@@ -31,7 +32,7 @@ public sealed class ConfirmarDesembolsoHandler
         IConsultaEstadoBeca becas,
         IDatosDePagoRepository datosDePago,
         IDatosDePagoDelConvenioPort convenios,
-        IReloj reloj)
+        IReloj reloj, TimeZoneInfo? zona = null)
     {
         _usuario = usuario;
         _porDesembolso = porDesembolso;
@@ -42,6 +43,7 @@ public sealed class ConfirmarDesembolsoHandler
         _datosDePago = datosDePago;
         _convenios = convenios;
         _reloj = reloj;
+        _zona = zona ?? TimeZoneInfo.Utc;
     }
 
     public async Task<Result<ConfirmacionDeDesembolsoDto>> Handle(ConfirmarDesembolso cmd, CancellationToken ct)
@@ -60,6 +62,11 @@ public sealed class ConfirmarDesembolsoHandler
         var pago = ConfirmacionMapeo.ConstruirPago(cmd, vista.MontoAprobadoDelPeriodo.Moneda);
         if (pago.EsFallo)
             return Fallo(pago.Error);
+
+        // La confirmación definitiva vuelve a validar bajo bloqueo por si el calendario cambió.
+        var validacion = vista.ValidarConfirmacion(desembolsoId, pago.Valor, cmd.ConfirmaPagoParcial, _reloj.Ahora, _zona);
+        if (validacion.EsFallo)
+            return Fallo(validacion.Error);
 
         // CA-41.6: datos de pago vigentes AL CONFIRMAR, del mismo destinatario que viaja en DesembolsoPagado.
         // Se resuelven antes del OTP para no gastar un código en un pago que no tiene a dónde ir.
@@ -94,7 +101,7 @@ public sealed class ConfirmarDesembolsoHandler
 
         var confirmacion = calendario.ConfirmarPago(
             desembolsoId, pago.Valor.ConCuentaDestino(cuenta.Valor), estado.Valor, comprobante.Valor,
-            cmd.ConfirmaPagoParcial, _usuario.UsuarioId, _reloj.Ahora);
+            cmd.ConfirmaPagoParcial, _usuario.UsuarioId, _reloj.Ahora, _zona);
         if (confirmacion.EsFallo)
             return Fallo(confirmacion.Error);
 

@@ -27,6 +27,18 @@ public static class DependencyInjection
         this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
     {
         var cadena = CadenaDeConexion.Desde(configuracion);
+        if (!esDesarrollo && (!string.IsNullOrWhiteSpace(configuracion["DESEMBOLSOS_ALCANCE_SIMULADO"])
+            || configuracion.LeerBooleano("DESEMBOLSOS_PRESUPUESTO_SIMULADO")
+            || configuracion.LeerBooleano("DESEMBOLSOS_ARCHIVOS_SIMULADOS")))
+            throw new InvalidOperationException("Los simuladores de reportes solo se permiten en Development.");
+
+        if (!esDesarrollo)
+        {
+            _ = UrlsDeServicios.BaseHttp("AREA7_AUTORIZACION_URL", configuracion["AREA7_AUTORIZACION_URL"] ?? "");
+            if (string.IsNullOrWhiteSpace(configuracion["FIREBASE_STORAGE_BUCKET"]) ||
+                !File.Exists(configuracion["FIREBASE_CREDENTIALS_PATH"]))
+                throw new InvalidOperationException("Configure FIREBASE_STORAGE_BUCKET y monte FIREBASE_CREDENTIALS_PATH para HU-50.");
+        }
 
         services.AddDbContext<DesembolsosDbContext>(o => o.ConfigurarDesembolsos(cadena));
         services.AddScoped<RegistroDeAgregados>();
@@ -56,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IBecasParaPagosRepository, BecasParaPagosRepository>();
         services.AddScoped<IEventosProcesados, EventosProcesadosRepository>();
         services.AddSingleton<BecaEventosAdapter>();
+        services.AddSingleton(new CatalogoBancario(configuracion["DESEMBOLSOS_BANCOS_JSON"], esDesarrollo));
         services.AddScoped<IReglasDeCuentaPorBanco, ReglasDeCuentaPorBanco>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         services.AddSingleton<IReloj, RelojDelSistema>();
@@ -84,7 +97,8 @@ public static class DependencyInjection
         if (esDesarrollo && configuracion["DESEMBOLSOS_ALCANCE_SIMULADO"] is { Length: > 0 } asignacion)
             services.AddSingleton<IAlcanceDeProgramas>(new AlcanceSimulado(asignacion));
         else
-            services.AddHttpClient<IAlcanceDeProgramas, AlcanceDeProgramasHttp>(c => c.Timeout = TimeSpan.FromSeconds(10));
+            services.AddHttpClient<IAlcanceDeProgramas, AlcanceDeProgramasHttp>(c => c.Timeout = TimeSpan.FromSeconds(10))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         if (esDesarrollo && configuracion.LeerBooleano("DESEMBOLSOS_PRESUPUESTO_SIMULADO"))
             services.AddSingleton<IPresupuestoProgramaPort, PresupuestoProgramaSimulado>();
         else

@@ -34,7 +34,8 @@ public static class BecaOtorgadaPortExtensions
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+        .AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
             sp.GetRequiredService<Seguridad.ProveedorDeTokenDeServicio>(),
             configuracion,
             "DESEMBOLSOS_SEGUIMIENTO_CLIENT_ID",

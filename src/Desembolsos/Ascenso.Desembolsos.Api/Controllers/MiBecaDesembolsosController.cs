@@ -9,6 +9,7 @@ namespace Ascenso.Desembolsos.Api.Controllers;
 
 /// <summary>Consulta de calendario y estado de desembolsos del Becario autenticado (HU-49).</summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos/mi-beca/desembolsos")]
 [Produces("application/json")]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaBecario)]

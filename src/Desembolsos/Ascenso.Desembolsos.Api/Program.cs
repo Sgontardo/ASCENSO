@@ -90,9 +90,13 @@ file sealed class VerificacionDeBaseDeDatos(IServiceScopeFactory scopes) : IHeal
         {
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<DesembolsosDbContext>();
-            return await db.Database.CanConnectAsync(ct)
-                ? HealthCheckResult.Healthy("PostgreSQL disponible.")
-                : HealthCheckResult.Unhealthy("No se pudo conectar a PostgreSQL.");
+            if (!await db.Database.CanConnectAsync(ct))
+                return HealthCheckResult.Unhealthy("No se pudo conectar a PostgreSQL.");
+            var catalogo = scope.ServiceProvider.GetRequiredService<CatalogoBancario>();
+            if (!catalogo.EsDesarrollo && !catalogo.TieneReglas &&
+                !await db.ReglasDeCuenta.AnyAsync(x => x.Banco.ToLower() != "banco uno", ct))
+                return HealthCheckResult.Unhealthy("Faltan reglas bancarias aprobadas.");
+            return HealthCheckResult.Healthy("PostgreSQL disponible.");
         }
         catch (Exception ex)
         {

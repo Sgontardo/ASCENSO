@@ -20,6 +20,37 @@ namespace Ascenso.Desembolsos.Integration.Tests.ReportesFinancieros;
 public sealed class HardeningDeInfraestructuraTests
 {
     [Fact]
+    public void Catalogo_configurable_rechaza_duplicados_y_longitudes_invalidas()
+    {
+        var catalogo = new CatalogoBancario("""{"Entidad de prueba":18}""", false);
+        Assert.Equal(18, catalogo.Buscar(" ENTIDAD DE PRUEBA ")!.Longitud);
+        Assert.Throws<InvalidOperationException>(() => new CatalogoBancario("""{"ABC":18,"abc":20}""", false));
+        Assert.Throws<InvalidOperationException>(() => new CatalogoBancario("""{"ABC":0}""", false));
+    }
+
+    [Fact]
+    public async Task Programas_registra_un_solo_intento_por_503()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        config["KEYCLOAK_URL"] = "http://identidad.test";
+        config["DESEMBOLSOS_PROGRAMAS_CLIENT_ID"] = "prueba";
+        config["DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET"] = "prueba";
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new HandlerPorUri(req =>
+            req.RequestUri!.Host == "identidad.test"
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = "token" }) }
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))));
+        var entregas = Substitute.For<IEntregasDeOutbox>();
+        var destino = new Uri("http://programas.test/eventos");
+        var publicador = new PublicadorParaProgramas(Substitute.For<IPublicadorDeIntegracion>(),
+            factory, config, destino, Microsoft.Extensions.Logging.Abstractions.NullLogger<PublicadorParaProgramas>.Instance,
+            entregas: entregas);
+        var mensaje = new OutboxFila { Id = Guid.NewGuid(), TipoEvento = "DesembolsoPagado" };
+        await Assert.ThrowsAsync<HttpRequestException>(() => publicador.Publicar(mensaje));
+        await entregas.Received(1).RegistrarFallaAsync(mensaje.Id, destino.AbsoluteUri, Arg.Any<string>(), default);
+    }
+
+    [Fact]
     public void ResultadoHttp_mapea_TransitorioAutorizacion_a_503()
     {
         ResultadoHttp.EstadoPara(new Error("Transitorio.Autorizacion", "Área 7 indisponible"))
@@ -67,7 +98,7 @@ public sealed class HardeningDeInfraestructuraTests
         var handler = new RespuestaFijaHandler(() =>
         {
             Interlocked.Increment(ref contador);
-            return new { access_token = "jwt-servicio-1", expires_in = 300 };
+            return new { access_token = $"jwt-servicio-{contador}", expires_in = 300 };
         });
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(ProveedorDeTokenDeServicio.NombreCliente)
@@ -86,6 +117,12 @@ public sealed class HardeningDeInfraestructuraTests
         t1.Parameter.Should().Be("jwt-servicio-1");
         t2.Parameter.Should().Be("jwt-servicio-1");
         contador.Should().Be(1);
+        proveedor.Invalidar("desembolsos-programas", t1.Parameter);
+        var nuevo = await proveedor.ObtenerAsync("desembolsos-programas", "secreto", default);
+        nuevo.Parameter.Should().Be("jwt-servicio-2");
+        proveedor.Invalidar("desembolsos-programas", t1.Parameter);
+        (await proveedor.ObtenerAsync("desembolsos-programas", "secreto", default)).Should().Be(nuevo);
+        contador.Should().Be(2);
     }
 
     [Fact]

@@ -60,6 +60,8 @@ public class AdaptadoresTests
         { ["AREA7_AUTORIZACION_URL"] = "http://prueba", ["AREA3_PROGRAMAS_URL"] = "http://prueba" }).Build();
         var cliente = new HttpClient(new Servidor(new { usuarioId = id, activo = true, programas = new[] { id } }));
         Assert.Contains(id, await new AlcanceDeProgramasHttp(cliente, cfg).Obtener(id, default));
+        var clienteTodos = new HttpClient(new Servidor(new { usuarioId = id, activo = true, alcance = "Todos", programas = Array.Empty<Guid>() }));
+        Assert.True((await new AlcanceDeProgramasHttp(clienteTodos, cfg).ObtenerAlcance(id, default)).Todos);
         var http = new HttpClient(new Servidor(new
         {
             cifras = new
