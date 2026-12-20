@@ -262,3 +262,74 @@ internal sealed class ManejadorDeRolDeBecario : IManejadorDeEventoRecibido
         return valor.ValueKind == JsonValueKind.String && Guid.TryParse(valor.GetString(), out var id) && id != Guid.Empty ? id : null;
     }
 }
+
+/// <summary>
+/// Propaga el atributo <c>identificacion</c> a Keycloak cuando Postulaciones registra o actualiza el perfil
+/// (<c>PerfilDePostulanteRegistrado</c> / <c>PerfilDePostulanteActualizado</c>, sobre común o legado en PascalCase).
+/// Lee los campos sin distinguir mayúsculas y compone <c>{tipoIdentificacion}-{numeroIdentificacion}</c> si no viene
+/// <c>identificacion</c>. Los eventos históricos sin el dato se aceptan sin bloquear la bandeja. RD-25: no registra el
+/// valor en bitácora ni en eventos.
+/// </summary>
+internal sealed class ManejadorDeIdentificacionDeCuenta : IManejadorDeEventoRecibido
+{
+    private static readonly string[] CamposDeLaCuenta = { "cuentaId", "usuarioId", "actor" };
+
+    private readonly ISender _sender;
+
+    public ManejadorDeIdentificacionDeCuenta(ISender sender, string tipo)
+    {
+        _sender = sender;
+        Tipo = tipo;
+    }
+
+    public string Tipo { get; }
+
+    public async Task<Result> ManejarAsync(EventoRecibidoParaProcesar evento, CancellationToken ct)
+    {
+        if (CamposDeLaCuenta.Select(c => Id(evento.Contenido, c)).FirstOrDefault(id => id is not null) is not { } cuenta)
+            return Result.Exito(); // sin la cuenta no hay a quién propagar el atributo
+        if (Identificacion(evento.Contenido) is not { } identificacion)
+            return Result.Exito(); // evento histórico sin el dato: no bloquea la bandeja
+        return await _sender.Send(new PropagarIdentificacionDeCuenta(cuenta, identificacion), ct);
+    }
+
+    private static string? Identificacion(JsonElement contenido)
+    {
+        if (Texto(contenido, "identificacion") is { Length: > 0 } identificacion) return identificacion;
+        var tipo = Texto(contenido, "tipoIdentificacion");
+        var numero = Texto(contenido, "numeroIdentificacion");
+        return tipo is { Length: > 0 } && numero is { Length: > 0 } ? $"{tipo}-{numero}" : null;
+    }
+
+    private static Guid? Id(JsonElement contenido, string nombre) =>
+        Texto(contenido, nombre) is { } texto && Guid.TryParse(texto, out var id) && id != Guid.Empty ? id : null;
+
+    /// <summary>Lee una propiedad sin distinguir mayúsculas y soporta envoltorios <c>{ valor }</c> / <c>{ value }</c>.</summary>
+    private static string? Texto(JsonElement contenido, string nombre)
+    {
+        if (!TryGet(contenido, nombre, out var valor)) return null;
+        if (valor.ValueKind == JsonValueKind.Object &&
+            (TryGet(valor, "valor", out var envoltorio) || TryGet(valor, "value", out envoltorio)))
+            valor = envoltorio;
+        var texto = valor.ValueKind switch
+        {
+            JsonValueKind.String => valor.GetString(),
+            JsonValueKind.Number => valor.GetRawText(),
+            _ => null
+        };
+        return texto?.Trim();
+    }
+
+    private static bool TryGet(JsonElement contenido, string nombre, out JsonElement valor)
+    {
+        if (contenido.ValueKind == JsonValueKind.Object)
+            foreach (var propiedad in contenido.EnumerateObject())
+                if (string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+                {
+                    valor = propiedad.Value;
+                    return true;
+                }
+        valor = default;
+        return false;
+    }
+}

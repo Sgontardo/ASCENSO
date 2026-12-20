@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Application.Usuarios;
 using Ascenso.Administracion.Domain.Autorizacion;
@@ -115,6 +116,29 @@ public sealed class AutorizacionApiTests : IClassFixture<ApiDePrueba>
         var alertas = (await db.Outbox.Where(m => m.Tipo == nameof(AccesosDenegadosRepetidos)).ToListAsync())
             .Where(m => m.Contenido.Contains(usuario.ToString())).ToList();
         alertas.Should().ContainSingle().Which.Contenido.Should().Contain("\"cantidad\": 10");
+    }
+
+    [Fact]
+    public async Task UsuarioInternoConAlcanceTodos_ElContextoDevuelveAlcanceTodosEnJson()
+    {
+        var usuario = await CrearUsuario($"alcance-todos-{Guid.NewGuid():N}@fundacion.test",
+            TipoDeUsuario.Coordinador, TipoDeAlcance.Todos);
+
+        using var respuesta = await Interno.GetAsync($"internos/autorizacion/contexto/{usuario}");
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var documento = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        documento.RootElement.GetProperty("alcance").GetString().Should().Be("Todos");
+    }
+
+    [Fact]
+    public async Task PersonalBaseSinAltaConPermitirPersonalSinAlta_ElContextoDevuelveAlcanceTodosEnJson()
+    {
+        var usuario = Guid.NewGuid();
+
+        using var respuesta = await Interno.GetAsync($"internos/autorizacion/contexto/{usuario}?roles=Coordinador");
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var documento = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        documento.RootElement.GetProperty("alcance").GetString().Should().Be("Todos");
     }
 
     private async Task<DecisionDto> Decidir(object solicitud)

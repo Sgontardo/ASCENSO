@@ -23,6 +23,12 @@ public sealed record SolicitarRecuperacionDeContrasena(string? Correo) : IReques
 /// <summary>Al aceptar una oferta, la misma cuenta recibe el rol Becario y, si viene, el atributo becarioId (FA-6, CA-73.5). Idempotente.</summary>
 public sealed record AsignarRolDeBecario(Guid CuentaId, Guid? BecarioId = null) : IRequest<Result>, IComando;
 
+/// <summary>
+/// Propaga el atributo <c>identificacion</c> a la cuenta de Keycloak desde los eventos de perfil de Postulaciones
+/// (HU-40, HU-41, HU-73; contrato §4). RD-25: no lo registra en bitácora ni en eventos.
+/// </summary>
+public sealed record PropagarIdentificacionDeCuenta(Guid CuentaId, string Identificacion) : IRequest<Result>, IComando;
+
 /// <summary>Traduce los eventos nuevos de Keycloak a la bitácora (trabajo cada minuto).</summary>
 public sealed record TraducirEventosDeIdentidad : IRequest<Result<int>>, IComando;
 
@@ -30,7 +36,8 @@ internal sealed class CasosDeCuentas :
     IRequestHandler<CrearCuentaDePostulante, Result<CuentaCreadaDto>>,
     IRequestHandler<ReenviarVerificacionDeCorreo, Result>,
     IRequestHandler<SolicitarRecuperacionDeContrasena, Result>,
-    IRequestHandler<AsignarRolDeBecario, Result>
+    IRequestHandler<AsignarRolDeBecario, Result>,
+    IRequestHandler<PropagarIdentificacionDeCuenta, Result>
 {
     public const string MensajeDeVerificacion = "Le enviamos un enlace a su correo para verificarlo. Vence en 24 horas.";
     public const string MensajeSinCorreo = "La cuenta se creó, pero no pudimos enviar el enlace de verificación. Pida que se lo reenviemos.";
@@ -92,6 +99,14 @@ internal sealed class CasosDeCuentas :
         }
         if (await _cuentas.ObtenerAsync(id, ct) is { } cuenta) cuenta.AsignarRolBecario(_reloj.Ahora);
         return Result.Exito();
+    }
+
+    public async Task<Result> Handle(PropagarIdentificacionDeCuenta comando, CancellationToken ct)
+    {
+        var identificacion = comando.Identificacion?.Trim() ?? string.Empty;
+        if (comando.CuentaId == Guid.Empty || identificacion.Length == 0)
+            return Result.Exito();
+        return await _identidad.EstablecerAtributoAsync(new UsuarioId(comando.CuentaId), "identificacion", identificacion, ct);
     }
 
     /// <summary>No revela si el correo tiene cuenta: con correo inválido, sin cuenta o con ella, responde lo mismo.</summary>

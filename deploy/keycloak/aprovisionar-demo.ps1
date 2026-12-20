@@ -4,10 +4,13 @@
 
 .DESCRIPTION
     Aplica sobre un Keycloak en ejecución:
-      - los protocol mappers `programas` y `es_jefatura_del_comite` de `ascenso-web`;
+      - los protocol mappers `programas`, `es_jefatura_del_comite`, `becarioId` e
+        `identificacion` de `ascenso-web`;
       - los clientes de servicio con cuenta habilitada, su rol de realm y su audiencia;
-      - los usuarios demo `coordinador.demo`, `evaluador1.demo`, `evaluador2.demo` y
-        `postulante.demo` con sus roles, atributos, correo verificado y `CONFIGURE_TOTP`.
+      - los usuarios demo `coordinador.demo`, `evaluador1.demo`, `evaluador2.demo`,
+        `postulante.demo`, `finanzas.demo`, `direccion.demo` y `becario.demo` con sus roles,
+        atributos, correo verificado y `CONFIGURE_TOTP` (los perfiles de postulante y becario sin
+        segundo factor).
 
     Es idempotente: en una segunda ejecución no duplica usuarios ni clientes y conserva los roles,
     atributos, contraseñas y estados OTP existentes. Nunca imprime contraseñas ni secretos.
@@ -17,9 +20,9 @@
     las ejecuciones siguientes la contraseña existente se conserva.
 
     Los secretos de los clientes de servicio se escriben en `.env` solamente cuando la variable
-    correspondiente no existe o está vacía. Las variables son:
-      EVALUACION_PROGRAMAS_CLIENT_SECRET, EVALUACION_POSTULACIONES_CLIENT_SECRET,
-      PROGRAMAS_EVALUACION_CLIENT_SECRET y GESTION_BECAS_PROGRAMAS_CLIENT_SECRET.
+    correspondiente no existe o está vacía, según el mapa `$script:VariablesDeSecreto` (incluye
+    los clientes M2M de las Áreas 4, 5, 6 y 7 y los existentes de Evaluación, Programas y
+    Gestión de Becas).
 
     Contrato de salida:
       0 = aprovisionamiento aplicado;
@@ -63,10 +66,25 @@ $script:EnvModificado = $false
 
 # Variables de `.env` donde se publica el secreto de cada cliente de servicio.
 $script:VariablesDeSecreto = @{
-    'evaluacion-programas'    = 'EVALUACION_PROGRAMAS_CLIENT_SECRET'
-    'evaluacion-postulaciones' = 'EVALUACION_POSTULACIONES_CLIENT_SECRET'
-    'programas-evaluacion'    = 'PROGRAMAS_EVALUACION_CLIENT_SECRET'
-    'gestion-becas-programas' = 'GESTION_BECAS_PROGRAMAS_CLIENT_SECRET'
+    'evaluacion-programas'          = 'EVALUACION_PROGRAMAS_CLIENT_SECRET'
+    'evaluacion-postulaciones'      = 'EVALUACION_POSTULACIONES_CLIENT_SECRET'
+    'programas-evaluacion'          = 'PROGRAMAS_EVALUACION_CLIENT_SECRET'
+    'gestion-becas-programas'       = 'GESTION_BECAS_PROGRAMAS_CLIENT_SECRET'
+    'gestion-becas-desembolsos'     = 'GESTION_BECAS_DESEMBOLSOS_CLIENT_SECRET'
+    'desembolsos-programas'         = 'DESEMBOLSOS_PROGRAMAS_CLIENT_SECRET'
+    'desembolsos-seguimiento'       = 'DESEMBOLSOS_SEGUIMIENTO_CLIENT_SECRET'
+    'revisiones-programas'          = 'REVISIONES_PROGRAMAS_CLIENT_SECRET'
+    'revisiones-gestion-becas'      = 'REVISIONES_GESTION_BECAS_CLIENT_SECRET'
+    'revisiones-postulaciones'      = 'REVISIONES_POSTULACIONES_CLIENT_SECRET'
+    'programas-gestion-becas'       = 'PROGRAMAS_GESTION_BECAS_CLIENT_SECRET'
+    'comunicaciones-administracion' = 'COMUNICACIONES_ADMINISTRACION_CLIENT_SECRET'
+    'comunicaciones-postulaciones'  = 'COMUNICACIONES_POSTULACIONES_CLIENT_SECRET'
+    'comunicaciones-programas'      = 'COMUNICACIONES_PROGRAMAS_CLIENT_SECRET'
+    'reporteria-administracion'     = 'REPORTERIA_ADMINISTRACION_CLIENT_SECRET'
+    'reporteria-auditoria'          = 'REPORTERIA_AUDITORIA_CLIENT_SECRET'
+    'administracion-calendario'     = 'ADMINISTRACION_CALENDARIO_CLIENT_SECRET'
+    'desembolsos-identidad'         = 'DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET'
+    'gestion-becas-identidad'       = 'GESTION_BECAS_IDENTIDAD_CLIENT_SECRET'
 }
 
 function Leer-Env {
@@ -506,9 +524,9 @@ try {
         throw "El realm '$script:Realm' no tiene el cliente 'ascenso-web'."
     }
     $mappersDelPortal = @($script:RealmJson.clients | Where-Object { $_.clientId -eq 'ascenso-web' } |
-        Select-Object -ExpandProperty protocolMappers | Where-Object { $_.name -in @('programas', 'es_jefatura_del_comite') })
-    if ($mappersDelPortal.Count -ne 2) {
-        throw 'El realm versionado no define los mappers programas y es_jefatura_del_comite.'
+        Select-Object -ExpandProperty protocolMappers | Where-Object { $_.name -in @('programas', 'es_jefatura_del_comite', 'becarioId', 'identificacion') })
+    if ($mappersDelPortal.Count -ne 4) {
+        throw 'El realm versionado no define los mappers programas, es_jefatura_del_comite, becarioId e identificacion.'
     }
     foreach ($mapper in $mappersDelPortal) {
         Write-Host ("ascenso-web: " + (Asegurar-Mapper -ClienteId $portal.id -Definicion $mapper))
@@ -517,7 +535,17 @@ try {
     Write-Host (Asegurar-PerfilDeUsuario)
 
     # -- Clientes de servicio ---------------------------------------------------
-    $clientesDeServicio = @('evaluacion-programas', 'evaluacion-postulaciones', 'programas-evaluacion', 'gestion-becas-programas')
+    $clientesDeServicio = @(
+        'evaluacion-programas', 'evaluacion-postulaciones', 'programas-evaluacion', 'gestion-becas-programas',
+        'gestion-becas-desembolsos',
+        'desembolsos-programas', 'desembolsos-seguimiento',
+        'revisiones-programas', 'revisiones-gestion-becas', 'revisiones-postulaciones',
+        'programas-gestion-becas',
+        'comunicaciones-administracion', 'comunicaciones-postulaciones', 'comunicaciones-programas',
+        'reporteria-administracion', 'reporteria-auditoria',
+        'administracion-calendario',
+        'desembolsos-identidad', 'gestion-becas-identidad'
+    )
     foreach ($clientId in $clientesDeServicio) {
         $accion = Asegurar-ClienteDeServicio -ClientId $clientId
         $cliente = Obtener-Cliente -ClientId $clientId
@@ -552,6 +580,27 @@ try {
             NombrePila = 'Postulante'; Apellido = 'Demo'
             Roles     = @('Postulante'); Acciones = @()
             Atributos = @{}
+        },
+        @{
+            Etiqueta = 'finanzas.demo'; Usuario = 'finanzas.demo@ascenso.test'; Correo = 'finanzas.demo@ascenso.test'
+            NombrePila = 'Finanzas'; Apellido = 'Demo'
+            Roles     = @('AdministradorFinanciero'); Acciones = @('CONFIGURE_TOTP')
+            Atributos = @{}
+        },
+        @{
+            Etiqueta = 'direccion.demo'; Usuario = 'direccion.demo@ascenso.test'; Correo = 'direccion.demo@ascenso.test'
+            NombrePila = 'Direccion'; Apellido = 'Demo'
+            Roles     = @('Direccion'); Acciones = @('CONFIGURE_TOTP')
+            Atributos = @{}
+        },
+        @{
+            Etiqueta = 'becario.demo'; Usuario = 'becario.demo@ascenso.test'; Correo = 'becario.demo@ascenso.test'
+            NombrePila = 'Becario'; Apellido = 'Demo'
+            Roles     = @('Postulante', 'Becario'); Acciones = @()
+            Atributos = @{
+                becarioId      = @('beca4100-0000-4000-8000-000000000001')
+                identificacion = @('V-20000001')
+            }
         }
     )
     foreach ($definicion in $usuariosDemo) {
