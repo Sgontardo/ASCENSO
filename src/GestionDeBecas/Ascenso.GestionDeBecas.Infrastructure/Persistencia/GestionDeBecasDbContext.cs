@@ -118,9 +118,24 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
             b.HasIndex(x => x.BecarioId).HasDatabaseName("ix_becas_becario_id");
         });
 
+        modelBuilder.Entity<VentanaDeRenovacionFila>(v =>
+        {
+            v.ToTable("ventanas_de_renovacion", t => t.HasCheckConstraint("ck_ventana_fechas", "desde < hasta"));
+            v.HasKey(x => new { x.ProgramaId, x.PeriodoAcademicoId });
+            v.HasIndex(x => x.EventoId).IsUnique();
+            v.Property(x => x.Periodo).HasMaxLength(16);
+        });
+
         modelBuilder.Entity<RenovacionFila>(r =>
         {
-            r.ToTable("renovaciones");
+            r.ToTable("renovaciones", t => t.HasCheckConstraint("ck_renovacion_reserva", """
+                (resultado_de_reserva = 'MontoPendienteDeCalcular' AND monto IS NULL AND moneda IS NULL AND reserva_id IS NULL)
+                OR (monto IS NOT NULL AND monto > 0 AND moneda IS NOT NULL AND
+                    ((resultado_de_reserva = 'Reservado' AND reserva_id IS NOT NULL)
+                    OR (resultado_de_reserva IN ('ReservaSolicitada','SinReserva') AND reserva_id IS NULL)))
+                """));
+            r.HasIndex(x => x.OperacionDeReservaId).IsUnique();
+            r.HasIndex(x => x.ProximoIntentoEn);
             r.HasKey(x => x.Id);
             r.HasOne<BecaFila>().WithMany().HasForeignKey(x => x.BecaId).OnDelete(DeleteBehavior.Restrict);
             r.HasIndex(x => new { x.BecaId, x.PeriodoAcademicoId }).IsUnique();

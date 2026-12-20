@@ -18,7 +18,7 @@ namespace Ascenso.GestionDeBecas.Api.Controllers;
 [ApiController]
 [Route("internos/eventos")]
 [Authorize(Policy = PoliticasDeAutorizacion.Integracion)]
-public sealed class EventosInternosController(ISender sender) : ControllerBase
+public sealed class EventosInternosController(ISender sender, IConfiguration configuracion) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -29,6 +29,14 @@ public sealed class EventosInternosController(ISender sender) : ControllerBase
             return ResultadoHttp.De(Result.Fallo(Error.Validacion("El sobre del evento debe incluir eventoId y tipo.")));
 
         var tipoNormalizado = sobre.Tipo.Trim();
+        if (string.Equals(tipoNormalizado, "VentanaDeRenovacionAbierta", StringComparison.OrdinalIgnoreCase))
+        {
+            if (configuracion["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] is not { Length: > 0 } cliente
+                || !User.HasClaim("azp", cliente)) return Forbid();
+            var ventana = DeserializarContenido<Application.Renovaciones.RegistrarVentanaDeRenovacion>(sobre.Contenido);
+            if (ventana == null) return BadRequest();
+            return ResultadoHttp.De(await sender.Send(ventana with { EventoId = sobre.EventoId }, ct));
+        }
         if (string.Equals(tipoNormalizado, "PeriodoDeReporteAbierto", StringComparison.OrdinalIgnoreCase))
         {
             var apertura = DeserializarContenido<Application.Seguimiento.ProcesarPeriodoDeReporteAbierto>(sobre.Contenido);

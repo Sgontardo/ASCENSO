@@ -4,11 +4,27 @@ using MediatR;
 
 namespace Ascenso.GestionDeBecas.Application.Consultas;
 
-public sealed record RenovacionDto(Guid Id, Guid PeriodoAcademicoId, string Periodo, decimal Monto,
-    string Moneda, string Estado);
+public sealed record RenovacionDto(Guid Id, Guid PeriodoAcademicoId, string Periodo, decimal? Monto,
+    string? Moneda, string Estado, string ResultadoDeReserva)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Duplicada { get; init; }
+}
+
+public sealed record VentanaDeRenovacionDto(DateTimeOffset Desde, DateTimeOffset Hasta, bool Abierta);
 
 public sealed record RenovacionesDeBecaDto(Guid BecaId, string EstadoDeBeca, int PeriodosRestantes,
-    IReadOnlyList<RenovacionDto> Solicitudes);
+    IReadOnlyList<RenovacionDto> Solicitudes)
+{
+    public bool PuedeSolicitar => MotivoNoElegibilidad == null;
+    public string? MotivoNoElegibilidad { get; init; }
+    public string? PeriodoSiguiente { get; init; }
+    public Guid? PeriodoAcademicoId { get; init; }
+    public decimal? MontoEstimado { get; init; }
+    public string? Moneda { get; init; }
+    public VentanaDeRenovacionDto? Ventana { get; init; }
+    public RenovacionDto? SolicitudExistente => Solicitudes.FirstOrDefault(r => r.PeriodoAcademicoId == PeriodoAcademicoId);
+}
 
 public sealed record ObtenerRenovacionesDelTitular(Guid BecaId, Guid Titular) : IConsulta<RenovacionesDeBecaDto>;
 

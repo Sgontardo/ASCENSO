@@ -45,7 +45,8 @@ public sealed class RenovacionesController(ISender sender) : ControllerBase
 
         try
         {
-            return ResultadoHttp.De(await sender.Send(crear(actor), ct));
+            var resultado = await sender.Send(crear(actor), ct);
+            return resultado.EsExito && resultado.Valor.Duplicada ? Conflict(resultado.Valor) : ResultadoHttp.De(resultado);
         }
         catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {

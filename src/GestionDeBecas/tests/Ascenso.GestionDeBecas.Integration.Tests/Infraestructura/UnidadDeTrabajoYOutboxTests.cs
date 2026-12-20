@@ -61,7 +61,7 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
             await unidad.IniciarTransaccionAsync();
             var beca = (await repositorio.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
             var renovacion = beca.BuscarRenovacion(renovacionId)!;
-            renovacion.ConfirmarReserva(Guid.NewGuid()).EsExito.Should().BeTrue();
+            beca.RegistrarResultadoDeReserva(renovacion.Id, Guid.NewGuid(), decision).EsExito.Should().BeTrue();
             var aprobacion = ContextoDeDecision.Crear(Guid.NewGuid(), "Coordinador", ahora, "Aprobar renovación").Valor;
             var reglas = new[]
             {
@@ -78,6 +78,8 @@ public class UnidadDeTrabajoYOutboxTests(PostgresFixture postgres)
 
         await using var verificacion = baseDatos.CrearScope();
         var db = verificacion.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        (await db.OutboxMensajes.CountAsync(e => e.Tipo == "RegistroDeBitacora")).Should().BeGreaterThanOrEqualTo(2);
+        (await db.Bitacora.CountAsync(e => e.TipoDeEvento == "PresupuestoReservado")).Should().Be(1);
         (await db.Becas.SingleAsync()).Estado.Should().Be("Renovada");
         (await db.Renovaciones.SingleAsync()).Estado.Should().Be("Aprobada");
         (await db.Bitacora.CountAsync(e => e.TipoDeEvento == "RenovacionAprobada")).Should().Be(1);

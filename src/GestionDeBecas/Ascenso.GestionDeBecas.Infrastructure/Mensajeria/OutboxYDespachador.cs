@@ -139,6 +139,15 @@ public sealed class TraductorDeEventosDeOutbox
                 e.VersionDeEstado,
                 e.Instante
             }),
+            ResultadoPresupuestario e => (e.GetType().Name, e.Solicitud.Id.ToString(), new
+            {
+                e.BecaId, e.ProgramaId, renovacionId = e.Solicitud.Id, operacionId = e.Solicitud.Id,
+                e.Solicitud.PeriodoAcademicoId, periodo = e.Solicitud.Periodo.Codigo, e.Solicitud.CoordinadorId,
+                e.Solicitud.ReservaId, monto = e.Solicitud.Monto?.Monto, moneda = e.Solicitud.Monto?.Moneda,
+                avisarCoordinador = e is ReservaDePresupuestoRechazada,
+                motivo = e is ReservaDePresupuestoRechazada ? "PresupuestoInsuficiente" : null,
+                instante = e.Decision.Instante
+            }),
             RenovacionSolicitada e => (nameof(RenovacionSolicitada), e.RenovacionId.ToString(), new
             {
                 e.RenovacionId,
@@ -148,8 +157,13 @@ public sealed class TraductorDeEventosDeOutbox
                 e.ProgramaId,
                 e.Periodo,
                 e.PeriodoAcademicoId,
-                MontoSolicitado = e.MontoSolicitado.Monto,
-                Moneda = e.MontoSolicitado.Moneda,
+                e.CoordinadorId,
+                avisarBecario = true,
+                avisarCoordinador = true,
+                informarADireccion = !e.MontoSolicitado.HasValue,
+                resultadoDeReserva = e.MontoSolicitado.HasValue ? "ReservaSolicitada" : "MontoPendienteDeCalcular",
+                MontoSolicitado = e.MontoSolicitado?.Monto,
+                Moneda = e.MontoSolicitado?.Moneda,
                 e.Instante
             }),
             RenovacionAprobada e => (nameof(RenovacionAprobada), e.RenovacionId.ToString(), new
@@ -245,13 +259,15 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'BecarioNoReconocidoPorUniversidad' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'DatosAcademicosInvalidosRecibidos' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ProyeccionAcademicaCertificada' THEN {reporteria is not null} AND intentos < 10
+                            WHEN 'RenovacionSolicitada' THEN {comunicaciones is not null}
+                            WHEN 'ReservaDePresupuestoRechazada' THEN {comunicaciones is not null}
                             WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
                             WHEN 'ReporteAcademicoRecibido' THEN {comunicaciones is not null && reporteria is not null}
                             WHEN 'ReporteAcademicoTardio' THEN {comunicaciones is not null}
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','RenovacionSolicitada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
@@ -279,7 +295,12 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Tipo is "ReporteAcademicoNoEntregado" or "ResumenDeReportesAcademicosNoEntregados"
+                if (mensaje.Tipo is "RenovacionSolicitada" or "ReservaDePresupuestoRechazada")
+                {
+                    using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre, ct);
+                    envio.EnsureSuccessStatusCode();
+                }
+                else if (mensaje.Tipo is "ReporteAcademicoNoEntregado" or "ResumenDeReportesAcademicosNoEntregados"
                     or "ConsecuenciaPorReporteNoEntregadoPropuesta" or "ConfiguracionDeReporteAcademicoFaltante")
                 {
                     var vigente = await FiltrarAlertasAsync(sobre, ct);
@@ -513,6 +534,8 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
                 p => p.Ejecutar(CancellationToken.None), string.IsNullOrWhiteSpace(configuracion["GESTION_BECAS_CONSULTAS:CRON"]) ? Cron.Minutely() : configuracion["GESTION_BECAS_CONSULTAS:CRON"]!);
         else recurringJobs.RemoveIfExists(consultas);
 
+        recurringJobs.AddOrUpdate<Renovaciones.RecuperarReservasDeRenovacion>(
+            "gestion-becas-recuperar-renovaciones", r => r.EjecutarAsync(CancellationToken.None), "* * * * *");
         recurringJobs.AddOrUpdate<DespachadorDeOutbox>(
             IdTrabajoRecurrente,
             d => d.DespacharPendientesAsync(CancellationToken.None),

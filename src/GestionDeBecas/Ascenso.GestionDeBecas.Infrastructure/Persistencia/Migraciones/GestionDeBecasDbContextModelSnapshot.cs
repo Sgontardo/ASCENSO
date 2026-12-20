@@ -570,22 +570,33 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("beca_id");
 
+                    b.Property<Guid?>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinador_id");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("estado");
 
+                    b.Property<int>("IntentosDeReserva")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_de_reserva");
+
                     b.Property<string>("Moneda")
-                        .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("moneda");
 
-                    b.Property<decimal>("Monto")
+                    b.Property<decimal?>("Monto")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto");
+
+                    b.Property<Guid?>("OperacionDeReservaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operacion_de_reserva_id");
 
                     b.Property<string>("Periodo")
                         .IsRequired()
@@ -597,18 +608,45 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("periodo_academico_id");
 
+                    b.Property<DateTimeOffset?>("ProximoIntentoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proximo_intento_en");
+
+                    b.Property<DateTimeOffset?>("ReservaEnProcesoHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reserva_en_proceso_hasta");
+
                     b.Property<Guid?>("ReservaId")
                         .HasColumnType("uuid")
                         .HasColumnName("reserva_id");
 
+                    b.Property<string>("ResultadoDeReserva")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("resultado_de_reserva");
+
+                    b.Property<string>("UltimoErrorDeReserva")
+                        .HasColumnType("text")
+                        .HasColumnName("ultimo_error_de_reserva");
+
                     b.HasKey("Id")
                         .HasName("pk_renovaciones");
+
+                    b.HasIndex("OperacionDeReservaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_renovaciones_operacion_de_reserva_id");
+
+                    b.HasIndex("ProximoIntentoEn")
+                        .HasDatabaseName("ix_renovaciones_proximo_intento_en");
 
                     b.HasIndex("BecaId", "PeriodoAcademicoId")
                         .IsUnique()
                         .HasDatabaseName("ix_renovaciones_beca_id_periodo_academico_id");
 
-                    b.ToTable("renovaciones", (string)null);
+                    b.ToTable("renovaciones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_renovacion_reserva", "(resultado_de_reserva = 'MontoPendienteDeCalcular' AND monto IS NULL AND moneda IS NULL AND reserva_id IS NULL)\r\nOR (monto IS NOT NULL AND monto > 0 AND moneda IS NOT NULL AND\r\n    ((resultado_de_reserva = 'Reservado' AND reserva_id IS NOT NULL)\r\n    OR (resultado_de_reserva IN ('ReservaSolicitada','SinReserva') AND reserva_id IS NULL)))");
+                        });
                 });
 
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.ReporteFila", b =>
@@ -738,6 +776,51 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_seguimientos_academicos_beca_id_periodo_academico_id");
 
                     b.ToTable("seguimientos_academicos", (string)null);
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.VentanaDeRenovacionFila", b =>
+                {
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset>("Desde")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("desde");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_id");
+
+                    b.Property<DateTimeOffset>("Hasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hasta");
+
+                    b.Property<string>("Periodo")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("periodo");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("ProgramaId", "PeriodoAcademicoId")
+                        .HasName("pk_ventanas_de_renovacion");
+
+                    b.HasIndex("EventoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ventanas_de_renovacion_evento_id");
+
+                    b.ToTable("ventanas_de_renovacion", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ventana_fechas", "desde < hasta");
+                        });
                 });
 
             modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.Seguimiento.ConsecuenciaPropuesta", b =>

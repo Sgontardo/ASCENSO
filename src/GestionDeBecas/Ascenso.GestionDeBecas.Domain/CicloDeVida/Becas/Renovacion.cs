@@ -9,7 +9,7 @@ public sealed record VentanaDeRenovacion(
     DateTimeOffset Desde,
     DateTimeOffset Hasta)
 {
-    public bool EstaAbiertaEn(DateTimeOffset instante) => Desde <= instante && instante <= Hasta;
+    public bool EstaAbiertaEn(DateTimeOffset instante) => Desde < Hasta && Desde <= instante && instante <= Hasta;
 }
 
 public enum EstadoDeRenovacion
@@ -21,13 +21,17 @@ public enum EstadoDeRenovacion
 
 public sealed class Renovacion
 {
-    internal Renovacion(Guid id, Guid periodoAcademicoId, PeriodoAcademico periodo, Dinero monto,
-        Guid? reservaId = null, EstadoDeRenovacion estado = EstadoDeRenovacion.PendienteDeEvaluacion)
+    internal Renovacion(Guid id, Guid periodoAcademicoId, PeriodoAcademico periodo, Dinero? monto,
+        Guid? reservaId = null, EstadoDeRenovacion estado = EstadoDeRenovacion.PendienteDeEvaluacion,
+        ResultadoDeReserva? resultado = null, Guid? coordinadorId = null)
     {
         Id = id;
         PeriodoAcademicoId = periodoAcademicoId;
         Periodo = periodo;
         Monto = monto;
+        CoordinadorId = coordinadorId;
+        Resultado = resultado ?? (reservaId != null ? ResultadoDeReserva.Reservado :
+            monto == null ? ResultadoDeReserva.MontoPendienteDeCalcular : ResultadoDeReserva.ReservaSolicitada);
         ReservaId = reservaId;
         Estado = estado;
     }
@@ -35,17 +39,20 @@ public sealed class Renovacion
     public Guid Id { get; }
     public Guid PeriodoAcademicoId { get; }
     public PeriodoAcademico Periodo { get; }
-    public Dinero Monto { get; }
+    public Guid? CoordinadorId { get; }
+    public ResultadoDeReserva Resultado { get; private set; }
+    public Dinero? Monto { get; }
     public Guid? ReservaId { get; private set; }
     public EstadoDeRenovacion Estado { get; private set; }
 
-    public Result ConfirmarReserva(Guid reservaId)
+    internal Result ConfirmarReserva(Guid? reservaId)
     {
-        if (reservaId == Guid.Empty || (ReservaId.HasValue && ReservaId != reservaId)
-            || (Estado != EstadoDeRenovacion.PendienteDeEvaluacion && ReservaId != reservaId))
+        if (Resultado != ResultadoDeReserva.ReservaSolicitada || reservaId == Guid.Empty ||
+            ReservaId.HasValue || Estado != EstadoDeRenovacion.PendienteDeEvaluacion)
             return new Error("Renovacion.ReservaInvalida", "La reserva no coincide con la operación de renovación.");
 
         ReservaId = reservaId;
+        Resultado = reservaId.HasValue ? ResultadoDeReserva.Reservado : ResultadoDeReserva.SinReserva;
         return Result.Exito();
     }
 

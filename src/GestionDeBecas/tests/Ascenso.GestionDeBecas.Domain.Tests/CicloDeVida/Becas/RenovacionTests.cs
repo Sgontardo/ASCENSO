@@ -24,9 +24,9 @@ public class RenovacionTests
         Dictaminar().Motivo.Should().Be(MotivoDeDictamen.ReservaPendiente);
         beca.AprobarRenovacion(solicitud, Dictaminar(), Decision()).EsFallo.Should().BeTrue();
         var reservaId = Guid.NewGuid();
-        solicitud.ConfirmarReserva(reservaId).EsExito.Should().BeTrue();
-        solicitud.ConfirmarReserva(reservaId).EsExito.Should().BeTrue();
-        solicitud.ConfirmarReserva(Guid.NewGuid()).EsFallo.Should().BeTrue();
+        beca.RegistrarResultadoDeReserva(solicitud.Id, reservaId, Decision()).EsExito.Should().BeTrue();
+        beca.RegistrarResultadoDeReserva(solicitud.Id, reservaId, Decision()).EsExito.Should().BeTrue();
+        beca.RegistrarResultadoDeReserva(solicitud.Id, Guid.NewGuid(), Decision()).EsFallo.Should().BeTrue();
         Dictaminar(promedio: 14).Motivo.Should().Be(MotivoDeDictamen.PromedioInsuficiente);
         Dictaminar(pendiente: true).Motivo.Should().Be(MotivoDeDictamen.ConsecuenciaPendiente);
         DictamenDeRenovacion.Evaluar(beca, solicitud, null, 15).Motivo.Should().Be(MotivoDeDictamen.EvaluacionNoDisponible);
@@ -79,6 +79,34 @@ public class RenovacionTests
             Ahora.AddDays(-2), Ahora.AddDays(-1));
 
         beca.SolicitarRenovacion(Guid.NewGuid(), ventana, beca.MontoAprobadoDelPeriodo, Decision())
-            .EsFallo.Should().BeTrue();
+            .Error.Mensaje.Should().Contain(ventana.Hasta.ToString("dd/MM/yyyy"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Resultado_repetido_no_admite_contradiccion(bool aceptada)
+    {
+        var b = Otorgada();
+        b.Activar(Decision());
+        var v = new VentanaDeRenovacion(b.ProgramaId, Guid.NewGuid(), PeriodoAcademico.Crear("2028-1").Valor, Ahora, Ahora.AddDays(1));
+        var r = b.SolicitarRenovacion(Guid.NewGuid(), v, b.MontoAprobadoDelPeriodo, Decision()).Valor;
+        r.Resultado.Should().Be(ResultadoDeReserva.ReservaSolicitada);
+        Guid? id = aceptada ? Guid.NewGuid() : null;
+        for (var i = 0; i < 2; i++)
+            b.RegistrarResultadoDeReserva(r.Id, id, Decision()).EsExito.Should().BeTrue();
+        r.Resultado.Should().Be(aceptada ? ResultadoDeReserva.Reservado : ResultadoDeReserva.SinReserva);
+        b.RegistrarResultadoDeReserva(r.Id, Guid.NewGuid(), Decision()).EsFallo.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Sin_costo_se_registra_pero_no_admite_reserva()
+    {
+        var b = Otorgada();
+        b.Activar(Decision());
+        var v = new VentanaDeRenovacion(b.ProgramaId, Guid.NewGuid(), PeriodoAcademico.Crear("2028-1").Valor, Ahora.AddDays(-1), Ahora);
+        var r = b.SolicitarRenovacion(Guid.NewGuid(), v, null, Decision()).Valor;
+        r.Resultado.Should().Be(ResultadoDeReserva.MontoPendienteDeCalcular);
+        b.RegistrarResultadoDeReserva(r.Id, Guid.NewGuid(), Decision()).EsFallo.Should().BeTrue();
     }
 }
