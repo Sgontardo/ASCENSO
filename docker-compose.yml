@@ -144,7 +144,7 @@ services:
       # Emisor de los tokens de las pantallas (el navegador entra por localhost); los servicios usan keycloak:8080.
       PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}
-      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     volumes: [programas-documentos:/tmp/ascenso-programas-documentos]
     ports: ["${PROGRAMAS_PORT:-5003}:8080"]   # PROGRAMAS_PORT en .env si el 5003 está ocupado en tu máquina
@@ -229,6 +229,10 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: comunicaciones-api
+      # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      COMUNICACIONES_KEYCLOAK_ISSUER: ${COMUNICACIONES_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
+      AREA7_AUTORIZACION_URL: http://administracion:8080
+      EVENTOS_DESTINOS: "http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${COMUNICACIONES_PORT:-5006}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
@@ -247,10 +251,13 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: reporteria-api
+      # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
+      REPORTERIA_KEYCLOAK_ISSUER: ${REPORTERIA_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       AREA7_AUTORIZACION_URL: http://administracion:8080   # alcance de la consulta de la bitácora (HU-71)
       AREA7_CALENDARIO_URL: http://administracion:8080     # fechas del periodo de la exportación para auditoría (HU-72)
       AREA3_PROGRAMAS_URL: http://programas:8080           # contacto del donante del reporte de impacto (HU-68)
       REPORTERIA_URL_PUBLICA: ${REPORTERIA_URL_PUBLICA:-http://localhost:5008}   # enlace de descarga que recibe el donante
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${REPORTERIA_PORT:-5008}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
@@ -271,6 +278,7 @@ services:
       KEYCLOAK_AUDIENCIA: administracion-api
       # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
       ADMINISTRACION_KEYCLOAK_ISSUER: ${ADMINISTRACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${ADMINISTRACION_PORT:-5007}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }

@@ -30,7 +30,8 @@ builder.Services.AddCors(opciones =>
     opciones.AddPolicy(PoliticaCorsDelPortal, politica => politica
         .WithOrigins(origenesPermitidos)
         .AllowAnyMethod()
-        .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id")
+        .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id", "X-Requested-With", "X-SignalR-User-Agent")
+        .AllowCredentials()
         .WithExposedHeaders("X-Correlation-Id"));
 });
 
