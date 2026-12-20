@@ -2,6 +2,7 @@ using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Application.Conflictos;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
+using Ascenso.Administracion.Domain.Usuarios;
 using NSubstitute;
 
 namespace Ascenso.Administracion.Application.Tests.Conflictos;
@@ -50,17 +51,36 @@ public class ManejadoresDeConflictosTests
         _conflictos.DidNotReceive().Agregar(Arg.Any<ConflictoDeInteres>());
     }
 
-    [Theory]
-    [InlineData("MiembroDelComite")]
-    [InlineData("AdministradorFinanciero")]
-    [InlineData("Sistema")]
-    public async Task SoloCoordinadorYDireccionDeclaranAqui(string rol)
+    [Fact]
+    public async Task Declarar_ConTipoPersonalizadoPersonalInterno_RegistraComoCoordinador()
     {
-        _usuario.Rol.Returns(rol);
+        _usuario.Rol.Returns(TipoDeUsuario.RolPersonalInterno);
 
         var resultado = await _manejadores.Handle(Declaracion(), default);
 
-        resultado.Error.Should().Be(Error.AccesoDenegado);
+        resultado.EsExito.Should().BeTrue();
+        _conflictos.Received(1).Agregar(Arg.Is<ConflictoDeInteres>(c => c.RolDelDeclarante == RolDelPersonal.Coordinador));
+        _reasignaciones.Received(1).Agregar(Arg.Is<ResponsableAlterno>(r =>
+            r.RolDelOriginal == RolDelPersonal.Coordinador && r.Estado == EstadoDeReasignacion.PendienteDeAsignacion));
+    }
+
+    [Fact]
+    public async Task Asignar_ConTipoPersonalizadoPersonalInterno_AsignaElAlterno()
+    {
+        var conflicto = ConflictoDeInteres.Declarar(UsuarioId.Nuevo(), RolDelPersonal.Coordinador, new PersonaId(Guid.NewGuid()),
+            CausaDeConflicto.Otra, "Motivo.", null, Ahora).Valor;
+        var reasignacion = ResponsableAlterno.PendientePara(conflicto, Ahora);
+        _reasignaciones.ObtenerAsync(reasignacion.Id, Arg.Any<CancellationToken>()).Returns(reasignacion);
+        var alterno = UsuarioId.Nuevo();
+        _directorio.RolActivoAsync(alterno, Arg.Any<CancellationToken>()).Returns(Result.Exito<RolDelPersonal?>(RolDelPersonal.Coordinador));
+        _conflictos.ExisteAsync(alterno, conflicto.PostulanteId, Arg.Any<CancellationToken>()).Returns(false);
+        _usuario.Rol.Returns(TipoDeUsuario.RolPersonalInterno);
+
+        var resultado = await _manejadores.Handle(new AsignarResponsableAlterno(reasignacion.Id.Valor, alterno.Valor), default);
+
+        resultado.EsExito.Should().BeTrue();
+        reasignacion.Estado.Should().Be(EstadoDeReasignacion.Asignado);
+        reasignacion.AlternoId.Should().Be(alterno);
     }
 
     [Fact]

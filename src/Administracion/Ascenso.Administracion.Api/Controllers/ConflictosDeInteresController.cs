@@ -17,8 +17,6 @@ namespace Ascenso.Administracion.Api.Controllers;
 [Produces("application/json")]
 public sealed class ConflictosDeInteresController : ControllerBase
 {
-    private const string PersonalQueDecide = ClaimsDeAscenso.RolCoordinador + "," + ClaimsDeAscenso.RolDireccion;
-
     private readonly ISender _sender;
 
     public ConflictosDeInteresController(ISender sender) => _sender = sender;
@@ -40,7 +38,7 @@ public sealed class ConflictosDeInteresController : ControllerBase
     /// pendiente para que la Dirección asigne un alterno. 422 <c>Conflictos.YaDeclarado</c> si ya existía (FA-4).
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = PersonalQueDecide)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(ConflictoDeclaradoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -51,14 +49,14 @@ public sealed class ConflictosDeInteresController : ControllerBase
 
     /// <summary>Conflictos que declaró el usuario actual.</summary>
     [HttpGet("mios")]
-    [Authorize(Roles = PersonalQueDecide)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(IReadOnlyList<ConflictoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Mios(CancellationToken ct) =>
         (await _sender.Send(new ListarMisConflictos(), ct)).ARespuesta();
 
     /// <summary>Bandeja de reasignaciones de la Dirección (sin la explicación del conflicto).</summary>
     [HttpGet("reasignaciones")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(IReadOnlyList<ResponsableAlternoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Reasignaciones([FromQuery] EstadoDeReasignacion? estado, CancellationToken ct) =>
         (await _sender.Send(new ListarReasignaciones(estado), ct)).ARespuesta();
@@ -68,7 +66,7 @@ public sealed class ConflictosDeInteresController : ControllerBase
     /// directorio de usuarios.
     /// </summary>
     [HttpPut("reasignaciones/{id:guid}/alterno")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaDireccion)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]

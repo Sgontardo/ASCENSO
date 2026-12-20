@@ -3,8 +3,8 @@ using Ascenso.Administracion.Domain.Comun;
 namespace Ascenso.Administracion.Domain.Usuarios;
 
 /// <summary>
-/// Permisos de la lista fija (docs/ddd/area-7/07-agregado-tipo-de-usuario.md §2). Los de las Áreas 1 a 5 son la
-/// propuesta del modelo hasta que cada área los confirme.
+/// Catálogo definitivo y congelado de los 39 permisos del personal (D-A7-08; docs/acuerdos/contratos-interareas-areas6-7.md §6
+/// y docs/ddd/area-7/07-agregado-tipo-de-usuario.md §2). Agregar una operación es un cambio de código; asignarla es configuración.
 /// </summary>
 public static class Permisos
 {

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ascenso.Administracion.Application.Abstracciones;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
@@ -71,6 +72,26 @@ internal sealed class UnidadDeTrabajo : IUnidadDeTrabajo
                     Id = evento.EventoId,
                     Tipo = tipo,
                     Contenido = contenido,
+                    OcurridoEn = evento.OcurridoEn,
+                    Correlacion = _correlacion.Id
+                });
+
+                // HU-70/HU-71 (contrato §10.1 y RD-25): además del evento de dominio, se publica la fila local
+                // como RegistroDeBitacora en la misma transacción, sin datos sensibles.
+                _db.Outbox.Add(new MensajeDeOutbox
+                {
+                    Id = Guid.NewGuid(),
+                    Tipo = "RegistroDeBitacora",
+                    Contenido = JsonSerializer.Serialize(new
+                    {
+                        eventoId = evento.EventoId,
+                        evento = tipo,
+                        agregado = entrada.Entity.GetType().Name,
+                        actorId = _usuario.Id.Valor,
+                        actorRol = _usuario.Rol,
+                        ocurridoEn = evento.OcurridoEn,
+                        datos = contenido
+                    }, SerializadorDeEventos.Opciones),
                     OcurridoEn = evento.OcurridoEn,
                     Correlacion = _correlacion.Id
                 });

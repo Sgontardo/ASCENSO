@@ -21,7 +21,6 @@ namespace Ascenso.Administracion.Infrastructure.Usuarios;
 internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
 {
     private static readonly string[] AccionesDeInvitacion = { "UPDATE_PASSWORD", "CONFIGURE_TOTP" };
-    private const int SegundosDelEnlace = 24 * 60 * 60;
 
     private readonly HttpClient _http;
     private readonly ILogger<ProveedorDeIdentidadKeycloak> _logger;
@@ -151,16 +150,22 @@ internal sealed class ProveedorDeIdentidadKeycloak : IProveedorDeIdentidad
         }, ct);
 
     /// <summary>
-    /// Correo de Keycloak con el enlace de la acción (vence a las 24 horas). Con <c>Cuentas:ClienteDelPortal</c> y
+    /// Correo de Keycloak con el enlace de la acción: la vigencia la fija el realm
+    /// (<c>actionTokenGeneratedByAdminLifespan</c>, 24 horas por defecto). Con <c>Cuentas:ClienteDelPortal</c> y
     /// <c>Cuentas:UrlDelPortal</c>, al terminar la persona vuelve al portal.
     /// </summary>
     private async Task<Result> EnviarAcciones(UsuarioId id, string accion, CancellationToken ct)
     {
         try
         {
-            var ruta = $"/users/{id}/execute-actions-email?lifespan={SegundosDelEnlace}";
+            var ruta = $"/users/{id}/execute-actions-email";
+            var parametros = new List<string>();
             if (!string.IsNullOrWhiteSpace(_clienteDelPortal) && !string.IsNullOrWhiteSpace(_urlDelPortal))
-                ruta += $"&client_id={Uri.EscapeDataString(_clienteDelPortal)}&redirect_uri={Uri.EscapeDataString(_urlDelPortal)}";
+            {
+                parametros.Add($"client_id={Uri.EscapeDataString(_clienteDelPortal)}");
+                parametros.Add($"redirect_uri={Uri.EscapeDataString(_urlDelPortal)}");
+            }
+            if (parametros.Count > 0) ruta += "?" + string.Join("&", parametros);
             using var respuesta = await Enviar(HttpMethod.Put, ruta, new[] { accion }, ct);
             if (respuesta.IsSuccessStatusCode) return Result.Exito();
             _logger.LogError("Keycloak no envió el correo {Accion} ({Estado}): {Detalle}", accion, (int)respuesta.StatusCode,

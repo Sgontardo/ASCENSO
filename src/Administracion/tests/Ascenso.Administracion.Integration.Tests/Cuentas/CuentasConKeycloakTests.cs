@@ -79,6 +79,51 @@ public sealed class CuentasConKeycloakTests
     }
 
     [Fact]
+    public async Task HU_73_FA_3_ElEnlaceVencidoSeRechaza_YElReenvioPermiteVerificarLaCuenta()
+    {
+        const int vigenciaNormal = 86400;
+        var original = await _api.ActionTokenGeneratedByAdminLifespanAsync();
+        original.Should().Be(vigenciaNormal);
+        var correo = Correo();
+        CuentaCreadaDto? creada = null;
+        try
+        {
+            await _api.EstablecerActionTokenGeneratedByAdminLifespanAsync(1);
+            creada = await Crear(correo);
+            var enlaceVencido = await _api.EnlaceDelUltimoCorreo(correo);
+            var accion = KeycloakDePrueba.CargaDelJwt(Uri.UnescapeDataString(enlaceVencido.Split("key=")[1].Split('&')[0]));
+            (accion.GetProperty("exp").GetInt64() - accion.GetProperty("iat").GetInt64()).Should().BeLessThanOrEqualTo(1,
+                "el realm emite el enlace con la vigencia administrativa configurada (1 s)");
+            await Task.Delay(TimeSpan.FromSeconds(2.5));
+
+            var navegador = new KeycloakDePrueba.Navegador();
+            var (estado, html, _) = await navegador.AbrirConEstado(HttpMethod.Get, enlaceVencido);
+            var rechazado = estado != HttpStatusCode.OK || html.Contains("expir", StringComparison.OrdinalIgnoreCase);
+            rechazado.Should().BeTrue($"Keycloak debe rechazar el enlace vencido: {(int)estado} {html}");
+            html.Should().NotContain("password-new").And.NotContain("totpSecret");
+
+            var (sesion, cuerpo) = await _api.IniciarSesion(correo, Contrasena);
+            sesion.Should().Be(HttpStatusCode.BadRequest, cuerpo.ToString());
+            cuerpo.GetProperty("error_description").GetString().Should().Be("Account is not fully set up");
+        }
+        finally
+        {
+            await _api.EstablecerActionTokenGeneratedByAdminLifespanAsync(vigenciaNormal);
+        }
+
+        var reenvio = await _api.CreateClient().PostAsJsonAsync($"{Ruta}/verificacion/reenvio", new { correo });
+        reenvio.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var enlaceNuevo = await _api.EnlaceDelUltimoCorreo(correo, correosEsperados: 2);
+        await KeycloakDePrueba.CompletarAccion(enlaceNuevo);
+
+        var (estadoFinal, _) = await _api.IniciarSesion(correo, Contrasena);
+        estadoFinal.Should().Be(HttpStatusCode.OK);
+        await Traducir();
+        (await Cuenta(creada!.Id)).Estado.Should().Be(EstadoDeCuenta.Activa);
+        (await Bitacora(nameof(CorreoVerificado), creada.Id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task BecarioHabilitado_ElTokenDeLaMismaCuentaTraeElRolBecario()
     {
         var correo = Correo();
