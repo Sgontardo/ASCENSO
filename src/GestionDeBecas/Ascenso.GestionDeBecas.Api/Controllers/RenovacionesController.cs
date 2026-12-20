@@ -30,6 +30,25 @@ public sealed class RenovacionesController(ISender sender) : ControllerBase
     public Task<IActionResult> Solicitar(Guid becaId, CancellationToken ct) =>
         Ejecutar(actor => new SolicitarRenovacion(becaId, actor), ct);
 
+    [HttpGet("~/api/seguimiento/renovaciones")]
+    [Authorize(Roles = "Coordinador")]
+    public async Task<IActionResult> Bandeja(CancellationToken ct)
+    {
+        if (!ConfiguracionDeSeguridad.TieneSegundoFactor(User) ||
+            !Guid.TryParse(User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor)
+            || actor == Guid.Empty) return Forbid();
+        return ResultadoHttp.De(await sender.Send(new RenovacionesPorEvaluar(actor),ct));
+    }
+
+    public record Rechazo(string? Motivo);
+
+    [HttpPost("{renovacionId:guid}/rechazar")]
+    [Authorize(Roles = "Coordinador")]
+    public Task<IActionResult> Rechazar(Guid becaId, Guid renovacionId, Rechazo datos, CancellationToken ct) =>
+        ConfiguracionDeSeguridad.TieneSegundoFactor(User)
+            ? Ejecutar(actor => new RechazarRenovacion(becaId, renovacionId, actor, datos.Motivo), ct)
+            : Task.FromResult<IActionResult>(Forbid());
+
     [HttpPost("{renovacionId:guid}/aprobar")]
     [Authorize(Roles = "Coordinador")]
     public Task<IActionResult> Aprobar(Guid becaId, Guid renovacionId, CancellationToken ct) =>
@@ -45,7 +64,14 @@ public sealed class RenovacionesController(ISender sender) : ControllerBase
 
         try
         {
-            var resultado = await sender.Send(crear(actor), ct);
+            var comando = crear(actor);
+            var resultado = await sender.Send(comando, ct);
+            if (resultado.EsExito && comando is AprobarRenovacion && resultado.Valor.Estado != "Aprobada")
+            {
+                var r = resultado.Valor;
+                if (r.EnCurso) return Accepted(new { codigo = "Renovacion.ReservaEnCurso", mensaje = "La reserva está en curso.", r.ResultadoDeReserva });
+                return Conflict(new { codigo = "Renovacion.PresupuestoInsuficiente", montoSolicitado = r.Monto, r.Disponible });
+            }
             return resultado.EsExito && resultado.Valor.Duplicada ? Conflict(resultado.Valor) : ResultadoHttp.De(resultado);
         }
         catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)

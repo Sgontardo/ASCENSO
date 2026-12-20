@@ -81,6 +81,15 @@ public sealed class VentanaDeRenovacionFila
 
 public sealed class RenovacionFila
 {
+    public string? Decision { get; set; }
+    public decimal? UltimoDisponibleInformado { get; set; }
+    public DateTimeOffset? DisponibleConsultadoEn { get; set; }
+    public Guid? OperacionDeLiberacionId { get; set; }
+    public DateTimeOffset? ProximaLiberacionEn { get; set; }
+    public int IntentosDeLiberacion { get; set; }
+    public DateTimeOffset? LiberadaEn { get; set; }
+    public decimal? MontoLiberado { get; set; }
+    public string? UltimoErrorDeLiberacion { get; set; }
     public string ResultadoDeReserva { get; set; } = "ReservaSolicitada";
     public Guid? CoordinadorId { get; set; }
     public Guid? OperacionDeReservaId { get; set; }

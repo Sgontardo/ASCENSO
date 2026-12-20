@@ -24,9 +24,10 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         db.Becas.FromSqlInterpolated($"SELECT *, xmin FROM becas WHERE id = {becaId.Valor} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
 
-    public async Task<Result<Beca>> ObtenerParaSuspensionAsync(BecaId becaId, CancellationToken ct)
+    public async Task<Result<Beca>> ObtenerParaSuspensionAsync(BecaId becaId, CancellationToken ct, bool bloquear = true)
     {
-        var fila = await BloquearFilaAsync(becaId, ct);
+        var fila = bloquear ? await BloquearFilaAsync(becaId, ct)
+            : await db.Becas.AsNoTracking().SingleOrDefaultAsync(x => x.Id == becaId.Valor,ct);
         if (fila is null)
             return Error.NoEncontrado("No se encontró la beca.");
         if (fila.PersonaId == Guid.Empty || fila.ProgramaId == Guid.Empty)
@@ -71,6 +72,21 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
                 {
                     fila.ProximoIntentoEn = fila.ReservaEnProcesoHasta = null;
                     fila.UltimoErrorDeReserva = null;
+                }
+                if (fila.Estado != renovacion.Estado.ToString() && renovacion.Decision != null)
+                {
+                    fila.Decision = System.Text.Json.JsonSerializer.Serialize(renovacion.Decision);
+                }
+                // La obligación sobrevive incluso si el proceso que llamó a Programas desaparece.
+                var compensar = renovacion.Estado == EstadoDeRenovacion.PendienteDeEvaluacion &&
+                    beca.Estado is EstadoBeca.Suspendida or EstadoBeca.Revocada or EstadoBeca.Concluida;
+                if ((compensar || renovacion.Estado == EstadoDeRenovacion.Rechazada) &&
+                    fila.OperacionDeLiberacionId == null && (renovacion.ReservaId.HasValue ||
+                    renovacion.Resultado == ResultadoDeReserva.ReservaSolicitada && fila.IntentosDeReserva > 0))
+                {
+                    fila.OperacionDeLiberacionId = Guid.NewGuid();
+                    fila.ProximaLiberacionEn = DateTimeOffset.MinValue;
+                    fila.ProximoIntentoEn = null;
                 }
                 fila.Estado = renovacion.Estado.ToString();
             }
@@ -145,10 +161,11 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
                 f.AccionEsperada!, f.FechaDeRevision, ContextoDeDecision.Crear(f.ActorSuspension!.Value,
                     "Coordinador", f.SuspendidaEn!.Value, f.MotivoSuspension).Valor, f.FinDePausa)
             : null;
-        var filas = await db.Renovaciones.Where(r => r.BecaId == f.Id).ToListAsync(ct);
+        var filas = await db.Renovaciones.AsNoTracking().Where(r => r.BecaId == f.Id).ToListAsync(ct);
         var renovaciones = filas.Select(r => new Renovacion(r.Id, r.PeriodoAcademicoId,
             PeriodoAcademico.Crear(r.Periodo).Valor, r.Monto.HasValue ? Dinero.Crear(r.Monto.Value, r.Moneda!).Valor : null, r.ReservaId,
-            Enum.Parse<EstadoDeRenovacion>(r.Estado), Enum.Parse<ResultadoDeReserva>(r.ResultadoDeReserva), r.CoordinadorId));
+            Enum.Parse<EstadoDeRenovacion>(r.Estado), Enum.Parse<ResultadoDeReserva>(r.ResultadoDeReserva), r.CoordinadorId)
+            { LiberacionPendiente = r.OperacionDeLiberacionId != null && r.LiberadaEn == null, Decision = r.Decision == null ? null : System.Text.Json.JsonSerializer.Deserialize<DecisionDeRenovacion>(r.Decision) });
         return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado,
             renovaciones, f.VersionFinanciera, suspension);
     }

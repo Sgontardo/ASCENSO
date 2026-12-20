@@ -9,7 +9,7 @@ public sealed class IntentosDeReserva(GestionDeBecasDbContext db) : IIntentosDeR
 {
     internal IQueryable<RenovacionFila> Pendientes(DateTimeOffset ahora) =>
         db.Renovaciones.Where(r => r.ResultadoDeReserva == "ReservaSolicitada" && r.Estado == "PendienteDeEvaluacion"
-            && r.OperacionDeReservaId == r.Id && r.ProximoIntentoEn <= ahora &&
+            && r.OperacionDeReservaId != null && r.OperacionDeLiberacionId == null && r.ProximoIntentoEn <= ahora &&
             (r.ReservaEnProcesoHasta == null || r.ReservaEnProcesoHasta <= ahora));
 
     public async Task<IntentoDeReserva?> ReclamarAsync(Guid id, DateTimeOffset ahora, CancellationToken ct)
@@ -22,13 +22,22 @@ public sealed class IntentosDeReserva(GestionDeBecasDbContext db) : IIntentosDeR
         return await (from r in db.Renovaciones
                       join b in db.Becas on r.BecaId equals b.Id
                       where r.Id == id
-                      select new IntentoDeReserva(b.ProgramaId, b.Id, id, r.PeriodoAcademicoId, r.Monto!.Value,
+                      select new IntentoDeReserva(b.ProgramaId, b.Id, id, r.OperacionDeReservaId!.Value, r.PeriodoAcademicoId, r.Monto!.Value,
                           r.IntentosDeReserva, (b.Estado == "Activa" || b.Estado == "Renovada") &&
                           b.PeriodoAcademicoId != r.PeriodoAcademicoId)).SingleAsync(ct);
     }
 
+    public Task<bool> VigenteAsync(IntentoDeReserva i, CancellationToken ct) =>
+        db.Renovaciones.AnyAsync(r => r.Id == i.OrigenId && r.OperacionDeReservaId == i.OperacionId &&
+            r.IntentosDeReserva == i.Numero && r.OperacionDeLiberacionId == null,ct);
+
+    public Task InformarAsync(IntentoDeReserva i, decimal disponible, DateTimeOffset ahora, CancellationToken ct) =>
+        db.Renovaciones.Where(r => r.Id == i.OrigenId && r.OperacionDeReservaId == i.OperacionId && r.IntentosDeReserva == i.Numero)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.UltimoDisponibleInformado,disponible)
+                .SetProperty(r => r.DisponibleConsultadoEn,ahora),ct);
+
     public Task AplazarAsync(IntentoDeReserva i, string error, DateTimeOffset? siguiente, CancellationToken ct) =>
-        db.Renovaciones.Where(r => r.Id == i.OperacionId && r.IntentosDeReserva == i.Numero &&
+        db.Renovaciones.Where(r => r.Id == i.OrigenId && r.OperacionDeReservaId == i.OperacionId && r.IntentosDeReserva == i.Numero &&
             r.ResultadoDeReserva == "ReservaSolicitada").ExecuteUpdateAsync(u => u
                 .SetProperty(r => r.UltimoErrorDeReserva, error)
                 .SetProperty(r => r.ReservaEnProcesoHasta, (DateTimeOffset?)null)

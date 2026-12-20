@@ -287,16 +287,28 @@ public sealed class Beca : RaizDeAgregado
         return renovacion;
     }
 
+    public Result RechazarRenovacion(Renovacion r, string? motivo, ContextoDeDecision decision, DictamenDeRenovacion? dictamen = null)
+    {
+        if (string.IsNullOrWhiteSpace(motivo)) return Error.Validacion("El motivo es obligatorio.");
+        if (!PuedeRenovar() || !_renovaciones.Contains(r) || r.Estado != EstadoDeRenovacion.PendienteDeEvaluacion ||
+            r.Periodo <= PeriodoActual || dictamen?.Motivo == MotivoDeDictamen.EvaluacionNoDisponible)
+            return Error.Conflicto("La solicitud no admite rechazo.");
+        r.Decidir(EstadoDeRenovacion.Rechazada, decision, dictamen, motivo.Trim());
+        Registrar(new RenovacionRechazada(r.Id, Id.Valor, BecarioId.Valor, PersonaId.Valor, ProgramaId.Valor,
+            r.Periodo.Codigo, r.PeriodoAcademicoId, motivo.Trim(), decision));
+        return Result.Exito();
+    }
+
     public Result AprobarRenovacion(Renovacion renovacion, DictamenDeRenovacion dictamen, ContextoDeDecision decision)
     {
         if (!PuedeRenovar() || !_renovaciones.Contains(renovacion)
             || renovacion.Estado != EstadoDeRenovacion.PendienteDeEvaluacion || renovacion.Periodo <= PeriodoActual
-            || renovacion.Monto is null || renovacion.ReservaId is null || dictamen.Motivo != MotivoDeDictamen.Aprobable
+            || renovacion.LiberacionPendiente || renovacion.Monto is null || renovacion.ReservaId is null || dictamen.Motivo != MotivoDeDictamen.Aprobable
             || dictamen.PeriodoEvaluadoId != PeriodoAcademicoId || dictamen.RenovacionId != renovacion.Id
             || dictamen.ReservaId != renovacion.ReservaId)
             return new Error("Renovacion.NoAprobable", "La solicitud no reúne las condiciones de aprobación.");
 
-        renovacion.Aprobar();
+        renovacion.Decidir(EstadoDeRenovacion.Aprobada, decision, dictamen, decision.Justificacion);
         Estado = EstadoBeca.Renovada;
         PeriodoActual = renovacion.Periodo;
         PeriodoAcademicoId = renovacion.PeriodoAcademicoId;

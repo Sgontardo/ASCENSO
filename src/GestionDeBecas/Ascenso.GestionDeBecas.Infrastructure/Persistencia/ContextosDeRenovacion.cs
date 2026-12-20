@@ -42,9 +42,9 @@ public sealed class ContextosDeRenovacion(GestionDeBecasDbContext db, ReportesAc
         return afectadas == 1;
     }
 
-    public async Task<ContextoDeRenovacion?> ObtenerAsync(Beca beca, CancellationToken ct)
+    public async Task<ContextoDeRenovacion?> ObtenerAsync(Beca beca, CancellationToken ct, bool bloquear = true)
     {
-        var origen = await LeerAsync(db, beca, true, zona, ct);
+        var origen = await LeerAsync(db, beca, bloquear, zona, ct);
         if (origen == null) return null;
         var (datos, ventana) = origen.Value;
         var reporte = await reportes.ObtenerAsync(beca, ct);

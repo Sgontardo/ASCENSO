@@ -5,13 +5,13 @@ using Ascenso.GestionDeBecas.Application.Seguimiento;
 using Ascenso.GestionDeBecas.Domain.Comun;
 namespace Ascenso.GestionDeBecas.Infrastructure.Autorizacion;
 
-internal sealed class ConflictosDeInteresHttp
+internal class ConflictosDeInteresHttp
     : AutorizacionDeBecaHttp, IAccesoConsecuencias
 {
     readonly HttpClient cliente;
     readonly IConfiguration config;
 
-    public ConflictosDeInteresHttp(HttpClient cliente, IConfiguration config) : base(cliente, "EvaluarPermanencia")
+    public ConflictosDeInteresHttp(HttpClient cliente, IConfiguration config, string permiso = "EvaluarPermanencia") : base(cliente, permiso)
     {
         this.cliente = cliente;
         this.config = config;
@@ -38,3 +38,6 @@ internal sealed class ConflictosDeInteresHttp
         }
     }
 }
+
+internal sealed class AccesoARenovacionesHttp(HttpClient cliente, IConfiguration config)
+    : ConflictosDeInteresHttp(cliente, config, "EvaluarRenovaciones"), Application.Renovaciones.IAccesoRenovaciones;

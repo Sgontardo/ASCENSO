@@ -574,15 +574,31 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("coordinador_id");
 
+                    b.Property<string>("Decision")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("decision");
+
+                    b.Property<DateTimeOffset?>("DisponibleConsultadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disponible_consultado_en");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("estado");
 
+                    b.Property<int>("IntentosDeLiberacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_de_liberacion");
+
                     b.Property<int>("IntentosDeReserva")
                         .HasColumnType("integer")
                         .HasColumnName("intentos_de_reserva");
+
+                    b.Property<DateTimeOffset?>("LiberadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("liberada_en");
 
                     b.Property<string>("Moneda")
                         .HasMaxLength(3)
@@ -593,6 +609,14 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto");
+
+                    b.Property<decimal?>("MontoLiberado")
+                        .HasColumnType("numeric")
+                        .HasColumnName("monto_liberado");
+
+                    b.Property<Guid?>("OperacionDeLiberacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operacion_de_liberacion_id");
 
                     b.Property<Guid?>("OperacionDeReservaId")
                         .HasColumnType("uuid")
@@ -607,6 +631,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid>("PeriodoAcademicoId")
                         .HasColumnType("uuid")
                         .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset?>("ProximaLiberacionEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proxima_liberacion_en");
 
                     b.Property<DateTimeOffset?>("ProximoIntentoEn")
                         .HasColumnType("timestamp with time zone")
@@ -625,6 +653,14 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("text")
                         .HasColumnName("resultado_de_reserva");
 
+                    b.Property<decimal?>("UltimoDisponibleInformado")
+                        .HasColumnType("numeric")
+                        .HasColumnName("ultimo_disponible_informado");
+
+                    b.Property<string>("UltimoErrorDeLiberacion")
+                        .HasColumnType("text")
+                        .HasColumnName("ultimo_error_de_liberacion");
+
                     b.Property<string>("UltimoErrorDeReserva")
                         .HasColumnType("text")
                         .HasColumnName("ultimo_error_de_reserva");
@@ -632,9 +668,16 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.HasKey("Id")
                         .HasName("pk_renovaciones");
 
+                    b.HasIndex("OperacionDeLiberacionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_renovaciones_operacion_de_liberacion_id");
+
                     b.HasIndex("OperacionDeReservaId")
                         .IsUnique()
                         .HasDatabaseName("ix_renovaciones_operacion_de_reserva_id");
+
+                    b.HasIndex("ProximaLiberacionEn")
+                        .HasDatabaseName("ix_renovaciones_proxima_liberacion_en");
 
                     b.HasIndex("ProximoIntentoEn")
                         .HasDatabaseName("ix_renovaciones_proximo_intento_en");

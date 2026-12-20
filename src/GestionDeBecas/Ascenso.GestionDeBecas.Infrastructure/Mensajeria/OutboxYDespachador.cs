@@ -166,6 +166,11 @@ public sealed class TraductorDeEventosDeOutbox
                 Moneda = e.MontoSolicitado?.Moneda,
                 e.Instante
             }),
+            RenovacionRechazada e => (nameof(RenovacionRechazada), e.RenovacionId.ToString(), new
+            {
+                e.RenovacionId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo,
+                e.PeriodoAcademicoId, e.Motivo, avisarBecario = true, e.Instante
+            }),
             RenovacionAprobada e => (nameof(RenovacionAprobada), e.RenovacionId.ToString(), new
             {
                 e.RenovacionId,
@@ -175,6 +180,8 @@ public sealed class TraductorDeEventosDeOutbox
                 e.ProgramaId,
                 e.Periodo,
                 e.PeriodoAcademicoId,
+                avisarBecario = true,
+                avisarAdministradorFinanciero = true,
                 e.Instante
             }),
             _ => (evento.GetType().Name, null, (object)evento),
@@ -259,6 +266,8 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'BecarioNoReconocidoPorUniversidad' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'DatosAcademicosInvalidosRecibidos' THEN {comunicaciones is not null} AND intentos < 10
                             WHEN 'ProyeccionAcademicaCertificada' THEN {reporteria is not null} AND intentos < 10
+                            WHEN 'RenovacionAprobada' THEN {comunicaciones is not null}
+                            WHEN 'RenovacionRechazada' THEN {comunicaciones is not null}
                             WHEN 'RenovacionSolicitada' THEN {comunicaciones is not null}
                             WHEN 'ReservaDePresupuestoRechazada' THEN {comunicaciones is not null}
                             WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
@@ -267,7 +276,7 @@ public sealed class DespachadorDeOutbox(
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','RenovacionSolicitada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
@@ -295,7 +304,7 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Tipo is "RenovacionSolicitada" or "ReservaDePresupuestoRechazada")
+                if (mensaje.Tipo is "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
                 {
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre, ct);
                     envio.EnsureSuccessStatusCode();
@@ -534,6 +543,8 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
                 p => p.Ejecutar(CancellationToken.None), string.IsNullOrWhiteSpace(configuracion["GESTION_BECAS_CONSULTAS:CRON"]) ? Cron.Minutely() : configuracion["GESTION_BECAS_CONSULTAS:CRON"]!);
         else recurringJobs.RemoveIfExists(consultas);
 
+        recurringJobs.AddOrUpdate<Renovaciones.RecuperarLiberacionesDeRenovacion>(
+            "gestion-becas-liberar-renovaciones", r => r.EjecutarAsync(CancellationToken.None), "* * * * *");
         recurringJobs.AddOrUpdate<Renovaciones.RecuperarReservasDeRenovacion>(
             "gestion-becas-recuperar-renovaciones", r => r.EjecutarAsync(CancellationToken.None), "* * * * *");
         recurringJobs.AddOrUpdate<DespachadorDeOutbox>(

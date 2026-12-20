@@ -37,3 +37,11 @@ public sealed record PresupuestoReservado(Renovacion Solicitud, Guid BecaId, Gui
 
 public sealed record ReservaDePresupuestoRechazada(Renovacion Solicitud, Guid BecaId, Guid ProgramaId,
     ContextoDeDecision Decision) : ResultadoPresupuestario(Solicitud, BecaId, ProgramaId, Decision);
+
+public sealed record RenovacionRechazada(Guid RenovacionId, Guid BecaId, Guid BecarioId, Guid PersonaId,
+    Guid ProgramaId, string Periodo, Guid PeriodoAcademicoId, string Motivo, ContextoDeDecision Decision)
+    : EventoDeDominio(Decision.Instante), IEventoConDecision
+{
+    public DateTimeOffset Instante => Decision.Instante;
+    Guid IEventoConDecision.AgregadoId => BecaId;
+}

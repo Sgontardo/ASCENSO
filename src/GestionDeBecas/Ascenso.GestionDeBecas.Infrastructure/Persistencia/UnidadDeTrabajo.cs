@@ -127,7 +127,7 @@ public sealed class UnidadDeTrabajo(
                         evento.OcurridoEn,
                         mensaje.ContenidoJson),
                     ct);
-                if (evento is RenovacionSolicitada or ResultadoPresupuestario)
+                if (evento is RenovacionSolicitada or ResultadoPresupuestario or RenovacionAprobada or BecaRenovada or RenovacionRechazada)
                 {
                     using var doc = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
                     db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -143,7 +143,7 @@ public sealed class UnidadDeTrabajo(
                                 ? (object)new { tipo = "Sistema", nombre = "Gestión de Becas", rol = "Sistema" }
                                 : new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
                             entidad = new { tipo = "Beca", id = auditado.AgregadoId.ToString() },
-                            programaId = doc.RootElement.GetProperty("programaId"), datos = doc.RootElement
+                            justificacion = auditado.Decision.Justificacion, programaId = doc.RootElement.GetProperty("programaId"), datos = doc.RootElement
                         })
                     });
                     // Programas publica la confirmación presupuestaria a sus propios consumidores.
