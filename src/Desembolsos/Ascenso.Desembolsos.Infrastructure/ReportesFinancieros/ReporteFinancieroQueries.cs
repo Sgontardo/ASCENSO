@@ -39,7 +39,7 @@ public sealed class ReporteFinancieroQueries(DesembolsosLecturaDbContext db) : I
                 ? (d.PagoMonto ?? d.Monto) - d.DevolucionMonto.Value : 0m, ct);
         var sinResolver = pagos.Where(d => d.Estado == "Programado" || d.Estado == "Detenido" ||
                 ((d.Estado == "Fallido" || d.Estado == "Devuelto") &&
-                !db.Pagos.Any(h => h.DesembolsoOrigenId == d.DesembolsoId)));
+                !db.Pagos.Any(h => h.DesembolsoOrigenId == d.DesembolsoId && !h.EsRemanenteParcial)));
         var porBeca = await (from d in sinResolver
                              join c in db.Calendarios on d.CalendarioId equals c.CalendarioId
                              join b in actuales on c.BecaId equals b.BecaId

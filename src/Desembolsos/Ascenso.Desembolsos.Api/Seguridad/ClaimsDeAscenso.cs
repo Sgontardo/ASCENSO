@@ -21,4 +21,5 @@ public static class ClaimsDeAscenso
     public const string PoliticaBecario = "Becario";
     public const string PoliticaAdministradorFinanciero = "AdministradorFinanciero";
     public const string PoliticaIntegracion = "Integracion";
+    public const string PoliticaFinanzasOIntegracion = "AdministradorFinancieroOIntegracion";
 }

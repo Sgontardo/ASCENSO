@@ -17,14 +17,21 @@ public sealed class AlcanceSimulado(string asignacion) : IAlcanceDeProgramas
     }
 }
 
-public sealed class AlcanceDeProgramasHttp(HttpClient http, IConfiguration config) : IAlcanceDeProgramas
+public sealed class AlcanceDeProgramasHttp(HttpClient http, IConfiguration config) : IAlcanceDeProgramasGlobal
 {
-    record Contexto(Guid UsuarioId, bool Activo, Guid[]? Programas);
-    public async Task<Guid[]> Obtener(Guid usuario, CancellationToken ct)
+    record Contexto(Guid UsuarioId, bool Activo, Guid[]? Programas, string? Alcance = null);
+    public async Task<Guid[]> Obtener(Guid usuario, CancellationToken ct) =>
+        (await ObtenerAlcance(usuario, ct)).Programas;
+
+    public async Task<AlcancePermitido> ObtenerAlcance(Guid usuario, CancellationToken ct)
     {
         var url = config["AREA7_AUTORIZACION_URL"]?.TrimEnd('/') ?? throw new HttpRequestException();
         var c = await http.GetFromJsonAsync<Contexto>($"{url}/internos/autorizacion/contexto/{usuario}?roles=Coordinador", ct);
-        return c is { Activo: true } && c.UsuarioId == usuario ? c.Programas ?? [] : [];
+        if (c is not { Activo: true } || c.UsuarioId != usuario)
+            return new(false, []);
+        return string.Equals(c.Alcance, "Todos", StringComparison.OrdinalIgnoreCase)
+            ? new(true, [])
+            : new(false, c.Programas ?? []);
     }
 }
 
@@ -39,8 +46,6 @@ public sealed class PresupuestoProgramaAdapter(HttpClient http, IConfiguration c
     {
         var raiz = config["AREA3_PROGRAMAS_URL"]?.TrimEnd('/') ?? throw new HttpRequestException();
         using var req = new HttpRequestMessage(HttpMethod.Get, $"{raiz}/api/programas/{ruta}");
-        if (config["DESEMBOLSOS_PROGRAMAS_TOKEN"] is { Length: > 0 } token)
-            req.Headers.Authorization = new("Bearer", token);
         using var res = await http.SendAsync(req, ct);
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadFromJsonAsync<T>(ct) ?? throw new HttpRequestException();

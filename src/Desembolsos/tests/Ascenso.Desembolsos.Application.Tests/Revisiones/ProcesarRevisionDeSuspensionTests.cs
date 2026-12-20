@@ -17,6 +17,21 @@ public sealed class ProcesarRevisionDeSuspensionTests
     private readonly DateOnly _fecha = new(2027, 1, 15);
 
     [Fact]
+    public async Task Fecha_atrasada_no_sobrescribe_la_replica()
+    {
+        var becas = Substitute.For<IBecasParaPagosRepository>();
+        var revision = RevisionDeSuspension.Registrar(_suspensionId, _becaId, _programaId,
+            "PausaSolicitada", "Motivo", _fecha, DateTimeOffset.UtcNow, 9).Valor;
+        _revisiones.ObtenerAsync(_suspensionId, default).Returns(revision);
+        var handler = new ProcesarRevisionDeSuspensionHandler(_revisiones, _procesados, becas);
+        var evento = new AplicarFechaDeRevisionModificada(Guid.NewGuid(), _becaId, _suspensionId,
+            _programaId, _fecha.AddDays(-1), 8);
+        Assert.True((await handler.Handle(evento, default)).EsExito);
+        Assert.Equal(_fecha, revision.FechaDeRevision);
+        await becas.DidNotReceiveWithAnyArgs().ObtenerAsync(default, default);
+    }
+
+    [Fact]
     public async Task ConservaUnaPosposicionAnteriorAlAltaYAplicaLaVersionMasNueva()
     {
         var handler = new ProcesarRevisionDeSuspensionHandler(_revisiones, _procesados);

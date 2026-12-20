@@ -1,4 +1,6 @@
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Infrastructure.Integracion;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,7 +17,7 @@ public static class SeguimientoExtensions
     public static IServiceCollection AgregarConsultaEstadoBeca(
         this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
     {
-        var simulado = configuracion.GetValue<bool>(ClaveSimulado);
+        var simulado = configuracion.LeerBooleano(ClaveSimulado);
         var url = configuracion[ClaveUrl];
 
         if (simulado)
@@ -44,11 +46,17 @@ public static class SeguimientoExtensions
         if (timeoutMs <= 0)
             throw new InvalidOperationException($"{ClaveTimeoutMs} debe ser un número positivo en milisegundos.");
 
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         services.AddHttpClient<IConsultaEstadoBeca, ConsultaEstadoBecaSeguimiento>(http =>
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromMilliseconds(timeoutMs); // consulta de lectura con espera corta y sin reintentos
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+        .AddHttpMessageHandler(sp => new Seguridad.ManejadorTokenDeServicio(
+            sp.GetRequiredService<Seguridad.ProveedorDeTokenDeServicio>(),
+            configuracion,
+            "DESEMBOLSOS_SEGUIMIENTO_CLIENT_ID",
+            "DESEMBOLSOS_SEGUIMIENTO_CLIENT_SECRET"));
         return services;
     }
 

@@ -113,10 +113,10 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
     /// No evalúa la beca ni el OTP, y no cambia nada.
     /// </summary>
     public Result ValidarConfirmacion(
-        DesembolsoId desembolsoId, DatosDelPago pago, bool confirmaPagoParcial, DateTimeOffset ahora)
+        DesembolsoId desembolsoId, DatosDelPago pago, bool confirmaPagoParcial, DateTimeOffset ahora, TimeZoneInfo? zona = null)
     {
         ArgumentNullException.ThrowIfNull(pago);
-        var evaluacion = EvaluarPago(desembolsoId, pago, confirmaPagoParcial, ahora);
+        var evaluacion = EvaluarPago(desembolsoId, pago, confirmaPagoParcial, ahora, zona: zona);
         return evaluacion.EsFallo ? evaluacion.Error : Result.Exito();
     }
 
@@ -133,12 +133,12 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         ComprobanteOtp? comprobante,
         bool confirmaPagoParcial,
         UsuarioId actor,
-        DateTimeOffset ahora)
+        DateTimeOffset ahora, TimeZoneInfo? zona = null)
     {
         ArgumentNullException.ThrowIfNull(pago);
         ArgumentNullException.ThrowIfNull(beca);
 
-        var evaluacion = EvaluarPago(desembolsoId, pago, confirmaPagoParcial, ahora, beca);
+        var evaluacion = EvaluarPago(desembolsoId, pago, confirmaPagoParcial, ahora, beca, zona);
         if (evaluacion.EsFallo)
             return evaluacion.Error;
         var (desembolso, diferencia) = evaluacion.Valor;
@@ -154,7 +154,8 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         Desembolso? restante = null;
         if (diferencia.EsPositivo)
         {
-            restante = Desembolso.Programar(diferencia, desembolso.FechaProgramada, desembolso.Destinatario, desembolso.Id);
+            restante = Desembolso.Programar(diferencia, desembolso.FechaProgramada, desembolso.Destinatario,
+                desembolso.Id, esRemanenteParcial: true);
             _desembolsos.Add(restante);
         }
 
@@ -273,7 +274,8 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
                 : CausaDeCancelacion.Conclusion;
             origen.MarcarCancelado(causa, ahora);
             Registrar(new DesembolsoCancelado(
-                BecaId, BecarioId, origen.Id, montoPendiente.Monto, montoPendiente.Moneda, causa.ToString(), ahora));
+                BecaId, BecarioId, origen.Id, montoPendiente.Monto, montoPendiente.Moneda, causa.ToString(), ahora,
+                PeriodoNormalizado()));
             return new ResultadoDeReprogramacion(origen, null);
         }
 
@@ -296,6 +298,8 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
         }
 
         var destinatarioFinal = destinatario ?? origen.Destinatario;
+        if (!destinatarioFinal.EsUniversidadAliada && destinatarioFinal.Id != BecarioId.Valor)
+            return Error.Validacion("El destinatario becario no corresponde a la beca.");
         var nuevo = beca.Estado == EstadoDeBecaParaCalendario.Suspendida
             ? Desembolso.Detener(montoPendiente, nuevaFecha, destinatarioFinal, origen.Id)
             : Desembolso.Programar(montoPendiente, nuevaFecha, destinatarioFinal, origen.Id);
@@ -324,7 +328,7 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
     /// <summary>Reglas comunes de validar y confirmar. Si se pasa la beca, también exige que esté habilitada.</summary>
     private Result<(Desembolso Desembolso, Dinero Diferencia)> EvaluarPago(
         DesembolsoId desembolsoId, DatosDelPago pago, bool confirmaPagoParcial, DateTimeOffset ahora,
-        EstadoBecaParaPagos? beca = null)
+        EstadoBecaParaPagos? beca = null, TimeZoneInfo? zona = null)
     {
         var desembolso = _desembolsos.FirstOrDefault(d => d.Id == desembolsoId);
         if (desembolso is null)
@@ -335,9 +339,16 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
             return CalendarioErrors.BecaInconsistente;
         if (beca is { EstaHabilitada: false })
             return CalendarioErrors.BecaNoHabilitada(beca.Estado, beca.Motivo);
+        if (pago.Destinatario.Tipo != desembolso.Destinatario.Tipo)
+            return Error.Validacion("El destinatario debe coincidir con el programado.");
+        if (!pago.Destinatario.EsUniversidadAliada && pago.Destinatario.Id != BecarioId.Valor)
+            return Error.Validacion("El destinatario becario no corresponde a la beca.");
+        if (pago.Destinatario.EsUniversidadAliada
+            && pago.Destinatario.Id != desembolso.Destinatario.Id)
+            return Error.Validacion("La universidad aliada destinataria no corresponde al desembolso.");
         if (pago.Monto.Moneda != desembolso.Monto.Moneda)
             return CalendarioErrors.MonedaDistinta;
-        if (pago.FechaDePago > DateOnly.FromDateTime(ahora.Date))
+        if (pago.FechaDePago > DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ahora, zona ?? TimeZoneInfo.Utc).DateTime))
             return CalendarioErrors.FechaDePagoFutura;
         if (pago.Monto > desembolso.Monto)
             return CalendarioErrors.MontoSuperaLoProgramado(desembolso.Monto);
@@ -365,7 +376,9 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
             (acc, d) => acc + d.MontoQueCuentaEnElTope());
 
     private bool EstaResuelto(DesembolsoId origenId) =>
-        _desembolsos.Any(d => d.DesembolsoOrigenId == origenId);
+        _desembolsos.Any(d => d.DesembolsoOrigenId == origenId && !d.EsRemanenteParcial);
+
+    private string PeriodoNormalizado() => FormattableString.Invariant($"{Periodo.Anio:D4}-{Periodo.Numero}");
 
     public Result CancelarPendientesPorFinDeBeca(CausaDeCancelacion causa, DateTimeOffset ahora)
     {
@@ -377,9 +390,12 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
             var pendiente = pago.Estado is EstadoDesembolso.Programado or EstadoDesembolso.Detenido ||
                 (pago.Estado is EstadoDesembolso.Fallido or EstadoDesembolso.Devuelto && !EstaResuelto(pago.Id));
             if (!pendiente) continue;
+            var montoCancelado = pago.Estado == EstadoDesembolso.Devuelto
+                ? pago.MontoPendienteDeResolver()
+                : pago.Monto;
             pago.MarcarCancelado(causa, ahora);
-            Registrar(new DesembolsoCancelado(BecaId, BecarioId, pago.Id, pago.Monto.Monto,
-                pago.Monto.Moneda, causa.ToString(), ahora, Periodo.Codigo));
+            Registrar(new DesembolsoCancelado(BecaId, BecarioId, pago.Id, montoCancelado.Monto,
+                montoCancelado.Moneda, causa.ToString(), ahora, PeriodoNormalizado()));
         }
         return Result.Exito();
     }
@@ -403,7 +419,7 @@ public sealed class CalendarioDeDesembolsos : RaizDeAgregado
             {
                 d.MarcarCancelado(CausaDeCancelacion.PeriodoCerrado, ahora);
                 Registrar(new DesembolsoCancelado(BecaId, BecarioId, d.Id, d.Monto.Monto, d.Monto.Moneda,
-                    nameof(CausaDeCancelacion.PeriodoCerrado), ahora, Periodo.Codigo));
+                    nameof(CausaDeCancelacion.PeriodoCerrado), ahora, PeriodoNormalizado()));
                 continue;
             }
             var anterior = d.FechaProgramada;

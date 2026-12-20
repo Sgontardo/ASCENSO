@@ -1,5 +1,6 @@
 using Hangfire;
 using Ascenso.Desembolsos.Application.Revisiones;
+using Ascenso.Desembolsos.Infrastructure.Integracion;
 using Ascenso.Desembolsos.Infrastructure.Revisiones;
 using Hangfire.PostgreSql;
 using Microsoft.Extensions.Configuration;
@@ -18,7 +19,9 @@ public static class MensajeriaExtensions
         this IServiceCollection services, IConfiguration configuracion, string cadenaDeConexion)
     {
         services.AddSingleton<DespachadorDeOutbox>();
+        services.AddSingleton<IEntregasDeOutbox, EntregasDeOutboxRepository>();
         services.AddTransient<TrabajoDespacharOutbox>();
+        services.AddTransient<TrabajoAlertarRevisionesDeSuspension>();
         services.AddScoped<INotificadorDeIncidenciasAlBecario, NotificadorDeIncidenciasEnLog>();
         services.AddScoped<IManejadorDeOutbox, ManejadorOutboxDeIncidenciaDePago>();
 
@@ -30,7 +33,8 @@ public static class MensajeriaExtensions
             .Where(uri => destinoProgramas is null || !PublicadorParaProgramas.EsMismoDestino(uri, destinoProgramas))
             .ToArray();
         if (destinos.Length > 0)
-            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), c => c.Timeout = TimeSpan.FromSeconds(15))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         if (destinoProgramas is not null)
             services.AddHttpClient(PublicadorParaProgramas.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(15))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -41,14 +45,19 @@ public static class MensajeriaExtensions
                 return new PublicadorDeIntegracionEnLog(sp.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>());
 
             var clientes = sp.GetRequiredService<IHttpClientFactory>();
+            var entregas = sp.GetService<Persistencia.DesembolsosDbContext>() is not null
+                ? sp.GetService<IEntregasDeOutbox>()
+                : null;
             IPublicadorDeIntegracion general = destinos.Length == 0
                 ? new PublicadorDeIntegracionEnLog(sp.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
-                : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
+                : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos, entregas);
             return destinoProgramas is null ? general : new PublicadorParaProgramas(general, clientes, configuracion, destinoProgramas,
-                    sp.GetRequiredService<ILogger<PublicadorParaProgramas>>());
+                    sp.GetRequiredService<ILogger<PublicadorParaProgramas>>(),
+                    sp.GetService<Seguridad.ProveedorDeTokenDeServicio>(),
+                    entregas);
         });
 
-        if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))
+        if (!configuracion.LeerBooleano(ClaveHangfireHabilitado))
             return services;
 
         services.AddHangfire(h => h
@@ -82,11 +91,18 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
         _trabajos.AddOrUpdate<TrabajoDeSuspensionesPendientes>("desembolsos-suspensiones-pendientes",
             t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
         _trabajos.AddOrUpdate<TrabajoDespacharOutbox>(
-            TrabajoDespacharOutbox.Id, t => t.Ejecutar(), Cron.Minutely());
-        _trabajos.AddOrUpdate<AlertarRevisionesDeSuspensionService>("desembolsos-revisiones-de-suspension",
+            TrabajoDespacharOutbox.Id, t => t.Ejecutar(CancellationToken.None), Cron.Minutely());
+        _trabajos.AddOrUpdate<TrabajoAlertarRevisionesDeSuspension>("desembolsos-revisiones-de-suspension",
             t => t.Ejecutar(CancellationToken.None), _revisiones.Cron, new RecurringJobOptions { TimeZone = _revisiones.Zona });
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+}
+
+public sealed class TrabajoAlertarRevisionesDeSuspension(AlertarRevisionesDeSuspensionService servicio)
+{
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [AutomaticRetry(Attempts = 0)]
+    public Task Ejecutar(CancellationToken ct) => servicio.Ejecutar(ct);
 }

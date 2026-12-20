@@ -22,6 +22,7 @@ public interface IRevisionesDeSuspensionQueries
 {
     Task<IReadOnlyList<Guid>> CandidatasParaAviso(DateOnly hoy, PoliticaDeAvisos politica, CancellationToken ct);
     Task<IReadOnlyList<AlertaDeRevisionDto>> AlertasVigentes(IReadOnlyCollection<Guid> programas, CancellationToken ct);
+    Task<IReadOnlyList<AlertaDeRevisionDto>> AlertasVigentesTodas(CancellationToken ct) => AlertasVigentes([], ct);
 }
 
 public interface IAlertasDeRevisionRepository

@@ -34,29 +34,21 @@ public sealed class IntegracionEventosController : ControllerBase
             var suspension = _adaptador.Suspension(sobre);
             if (suspension.EsFallo)
                 return ResultadoHttp.Problema(suspension.Error);
-            Result resultadoSuspension;
+            Application.Calendario.RecuperarBaseFinanciera? baseParaRecuperar = null;
             if (sobre.BaseFinanciera is { } baseFinanciera)
             {
                 if (baseFinanciera.Length != 2 || baseFinanciera.Any(e => e is null || e.Origen != sobre.Origen))
-                    return BadRequest();
+                    return ResultadoHttp.Problema(Error.Validacion("La base financiera del evento es inválida."));
                 var otorgada = _adaptador.Traducir(baseFinanciera[0]);
                 var activada = _adaptador.Traducir(baseFinanciera[1]);
                 if (otorgada.EsFallo || activada.EsFallo || otorgada.Valor is null || activada.Valor is null)
-                    return BadRequest();
-                resultadoSuspension = await _mediator.Send(new Application.Calendario.RecuperarBaseFinanciera(
-                    suspension.Valor, otorgada.Valor, activada.Valor), ct);
+                    return ResultadoHttp.Problema(Error.Validacion("La base financiera del evento no pudo traducirse."));
+                baseParaRecuperar = new Application.Calendario.RecuperarBaseFinanciera(
+                    suspension.Valor, otorgada.Valor, activada.Valor);
             }
-            else
-                resultadoSuspension = await _mediator.Send(suspension.Valor, ct);
 
-            if (resultadoSuspension.EsFallo)
-                return ResultadoHttp.Problema(resultadoSuspension.Error);
-
-            var datos = suspension.Valor;
-            var alta = await _mediator.Send(new RegistrarRevisionPorSuspension(datos.EventoId, datos.BecaId.Valor,
-                datos.Suspension.SuspensionId, datos.ProgramaId, datos.Suspension.Tipo, datos.Suspension.Motivo,
-                datos.Suspension.FechaDeRevision, datos.Instante.ToUniversalTime(), datos.VersionDeEstado), ct);
-            return alta.EsExito ? Accepted() : ResultadoHttp.Problema(alta.Error);
+            var recepcion = await _mediator.Send(new RecibirSuspension(suspension.Valor, baseParaRecuperar), ct);
+            return recepcion.EsExito ? Accepted() : ResultadoHttp.Problema(recepcion.Error);
         }
         if (sobre is not null && string.Equals(sobre.Tipo?.Trim(), "BecaReactivada", StringComparison.OrdinalIgnoreCase))
         {

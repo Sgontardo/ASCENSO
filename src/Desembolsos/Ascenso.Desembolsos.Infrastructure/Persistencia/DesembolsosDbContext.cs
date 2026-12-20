@@ -14,6 +14,7 @@ public sealed class DesembolsosDbContext : DbContext
     public DbSet<BitacoraFila> Bitacora => Set<BitacoraFila>();
     public DbSet<ReporteFinancieroFila> ReportesFinancieros => Set<ReporteFinancieroFila>();
     public DbSet<OutboxFila> Outbox => Set<OutboxFila>();
+    public DbSet<OutboxEntregaFila> OutboxEntregas => Set<OutboxEntregaFila>();
     public DbSet<EventoProcesadoFila> EventosProcesados => Set<EventoProcesadoFila>();
     public DbSet<CalendarioFila> Calendarios => Set<CalendarioFila>();
     public DbSet<DesembolsoFila> Desembolsos => Set<DesembolsoFila>();
@@ -23,6 +24,19 @@ public sealed class DesembolsosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         mb.HasDefaultSchema(Esquema);
+        mb.Entity<OutboxEntregaFila>(e =>
+        {
+            e.ToTable("outbox_entregas");
+            e.HasKey(x => new { x.OutboxId, x.Destino });
+            e.Property(x => x.Destino).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Estado).HasMaxLength(30).IsRequired();
+            e.Property(x => x.UltimoError).HasMaxLength(2000);
+            e.HasIndex(x => new { x.Destino, x.Estado });
+            e.HasOne<OutboxFila>()
+                .WithMany()
+                .HasForeignKey(x => x.OutboxId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         mb.Entity<ReporteFinancieroFila>(e =>
         {
             e.ToTable("reportes_financieros");
@@ -95,6 +109,7 @@ public sealed class DesembolsosDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.PayloadJson).HasColumnType("jsonb");
             e.HasIndex(x => x.ProcesadoEn);
+            e.HasIndex(x => new { x.TipoEvento, x.ProcesadoEn });
         });
 
         mb.Entity<EventoProcesadoFila>(e =>
@@ -107,6 +122,7 @@ public sealed class DesembolsosDbContext : DbContext
         {
             e.ToTable("calendarios_de_desembolsos");
             e.HasKey(x => x.CalendarioId);
+            e.HasIndex(x => x.BecarioId);
             e.Property(x => x.Periodo).HasMaxLength(10).IsRequired();
             e.Property(x => x.Modalidad).HasMaxLength(40).IsRequired();
             e.Property(x => x.MontoAprobado).HasPrecision(18, 2);
@@ -125,6 +141,7 @@ public sealed class DesembolsosDbContext : DbContext
             e.Property(x => x.Monto).HasPrecision(18, 2);
             e.Property(x => x.DestinatarioTipo).HasMaxLength(30).IsRequired();
             e.Property(x => x.Estado).HasMaxLength(20).IsRequired();
+            e.Property(x => x.EsRemanenteParcial).HasDefaultValue(false);
             e.Property(x => x.PagoMonto).HasPrecision(18, 2);
             e.Property(x => x.PagoMoneda).HasMaxLength(3);
             e.Property(x => x.PagoMetodo).HasMaxLength(50);
@@ -166,6 +183,8 @@ public sealed class DesembolsosDbContext : DbContext
         {
             e.ToTable("becas_para_pagos");
             e.HasKey(x => x.BecaId);
+            e.HasIndex(x => x.BecarioId);
+            e.HasIndex(x => x.ProgramaId);
             e.Property(x => x.Estado).HasMaxLength(20).IsRequired();
             e.Property(x => x.MontoAprobadoDelPeriodo).HasPrecision(18, 2);
             e.Property(x => x.Moneda).HasMaxLength(3).IsRequired();

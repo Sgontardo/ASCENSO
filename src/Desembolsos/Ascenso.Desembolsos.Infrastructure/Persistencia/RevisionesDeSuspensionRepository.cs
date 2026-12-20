@@ -82,4 +82,10 @@ public sealed class RevisionesDeSuspensionRepository(DesembolsosDbContext db, Re
                where programas.Contains(r.ProgramaId)
                orderby a.GeneradaEn descending
                select a).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<AlertaDeRevisionDto>> AlertasVigentesTodas(CancellationToken ct) =>
+        await (from a in db.Set<AlertaDeRevisionDto>().AsNoTracking()
+               join r in RevisionesVigentes() on a.SuspensionId equals r.SuspensionId
+               orderby a.GeneradaEn descending
+               select a).ToListAsync(ct);
 }

@@ -55,7 +55,7 @@ public sealed class ConsultaDePeriodoAdapter : IConsultaDePeriodo
 
         var dto = await respuesta.Content.ReadFromJsonAsync<RespuestaDePeriodo>(ct);
         if (dto?.Id != id || dto.FechaInicio is not DateOnly inicio || dto.FechaFin is not DateOnly fin ||
-            fecha > fin || (fecha < inicio && dto.Estado != "Activo")) return false;
+            fecha > fin || (fecha < inicio && !string.Equals(dto.Estado, "Actual", StringComparison.OrdinalIgnoreCase))) return false;
         var periodo = PeriodoAcademico.Crear(dto.Codigo);
         return periodo.EsExito && periodo.Valor == codigo;
     }
@@ -97,7 +97,7 @@ public static class ConsultaDePeriodoExtensions
     public static IServiceCollection AgregarConsultaDePeriodo(
         this IServiceCollection services, IConfiguration configuracion, bool esDesarrollo)
     {
-        var simulado = configuracion.GetValue<bool>(ClaveSimulado);
+        var simulado = configuracion.LeerBooleano(ClaveSimulado);
         var url = configuracion[ClaveUrl];
 
         if (simulado && !esDesarrollo)
@@ -117,7 +117,7 @@ public static class ConsultaDePeriodoExtensions
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         return services;
     }
 }

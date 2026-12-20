@@ -45,11 +45,11 @@ internal sealed class EscenarioDeConfirmacion
     public static Dinero Usd(decimal monto) => Dinero.Crear(monto, "USD").Valor;
 
     /// <summary>Calendario de la beca con un único desembolso al Becario en el estado indicado.</summary>
-    public void UsarProgramado(decimal monto, EstadoDesembolso estado = EstadoDesembolso.Programado)
+    public void UsarProgramado(decimal monto, EstadoDesembolso estado = EstadoDesembolso.Programado, Destinatario? destino = null)
     {
         var desembolso = Desembolso.Reconstituir(
             DesembolsoId.Nuevo(), Usd(monto), new DateOnly(2026, 3, 1),
-            Destinatario.ParaBecario(Becario), estado, null);
+            destino ?? Destinatario.ParaBecario(Becario), estado, null);
 
         Calendario = CalendarioDeDesembolsos.Reconstituir(
             CalendarioId.Nuevo(), Beca, Becario, PeriodoAcademico.Crear("2026-1").Valor,

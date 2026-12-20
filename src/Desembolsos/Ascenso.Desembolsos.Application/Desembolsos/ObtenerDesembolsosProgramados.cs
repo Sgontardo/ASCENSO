@@ -27,9 +27,12 @@ public sealed class ObtenerDesembolsosProgramadosHandler
     public async Task<Result<IReadOnlyList<DesembolsoProgramadoDto>>> Handle(
         ObtenerDesembolsosProgramados consulta, CancellationToken ct)
     {
-        var acceso = ConfirmacionMapeo.AutorizarAdministradorFinanciero(_usuario);
-        if (acceso.EsFallo)
-            return Result.Fallo<IReadOnlyList<DesembolsoProgramadoDto>>(acceso.Error);
+        if (!_usuario.TieneRol("Integracion"))
+        {
+            var acceso = ConfirmacionMapeo.AutorizarAdministradorFinanciero(_usuario);
+            if (acceso.EsFallo)
+                return Result.Fallo<IReadOnlyList<DesembolsoProgramadoDto>>(acceso.Error);
+        }
 
         if (consulta.ProgramaId == Guid.Empty)
             return Error.Validacion("El identificador del programa no es válido.");

@@ -13,7 +13,7 @@ public static class ConfiguracionDeRateLimiting
     public static void AgregarLimitesOtp(this IServiceCollection servicios, IConfiguration config)
     {
         const string prefijo = "DESEMBOLSOS_OTP_RATE_LIMIT_";
-        var activo = config.GetValue<bool?>(prefijo + "HABILITADO") ?? true;
+        var activo = Ascenso.Desembolsos.Infrastructure.Integracion.ConfiguracionSegura.LeerBooleano(config, prefijo + "HABILITADO", porDefecto: true);
         int Leer(string clave, int defecto)
         {
             var valor = config.GetValue<int?>(prefijo + clave) ?? defecto;

@@ -23,6 +23,8 @@ public sealed class GenerarReporteFinancieroJob(GeneradorDeReporteFinanciero gen
         await generador.Ejecutar(id, limite.Token);
     }
 
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task Mantener(CancellationToken ct)
     {
         var ahora = reloj.Ahora;
@@ -32,16 +34,37 @@ public sealed class GenerarReporteFinancieroJob(GeneradorDeReporteFinanciero gen
         if (cola.Disponible)
         {
             var pendientes = await db.ReportesFinancieros.Where(x => x.Estado == "Pendiente" && x.SegundoPlano &&
+                (x.ReencoladoEn == null || x.ReencoladoEn < vencido) &&
                 x.SolicitadoEn < ahora.AddMinutes(-2)).OrderBy(x => x.SolicitadoEn).Take(100).Select(x => x.Id).ToListAsync(ct);
-            foreach (var id in pendientes) cola.Encolar(id);
+            foreach (var id in pendientes)
+            {
+                var reservado = await db.ReportesFinancieros.Where(x => x.Id == id && x.Estado == "Pendiente"
+                        && (x.ReencoladoEn == null || x.ReencoladoEn < vencido))
+                    .ExecuteUpdateAsync(u => u.SetProperty(x => x.ReencoladoEn, ahora), ct);
+                if (reservado == 1)
+                    cola.Encolar(id);
+            }
         }
-        var caducados = await db.ReportesFinancieros.Where(x => x.ExpiraEn <= ahora && x.RutaArchivo != null)
-            .OrderBy(x => x.ExpiraEn).Take(100).ToListAsync(ct);
+        var caducados = await db.ReportesFinancieros.AsNoTracking()
+            .Where(x => x.ExpiraEn <= ahora && x.RutaArchivo != null)
+            .OrderBy(x => x.ExpiraEn).Take(100)
+            .Select(x => new { x.Id, x.RutaArchivo }).ToListAsync(ct);
         foreach (var fila in caducados)
         {
-            await almacen.Eliminar(fila.RutaArchivo!, ct);
-            fila.RutaArchivo = null;
+            try
+            {
+                await almacen.Eliminar(fila.RutaArchivo!, ct);
+                await db.ReportesFinancieros.Where(x => x.Id == fila.Id)
+                    .ExecuteUpdateAsync(u => u.SetProperty(x => x.RutaArchivo, (string?)null), ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Se reintentará en la próxima corrida de mantenimiento sin bloquear el resto del lote.
+            }
         }
-        await db.SaveChangesAsync(ct);
     }
 }

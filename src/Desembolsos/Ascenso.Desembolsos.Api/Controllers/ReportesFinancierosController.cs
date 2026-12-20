@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Desembolsos.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos/reportes/financiero")]
 [Authorize(Policy = ClaimsDeAscenso.Reportes)]
 [ProducesResponseType(403)]
@@ -21,7 +22,7 @@ public sealed class ReportesFinancierosController(ISender sender) : ControllerBa
     [ProducesResponseType(typeof(RespuestaReporte), 202)]
     [ProducesResponseType(400)]
     public Task<IActionResult> Generar([FromBody] Criterios? criterios, CancellationToken ct) =>
-        criterios == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) :
+        criterios == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(ResultadoHttp.Problema(Domain.Comun.Error.Validacion("Criterios de reporte inválidos."))) :
         Ejecutar(new GenerarReporteFinanciero(criterios), ct);
 
     /// <summary>Consulta el estado y las cifras del reporte propio.</summary>

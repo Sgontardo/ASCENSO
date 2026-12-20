@@ -21,6 +21,9 @@ public sealed class UsuarioActual : IUsuarioActual
     public string Rol =>
         Usuario.IsInRole(ClaimsDeAscenso.RolBecario) ? ClaimsDeAscenso.RolBecario
         : Usuario.IsInRole(ClaimsDeAscenso.RolAdministradorFinanciero) ? ClaimsDeAscenso.RolAdministradorFinanciero
+        : Usuario.IsInRole("Direccion") ? "Direccion"
+        : Usuario.IsInRole("Coordinador") ? "Coordinador"
+        : Usuario.IsInRole(ClaimsDeAscenso.RolIntegracion) ? ClaimsDeAscenso.RolIntegracion
         : Usuario.FindFirstValue(ClaimTypes.Role)
           ?? (Usuario.Identity?.IsAuthenticated == true ? "SinRol" : "Anonimo");
 

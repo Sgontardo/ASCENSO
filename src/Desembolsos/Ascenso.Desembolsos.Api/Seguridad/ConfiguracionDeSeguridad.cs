@@ -68,6 +68,12 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion));
 
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaFinanzasOIntegracion, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(contexto =>
+                    contexto.User.IsInRole(ClaimsDeAscenso.RolIntegracion) ||
+                    (contexto.User.IsInRole(ClaimsDeAscenso.RolAdministradorFinanciero) && TieneSegundoFactor(contexto.User))));
+
             autorizacion.AddPolicy("AlertasDeRevisionDeSuspension", politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole("Coordinador")
@@ -89,12 +95,26 @@ public static class ConfiguracionDeSeguridad
     {
         foreach (var claim in identidad.FindAll(ClaimsDeAscenso.RolesDelRealm).ToList())
         {
-            using var json = JsonDocument.Parse(claim.Value);
-            if (!json.RootElement.TryGetProperty("roles", out var roles) || roles.ValueKind != JsonValueKind.Array)
-                continue;
+            try
+            {
+                using var json = JsonDocument.Parse(claim.Value);
+                if (json.RootElement.ValueKind != JsonValueKind.Object
+                    || !json.RootElement.TryGetProperty("roles", out var roles)
+                    || roles.ValueKind != JsonValueKind.Array)
+                    continue;
 
-            foreach (var rol in roles.EnumerateArray().Select(r => r.GetString()).OfType<string>())
-                identidad.AddClaim(new Claim(ClaimTypes.Role, rol));
+                foreach (var rol in roles.EnumerateArray()
+                    .Where(r => r.ValueKind == JsonValueKind.String)
+                    .Select(r => r.GetString())
+                    .OfType<string>())
+                {
+                    identidad.AddClaim(new Claim(ClaimTypes.Role, rol));
+                }
+            }
+            catch (JsonException)
+            {
+                // Claim realm_access malformado: se ignora sin provocar HTTP 500.
+            }
         }
     }
 }

@@ -3,8 +3,10 @@ using Ascenso.Desembolsos.Api.Http;
 using Ascenso.Desembolsos.Api.Seguridad;
 using Ascenso.Desembolsos.Application;
 using Ascenso.Desembolsos.Infrastructure;
+using Ascenso.Desembolsos.Infrastructure.Integracion;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +17,8 @@ builder.Services
     .ConfigureApiBehaviorOptions(o => o.SuppressModelStateInvalidFilter = true) // valida ValidacionBehavior
     .AddJsonOptions(json => json.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks()
+    .AddCheck<VerificacionDeBaseDeDatos>("postgresql");
 builder.Services.AddExceptionHandler<ManejadorDeExcepciones>();
 
 builder.Services.AgregarAplicacion();
@@ -60,7 +64,7 @@ if (esDesarrollo)
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    if (app.Configuration.GetValue<bool>("Desembolsos:AplicarMigracionesAlIniciar"))
+    if (app.Configuration.LeerBooleano("Desembolsos:AplicarMigracionesAlIniciar"))
     {
         await using var alcance = app.Services.CreateAsyncScope();
         await alcance.ServiceProvider.GetRequiredService<DesembolsosDbContext>().Database.MigrateAsync();
@@ -71,8 +75,32 @@ app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
 
 public partial class Program { }
+
+file sealed class VerificacionDeBaseDeDatos(IServiceScopeFactory scopes) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<DesembolsosDbContext>();
+            if (!await db.Database.CanConnectAsync(ct))
+                return HealthCheckResult.Unhealthy("No se pudo conectar a PostgreSQL.");
+            var catalogo = scope.ServiceProvider.GetRequiredService<CatalogoBancario>();
+            if (!catalogo.EsDesarrollo && !catalogo.TieneReglas &&
+                !await db.ReglasDeCuenta.AnyAsync(x => x.Banco.ToLower() != "banco uno", ct))
+                return HealthCheckResult.Unhealthy("Faltan reglas bancarias aprobadas.");
+            return HealthCheckResult.Healthy("PostgreSQL disponible.");
+        }
+        catch (Exception ex)
+        {
+            return HealthCheckResult.Unhealthy("Error al verificar PostgreSQL.", ex);
+        }
+    }
+}

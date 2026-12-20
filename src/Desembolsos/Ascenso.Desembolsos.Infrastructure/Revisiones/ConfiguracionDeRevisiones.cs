@@ -45,9 +45,24 @@ internal sealed class EjecutarAvisoDeRevision(IServiceScopeFactory scopes) : IEj
 {
     public async Task<Result> Ejecutar(Guid suspensionId, CancellationToken ct)
     {
+        // Precargar fuera de la transacción. El segundo scope relee la revisión bajo bloqueo.
+        ContextoPrevio previo;
+        await using (var lectura = scopes.CreateAsyncScope())
+        {
+            var sp = lectura.ServiceProvider;
+            var revision = await sp.GetRequiredService<IRevisionDeSuspensionRepository>().ObtenerAsync(suspensionId, ct);
+            if (revision is null)
+                return Result.Exito();
+            var resultado = await sp.GetRequiredService<IContextoDeBecaPort>()
+                .Obtener(revision.BecaId, revision.ProgramaId, ct);
+            if (resultado.EsFallo)
+                return resultado.Error;
+            previo = new(revision.BecaId, revision.ProgramaId, resultado.Valor);
+        }
+
         await using var scope = scopes.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<ISender>()
-            .Send(new RegistrarAvisoDeRevisionVencida(suspensionId), ct);
+            .Send(new RegistrarAvisoDeRevisionVencida(suspensionId) { Contexto = previo }, ct);
     }
 }
 
@@ -61,7 +76,8 @@ internal static class RevisionesExtensions
         services.AddSingleton(ajustes.Politica);
         services.AddScoped<AlertarRevisionesDeSuspensionService>();
         services.AddSingleton<IEjecutarAvisoDeRevision, EjecutarAvisoDeRevision>();
-        services.AddHttpClient<IAlcanceDeAlertasDeRevision, AlcanceDeAlertasHttp>(http => http.Timeout = TimeSpan.FromSeconds(5));
+        services.AddHttpClient<IAlcanceDeAlertasDeRevision, AlcanceDeAlertasHttp>(http => http.Timeout = TimeSpan.FromSeconds(5))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.RemoveAll<IRequestHandler<RegistrarAvisoDeRevisionVencida, Result>>();
         services.AddScoped<IRequestHandler<RegistrarAvisoDeRevisionVencida, Result>>(sp => new RegistrarAvisoDeRevisionVencidaHandler(
             sp.GetRequiredService<IRevisionDeSuspensionRepository>(), sp.GetRequiredService<IBecasParaPagosRepository>(),

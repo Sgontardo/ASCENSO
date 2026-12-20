@@ -25,6 +25,7 @@ public static class ResultadoHttp
         "Calendario.EstadoDeBecaNoVerificable" => StatusCodes.Status503ServiceUnavailable,
         "Convenio.ServicioNoDisponible" => StatusCodes.Status503ServiceUnavailable,
         "Reporte.ServicioNoDisponible" => StatusCodes.Status503ServiceUnavailable,
+        "Transitorio.Autorizacion" => StatusCodes.Status503ServiceUnavailable,
         var c when c.StartsWith("Validacion.", StringComparison.Ordinal) => StatusCodes.Status400BadRequest,
         _ => StatusCodes.Status422UnprocessableEntity
     };

@@ -6,9 +6,15 @@ using Microsoft.Extensions.Configuration;
 
 namespace Ascenso.Desembolsos.Infrastructure.Revisiones;
 
-internal sealed class AlcanceDeAlertasHttp(HttpClient http, IConfiguration config) : IAlcanceDeAlertasDeRevision
+internal sealed class AlcanceDeAlertasHttp(HttpClient http, IConfiguration config) : IAlcanceDeAlertasGlobal
 {
     public async Task<Result<IReadOnlyCollection<Guid>>> Obtener(UsuarioId usuario, CancellationToken ct)
+    {
+        var resultado = await ObtenerAlcance(usuario, ct);
+        return resultado.EsFallo ? resultado.Error : Result.Exito(resultado.Valor.Programas);
+    }
+
+    public async Task<Result<AlcanceDeAlertas>> ObtenerAlcance(UsuarioId usuario, CancellationToken ct)
     {
         var fallo = new Error("Transitorio.Autorizacion", "No se pudo verificar el alcance del coordinador.");
         if (!Uri.TryCreate(config["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var baseUri))
@@ -22,7 +28,8 @@ internal sealed class AlcanceDeAlertasHttp(HttpClient http, IConfiguration confi
                 return fallo;
             if (!contexto.Activo || contexto.Tipo != "Coordinador")
                 return Error.AccesoDenegado;
-            return Result.Exito<IReadOnlyCollection<Guid>>(contexto.Programas ?? []);
+            var todos = string.Equals(contexto.Alcance, "Todos", StringComparison.OrdinalIgnoreCase);
+            return Result.Exito(new AlcanceDeAlertas(todos, todos ? [] : contexto.Programas ?? []));
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException ||
             ex is OperationCanceledException && !ct.IsCancellationRequested)
@@ -31,5 +38,5 @@ internal sealed class AlcanceDeAlertasHttp(HttpClient http, IConfiguration confi
         }
     }
 
-    private sealed record Contexto(Guid UsuarioId, bool Activo, string? Tipo, Guid[]? Programas);
+    private sealed record Contexto(Guid UsuarioId, bool Activo, string? Tipo, Guid[]? Programas, string? Alcance = null);
 }

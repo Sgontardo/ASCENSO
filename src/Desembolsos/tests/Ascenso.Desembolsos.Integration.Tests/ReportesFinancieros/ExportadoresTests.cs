@@ -33,4 +33,13 @@ public class ExportadoresTests
         Assert.Contains("\"'=1+1\"", csv);
         Assert.Contains("\"'\t+cmd\"", csv);
     }
+
+    [Fact]
+    public void PdfSinFilasGeneraDocumentoValido()
+    {
+        var bytes = new ExportadorPdf().Generar([], DateTimeOffset.UtcNow);
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.Equal(1, pdf.NumberOfPages);
+        Assert.Contains("No se encontraron datos", pdf.GetPage(1).Text);
+    }
 }

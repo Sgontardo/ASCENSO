@@ -7,12 +7,21 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 namespace Ascenso.Desembolsos.Infrastructure.ReportesFinancieros;
 
+// Serializa la inicialización y solo conserva resultados exitosos.
+internal sealed class InicializacionReintentable<T>(Func<T> crear) where T : class
+{
+    private readonly object puerta = new();
+    private T? valor;
+    public T Value { get { lock (puerta) return valor ??= crear(); } }
+    public bool IsValueCreated { get { lock (puerta) return valor is not null; } }
+}
+
 public sealed class AlmacenDeArchivosFirebase : IAlmacenDeArchivos, IDisposable
 {
     readonly IConfiguration config;
-    readonly Lazy<GoogleCredential> credencial;
-    readonly Lazy<StorageClient> cliente;
-    readonly Lazy<UrlSigner> firmador;
+    readonly InicializacionReintentable<GoogleCredential> credencial;
+    readonly InicializacionReintentable<StorageClient> cliente;
+    readonly InicializacionReintentable<UrlSigner> firmador;
 
     public AlmacenDeArchivosFirebase(IConfiguration config)
     {

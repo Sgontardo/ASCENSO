@@ -38,7 +38,7 @@ public sealed class RecuperarBaseFinancieraHandler(IBecasParaPagosRepository bec
             if (monto.EsFallo) return monto.Error;
             if (periodo.EsFallo) return periodo.Error;
             var baseVerificada = new BecaParaPagos(id, new BecarioId(a.BecarioId.Value), a.ProgramaId.Value,
-                a.UniversidadId is Guid u ? new UniversidadId(u) : null, EstadoDeLaBeca.Activa, monto.Valor,
+                a.UniversidadId is Guid u && u != Guid.Empty ? new UniversidadId(u) : null, EstadoDeLaBeca.Activa, monto.Valor,
                 periodo.Valor, a.CompromisoExigido, a.CompromisoExigido, 2, cmd.Suspension.Instante, 2);
             if (actual is null) await becas.AgregarAsync(baseVerificada, ct);
             else await becas.ActualizarAsync(baseVerificada, ct);

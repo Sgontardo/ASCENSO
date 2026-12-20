@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Desembolsos.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos/alertas/revision-de-suspension")]
 [Authorize(Policy = "AlertasDeRevisionDeSuspension")]
 public sealed class AlertasDeRevisionController(ISender sender) : ControllerBase

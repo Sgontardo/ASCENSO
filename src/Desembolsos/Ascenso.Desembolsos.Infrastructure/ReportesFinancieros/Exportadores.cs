@@ -57,6 +57,22 @@ public sealed class ExportadorPdf : IExportadorDeReporte
     public string Formato => "PDF";
     public byte[] Generar(ReporteFinancieroDto[] filas, DateTimeOffset corte) => Document.Create(doc =>
     {
+        if (filas.Length == 0)
+        {
+            doc.Page(page =>
+            {
+                page.Margin(36);
+                page.DefaultTextStyle(s => s.FontFamily("Lato").FontSize(10));
+                page.Header().PaddingBottom(16).Column(c =>
+                {
+                    c.Item().Text("Estado financiero por programa").Bold().FontSize(18);
+                    c.Item().Text($"Corte UTC {corte.UtcDateTime:O}").FontSize(9);
+                });
+                page.Content().Text("No se encontraron datos para los criterios seleccionados.");
+                page.Footer().AlignRight().Text(x => x.CurrentPageNumber());
+            });
+            return;
+        }
         foreach (var fila in filas) doc.Page(page =>
         {
             page.Margin(36);

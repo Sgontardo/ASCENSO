@@ -190,6 +190,7 @@ public sealed class CalendarioDesembolsosRepository
             DestinatarioId = d.Destinatario.Id,
             Estado = d.Estado.ToString(),
             DesembolsoOrigenId = d.DesembolsoOrigenId?.Valor,
+            EsRemanenteParcial = d.EsRemanenteParcial,
             ConfirmadoEn = d.ConfirmadoEn
         };
         CopiarPago(fila, d.Pago);
@@ -292,6 +293,7 @@ public sealed class CalendarioDesembolsosRepository
                 ReconstituirFalla(d),
                 ReconstituirDevolucion(d, moneda),
                 d.CausaDeCancelacion is { } causa ? Enum.Parse<CausaDeCancelacion>(causa) : null,
-                d.CanceladoEn)).ToList());
+                d.CanceladoEn,
+                d.EsRemanenteParcial)).ToList());
     }
 }

@@ -10,7 +10,7 @@ public sealed class Desembolso
 {
     private Desembolso(
         DesembolsoId id, Dinero monto, DateOnly fechaProgramada, Destinatario destinatario,
-        EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId,
+        EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId, bool esRemanenteParcial = false,
         DatosDelPago? pago = null, DateTimeOffset? confirmadoEn = null,
         FallaRegistrada? falla = null, DevolucionRegistrada? devolucion = null,
         CausaDeCancelacion? causaDeCancelacion = null, DateTimeOffset? canceladoEn = null)
@@ -21,6 +21,7 @@ public sealed class Desembolso
         Destinatario = destinatario;
         Estado = estado;
         DesembolsoOrigenId = desembolsoOrigenId;
+        EsRemanenteParcial = esRemanenteParcial;
         Pago = pago;
         ConfirmadoEn = confirmadoEn;
         Falla = falla;
@@ -36,6 +37,7 @@ public sealed class Desembolso
     public Destinatario Destinatario { get; }
     public EstadoDesembolso Estado { get; private set; }
     public DesembolsoId? DesembolsoOrigenId { get; }
+    public bool EsRemanenteParcial { get; }
     public DatosDelPago? Pago { get; private set; }
     public DateTimeOffset? ConfirmadoEn { get; private set; }
     public FallaRegistrada? Falla { get; private set; }
@@ -44,8 +46,9 @@ public sealed class Desembolso
     public DateTimeOffset? CanceladoEn { get; private set; }
 
     internal static Desembolso Programar(
-        Dinero monto, DateOnly fecha, Destinatario destinatario, DesembolsoId? origen = null) =>
-        new(DesembolsoId.Nuevo(), monto, fecha, destinatario, EstadoDesembolso.Programado, origen);
+        Dinero monto, DateOnly fecha, Destinatario destinatario,
+        DesembolsoId? origen = null, bool esRemanenteParcial = false) =>
+        new(DesembolsoId.Nuevo(), monto, fecha, destinatario, EstadoDesembolso.Programado, origen, esRemanenteParcial);
 
     internal static Desembolso Detener(
         Dinero monto, DateOnly fecha, Destinatario destinatario, DesembolsoId origen) =>
@@ -57,8 +60,9 @@ public sealed class Desembolso
         EstadoDesembolso estado, DesembolsoId? desembolsoOrigenId,
         DatosDelPago? pago = null, DateTimeOffset? confirmadoEn = null,
         FallaRegistrada? falla = null, DevolucionRegistrada? devolucion = null,
-        CausaDeCancelacion? causaDeCancelacion = null, DateTimeOffset? canceladoEn = null) =>
-        new(id, monto, fechaProgramada, destinatario, estado, desembolsoOrigenId,
+        CausaDeCancelacion? causaDeCancelacion = null, DateTimeOffset? canceladoEn = null,
+        bool esRemanenteParcial = false) =>
+        new(id, monto, fechaProgramada, destinatario, estado, desembolsoOrigenId, esRemanenteParcial,
             pago, confirmadoEn, falla, devolucion, causaDeCancelacion, canceladoEn);
 
     /// <summary>Monto neto que realmente llegó y permanece pagado (CA-44.6, INV-CAL-13).</summary>

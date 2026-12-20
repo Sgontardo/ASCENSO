@@ -105,7 +105,7 @@ public sealed class CalendarioDeDesembolsosQueries
             join b in _db.BecasParaPagos.AsNoTracking() on c.BecaId equals b.BecaId into becas
             from b in becas.DefaultIfEmpty()
             where (d.Estado == fallido || d.Estado == devuelto)
-                  && !_db.Desembolsos.Any(h => h.DesembolsoOrigenId == d.DesembolsoId)
+                  && !_db.Desembolsos.Any(h => h.DesembolsoOrigenId == d.DesembolsoId && !h.EsRemanenteParcial)
             select new
             {
                 d.DesembolsoId,

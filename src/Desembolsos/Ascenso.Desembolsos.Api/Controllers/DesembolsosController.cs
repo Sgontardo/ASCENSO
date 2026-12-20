@@ -11,11 +11,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ascenso.Desembolsos.Api.Controllers;
 
-/// <summary>Gestión de desembolsos: confirmación con OTP (HU-43), fallas, devoluciones y reprogramación (HU-44). Solo Administrador financiero con 2FA.</summary>
+/// <summary>Gestión de desembolsos: confirmación con OTP (HU-43), fallas, devoluciones y reprogramación (HU-44). Solo Administrador financiero con 2FA (consulta de programados también admite Integracion para Área 5).</summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/desembolsos")]
 [Produces("application/json")]
-[Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
 public sealed class DesembolsosController : ControllerBase
 {
     private readonly ISender _sender;
@@ -24,6 +24,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Lista los desembolsos en estado Programado, con filtro opcional por fecha programada y programa.</summary>
     [HttpGet("programados")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaFinanzasOIntegracion)]
     [ProducesResponseType(typeof(IReadOnlyList<DesembolsoProgramadoDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -38,6 +39,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Valida los datos del pago y envía un código de verificación de un solo uso ligado a su huella (HU-43, paso 1).</summary>
     [HttpPost("{desembolsoId:guid}/confirmacion/solicitud")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
     [EnableRateLimiting(ConfiguracionDeRateLimiting.Solicitud)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(EmisionDeOtp), StatusCodes.Status202Accepted)]
@@ -58,6 +60,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Valida el código, verifica en Seguimiento que la beca esté Activa o Renovada y confirma el desembolso como Pagado (HU-43, paso 2).</summary>
     [HttpPost("{desembolsoId:guid}/confirmacion")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
     [EnableRateLimiting(ConfiguracionDeRateLimiting.Confirmacion)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(ConfirmacionDeDesembolsoDto), StatusCodes.Status200OK)]
@@ -78,6 +81,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Lista la bandeja "Desembolsos por resolver": Fallidos y Devueltos sin reprogramación ni cancelación (HU-44 FA-5).</summary>
     [HttpGet("por-resolver")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
     [ProducesResponseType(typeof(IReadOnlyList<DesembolsoPorResolverDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -91,6 +95,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Marca como Fallido un desembolso Programado cuya transferencia no llegó a salir y notifica al Becario (HU-44 FA-1).</summary>
     [HttpPost("{desembolsoId:guid}/falla")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
     [ProducesResponseType(typeof(DesembolsoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -108,6 +113,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Marca como Devuelto un desembolso Pagado, publica DesembolsoDevuelto y pide al Becario verificar sus datos de pago (HU-44).</summary>
     [HttpPost("{desembolsoId:guid}/devolucion")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
     [ProducesResponseType(typeof(DesembolsoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -125,6 +131,7 @@ public sealed class DesembolsosController : ControllerBase
 
     /// <summary>Reprograma un desembolso Fallido o Devuelto (Programado o Detenido según el estado de la beca) o lo cancela si la beca terminó (HU-44).</summary>
     [HttpPost("{desembolsoId:guid}/reprogramacion")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaAdministradorFinanciero)]
     [ProducesResponseType(typeof(ReprogramacionDeDesembolsoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

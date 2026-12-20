@@ -77,14 +77,19 @@ public class UsuarioActualTests
         u.BecarioId.Should().BeNull();
     }
 
-    [Fact]
-    public void AdministradorFinanciero_con_roles_auxiliares_previos_conserva_su_rol()
+    [Theory]
+    [InlineData("AdministradorFinanciero")]
+    [InlineData("Direccion")]
+    [InlineData("Coordinador")]
+    [InlineData("Integracion")]
+    public void Roles_de_negocio_con_roles_auxiliares_previos_conservan_su_rol(string rolDeNegocio)
     {
         var u = Crear(Autenticado(
             new Claim(ClaimsDeAscenso.Sujeto, Sujeto.ToString()),
             new Claim(ClaimTypes.Role, "default-roles-ascenso"),
-            new Claim(ClaimTypes.Role, ClaimsDeAscenso.RolAdministradorFinanciero)));
+            new Claim(ClaimTypes.Role, "offline_access"),
+            new Claim(ClaimTypes.Role, rolDeNegocio)));
 
-        u.Rol.Should().Be(ClaimsDeAscenso.RolAdministradorFinanciero);
+        u.Rol.Should().Be(rolDeNegocio);
     }
 }
