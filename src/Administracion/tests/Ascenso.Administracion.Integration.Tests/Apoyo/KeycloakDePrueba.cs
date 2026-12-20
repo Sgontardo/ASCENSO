@@ -86,7 +86,18 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
                 new { name = "amr", protocol = "openid-connect", protocolMapper = "oidc-amr-mapper",
                     config = new Dictionary<string, string> { ["access.token.claim"] = "true", ["id.token.claim"] = "true" } },
                 new { name = "audiencia", protocol = "openid-connect", protocolMapper = "oidc-audience-mapper",
-                    config = new Dictionary<string, string> { ["included.custom.audience"] = "administracion-api", ["access.token.claim"] = "true" } }
+                    config = new Dictionary<string, string> { ["included.custom.audience"] = "administracion-api", ["access.token.claim"] = "true" } },
+                new { name = "becarioId", protocol = "openid-connect", protocolMapper = "oidc-usermodel-attribute-mapper",
+                    config = new Dictionary<string, string>
+                    {
+                        ["user.attribute"] = "becarioId",
+                        ["claim.name"] = "becarioId",
+                        ["jsonType.label"] = "String",
+                        ["multivalued"] = "false",
+                        ["access.token.claim"] = "true",
+                        ["id.token.claim"] = "true",
+                        ["userinfo.token.claim"] = "true"
+                    } }
             }
         })).EnsureSuccessStatusCode();
         // Cliente del navegador (flujo con formularios) sin PKCE, para recorrer las pantallas de Keycloak.

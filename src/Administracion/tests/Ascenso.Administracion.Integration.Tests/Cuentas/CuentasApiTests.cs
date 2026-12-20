@@ -140,15 +140,18 @@ public sealed class CuentasApiTests : IClassFixture<ApiDePrueba>
     {
         var creada = (await (await _api.CreateClient().PostAsJsonAsync(Ruta, Solicitud(Correo())))
             .Content.ReadFromJsonAsync<CuentaCreadaDto>(ApiJson.Opciones))!;
+        var becarioId = Guid.NewGuid();
         var sobre = new
         {
             eventoId = Guid.NewGuid(), tipo = "BecarioHabilitado", origen = "Ascenso.Programas", ocurridoEn = DateTimeOffset.UtcNow,
-            correlacion = "prueba-hu73", contenido = new { becarioId = Guid.NewGuid(), usuarioId = creada.Id }
+            correlacion = "prueba-hu73", contenido = new { becarioId, usuarioId = creada.Id }
         };
         (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 
-        Proveedor.Cuenta(new(creada.Id))!.Roles.Should().BeEquivalentTo(new[] { "Postulante", "Becario" });
+        var enKeycloak = Proveedor.Cuenta(new(creada.Id))!;
+        enKeycloak.Roles.Should().BeEquivalentTo(new[] { "Postulante", "Becario" });
+        enKeycloak.Atributos.Should().ContainKey("becarioId").WhoseValue.Should().Be(becarioId.ToString());
         await using var alcance = _api.Services.CreateAsyncScope();
         var cuenta = await alcance.ServiceProvider.GetRequiredService<AdministracionDbContext>().Cuentas.AsNoTracking()
             .SingleAsync(c => c.Id == new Domain.Comun.UsuarioId(creada.Id));

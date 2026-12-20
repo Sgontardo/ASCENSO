@@ -102,6 +102,9 @@ public interface IProveedorDeIdentidad
 
     /// <summary>Agrega un rol del realm a la cuenta; si ya lo tiene, no pasa nada (CA-73.5).</summary>
     Task<Result> AgregarRolAsync(UsuarioId id, string rol, CancellationToken ct = default);
+
+    /// <summary>Guarda un atributo de usuario en el proveedor de identidad preservando los atributos existentes.</summary>
+    Task<Result> EstablecerAtributoAsync(UsuarioId id, string nombre, string valor, CancellationToken ct = default);
 }
 
 /// <summary>Lado de lectura (CQRS).</summary>
