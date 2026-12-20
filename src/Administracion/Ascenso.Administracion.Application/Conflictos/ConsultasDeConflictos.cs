@@ -1,4 +1,5 @@
 using Ascenso.Administracion.Application.Abstracciones;
+using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
 using MediatR;
@@ -12,9 +13,11 @@ namespace Ascenso.Administracion.Application.Conflictos;
 public sealed record ConsultarConflictoDeInteres(Guid DeclaranteId, Guid PostulanteId) : IRequest<Result<TieneConflictoDto>>, IConsulta;
 
 /// <summary>Conflictos que declaró el usuario actual.</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.DeclararConflictoDeInteres)]
 public sealed record ListarMisConflictos : IRequest<Result<IReadOnlyList<ConflictoDto>>>, IConsulta;
 
 /// <summary>Bandeja de reasignaciones de la Dirección, opcionalmente filtrada por estado.</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record ListarReasignaciones(EstadoDeReasignacion? Estado) : IRequest<Result<IReadOnlyList<ResponsableAlternoDto>>>, IConsulta;
 
 internal sealed class ConsultasDeConflictos :
@@ -44,7 +47,5 @@ internal sealed class ConsultasDeConflictos :
         Result.Exito(await _lectura.DeclaradosPorAsync(_usuario.Id, ct));
 
     public async Task<Result<IReadOnlyList<ResponsableAlternoDto>>> Handle(ListarReasignaciones consulta, CancellationToken ct) =>
-        _usuario.Rol == nameof(RolDelPersonal.Direccion)
-            ? Result.Exito(await _lectura.ReasignacionesAsync(consulta.Estado, ct))
-            : Error.AccesoDenegado;
+        Result.Exito(await _lectura.ReasignacionesAsync(consulta.Estado, ct));
 }

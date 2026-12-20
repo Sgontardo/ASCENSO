@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
@@ -149,6 +150,27 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
         return atributos;
     }
 
+    /// <summary>Vigencia actual de los enlaces de acción generados por administración en el realm de prueba.</summary>
+    public async Task<int> ActionTokenGeneratedByAdminLifespanAsync()
+    {
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenDeAdministrador(http));
+        var realm = await http.GetFromJsonAsync<JsonElement>($"{UrlDeKeycloak}/admin/realms/ascenso");
+        return realm.GetProperty("actionTokenGeneratedByAdminLifespan").GetInt32();
+    }
+
+    /// <summary>Actualiza <c>actionTokenGeneratedByAdminLifespan</c> del realm de prueba vía Admin API.</summary>
+    public async Task EstablecerActionTokenGeneratedByAdminLifespanAsync(int segundos)
+    {
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenDeAdministrador(http));
+        var realm = await http.GetFromJsonAsync<JsonElement>($"{UrlDeKeycloak}/admin/realms/ascenso");
+        var representacion = JsonNode.Parse(realm.GetRawText())!.AsObject();
+        representacion["actionTokenGeneratedByAdminLifespan"] = segundos;
+        var respuesta = await http.PutAsJsonAsync($"{UrlDeKeycloak}/admin/realms/ascenso", representacion);
+        respuesta.EnsureSuccessStatusCode();
+    }
+
     /// <summary>Código TOTP de 6 dígitos (RFC 6238, HMAC-SHA1, 30 s) para el instante dado.</summary>
     public static string CodigoTotp(string secreto, DateTimeOffset instante)
     {
@@ -287,7 +309,12 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
         private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         private readonly Dictionary<string, string> _cookies = new();
 
-        public async Task<string> Abrir(HttpMethod metodo, string url, HttpContent? contenido = null)
+        public async Task<string> Abrir(HttpMethod metodo, string url, HttpContent? contenido = null) =>
+            (await AbrirConEstado(metodo, url, contenido)).Html;
+
+        /// <summary>Abre la URL siguiendo redirecciones y devuelve también el estado HTTP final y la URL final.</summary>
+        public async Task<(HttpStatusCode Estado, string Html, string Url)> AbrirConEstado(
+            HttpMethod metodo, string url, HttpContent? contenido = null)
         {
             for (var salto = 0; salto < 10; salto++)
             {
@@ -298,9 +325,10 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
                     foreach (var cookie in nuevas.Select(c => c.Split(';')[0].Split('=', 2)))
                         _cookies[cookie[0]] = cookie[1];
                 var destino = respuesta.Headers.Location;
-                if ((int)respuesta.StatusCode is < 300 or >= 400 || destino is null) return await respuesta.Content.ReadAsStringAsync();
+                if ((int)respuesta.StatusCode is < 300 or >= 400 || destino is null)
+                    return (respuesta.StatusCode, await respuesta.Content.ReadAsStringAsync(), url);
                 url = new Uri(new Uri(url), destino).ToString();
-                if (!url.Contains("/realms/")) return string.Empty; // volvió al portal: la acción terminó
+                if (!url.Contains("/realms/")) return (respuesta.StatusCode, string.Empty, url); // volvió al portal: la acción terminó
                 metodo = HttpMethod.Get;
                 contenido = null;
             }

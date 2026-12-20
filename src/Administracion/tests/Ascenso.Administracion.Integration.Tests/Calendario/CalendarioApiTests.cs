@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Ascenso.Administracion.Application.Calendario;
 using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Infrastructure.Persistencia;
@@ -87,7 +88,14 @@ public sealed class CalendarioApiTests : IClassFixture<ApiDePrueba>
         eventos.Should().Equal(
             "AccesoDenegado", nameof(PeriodoAcademicoCreado), nameof(PeriodoActualCambiado), nameof(PeriodoAcademicoCreado),
             nameof(PeriodoAcademicoModificado), nameof(PeriodoActualCambiado));
-        (await db.Outbox.CountAsync()).Should().Be(eventos.Count);
+        var outbox = await db.Outbox.AsNoTracking().ToListAsync();
+        var eventosDeDominio = outbox.Where(o => o.Tipo != "RegistroDeBitacora").ToList();
+        eventosDeDominio.Select(o => o.Tipo).Should().BeEquivalentTo(eventos);
+        var registrosDeBitacora = outbox.Where(o => o.Tipo == "RegistroDeBitacora").ToList();
+        registrosDeBitacora.Should().HaveCount(eventos.Count, "cada evento de dominio publica su RegistroDeBitacora (§10.1)");
+        foreach (var evento in eventosDeDominio)
+            registrosDeBitacora.Should().ContainSingle(m =>
+                JsonDocument.Parse(m.Contenido, default).RootElement.GetProperty("eventoId").GetGuid() == evento.Id);
         (await db.Bitacora.Where(b => b.Evento == nameof(PeriodoActualCambiado)).Select(b => b.ActorRol).ToListAsync())
             .Should().Contain("Direccion");
     }

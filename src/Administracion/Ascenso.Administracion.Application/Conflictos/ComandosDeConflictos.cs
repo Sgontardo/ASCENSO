@@ -1,4 +1,5 @@
 using Ascenso.Administracion.Application.Abstracciones;
+using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Conflictos;
 using FluentValidation;
@@ -10,11 +11,13 @@ namespace Ascenso.Administracion.Application.Conflictos;
 // retirar un conflicto: es irreversible (CA-79.3).
 
 /// <summary>Declaración de un Coordinador o de la Dirección: exige causa, explicación y confirmación (paso 4).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.DeclararConflictoDeInteres)]
 public sealed record DeclararConflictoDeInteres(
     Guid PostulanteId, CausaDeConflicto? Causa, string? Explicacion, bool Confirmado, Guid? OrigenId)
     : IRequest<Result<ConflictoDeclaradoDto>>, IComando;
 
 /// <summary>La Dirección asigna el responsable alterno de una reasignación pendiente (paso 6).</summary>
+[RequierePermiso(Domain.Usuarios.Permisos.GestionarUsuarios)]
 public sealed record AsignarResponsableAlterno(Guid ResponsableAlternoId, Guid AlternoId) : IRequest<Result>, IComando;
 
 /// <summary>
@@ -63,8 +66,9 @@ internal sealed class ManejadoresDeConflictos :
 
     public async Task<Result<ConflictoDeclaradoDto>> Handle(DeclararConflictoDeInteres comando, CancellationToken ct)
     {
-        if (RolDe(_usuario.Rol) is not { } rol)
-            return Error.AccesoDenegado;
+        // El permiso lo verifica AutorizacionBehavior con el tipo vigente (HU-77). Para el dominio, la Dirección
+        // conserva su rol; el Coordinador y los tipos personalizados (PersonalInterno) actúan como Coordinador.
+        var rol = _usuario.Rol == nameof(RolDelPersonal.Direccion) ? RolDelPersonal.Direccion : RolDelPersonal.Coordinador;
 
         var postulante = new PersonaId(comando.PostulanteId);
         if (await _conflictos.ExisteAsync(_usuario.Id, postulante, ct))
@@ -85,9 +89,6 @@ internal sealed class ManejadoresDeConflictos :
 
     public async Task<Result> Handle(AsignarResponsableAlterno comando, CancellationToken ct)
     {
-        if (_usuario.Rol != nameof(RolDelPersonal.Direccion))
-            return Error.AccesoDenegado;
-
         if (await _reasignaciones.ObtenerAsync(new ResponsableAlternoId(comando.ResponsableAlternoId), ct) is not { } reasignacion)
             return ConflictosErrors.ResponsableAlternoNoEncontrado;
 
@@ -115,14 +116,6 @@ internal sealed class ManejadoresDeConflictos :
         _conflictos.Agregar(conflicto.Valor);
         return true;
     }
-
-    /// <summary>Solo el Coordinador y la Dirección declaran aquí; el comité declara en Evaluación (HU-17).</summary>
-    private static RolDelPersonal? RolDe(string rol) => rol switch
-    {
-        nameof(RolDelPersonal.Coordinador) => RolDelPersonal.Coordinador,
-        nameof(RolDelPersonal.Direccion) => RolDelPersonal.Direccion,
-        _ => null
-    };
 }
 
 /// <summary>Errores de integración de los conflictos.</summary>
