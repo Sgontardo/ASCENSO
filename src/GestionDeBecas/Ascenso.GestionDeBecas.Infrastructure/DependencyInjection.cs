@@ -39,6 +39,14 @@ public static class DependencyInjection
             options.UseNpgsql(CadenaDeConexion.Resolver(cfg)).UseSnakeCaseNamingConvention();
         });
 
+        services.AddScoped<Application.Seguimiento.IIncumplimientos, IncumplimientosQueries>();
+        services.AddHttpClient<Application.Seguimiento.IAccesoConsecuencias, ConflictosDeInteresHttp>(http =>
+        {
+            if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
+                http.BaseAddress = url;
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddScoped<Application.Seguimiento.IConsecuencias, Consecuencias>();
         services.TryAddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton(_ => TimeZoneInfo.FindSystemTimeZoneById(
             configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas"));

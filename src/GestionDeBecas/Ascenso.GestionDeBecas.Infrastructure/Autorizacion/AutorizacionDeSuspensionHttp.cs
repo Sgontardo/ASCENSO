@@ -15,7 +15,10 @@ public abstract class AutorizacionDeBecaHttp(HttpClient cliente, string permiso)
 {
     private sealed record Decision(bool Permitido);
 
-    public async Task<Result> VerificarAsync(Guid coordinador, Guid programa, Guid persona, CancellationToken ct)
+    public Task<Result> VerificarAsync(Guid coordinador, Guid programa, Guid persona, CancellationToken ct)
+        => ConsultarAsync(coordinador, programa, persona, sensible: true, ct);
+
+    protected async Task<Result> ConsultarAsync(Guid coordinador, Guid programa, Guid persona, bool sensible, CancellationToken ct)
     {
         var fallo = new Error("Transitorio.Autorizacion", "No se pudo verificar la autorización sobre la beca.");
         if (cliente.BaseAddress is null)
@@ -26,7 +29,7 @@ public abstract class AutorizacionDeBecaHttp(HttpClient cliente, string permiso)
             {
                 usuarioId = coordinador, roles = new[] { "Coordinador" }, segundoFactor = true,
                 permiso, programaId = programa, personaId = persona,
-                sensible = true, servicio = "Ascenso.GestionDeBecas"
+                sensible, servicio = "Ascenso.GestionDeBecas"
             }, ct);
             if (!respuesta.IsSuccessStatusCode)
                 return fallo;

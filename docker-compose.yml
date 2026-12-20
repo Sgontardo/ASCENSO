@@ -193,6 +193,7 @@ services:
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}
       GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL: http://desembolsos:8080/internos/eventos
       GESTION_BECAS_DESEMBOLSOS_CLIENT_ID: gestion-becas-desembolsos
       GESTION_BECAS_REPORTERIA_EVENTOS_URL: ${GESTION_BECAS_REPORTERIA_EVENTOS_URL:-http://reporteria:8080/internos/eventos}

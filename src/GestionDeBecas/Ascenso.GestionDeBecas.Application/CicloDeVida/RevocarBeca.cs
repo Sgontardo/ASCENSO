@@ -9,7 +9,7 @@ public sealed record RevocarBeca(Guid BecaId, Guid ActorId, string? Causa, strin
     : IRequest<Result>;
 
 public sealed class RevocarBecaHandler(IBecaRepository repo, IAutorizacionDeRevocacion permiso,
-    IServicioOtp otp, ISender sender) : IRequestHandler<RevocarBeca, Result>
+    IServicioOtp otp, ISender sender, ILimiteDeValidacionesOtp limite) : IRequestHandler<RevocarBeca, Result>
 {
     public async Task<Result> Handle(RevocarBeca cmd, CancellationToken ct)
     {
@@ -17,6 +17,7 @@ public sealed class RevocarBecaHandler(IBecaRepository repo, IAutorizacionDeRevo
         var datos = await IntencionDeRevocacion.PrepararAsync(new(cmd.BecaId, cmd.ActorId, cmd.Causa, cmd.Motivo),
             repo, permiso, ct);
         if (datos.EsFallo) return datos.Error;
+        if (limite.Excedido(cmd.ActorId)) return OtpErrors.DemasiadasSolicitudes();
         // Identidad consume el intento antes de iniciar la transacción local de la beca.
         var comprobante = await otp.ValidarAsync(cmd.ActorId, Operacion.RevocarBeca, datos.Valor.Huella, cmd.CodigoOtp, ct);
         if (comprobante.EsFallo) return comprobante.Error;

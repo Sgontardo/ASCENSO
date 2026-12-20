@@ -4,6 +4,11 @@ namespace Ascenso.GestionDeBecas.Application.Abstracciones;
 
 public sealed record EmisionDeOtp(DateTimeOffset VenceEn);
 
+public interface ILimiteDeValidacionesOtp
+{
+    bool Excedido(Guid actor);
+}
+
 public interface IServicioOtp
 {
     Task<Result<EmisionDeOtp>> EmitirAsync(Guid actorId, string operacion, string huella, CancellationToken ct);

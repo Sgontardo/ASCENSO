@@ -9,6 +9,18 @@ public class ReglasDeDependenciaTests
     private static readonly Assembly Domain = typeof(Domain.ReferenciaDeEnsamblado).Assembly;
     private static readonly Assembly Application = typeof(Application.ReferenciaDeEnsamblado).Assembly;
 
+    [Fact]
+    public void Hu55_solo_la_aplicacion_local_de_la_decision_abre_transaccion()
+    {
+        var transaccional = Application.GetType("Ascenso.GestionDeBecas.Application.Abstracciones.IComandoTransaccional", true)!;
+        foreach (var nombre in new[] { "ConfirmarConsecuencia", "AjustarConsecuencia", "DescartarConsecuencia",
+            "SolicitarOtpDeConsecuencia", "IncumplimientosPorDecidir", "AplicarConsecuencia" })
+        {
+            var tipo = Application.GetType($"Ascenso.GestionDeBecas.Application.Seguimiento.{nombre}", true)!;
+            transaccional.IsAssignableFrom(tipo).Should().Be(nombre == "AplicarConsecuencia");
+        }
+    }
+
     private const string NsApplication = "Ascenso.GestionDeBecas.Application";
     private const string NsInfrastructure = "Ascenso.GestionDeBecas.Infrastructure";
     private const string NsApi = "Ascenso.GestionDeBecas.Api";
