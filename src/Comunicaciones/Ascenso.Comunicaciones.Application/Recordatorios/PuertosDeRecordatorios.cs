@@ -13,6 +13,9 @@ public interface IPlazosRepository
     /// <summary>Solo comité: el plazo Pendiente que tiene esa evaluación entre sus pendientes.</summary>
     Task<IReadOnlyList<Plazo>> PendientesConEvaluacionAsync(Guid evaluacionId, CancellationToken ct = default);
 
+    /// <summary>Solo comité: todos los plazos Pendientes de ese responsable, en cualquier programa o ciclo.</summary>
+    Task<IReadOnlyList<Plazo>> PendientesDelComiteDelResponsableAsync(Guid responsableId, CancellationToken ct = default);
+
     void Agregar(Plazo plazo);
 }
 

@@ -35,6 +35,7 @@ Estado real de las interfaces al cierre de las HU:
 3. **Almacenamiento de archivos.** Un adaptador `IAlmacenDeArchivos` con Firebase Storage reemplaza las columnas `bytea`; las descargas siguen pasando por la API para conservar la autorización y la bitácora.
 4. **Segundo factor y permisos en otras áreas.** Se ofrece copiar `SesionConDosPasosMiddleware` y un cliente de `/internos/autorizacion/decidir`; un paquete compartido queda descartado mientras exija cambiar el contexto de construcción de los Dockerfile.
 5. **Pruebas de carga** con un proyecto aparte (k6 o NBomber) contra Docker Compose, fuera de la suite de pruebas unitarias.
+6. **Desactivación de usuario en Comunicaciones (tarea 1.1).** El evento `UsuarioDesactivado` (`usuarioId`, `tipo`, `clase`, `motivo`, `ocurridoEn`) entra por la bandeja de eventos recibidos existente. Se agrega una acción de anulación por responsable en la capa anticorrupción de plazos: se buscan todos los `Plazo` de tipo `RevisionDelComite` en estado `Pendiente` con `ResponsableId = usuarioId` (todos los programas/ciclos), se llama a `Plazo.Anular` en cada uno y la unidad de trabajo registra `PlazoAnulado` en la bitácora y el outbox del servicio. No requiere endpoint ni migración nueva. Es idempotente por `eventos_recibidos` y porque `Anular` no cambia un plazo que ya no está `Pendiente`. Un payload sin `usuarioId` se devuelve como error de validación para que la bandeja lo descarte sin reintentar indefinidamente.
 
 ## Risks / Trade-offs
 

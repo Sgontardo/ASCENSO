@@ -106,6 +106,14 @@ internal sealed class ManejadoresDeRecordatorios :
                 continue;
             }
 
+            if (accion.Operacion == OperacionSobrePlazo.AnularPorResponsable)
+            {
+                foreach (var plazo in await _plazos.PendientesDelComiteDelResponsableAsync(accion.ResponsableId, ct))
+                    plazo.Anular(ahora);
+                tocados++;
+                continue;
+            }
+
             var pendientes = await _plazos.PendientesDeAsync(accion.Tipo, accion.ReferenciaId, ct);
             switch (accion.Operacion)
             {

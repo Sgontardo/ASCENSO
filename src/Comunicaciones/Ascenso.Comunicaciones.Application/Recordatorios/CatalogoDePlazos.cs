@@ -12,7 +12,8 @@ public enum OperacionSobrePlazo
     Cumplir,
     Anular,
     AgregarEvaluacion,
-    QuitarEvaluacion
+    QuitarEvaluacion,
+    AnularPorResponsable
 }
 
 public sealed record AccionSobrePlazo(OperacionSobrePlazo Operacion, TipoDePlazo Tipo, Guid ReferenciaId,
@@ -21,9 +22,9 @@ public sealed record AccionSobrePlazo(OperacionSobrePlazo Operacion, TipoDePlazo
 
 /// <summary>
 /// Capa anticorrupción de la HU-63: qué evento real de otra área abre, cumple o anula cada plazo
-/// (docs/ddd/area-6/07 §3), con los nombres y campos que publican hoy Postulaciones (Área 1) y Programas (Área 3).
-/// y la revisión del comité con los de Evaluación (Área 2). Faltan los del Área 5 (reporte académico y renovación),
-/// la revocación de becas y UsuarioDesactivado (Área 7): sus tipos de plazo existen, pero nada los abre o anula todavía.
+/// (docs/ddd/area-6/07 §3), con los nombres y campos que publican hoy Postulaciones (Área 1), Programas (Área 3),
+/// Evaluación (Área 2) y Administración (Área 7). Faltan los del Área 5 (reporte académico y renovación) y la
+/// revocación de becas: sus tipos de plazo existen, pero nada los abre o anula todavía.
 /// </summary>
 public sealed class CatalogoDePlazos
 {
@@ -84,6 +85,13 @@ public sealed class CatalogoDePlazos
         });
         Agregar("EvaluacionEnviada", e => new[] { QuitarEvaluacion(e.Id("evaluacionId")) });
         Agregar("EvaluacionAnulada", e => new[] { QuitarEvaluacion(e.Id("evaluacionId")) });
+
+        // Área 7 · Administración (HU-64, HU-75): al desactivar un usuario se anulan sus plazos del comité.
+        Agregar("UsuarioDesactivado", e => new[]
+        {
+            new AccionSobrePlazo(OperacionSobrePlazo.AnularPorResponsable, TipoDePlazo.RevisionDelComite,
+                Guid.Empty, TipoDeDestinatario.Interno, e.Id("usuarioId"))
+        });
     }
 
     public bool Conoce(string tipo) => _entradas.ContainsKey(tipo);
