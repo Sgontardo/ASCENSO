@@ -12,6 +12,7 @@ public sealed class DesembolsosDbContext : DbContext
     public DbSet<DatosDePagoHistorialFila> DatosDePagoHistorial => Set<DatosDePagoHistorialFila>();
     public DbSet<ReglaDeCuentaFila> ReglasDeCuenta => Set<ReglaDeCuentaFila>();
     public DbSet<BitacoraFila> Bitacora => Set<BitacoraFila>();
+    public DbSet<ReporteFinancieroFila> ReportesFinancieros => Set<ReporteFinancieroFila>();
     public DbSet<OutboxFila> Outbox => Set<OutboxFila>();
     public DbSet<EventoProcesadoFila> EventosProcesados => Set<EventoProcesadoFila>();
     public DbSet<CalendarioFila> Calendarios => Set<CalendarioFila>();
@@ -22,6 +23,17 @@ public sealed class DesembolsosDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder mb)
     {
         mb.HasDefaultSchema(Esquema);
+        mb.Entity<ReporteFinancieroFila>(e =>
+        {
+            e.ToTable("reportes_financieros");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Criterios).HasColumnType("jsonb");
+            e.Property(x => x.Resultado).HasColumnType("jsonb");
+            e.Property(x => x.IniciadoEn).IsConcurrencyToken();
+            e.HasIndex(x => new { x.SolicitanteId, x.SolicitadoEn });
+            e.HasIndex(x => new { x.Estado, x.SolicitadoEn });
+            e.HasIndex(x => x.ExpiraEn);
+        });
         MapeoDeRevisiones.Configurar(mb);
         mb.Entity<SuspensionPendienteFila>(e =>
         {

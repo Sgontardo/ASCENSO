@@ -25,6 +25,9 @@ public sealed class SwaggerTests : IDisposable
         var rutas = raiz.GetProperty("paths");
         rutas.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(new[]
         {
+            "/api/desembolsos/reportes/financiero",
+            "/api/desembolsos/reportes/financiero/{id}",
+            "/api/desembolsos/reportes/financiero/{id}/archivo",
             "/api/desembolsos/mi-beca/datos-de-pago",
             "/api/desembolsos/mi-beca/datos-de-pago/modificacion/solicitud",
             "/api/desembolsos/mi-beca/datos-de-pago/modificacion/confirmacion",

@@ -874,6 +874,76 @@ namespace Ascenso.Desembolsos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("reglas_de_cuenta_por_banco", "desembolsos");
                 });
 
+            modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.ReporteFinancieroFila", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Criterios")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("criterios");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset?>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<DateTimeOffset?>("FechaDeCorte")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_de_corte");
+
+                    b.Property<DateTimeOffset?>("IniciadoEn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("iniciado_en");
+
+                    b.Property<string>("Resultado")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rol");
+
+                    b.Property<string>("RutaArchivo")
+                        .HasColumnType("text")
+                        .HasColumnName("ruta_archivo");
+
+                    b.Property<bool>("SegundoPlano")
+                        .HasColumnType("boolean")
+                        .HasColumnName("segundo_plano");
+
+                    b.Property<DateTimeOffset>("SolicitadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("solicitado_en");
+
+                    b.Property<Guid>("SolicitanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitante_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reportes_financieros");
+
+                    b.HasIndex("ExpiraEn")
+                        .HasDatabaseName("ix_reportes_financieros_expira_en");
+
+                    b.HasIndex("Estado", "SolicitadoEn")
+                        .HasDatabaseName("ix_reportes_financieros_estado_solicitado_en");
+
+                    b.HasIndex("SolicitanteId", "SolicitadoEn")
+                        .HasDatabaseName("ix_reportes_financieros_solicitante_id_solicitado_en");
+
+                    b.ToTable("reportes_financieros", "desembolsos");
+                });
+
             modelBuilder.Entity("Ascenso.Desembolsos.Infrastructure.Persistencia.SuspensionPendienteFila", b =>
                 {
                     b.Property<Guid>("EventoId")

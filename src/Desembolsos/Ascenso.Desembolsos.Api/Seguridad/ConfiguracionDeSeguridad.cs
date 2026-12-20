@@ -51,6 +51,9 @@ public static class ConfiguracionDeSeguridad
 
         services.AddAuthorization(autorizacion =>
         {
+            autorizacion.AddPolicy(ClaimsDeAscenso.Reportes, p => p.RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolAdministradorFinanciero, "Direccion", "Coordinador")
+                .RequireAssertion(c => TieneSegundoFactor(c.User)));
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaBecario, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolBecario)
