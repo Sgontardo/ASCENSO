@@ -13,6 +13,8 @@ using Ascenso.Desembolsos.Infrastructure.Tiempo;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Ascenso.Desembolsos.Application.ReportesFinancieros;
+using Ascenso.Desembolsos.Infrastructure.ReportesFinancieros;
 
 namespace Ascenso.Desembolsos.Infrastructure;
 
@@ -70,6 +72,26 @@ public static class DependencyInjection
         services.AddScoped<IAvisosAlBecario, AvisosAlBecario>();
         services.AgregarServicioOtp(configuracion, esDesarrollo);
         services.AgregarMensajeria(configuracion, cadena);
+        services.AddScoped<DesembolsosLecturaDbContext>();
+        services.AddScoped<IReporteFinancieroQueries, ReporteFinancieroQueries>();
+        services.AddScoped<IReportes, ReportesRepository>();
+        services.AddScoped<IEncoladorDeReportes, EncoladorDeReportes>();
+        services.AddScoped<GenerarReporteFinancieroJob>();
+        services.AddSingleton<IExportadorDeReporte, ExportadorCsv>();
+        services.AddSingleton<IExportadorDeReporte, ExportadorPdf>();
+        if (esDesarrollo && configuracion["DESEMBOLSOS_ALCANCE_SIMULADO"] is { Length: > 0 } asignacion)
+            services.AddSingleton<IAlcanceDeProgramas>(new AlcanceSimulado(asignacion));
+        else
+            services.AddHttpClient<IAlcanceDeProgramas, AlcanceDeProgramasHttp>(c => c.Timeout = TimeSpan.FromSeconds(10));
+        if (esDesarrollo && configuracion.GetValue<bool?>("DESEMBOLSOS_PRESUPUESTO_SIMULADO") == true)
+            services.AddSingleton<IPresupuestoProgramaPort, PresupuestoProgramaSimulado>();
+        else
+            services.AddHttpClient<IPresupuestoProgramaPort, PresupuestoProgramaAdapter>(c => c.Timeout = TimeSpan.FromSeconds(15))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        if (esDesarrollo && configuracion.GetValue<bool?>("DESEMBOLSOS_ARCHIVOS_SIMULADOS") == true)
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenSimulado>();
+        else
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosFirebase>();
         return services;
     }
 

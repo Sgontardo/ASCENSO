@@ -7,6 +7,7 @@ namespace Ascenso.Desembolsos.Api.Seguridad;
 public static class ClaimsDeAscenso
 {
     public const string Sujeto = "sub";
+    public const string Reportes = "ReportesFinancieros";
     public const string RolesDelRealm = "realm_access";
     public const string BecarioId = "becarioId";
     public const string Identificacion = "identificacion";
