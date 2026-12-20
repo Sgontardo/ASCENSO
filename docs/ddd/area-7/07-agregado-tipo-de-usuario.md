@@ -25,7 +25,7 @@
 
 ## 2. Lista fija de permisos (`Permiso`)
 
-Los permisos de las Áreas 6 y 7 son definitivos. Los de las Áreas 1–5 son una **propuesta** que cada dueño de área debe confirmar (ver D-A7-08 en [19](19-decisiones-y-supuestos.md)).
+La lista de permisos de las Áreas 1 a 7 es **definitiva y está congelada** (D-A7-08, cerrada el 2026-12-20) en este documento y en §6 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md). Está alineada al 100 % con `src/Administracion/Ascenso.Administracion.Domain/Usuarios/TiposDeUsuario.cs`: 39 permisos constantes, los cuatro tipos base con sus conjuntos exactos y los tres pares incompatibles de §3.
 
 | Grupo | Permiso | Base que lo tiene |
 |---|---|---|
@@ -59,4 +59,7 @@ Configuración con pares de permisos que no pueden convivir en un tipo. Valores 
 | `EvaluarPostulaciones` | `EmitirRanking` | HU-76 FA-1 (quien puntúa no consolida) |
 
 Invariante: un par no puede repetirse ni ser de un permiso consigo mismo. Cambiarlo es una acción de Dirección registrada en la bitácora.
-⚠️ La HU-76 FA-1 también menciona "registrar desembolsos + confirmar desembolsos", pero el Administrador financiero base hace ambas cosas (HU-42 y HU-43). Ver decisión D-A7-04 en [19](19-decisiones-y-supuestos.md).
+
+La HU-76 FA-1 también menciona "registrar desembolsos + confirmar desembolsos", pero el Administrador financiero base programa (HU-42) y confirma (HU-43), por lo que ese par **no** integra el catálogo inicial: se mantiene la decisión **D-A7-04** en [19](19-decisiones-y-supuestos.md) y en §6 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md).
+
+**Verificación contra código (2026-12-20):** `TiposDeUsuario.cs` contiene exactamente estos 39 permisos, los conjuntos base de arriba, los tres pares incompatibles y la protección de `GestionarUsuarios`/`GestionarTiposDeUsuario` en `Direccion`; los tipos personalizados usan el rol de realm `PersonalInterno`. El comentario XML de la clase `Permisos` aún menciona "propuesta" para las Áreas 1–5, pero la lista está cerrada por este acuerdo y por D-A7-08.

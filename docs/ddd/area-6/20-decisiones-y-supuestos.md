@@ -4,6 +4,8 @@ Decisiones que se tomaron al modelar el Área 6 donde el PRD o las HU no lo deja
 
 Se numeran **D-A6-nn** (como D-A2-nn del Área 2). La columna "Antes" indica el número que tenían en la documentación conjunta de las Áreas 6 y 7 (D67-n), para no perder la trazabilidad con el change de OpenSpec.
 
+Los contratos con las demás áreas están congelados en [Contratos y acuerdos interáreas de las Áreas 6 y 7](../../acuerdos/contratos-interareas-areas6-7.md) (2026-12-20); ese documento es la fuente única para eventos, payloads, endpoints, clientes M2M, permisos D-A7-08 y criterios de verificación.
+
 ## 1. Decisiones
 
 | ID | Antes | Decisión | Por qué | Alternativa descartada |
@@ -26,7 +28,7 @@ Las decisiones D67-5, D67-6, D67-9, D67-10, D67-15 y D67-16 pasaron al Área 7: 
 | # | Dónde | Qué pasa | Propuesta |
 |---|---|---|---|
 | 1 | HU-63 "Plazos cubiertos" | "Cierre del ciclo con postulación en preparación" requiere saber que existe una postulación en borrador; el Área 1 no publica ese evento | Pedir `PostulacionIniciada` (ver [15](15-eventos-de-dominio.md) §4) |
-| 2 | HU-63 | Reporte académico y ventana de renovación no tienen evento de apertura en el Área 5 | Pedir `PeriodoDeReporteAbierto` y `VentanaDeRenovacionAbierta` |
+| 2 | HU-63 | Reporte académico y ventana de renovación no tenían evento de apertura | ✅ **Resuelta por el acuerdo interáreas (2026-12-20):** el emisor único es el Área 3 (`Programas`) con `PeriodoDeReporteAbierto` y `VentanaDeRenovacionAbierta`; `Gestión de Becas` ya los consume. Ver §2.2 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) |
 | 3 | HU-69 "Reglas: RN-23, RN-12" | No cita RN-03 aunque la exportación se registra (`ReporteInstitucionalExportado`) | Agregar RN-03 |
 | 4 | Catálogo RN del Área 7 | RN-03 resumida como "Toda decisión queda en la bitácora"; en el Área 6 dice "…con actor, fecha y hora, acción y justificación; no se edita ni se elimina" | Usar la redacción completa en todas las áreas |
 | 5 | Épica 6 (sección de épicas) | Todavía usa la numeración vieja de HU (HU-42, HU-43, HU-44…) | Actualizar a HU-62…HU-72 |
@@ -36,13 +38,14 @@ Las decisiones D67-5, D67-6, D67-9, D67-10, D67-15 y D67-16 pasaron al Área 7: 
 
 | Con | Qué necesitamos | Detalle |
 |---|---|---|
-| Todas (1–5 y 7) | Escribir la bitácora local en la misma transacción de cada decisión y publicarla como `RegistroDeBitacora` (hoy lo hacen Postulaciones, Evaluación, Comunicaciones y Administración) | [11](11-agregado-registro-de-bitacora.md) y README de `src/Reporteria` |
-| Todas (1–5) | Publicar eventos con `eventoId`, `programaId`, `personaId` y fechas límite | [15](15-eventos-de-dominio.md) §1 y §4 |
+| Todas (1–5 y 7) | Escribir la bitácora local en la misma transacción de cada decisión y publicarla como `RegistroDeBitacora`. **Corrección verificada contra el código (2026-12-20):** `Comunicaciones` y `Administracion` aún deben publicar `RegistroDeBitacora` desde su `UnidadDeTrabajo` (hoy solo escriben la fila local y encolan el evento de dominio); `GestionDeBecas` publica ya parcialmente (HU-51..56) y las demás áreas están pendientes. Ver §10 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) | [11](11-agregado-registro-de-bitacora.md) y README de `src/Reporteria` |
+| Todas (1–5) | Publicar eventos con `eventoId`, `programaId`, `personaId` y fechas límite | [15](15-eventos-de-dominio.md) §1 y §4; [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) §2 y §10 |
 | Área 1 | `PostulacionIniciada` | [15](15-eventos-de-dominio.md) §4 |
-| Área 5 | `PeriodoDeReporteAbierto`, `VentanaDeRenovacionAbierta` | [15](15-eventos-de-dominio.md) §4 |
-| Área 3 | Consulta de responsable(s) de programa, donantes, aportes y correo del contacto del donante | Cliente/Proveedor |
-| Áreas 3 y 4 | Resumen financiero, desembolsos, aportes y documentos para el paquete de auditoría | `IConsultaFinanciera`, `IConsultaDeDocumentos` |
-| Área 7 | `ServicioDeAutorizacion.Autorizar`, responsable alterno y eventos de acceso | [`area-7/09-servicio-de-autorizacion.md`](../area-7/09-servicio-de-autorizacion.md) |
+| Área 5 | Eventos reales de seguimiento académico y renovación tras HU-51..56: `ReporteAcademicoRecibido`, `ReporteAcademicoTardio`, `ReporteAcademicoCertificadoPorUniversidad`, `RenovacionSolicitada`, `RenovacionAprobada`, `ReservaDePresupuestoRechazada`, `BecaRevocada` y `BecaReactivada` (con `PeriodoDeReporteAbierto` y `VentanaDeRenovacionAbierta` como entradas). Consumidores: Comunicaciones (plazos/avisos; incluye `ReporteAcademicoCertificadoPorUniversidad` en CA-63.5) y Reportería (promedio con `escalaMaxima`, riesgo, apagado de `ReporteVencido` y bitácora). Brechas: `ReporteAcademicoTardio` aún no se despacha a Reportería y Gestión de Becas publica `RegistroDeBitacora` solo parcialmente | Payloads exactos y regla de `escalaMaxima` en §2 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) |
+| Área 3 | Emitir `PeriodoDeReporteAbierto` y `VentanaDeRenovacionAbierta` como emisor único acordado (Programas), con outbox, idempotencia y versión; `GestionDeBecas` ya los consume | §2.2 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) |
+| Área 3 | Consulta de responsable(s) de programa (`GET /internos/programas/{programaId}/responsables`), donantes, aportes y correo del contacto del donante; `BecarioHabilitado` con `nombre` para Reportería (HU-68) | §3 y §11 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) |
+| Áreas 3 y 4 | Resumen financiero, desembolsos, aportes y documentos para el paquete de auditoría (`GET /internos/auditoria/documentos/{documentoId}`, fail-soft a `faltantes.csv`) | §7 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) |
+| Área 7 | `ServicioDeAutorizacion.Autorizar`, responsable alterno y eventos de acceso; contactos (`/internos/usuarios/{id}/contacto`), `identificacion` en Keycloak y transición OTP/M2M | [`area-7/09-servicio-de-autorizacion.md`](../area-7/09-servicio-de-autorizacion.md) y §3, §4 y §5 del [contrato interáreas](../../acuerdos/contratos-interareas-areas6-7.md) |
 
 ## 4. Preguntas abiertas que no cambian los specs
 
