@@ -4,7 +4,12 @@ En cada grupo, escribir primero las pruebas que fallan (TDD: rojo → verde → 
 
 ## 1. Desactivación de usuarios (HU-64, HU-75)
 
-- [ ] 1.1 Comunicaciones: pruebas y manejador de `UsuarioDesactivado` que anula los plazos `RevisionDelComite` del usuario (escenario "Evaluador desactivado").
+- [x] 1.1 Comunicaciones: pruebas y manejador de `UsuarioDesactivado` que anula los plazos `RevisionDelComite` del usuario (escenario "Evaluador desactivado").
+  - [x] 1.1.1 Escribir pruebas que fallan: anula todos los plazos `RevisionDelComite` `Pendiente` del usuario, no toca plazos de otros responsables ni otros tipos, no falla sin plazos, es idempotente con evento duplicado y descarta payload sin `usuarioId`.
+  - [x] 1.1.2 Extender la capa anticorrupción/repositorio de plazos para reconocer `UsuarioDesactivado` y localizar los plazos del comité pendientes del responsable.
+  - [x] 1.1.3 Implementar la anulación mediante `Plazo.Anular` en la misma transacción, conservando bitácora y outbox (`PlazoAnulado`).
+  - [x] 1.1.4 Verificar que los plazos anulados no generan avisos ni recordatorios posteriores y que un evento repetido no vuelve a escribir.
+  - [x] 1.1.5 Ejecutar `dotnet test src/Comunicaciones/Ascenso.Comunicaciones.sln` y actualizar el checkbox `1.1` al terminar.
 - [ ] 1.2 Acordar con el Área 2 que Evaluación consuma `UsuarioDesactivado` y anule las evaluaciones pendientes con aviso al Coordinador; prueba de CA-75.5 de punta a punta.
 
 ## 2. Contactos y lote de asignación (HU-62, HU-64 a HU-66)

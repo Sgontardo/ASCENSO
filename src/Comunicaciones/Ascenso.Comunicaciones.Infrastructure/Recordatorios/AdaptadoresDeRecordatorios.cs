@@ -34,6 +34,18 @@ internal sealed class PlazosRepository : IPlazosRepository
                         && EF.Property<List<Guid>>(p, "_evaluaciones").Contains(evaluacionId))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Plazo>> PendientesDelComiteDelResponsableAsync(Guid responsableId, CancellationToken ct = default)
+    {
+        var locales = _db.Plazos.Local
+            .Where(p => p.Tipo == TipoDePlazo.RevisionDelComite && p.ResponsableId == responsableId
+                        && p.Estado == EstadoDePlazo.Pendiente).ToList();
+        var guardados = await _db.Plazos
+            .Where(p => p.Tipo == TipoDePlazo.RevisionDelComite && p.ResponsableId == responsableId
+                        && p.Estado == EstadoDePlazo.Pendiente)
+            .ToListAsync(ct);
+        return locales.Union(guardados).ToList();
+    }
+
     public void Agregar(Plazo plazo) => _db.Plazos.Add(plazo);
 }
 

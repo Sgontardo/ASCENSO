@@ -21,7 +21,7 @@ Las historias HU-62 a HU-80 están implementadas y archivadas en los tres micros
 
 ## What Changes
 
-- Comunicaciones consume `UsuarioDesactivado` y anula los plazos del comité del usuario; toma los contactos de Administración y de las Áreas 1 y 3.
+- Comunicaciones consume `UsuarioDesactivado` y anula todos los plazos `RevisionDelComite` pendientes del usuario (en cualquier programa o ciclo); toma los contactos de Administración y de las Áreas 1 y 3.
 - Comunicaciones abre, cumple y anula los plazos del reporte académico y de la renovación con los eventos del Área 5, y anula los plazos del becario cuando se revoca la beca.
 - Comunicaciones agrupa los avisos al comité por `loteId` y deja la ventana de 1 minuto solo para eventos históricos sin lote.
 - Comunicaciones envía por SMS cuando el programa lo tiene activado; los días hábiles descuentan feriados.
@@ -36,6 +36,7 @@ Las historias HU-62 a HU-80 están implementadas y archivadas en los tres micros
 
 ### Modified Capabilities
 - `notificaciones`: contactos reales de los destinatarios y aviso agrupado por lote.
+- `recordatorios`: anulación de plazos del comité al desactivar un usuario.
 - `bitacora-de-auditoria`: publicación de la bitácora por todos los servicios.
 - `control-de-acceso`: segundo factor y permisos aplicados en todos los servicios.
 
