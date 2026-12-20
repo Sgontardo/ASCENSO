@@ -68,14 +68,32 @@ public sealed class EventoProcesadoFila
     public Guid EventoId { get; set; }
     public DateTimeOffset ProcesadoEn { get; set; }
 }
+public sealed class VentanaDeRenovacionFila
+{
+    public Guid ProgramaId { get; set; }
+    public Guid PeriodoAcademicoId { get; set; }
+    public Guid EventoId { get; set; }
+    public required string Periodo { get; set; }
+    public DateTimeOffset Desde { get; set; }
+    public DateTimeOffset Hasta { get; set; }
+    public long Version { get; set; }
+}
+
 public sealed class RenovacionFila
 {
+    public string ResultadoDeReserva { get; set; } = "ReservaSolicitada";
+    public Guid? CoordinadorId { get; set; }
+    public Guid? OperacionDeReservaId { get; set; }
+    public int IntentosDeReserva { get; set; }
+    public DateTimeOffset? ProximoIntentoEn { get; set; }
+    public DateTimeOffset? ReservaEnProcesoHasta { get; set; }
+    public string? UltimoErrorDeReserva { get; set; }
     public Guid Id { get; set; }
     public Guid BecaId { get; set; }
     public Guid PeriodoAcademicoId { get; set; }
     public required string Periodo { get; set; }
-    public decimal Monto { get; set; }
-    public required string Moneda { get; set; }
+    public decimal? Monto { get; set; }
+    public string? Moneda { get; set; }
     public Guid? ReservaId { get; set; }
     public required string Estado { get; set; }
 }

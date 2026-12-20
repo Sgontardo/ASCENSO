@@ -77,7 +77,7 @@ Si no existe el costo de matrícula del siguiente periodo, el sistema MUST regis
 - **WHEN** el Becario solicita la renovación
 - **THEN** la solicitud queda con el monto pendiente de calcular y la Dirección recibe la alerta
 
-### Requirement: Acceso del Becario únicamente a su beca
+### Requirement: Acceso del Becario únicamente a su renovación
 El sistema MUST permitir solicitar y consultar la renovación solo al Becario titular, a partir de su sesión, y MUST negar cualquier otro acceso sin modificar nada. (RD-23)
 
 #### Scenario: Beca de otro becario

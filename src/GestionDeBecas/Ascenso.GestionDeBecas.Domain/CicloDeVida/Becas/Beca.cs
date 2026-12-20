@@ -252,22 +252,38 @@ public sealed class Beca : RaizDeAgregado
         return Result.Exito();
     }
 
-    public Result<Renovacion> SolicitarRenovacion(Guid renovacionId, VentanaDeRenovacion ventana, Dinero monto,
-        ContextoDeDecision decision)
+    public Result RegistrarResultadoDeReserva(Guid operacionId, Guid? reservaId, ContextoDeDecision decision)
     {
-        if (!PuedeRenovar() || ventana.ProgramaId != ProgramaId || !ventana.EstaAbiertaEn(decision.Instante)
+        var r = BuscarRenovacion(operacionId);
+        if (r is null) return Error.NoEncontrado("No existe la renovación.");
+        if (r.Resultado == (reservaId.HasValue ? ResultadoDeReserva.Reservado : ResultadoDeReserva.SinReserva)
+            && r.ReservaId == reservaId) return Result.Exito();
+        var resultado = r.ConfirmarReserva(reservaId);
+        if (resultado.EsFallo) return resultado;
+        Registrar(reservaId.HasValue
+            ? new PresupuestoReservado(r, Id.Valor, ProgramaId.Valor, decision)
+            : new ReservaDePresupuestoRechazada(r, Id.Valor, ProgramaId.Valor, decision));
+        return Result.Exito();
+    }
+
+    public Result<Renovacion> SolicitarRenovacion(Guid renovacionId, VentanaDeRenovacion ventana, Dinero? monto,
+        ContextoDeDecision decision, Guid? coordinadorId = null)
+    {
+        var motivo = ElegibilidadDeRenovacion.Motivo(Estado, DuracionEnPeriodos - PeriodosCubiertos, ventana, decision.Instante);
+        if (motivo != null) return Error.Conflicto(motivo);
+        if (ventana.ProgramaId != ProgramaId || !ventana.EstaAbiertaEn(decision.Instante)
             || ventana.PeriodoAcademicoId == Guid.Empty || ventana.PeriodoAcademicoId == PeriodoAcademicoId
-            || ventana.Periodo <= PeriodoActual || renovacionId == Guid.Empty || !monto.EsPositivo)
+            || ventana.Periodo <= PeriodoActual || renovacionId == Guid.Empty || monto is { EsPositivo: false })
             return new Error("Renovacion.SolicitudInvalida", "La beca, el periodo o la ventana no admiten la renovación.");
 
         if (_renovaciones.Any(r => r.Id == renovacionId || r.PeriodoAcademicoId == ventana.PeriodoAcademicoId
             || r.Periodo == ventana.Periodo))
             return new Error("Renovacion.Duplicada", "Ya existe una solicitud de renovación para ese periodo.");
 
-        var renovacion = new Renovacion(renovacionId, ventana.PeriodoAcademicoId, ventana.Periodo, monto);
+        var renovacion = new Renovacion(renovacionId, ventana.PeriodoAcademicoId, ventana.Periodo, monto, coordinadorId: coordinadorId);
         _renovaciones.Add(renovacion);
         Registrar(new RenovacionSolicitada(renovacionId, Id.Valor, BecarioId.Valor, PersonaId.Valor,
-            ProgramaId.Valor, ventana.Periodo.Codigo, ventana.PeriodoAcademicoId, monto, decision));
+            ProgramaId.Valor, ventana.Periodo.Codigo, ventana.PeriodoAcademicoId, monto, decision, coordinadorId));
         return renovacion;
     }
 
@@ -275,7 +291,7 @@ public sealed class Beca : RaizDeAgregado
     {
         if (!PuedeRenovar() || !_renovaciones.Contains(renovacion)
             || renovacion.Estado != EstadoDeRenovacion.PendienteDeEvaluacion || renovacion.Periodo <= PeriodoActual
-            || renovacion.ReservaId is null || dictamen.Motivo != MotivoDeDictamen.Aprobable
+            || renovacion.Monto is null || renovacion.ReservaId is null || dictamen.Motivo != MotivoDeDictamen.Aprobable
             || dictamen.PeriodoEvaluadoId != PeriodoAcademicoId || dictamen.RenovacionId != renovacion.Id
             || dictamen.ReservaId != renovacion.ReservaId)
             return new Error("Renovacion.NoAprobable", "La solicitud no reúne las condiciones de aprobación.");
@@ -284,7 +300,7 @@ public sealed class Beca : RaizDeAgregado
         Estado = EstadoBeca.Renovada;
         PeriodoActual = renovacion.Periodo;
         PeriodoAcademicoId = renovacion.PeriodoAcademicoId;
-        MontoAprobadoDelPeriodo = renovacion.Monto;
+        MontoAprobadoDelPeriodo = renovacion.Monto.Value;
         PeriodosCubiertos++;
         VersionDeEstado++;
         VersionFinanciera = VersionDeEstado;

@@ -81,24 +81,68 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         pagos.GetProperty("habilitaDesembolsos").GetBoolean().Should().BeTrue();
     }
 
-    [Fact]
-    public async Task Renovacion_usa_contexto_academico_autorizado_y_reserva_antes_de_aprobar()
+    [Theory]
+    [InlineData("Reservado")]
+    [InlineData("SinReserva")]
+    [InlineData("MontoPendienteDeCalcular")]
+    [InlineData("ReservaSolicitada")]
+    [InlineData("ReservaSolicitada", true)]
+    public async Task Renovacion_usa_contexto_academico_autorizado_y_reserva_antes_de_aprobar(string esperado, bool sinOperacion = false)
     {
         await using var baseApi = await CrearHostAsync();
-        var reserva = new ReservaDePrueba();
+        var conexion = baseApi.Services.GetRequiredService<IConfiguration>().GetConnectionString("GestionDeBecas")!;
+        var llamadas = 0;
+        var consultas = 0;
+        var operacion = Guid.Empty;
+        var periodo = Guid.Empty;
+        var reservaId = Guid.NewGuid();
+        async Task<HttpResponseMessage> Programas(HttpRequestMessage req)
+        {
+            if (req.RequestUri!.Host == "keycloak-test")
+                return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = "prueba" }) };
+            if (req.Method == HttpMethod.Get)
+            {
+                consultas++;
+                req.RequestUri.AbsolutePath.Should().EndWith($"/operaciones/{operacion}");
+                if (sinOperacion) return new(HttpStatusCode.NotFound);
+                return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { reservaId, origenId = operacion,
+                    origen = "Renovacion", estado = "Vigente", periodoAcademicoId = periodo, monto = 850 }) };
+            }
+            llamadas++;
+            var cuerpo = await req.Content!.ReadFromJsonAsync<JsonElement>();
+            if (llamadas > 1) cuerpo.GetProperty("operacionId").GetGuid().Should().Be(operacion);
+            operacion = cuerpo.GetProperty("operacionId").GetGuid();
+            periodo = cuerpo.GetProperty("periodoAcademicoId").GetGuid();
+            cuerpo.GetProperty("origenId").GetGuid().Should().Be(operacion);
+            using var db = new NpgsqlConnection(conexion);
+            db.Open();
+            using var cmd = new NpgsqlCommand("SELECT id FROM becas WHERE id = @id FOR UPDATE NOWAIT", db);
+            var beca = cuerpo.GetProperty("becaDeRenovacionId").GetGuid();
+            cmd.Parameters.AddWithValue("id", beca);
+            if (esperado != "SinReserva") cmd.ExecuteScalar().Should().Be(beca);
+            return esperado switch
+            {
+                "SinReserva" => new(HttpStatusCode.UnprocessableEntity)
+                    { Content = JsonContent.Create(new { motivo = "PresupuestoInsuficiente" }) },
+                "ReservaSolicitada" when llamadas == 1 => throw new TaskCanceledException("Confirmación perdida"),
+                _ => new(HttpStatusCode.Created) { Content = JsonContent.Create(new { reservaId, monto = 850 }) }
+            };
+        }
         var universidad = Guid.NewGuid();
         using var api = baseApi.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
+                    ["GESTION_BECAS_PRESUPUESTO_URL"] = "http://programas-test",
+                    ["GESTION_BECAS_PRESUPUESTO_CLIENT_ID"] = "prueba",
+                    ["GESTION_BECAS_PRESUPUESTO_CLIENT_SECRET"] = "prueba",
                     ["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] = "fuente-de-contexto",
                     [$"GESTION_BECAS_REPORTES_CLIENTES:{universidad:D}"] = "universidad-de-prueba"
                 }));
             builder.ConfigureServices(s =>
             {
-                s.RemoveAll<IReservaDeRenovacion>();
-                s.AddSingleton<IReservaDeRenovacion>(reserva);
+                s.AddHttpClient("PresupuestoDeEnsayo").ConfigurePrimaryHttpMessageHandler(() => new SimuladorDePresupuesto(Programas));
             });
         });
         using var cliente = api.CreateClient();
@@ -125,18 +169,67 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         };
         (await cliente.PostAsJsonAsync("/internos/eventos", aceptacion)).StatusCode.Should().Be(HttpStatusCode.OK);
         var datos = new DatosParaRenovacion(1, periodoActual, Guid.NewGuid(), "2026-2", ahora.AddDays(-1),
-            ahora.AddDays(1), 850, "USD", 15, coordinador, false,
+            ahora.AddDays(1), esperado == "MontoPendienteDeCalcular" ? null : 850, "USD", 15, coordinador, false,
             [new ReglaDePermanencia("Promedio", TipoDeCondicion.Numero, true, true, 14, null, null)], false);
         (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         Autenticar("Integracion", azp: "fuente-de-contexto");
         (await cliente.PutAsJsonAsync(rutaInterna, datos)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var apertura = new { eventoId = Guid.NewGuid(), tipo = "VentanaDeRenovacionAbierta",
+            contenido = new { aceptacion.contenido.programaId, periodoAcademicoId = datos.PeriodoSiguienteId,
+                periodo = datos.PeriodoSiguiente, desde = ahora.AddHours(-2), hasta = ahora.AddHours(2), version = 1 } };
+        for (int i = 0; i < 2; i++)
+            (await cliente.PostAsJsonAsync("/internos/eventos", apertura)).IsSuccessStatusCode.Should().BeTrue();
         Autenticar("Becario", titular);
-        using var primera = await cliente.PostAsync(ruta, null);
+        var resumen = await cliente.GetFromJsonAsync<JsonElement>(ruta);
+        resumen.GetProperty("puedeSolicitar").GetBoolean().Should().BeTrue();
+        resumen.GetProperty("ventana").GetProperty("desde").GetDateTimeOffset().Should().BeCloseTo(ahora.AddHours(-2), TimeSpan.FromSeconds(1));
+        // La segunda solicitud también toma el bloqueo. Separarla de la comprobación NOWAIT.
+        var envios = esperado == "SinReserva"
+            ? await Task.WhenAll(cliente.PostAsync(ruta, null), cliente.PostAsync(ruta, null))
+            : new[] { await cliente.PostAsync(ruta, null), await cliente.PostAsync(ruta, null) };
+        var cuerpos = await Task.WhenAll(envios.Select(r => r.Content.ReadAsStringAsync()));
+        envios.Select(e => e.StatusCode).Should().BeEquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, string.Join(" ", cuerpos));
+        using var primera = envios.Single(e => e.StatusCode == HttpStatusCode.OK);
         primera.StatusCode.Should().Be(HttpStatusCode.OK);
-        var id = (await primera.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        using var repetida = await cliente.PostAsync(ruta, null);
+        var creada = await primera.Content.ReadFromJsonAsync<JsonElement>();
+        var id = creada.GetProperty("id").GetGuid();
+        using var repetida = envios.Single(e => e.StatusCode == HttpStatusCode.Conflict);
         (await repetida.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid().Should().Be(id);
-        reserva.Llamadas.Should().Be(1);
+        creada.GetProperty("resultadoDeReserva").GetString().Should().Be(esperado);
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        (await db.Renovaciones.CountAsync()).Should().Be(1);
+        (await db.Bitacora.CountAsync(b => b.TipoDeEvento == "RenovacionSolicitada")).Should().Be(1);
+        (await db.Set<VentanaDeRenovacionFila>().CountAsync()).Should().Be(1);
+        var mensaje = await db.OutboxMensajes.SingleAsync(m => m.Tipo == "RenovacionSolicitada");
+        using var aviso = JsonDocument.Parse(mensaje.Contenido);
+        aviso.RootElement.GetProperty("avisarBecario").GetBoolean().Should().BeTrue();
+        aviso.RootElement.GetProperty("avisarCoordinador").GetBoolean().Should().BeTrue();
+        aviso.RootElement.GetProperty("informarADireccion").GetBoolean().Should().Be(esperado == "MontoPendienteDeCalcular");
+        if (esperado == "MontoPendienteDeCalcular")
+        {
+            llamadas.Should().Be(0);
+            (await db.Renovaciones.SingleAsync()).Monto.Should().BeNull();
+            return;
+        }
+        operacion.Should().Be(id);
+        llamadas.Should().Be(1);
+        var trabajo = scope.ServiceProvider.GetRequiredService<Infrastructure.Renovaciones.RecuperarReservasDeRenovacion>();
+        if (esperado == "SinReserva")
+        {
+            await trabajo.EjecutarAsync(default);
+            llamadas.Should().Be(1);
+            (await db.OutboxMensajes.CountAsync(m => m.Tipo == "ReservaDePresupuestoRechazada")).Should().Be(1);
+            return;
+        }
+        if (esperado == "ReservaSolicitada")
+        {
+            await db.Renovaciones.ExecuteUpdateAsync(u => u.SetProperty(r => r.ProximoIntentoEn, ahora.AddMinutes(-1)));
+            await trabajo.EjecutarAsync(default);
+            await trabajo.EjecutarAsync(default);
+            consultas.Should().Be(1);
+            (await db.Renovaciones.AsNoTracking().SingleAsync()).ReservaId.Should().Be(reservaId);
+        }
 
         var aprobar = $"{ruta}/{id}/aprobar";
         Autenticar("Coordinador", coordinador);
@@ -161,17 +254,7 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         using var decision = await cliente.PostAsync(aprobar, null);
         decision.StatusCode.Should().Be(HttpStatusCode.OK);
         (await decision.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("estado").GetString().Should().Be("Aprobada");
-        reserva.Llamadas.Should().Be(1);
-    }
-
-    private sealed class ReservaDePrueba : IReservaDeRenovacion
-    {
-        public int Llamadas { get; private set; }
-        public Task<Guid?> ReservarAsync(Guid becaId, Guid renovacionId, Guid periodoId, decimal monto, CancellationToken ct)
-        {
-            Llamadas++;
-            return Task.FromResult<Guid?>(Guid.NewGuid());
-        }
+        llamadas.Should().Be(sinOperacion ? 2 : 1);
     }
 
     [Fact]
@@ -211,6 +294,7 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         (await consulta.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         consulta.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Becario"));
         (await consulta.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await consulta.PostAsync(ruta, null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         consulta.DefaultRequestHeaders.Authorization = new("Bearer", EmitirJwt("Becario", titular));
         using var respuesta = await consulta.GetAsync(ruta);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -730,6 +814,12 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
             if (disposing)
                 NpgsqlConnection.ClearPool(new NpgsqlConnection(cadenaDeConexion));
         }
+    }
+
+    private sealed class SimuladorDePresupuesto(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            responder(request);
     }
 
     private sealed class SimuladorHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

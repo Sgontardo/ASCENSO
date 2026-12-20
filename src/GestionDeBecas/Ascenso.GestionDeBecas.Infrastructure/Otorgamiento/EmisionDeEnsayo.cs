@@ -31,7 +31,7 @@ public sealed record SolicitudDeReservaDeRenovacion(Guid BecaId, Guid PeriodoAca
 
 public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpClientFactory clientes, IConfiguration configuracion, IReloj reloj,
     IHostEnvironment ambiente, ILogger<EmisionDeEnsayo> logger, IBecaRepository becas,
-    IConsultaDePeriodos calendario, OpcionesDeGestionDeBecas opciones, UnidadDeTrabajo unidad) : IReservaDeRenovacion
+    IConsultaDePeriodos calendario, OpcionesDeGestionDeBecas opciones, UnidadDeTrabajo unidad)
 {
     internal const string ClienteHttp = "PresupuestoDeEnsayo";
     internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
@@ -390,7 +390,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         return await respuesta.Content.ReadAsByteArrayAsync(ct);
     }
 
-    private async Task<HttpResponseMessage> EnviarRutaAsync(HttpMethod metodo, string ruta, object? datos, CancellationToken ct)
+    internal async Task<HttpResponseMessage> EnviarRutaAsync(HttpMethod metodo, string ruta, object? datos, CancellationToken ct)
     {
         using var cliente = clientes.CreateClient(ClienteHttp);
         var programas = ResolverUrl("GESTION_BECAS_PRESUPUESTO_URL");

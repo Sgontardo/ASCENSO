@@ -1,4 +1,5 @@
 using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.Eventos;
 using Ascenso.GestionDeBecas.Domain.Comun;
 using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
 using Microsoft.EntityFrameworkCore;
@@ -126,6 +127,28 @@ public sealed class UnidadDeTrabajo(
                         evento.OcurridoEn,
                         mensaje.ContenidoJson),
                     ct);
+                if (evento is RenovacionSolicitada or ResultadoPresupuestario)
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
+                    db.OutboxMensajes.Add(new OutboxMensajeFila
+                    {
+                        Id = Guid.NewGuid(), Tipo = "RegistroDeBitacora",
+                        Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
+                        OcurridoEn = evento.OcurridoEn.ToUniversalTime(), CreadoEn = instanteRegistro,
+                        Correlacion = mensaje.Correlacion,
+                        Contenido = System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            registroId = evento.EventoId, accion = mensaje.Tipo, ocurridoEn = evento.OcurridoEn,
+                            actor = evento is ResultadoPresupuestario
+                                ? (object)new { tipo = "Sistema", nombre = "Gestión de Becas", rol = "Sistema" }
+                                : new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
+                            entidad = new { tipo = "Beca", id = auditado.AgregadoId.ToString() },
+                            programaId = doc.RootElement.GetProperty("programaId"), datos = doc.RootElement
+                        })
+                    });
+                    // Programas publica la confirmación presupuestaria a sus propios consumidores.
+                    if (evento is PresupuestoReservado) continue;
+                }
                 var consecuencia = (evento as Domain.Seguimiento.EventoDeConsecuencia)?.Contenido;
                 var alerta = evento as Domain.Seguimiento.ReporteAcademicoNoEntregado;
                 var permanencia = (evento as Domain.Seguimiento.EventoDePermanencia)?.Contenido;

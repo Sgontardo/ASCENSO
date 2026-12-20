@@ -42,7 +42,7 @@ public sealed class DictamenDeRenovacion
             _ when !evaluacion.CumplePermanencia => MotivoDeDictamen.PermanenciaIncumplida,
             _ when evaluacion.Promedio < minimo => MotivoDeDictamen.PromedioInsuficiente,
             _ when evaluacion.HayConsecuenciaPendiente => MotivoDeDictamen.ConsecuenciaPendiente,
-            _ when renovacion.ReservaId is null => MotivoDeDictamen.ReservaPendiente,
+            _ when renovacion.Resultado != ResultadoDeReserva.Reservado || renovacion.ReservaId is null => MotivoDeDictamen.ReservaPendiente,
             _ => MotivoDeDictamen.Aprobable,
         };
 
