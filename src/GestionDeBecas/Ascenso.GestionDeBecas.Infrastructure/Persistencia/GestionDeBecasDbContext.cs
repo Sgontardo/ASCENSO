@@ -128,6 +128,9 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
 
         modelBuilder.Entity<RenovacionFila>(r =>
         {
+            r.Property(x => x.Decision).HasColumnType("jsonb");
+            r.HasIndex(x => x.OperacionDeLiberacionId).IsUnique();
+            r.HasIndex(x => x.ProximaLiberacionEn);
             r.ToTable("renovaciones", t => t.HasCheckConstraint("ck_renovacion_reserva", """
                 (resultado_de_reserva = 'MontoPendienteDeCalcular' AND monto IS NULL AND moneda IS NULL AND reserva_id IS NULL)
                 OR (monto IS NOT NULL AND monto > 0 AND moneda IS NOT NULL AND

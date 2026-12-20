@@ -12,15 +12,19 @@ public sealed record ContextoDeRenovacion(
 
 public interface IContextosDeRenovacion
 {
-    Task<ContextoDeRenovacion?> ObtenerAsync(Beca beca, CancellationToken ct);
+    Task<ContextoDeRenovacion?> ObtenerAsync(Beca beca, CancellationToken ct, bool bloquear = true);
 }
 
 public sealed record SolicitarRenovacion(Guid BecaId, Guid Titular) : IRequest<Result<RenovacionDto>>;
 public sealed record AprobarRenovacion(Guid BecaId, Guid RenovacionId, Guid Coordinador) : IRequest<Result<RenovacionDto>>;
 
+public record RechazarRenovacion(Guid BecaId, Guid RenovacionId, Guid Coordinador, string? Motivo) : IRequest<Result<RenovacionDto>>;
+
 public sealed class OperacionesDeRenovacion(IBecaRepository becas, IContextosDeRenovacion contextos,
-    GestionarReservaDeRenovacion reservas, IUnidadDeTrabajo unidad, IReloj reloj)
+    GestionarReservaDeRenovacion reservas, IAccesoRenovaciones acceso, ILecturaRenovaciones lectura,
+    Seguimiento.IConfiguracionDelPrograma programas, ILiberarRenovacion liberar, IUnidadDeTrabajo unidad, IReloj reloj)
     : IRequestHandler<SolicitarRenovacion, Result<RenovacionDto>>,
+      IRequestHandler<RechazarRenovacion, Result<RenovacionDto>>,
       IRequestHandler<AprobarRenovacion, Result<RenovacionDto>>
 {
     public async Task<Result<RenovacionDto>> Handle(SolicitarRenovacion solicitud, CancellationToken ct)
@@ -65,64 +69,81 @@ public sealed class OperacionesDeRenovacion(IBecaRepository becas, IContextosDeR
         return Desde(actual!.BuscarRenovacion(renovacionId)!);
     }
 
-    public Task<Result<RenovacionDto>> Handle(AprobarRenovacion solicitud, CancellationToken ct)
-    {
-        if (solicitud.BecaId == Guid.Empty || solicitud.RenovacionId == Guid.Empty || solicitud.Coordinador == Guid.Empty)
-            return Task.FromResult(Result.Fallo<RenovacionDto>(Error.Validacion("Faltan datos de la aprobación.")));
+    public Task<Result<RenovacionDto>> Handle(AprobarRenovacion cmd, CancellationToken ct) =>
+        Decidir(cmd, null, ct);
 
-        return ConfirmarReservaYDecidirAsync(solicitud.BecaId, solicitud.RenovacionId, solicitud.Coordinador, recuperar: true, ct);
-    }
+    public Task<Result<RenovacionDto>> Handle(RechazarRenovacion cmd, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(cmd.Motivo)
+            ? Task.FromResult(Result.Fallo<RenovacionDto>(Error.Validacion("El motivo es obligatorio.")))
+            : Decidir(new(cmd.BecaId,cmd.RenovacionId,cmd.Coordinador), cmd.Motivo.Trim(), ct);
 
-    private async Task<Result<RenovacionDto>> ConfirmarReservaYDecidirAsync(
-        Guid becaId, Guid renovacionId, Guid actorId, bool recuperar, CancellationToken ct)
+    private async Task<Result<RenovacionDto>> Decidir(AprobarRenovacion cmd, string? rechazo, CancellationToken ct)
     {
-        await unidad.IniciarTransaccionAsync(ct);
-        try
+        var id = new BecaId(cmd.BecaId);
+        var actor = cmd.Coordinador;
+        if (actor == Guid.Empty || cmd.RenovacionId == Guid.Empty || cmd.BecaId == Guid.Empty)
+            return Error.Validacion("Faltan datos de la decisión.");
+        var previa = await becas.ObtenerPorIdAsync(id,ct);
+        if (previa?.BuscarRenovacion(cmd.RenovacionId) == null) return Error.NoEncontrado("Solicitud inexistente.");
+        var permiso = await acceso.VerificarAsync(actor,previa.ProgramaId.Valor,previa.PersonaId.Valor,ct);
+        if (permiso.EsFallo) return permiso.Error;
+        var conflicto = await acceso.Conflicto(actor,previa.PersonaId.Valor,ct);
+        if (conflicto.EsFallo) return conflicto.Error;
+        if (conflicto.Valor) return Error.AccesoDenegado;
+        var config = await programas.Obtener(previa.ProgramaId.Valor,previa.UniversidadId.Valor,ct);
+        RespuestaDeReserva? respuesta = null;
+        for (var paso = 0; paso < 2; paso++)
         {
-            var beca = await becas.ObtenerPorIdConBloqueoAsync(new BecaId(becaId), ct);
-            var renovacion = beca?.BuscarRenovacion(renovacionId);
-            if (beca is null || renovacion is null)
-                return Error.NoEncontrado("No existe la solicitud de renovación.");
-
-            var contexto = await contextos.ObtenerAsync(beca, ct);
-            if (contexto is null || contexto.CoordinadorId != actorId || contexto.ConflictoDeInteres)
-                return Error.AccesoDenegado;
-
-            if (renovacion.Estado == EstadoDeRenovacion.Aprobada)
-                return Desde(renovacion);
-
-            if (renovacion.Estado != EstadoDeRenovacion.PendienteDeEvaluacion || renovacion.Periodo <= beca.PeriodoActual
-                || beca.Estado is not (EstadoBeca.Activa or EstadoBeca.Renovada)
-                || contexto.Ventana.PeriodoAcademicoId != renovacion.PeriodoAcademicoId)
-                return Error.Conflicto("La beca o la solicitud ya no admiten esta operación.");
-
-            var dictamen = DictamenDeRenovacion.Evaluar(beca, renovacion, contexto.Evaluacion,
-                contexto.PromedioMinimo);
-            if (dictamen.Motivo is not (MotivoDeDictamen.Aprobable or MotivoDeDictamen.ReservaPendiente))
-                return Error.Conflicto($"La renovación no es aprobable ({dictamen.Motivo}).");
-
-            if (renovacion.ReservaId is null)
+            await unidad.IniciarTransaccionAsync(ct);
+            try
             {
-                if (!recuperar || renovacion.Resultado != ResultadoDeReserva.ReservaSolicitada)
-                    return Error.Conflicto("Programas aún no confirmó la reserva para la renovación.");
-                await unidad.RevertirAsync(ct);
-                await reservas.EjecutarAsync(renovacionId, ct);
-                return await ConfirmarReservaYDecidirAsync(becaId, renovacionId, actorId, false, ct);
+                var b = await becas.ObtenerPorIdConBloqueoAsync(id,ct);
+                var r = b?.BuscarRenovacion(cmd.RenovacionId);
+                if (b == null || r == null || b.VersionDeEstado != previa.VersionDeEstado ||
+                    b.PersonaId != previa.PersonaId || b.ProgramaId != previa.ProgramaId ||
+                    b.UniversidadId != previa.UniversidadId || r.Estado != EstadoDeRenovacion.PendienteDeEvaluacion ||
+                    r.Periodo <= b.PeriodoActual || b.Estado is not (EstadoBeca.Activa or EstadoBeca.Renovada))
+                    return Error.Conflicto("La beca o solicitud cambió.");
+                if (rechazo == null && r.LiberacionPendiente)
+                    return Error.Conflicto("Hay una liberación presupuestaria en curso.");
+                var contexto = await contextos.ObtenerAsync(b,ct);
+                if (contexto != null && (contexto.CoordinadorId != actor || contexto.ConflictoDeInteres))
+                    return Error.AccesoDenegado;
+                if (contexto != null && contexto.Ventana.PeriodoAcademicoId != r.PeriodoAcademicoId)
+                    return Error.Conflicto("Periodo solicitado incompatible.");
+                var minimo = (config.EsExito ? config.Valor.PromedioMinimoDeRenovacion : null) ?? contexto?.PromedioMinimo;
+                if (minimo == null) return new Error("Seguimiento.Dependencia","Falta el mínimo de renovación.");
+                var evaluacion = await lectura.Evaluar(b,contexto,ct);
+                var d = DictamenDeRenovacion.Evaluar(b,r,evaluacion,minimo.Value);
+                if (d.Motivo == MotivoDeDictamen.EvaluacionNoDisponible)
+                    return Error.Conflicto("En espera del reporte académico.");
+                if (rechazo == null && d.Motivo == MotivoDeDictamen.ReservaPendiente)
+                {
+                    if (r.Monto == null) return Error.Conflicto("Monto pendiente de calcular.");
+                    if (paso == 1)
+                        return Desde(r) with { Disponible = respuesta?.Disponible, EnCurso = r.Resultado == ResultadoDeReserva.ReservaSolicitada };
+                    await lectura.Reintentar(r.Id,reloj.Ahora,ct);
+                    await unidad.ConfirmarAsync(ct);
+                }
+                else
+                {
+                    if (rechazo == null && d.Motivo != MotivoDeDictamen.Aprobable)
+                        return Error.Conflicto(d.Motivo == MotivoDeDictamen.ConsecuenciaPendiente
+                            ? "Primero debe decidirse la consecuencia pendiente." : $"Renovación no aprobable ({d.Motivo}).");
+                    var decision = ContextoDeDecision.Crear(actor,"Coordinador",reloj.Ahora,rechazo ?? "Aprobar renovación");
+                    if (decision.EsFallo) return decision.Error;
+                    var cambio = rechazo == null ? b.AprobarRenovacion(r,d,decision.Valor) : b.RechazarRenovacion(r,rechazo,decision.Valor,d);
+                    if (cambio.EsFallo) return cambio.Error;
+                    await becas.GuardarAsync(b,ct);
+                    await unidad.ConfirmarAsync(ct);
+                    if (rechazo != null) await liberar.IntentarAsync(r.Id,ct);
+                    return Desde(r);
+                }
             }
-
-            var decision = ContextoDeDecision.Crear(actorId, "Coordinador", reloj.Ahora, "Aprobar renovación").Valor;
-            var resultado = beca.AprobarRenovacion(renovacion, dictamen, decision);
-            if (resultado.EsFallo)
-                return resultado.Error;
-
-            await becas.GuardarAsync(beca, ct);
-            await unidad.ConfirmarAsync(ct);
-            return Desde(renovacion);
+            finally { await unidad.RevertirAsync(CancellationToken.None); }
+            respuesta = await reservas.EjecutarAsync(cmd.RenovacionId,ct);
         }
-        finally
-        {
-            await unidad.RevertirAsync(CancellationToken.None);
-        }
+        return Error.Conflicto("Reserva pendiente.");
     }
 
     private static RenovacionDto Desde(Renovacion r) =>

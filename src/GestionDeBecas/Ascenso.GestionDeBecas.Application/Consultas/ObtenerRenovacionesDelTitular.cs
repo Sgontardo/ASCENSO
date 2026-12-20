@@ -8,6 +8,10 @@ public sealed record RenovacionDto(Guid Id, Guid PeriodoAcademicoId, string Peri
     string? Moneda, string Estado, string ResultadoDeReserva)
 {
     [System.Text.Json.Serialization.JsonIgnore]
+    public bool EnCurso { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? Disponible { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool Duplicada { get; init; }
 }
 

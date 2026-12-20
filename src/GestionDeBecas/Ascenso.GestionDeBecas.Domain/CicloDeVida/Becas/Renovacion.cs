@@ -56,5 +56,16 @@ public sealed class Renovacion
         return Result.Exito();
     }
 
-    internal void Aprobar() => Estado = EstadoDeRenovacion.Aprobada;
+    public bool LiberacionPendiente { get; internal set; }
+    public DecisionDeRenovacion? Decision { get; internal set; }
+    internal void Decidir(EstadoDeRenovacion estado, ContextoDeDecision contexto, DictamenDeRenovacion? dictamen, string? motivo)
+    {
+        Estado = estado;
+        Decision = new(contexto.ActorId, contexto.Instante, motivo, dictamen?.Evaluacion, dictamen?.Minimo, dictamen?.Motivo.ToString());
+    }
+}
+
+public sealed record DecisionDeRenovacion(Guid Actor, DateTimeOffset Instante, string? Motivo,
+    EvaluacionAcademicaVigente? Evaluacion, decimal? Minimo, string? Dictamen)
+{
 }

@@ -14,10 +14,10 @@ public sealed class GestionarReservaDeRenovacion(IIntentosDeReserva intentos, IR
         1 => 1, 2 => 5, 3 => 15, 4 => 30, _ => 60
     });
 
-    public async Task EjecutarAsync(Guid id, CancellationToken ct)
+    public async Task<RespuestaDeReserva?> EjecutarAsync(Guid id, CancellationToken ct)
     {
         var intento = await intentos.ReclamarAsync(id, reloj.Ahora, ct);
-        if (intento == null) return;
+        if (intento == null) return null;
         RespuestaDeReserva respuesta;
         try
         {
@@ -32,20 +32,24 @@ public sealed class GestionarReservaDeRenovacion(IIntentosDeReserva intentos, IR
         {
             await intentos.AplazarAsync(intento, respuesta.Incidencia,
                 respuesta.Reintentar ? reloj.Ahora + Espera(intento.Numero) : null, ct);
-            return;
+            return respuesta;
         }
 
+        if (respuesta.Disponible is decimal disponible)
+            await intentos.InformarAsync(intento,disponible,reloj.Ahora,ct);
         await unidad.IniciarTransaccionAsync(ct);
         try
         {
             var beca = await becas.ObtenerPorIdConBloqueoAsync(new BecaId(intento.BecaId), ct);
             var r = beca?.BuscarRenovacion(id);
-            if (beca == null || r == null || r.Resultado != ResultadoDeReserva.ReservaSolicitada) return;
+            if (beca == null || r == null || r.Resultado != ResultadoDeReserva.ReservaSolicitada || r.Estado != EstadoDeRenovacion.PendienteDeEvaluacion) return respuesta;
+            if (!await intentos.VigenteAsync(intento,ct)) return respuesta;
             var decision = ContextoDeDecision.Crear(id, "Sistema", reloj.Ahora, "Resultado de reserva de renovación").Valor;
             var resultado = beca.RegistrarResultadoDeReserva(id, respuesta.ReservaId, decision);
             if (resultado.EsFallo) throw new InvalidOperationException(resultado.Error.Mensaje);
             await becas.GuardarAsync(beca, ct);
             await unidad.ConfirmarAsync(ct);
+            return respuesta;
         }
         finally { await unidad.RevertirAsync(CancellationToken.None); }
     }

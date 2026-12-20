@@ -29,6 +29,10 @@ public sealed class EventosInternosController(ISender sender, IConfiguration con
             return ResultadoHttp.De(Result.Fallo(Error.Validacion("El sobre del evento debe incluir eventoId y tipo.")));
 
         var tipoNormalizado = sobre.Tipo.Trim();
+        // RN-24: el periodo de la beca solo avanza al aprobar la renovación.
+        if (string.Equals(tipoNormalizado, "PeriodoActualCambiado", StringComparison.OrdinalIgnoreCase))
+            return Ok(new { procesado = false, ignorado = true, tipo = tipoNormalizado });
+
         if (string.Equals(tipoNormalizado, "VentanaDeRenovacionAbierta", StringComparison.OrdinalIgnoreCase))
         {
             if (configuracion["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] is not { Length: > 0 } cliente

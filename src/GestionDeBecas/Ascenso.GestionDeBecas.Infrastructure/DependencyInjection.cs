@@ -40,6 +40,15 @@ public static class DependencyInjection
         });
 
         services.AddScoped<Application.Seguimiento.IIncumplimientos, IncumplimientosQueries>();
+        services.AddHttpClient<IAccesoRenovaciones, AccesoARenovacionesHttp>(http =>
+        {
+            if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
+                http.BaseAddress = url;
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddScoped<ILecturaRenovaciones, LecturaRenovaciones>();
+        services.AddScoped<Renovaciones.RecuperarLiberacionesDeRenovacion>();
+        services.AddScoped<ILiberarRenovacion>(sp => sp.GetRequiredService<Renovaciones.RecuperarLiberacionesDeRenovacion>());
         services.AddHttpClient<Application.Seguimiento.IAccesoConsecuencias, ConflictosDeInteresHttp>(http =>
         {
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))

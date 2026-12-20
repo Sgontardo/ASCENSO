@@ -11,6 +11,7 @@ public class ReglasDeRenovacionTests
     {
         typeof(IComandoTransaccional).IsAssignableFrom(typeof(SolicitarRenovacion)).Should().BeFalse();
         typeof(IComandoTransaccional).IsAssignableFrom(typeof(AprobarRenovacion)).Should().BeFalse();
+        typeof(IComandoTransaccional).IsAssignableFrom(typeof(Ascenso.GestionDeBecas.Application.CicloDeVida.SuspenderBeca)).Should().BeFalse();
         typeof(Renovacion).GetConstructors().Should().BeEmpty();
         typeof(Renovacion).GetMethod("ConfirmarReserva").Should().BeNull();
     }

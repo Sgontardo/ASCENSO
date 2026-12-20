@@ -7,6 +7,44 @@ namespace Ascenso.GestionDeBecas.Domain.Tests.CicloDeVida.Becas;
 public class RenovacionTests
 {
     [Fact]
+    public void Renovaciones_sucesivas_conservan_el_nuevo_monto_y_exigen_cumplimiento()
+    {
+        var b = Otorgada();
+        b.Activar(Decision());
+        foreach (var anio in new[] { 2027, 2028 })
+        {
+            var ventana = new VentanaDeRenovacion(b.ProgramaId, Guid.NewGuid(), PeriodoAcademico.Crear($"{anio}-1").Valor, Ahora.AddDays(-1), Ahora.AddDays(1));
+            var r = b.SolicitarRenovacion(Guid.NewGuid(),ventana,Dinero.Crear(675,"USD").Valor,Decision()).Valor;
+            b.RegistrarResultadoDeReserva(r.Id,Guid.NewGuid(),Decision());
+            var e = new EvaluacionAcademicaVigente(b.Id,b.PeriodoAcademicoId,true,16,false);
+            var antes = b.PeriodosCubiertos;
+            Assert.Equal(MotivoDeDictamen.PermanenciaIncumplida,PoliticaDeRenovacion.Dictaminar(b,r,e with { CumplePermanencia = false },15));
+            Assert.Equal(MotivoDeDictamen.Aprobable,PoliticaDeRenovacion.Dictaminar(b,r,e with { Promedio = 15 },15));
+            Assert.True(b.AprobarRenovacion(r,DictamenDeRenovacion.Evaluar(b,r,e,15),Decision()).EsExito);
+            Assert.Equal(antes+1,b.PeriodosCubiertos);
+            Assert.Equal(675,b.MontoAprobadoDelPeriodo.Monto);
+            Assert.Equal(EstadoBeca.Renovada,b.Estado);
+        }
+    }
+
+    [Theory]
+    [InlineData(" ", false)]
+    [InlineData("Promedio insuficiente", true)]
+    public void Rechazo_conserva_beca(string motivo, bool valido)
+    {
+        var b = Otorgada();
+        b.Activar(Decision());
+        var v = new VentanaDeRenovacion(b.ProgramaId, Guid.NewGuid(), PeriodoAcademico.Crear("2028-1").Valor, Ahora.AddDays(-1), Ahora.AddDays(1));
+        var r = b.SolicitarRenovacion(Guid.NewGuid(), v, b.MontoAprobadoDelPeriodo, Decision()).Valor;
+        b.RegistrarResultadoDeReserva(r.Id, Guid.NewGuid(), Decision());
+        var antes = (b.Estado,b.VersionDeEstado,b.PeriodoActual,b.PeriodosCubiertos,b.MontoAprobadoDelPeriodo);
+        Assert.Equal(valido,b.RechazarRenovacion(r, motivo, Decision()).EsExito);
+        Assert.Equal(antes, (b.Estado,b.VersionDeEstado,b.PeriodoActual,b.PeriodosCubiertos,b.MontoAprobadoDelPeriodo));
+        Assert.Equal(valido ? EstadoDeRenovacion.Rechazada : EstadoDeRenovacion.PendienteDeEvaluacion, r.Estado);
+        if (valido) Assert.True(b.RechazarRenovacion(r, motivo, Decision()).EsFallo);
+    }
+
+    [Fact]
     public void Aprobar_exige_reserva_y_actualiza_el_periodo_una_sola_vez()
     {
         var beca = Otorgada();

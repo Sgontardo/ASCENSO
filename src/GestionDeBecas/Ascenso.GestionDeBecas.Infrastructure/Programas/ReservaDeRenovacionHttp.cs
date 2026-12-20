@@ -7,8 +7,8 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Programas;
 
 public sealed class ReservaDeRenovacionHttp(EmisionDeEnsayo cliente) : IReservaDeRenovacion
 {
-    private sealed record Reserva(Guid ReservaId, decimal Monto, Guid OrigenId, string? Origen, string? Estado, Guid PeriodoAcademicoId);
-    private sealed record Rechazo(string? Motivo);
+    private sealed record Reserva(Guid ReservaId, decimal Monto, Guid OrigenId, string? Origen, string? Estado, Guid PeriodoAcademicoId, decimal? Disponible);
+    private sealed record Rechazo(string? Motivo, decimal? Disponible);
 
     public async Task<RespuestaDeReserva> EjecutarAsync(IntentoDeReserva i, bool recuperar, CancellationToken ct)
     {
@@ -20,7 +20,7 @@ public sealed class ReservaDeRenovacionHttp(EmisionDeEnsayo cliente) : IReservaD
             {
                 var r = await consulta.Content.ReadFromJsonAsync<Reserva>(ct);
                 return r is { Origen: "Renovacion", Estado: "Vigente" } && r.ReservaId != Guid.Empty &&
-                       r.OrigenId == i.OperacionId && r.PeriodoAcademicoId == i.PeriodoId && r.Monto == i.Monto
+                       r.OrigenId == i.OrigenId && r.PeriodoAcademicoId == i.PeriodoId && r.Monto == i.Monto
                     ? new(r.ReservaId) : new(null, "Operación incompatible o liberada");
             }
             if (consulta.StatusCode != HttpStatusCode.NotFound) return ErrorHttp(consulta.StatusCode);
@@ -29,18 +29,18 @@ public sealed class ReservaDeRenovacionHttp(EmisionDeEnsayo cliente) : IReservaD
 
         using var respuesta = await cliente.EnviarRutaAsync(HttpMethod.Post, ruta, new
         {
-            origen = "Renovacion", origenId = i.OperacionId, periodoAcademicoId = i.PeriodoId,
+            origen = "Renovacion", origenId = i.OrigenId, periodoAcademicoId = i.PeriodoId,
             i.Monto, i.OperacionId, becaDeRenovacionId = i.BecaId
         }, ct);
         if (respuesta.StatusCode == HttpStatusCode.Created)
         {
             var r = await respuesta.Content.ReadFromJsonAsync<Reserva>(ct);
             return r != null && r.ReservaId != Guid.Empty && r.Monto == i.Monto
-                ? new(r.ReservaId) : new(null, "Respuesta incompleta", true);
+                ? new(r.ReservaId, Disponible: r.Disponible) : new(null, "Respuesta incompleta", true);
         }
         if (respuesta.StatusCode == HttpStatusCode.UnprocessableEntity &&
-            (await respuesta.Content.ReadFromJsonAsync<Rechazo>(ct))?.Motivo == "PresupuestoInsuficiente")
-            return new(null);
+            await respuesta.Content.ReadFromJsonAsync<Rechazo>(ct) is { Motivo: "PresupuestoInsuficiente" } rechazo)
+            return new(null, Disponible: rechazo.Disponible);
         return ErrorHttp(respuesta.StatusCode);
     }
 

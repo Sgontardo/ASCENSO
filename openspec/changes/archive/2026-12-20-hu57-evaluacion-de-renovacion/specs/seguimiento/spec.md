@@ -85,7 +85,7 @@ Cambiar el periodo actual MUST NOT interrumpir la solicitud ni cambiar el estado
 - **WHEN** cambia el periodo actual
 - **THEN** la beca conserva su estado hasta la decisión
 
-### Requirement: Autorización del Coordinador
+### Requirement: Autorización y concurrencia en la evaluación de renovaciones
 El sistema MUST permitir decidir solo al Coordinador responsable del programa con verificación en dos pasos y sin conflicto declarado con el becario. Dos decisiones simultáneas sobre la misma beca MUST serializarse y la segunda MUST rechazarse si el estado ya cambió. (RD-23, RN-02, INV-BEC-01)
 
 #### Scenario: Coordinador de otro programa
