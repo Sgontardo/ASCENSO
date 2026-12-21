@@ -22,4 +22,6 @@ public sealed class ContextoDeUsuario : IContextoDeUsuario
     public bool EsPostulante { get; set; }
     public bool EsCoordinador { get; set; }
     public IReadOnlyCollection<Guid> ProgramasAutorizados { get; set; } = Array.Empty<Guid>();
+    public IReadOnlyCollection<string> Roles { get; set; } = Array.Empty<string>();
+    public bool TieneSegundoFactor { get; set; }
 }

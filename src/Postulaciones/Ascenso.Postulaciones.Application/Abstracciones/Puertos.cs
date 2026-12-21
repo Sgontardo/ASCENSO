@@ -20,6 +20,8 @@ public interface IContextoDeUsuario
     bool EsPostulante { get; }
     bool EsCoordinador { get; }
     IReadOnlyCollection<Guid> ProgramasAutorizados { get; }
+    IReadOnlyCollection<string> Roles => Array.Empty<string>();
+    bool TieneSegundoFactor => false;
 }
 
 public sealed record UniversidadConvenioDto(Guid Id, string Nombre, string EstadoConvenio);

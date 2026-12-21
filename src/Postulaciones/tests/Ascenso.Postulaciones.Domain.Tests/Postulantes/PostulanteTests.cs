@@ -29,7 +29,52 @@ public sealed class PostulanteTests
         resultado.Valor.CuentaId.Should().Be(cuenta);
         resultado.Valor.PuedePostular().Should().BeTrue();
         resultado.Valor.Eventos.Should().ContainSingle()
-            .Which.Should().BeOfType<PerfilDePostulanteRegistrado>();
+            .Which.Should().BeOfType<PerfilDePostulanteRegistrado>()
+            .Which.Identificacion.Should().Be("V-12345678");
+    }
+
+    [Fact]
+    public void Registrar_con_datos_validos_emite_identificacion_normalizada_sin_contacto_ni_socioeconomicos()
+    {
+        var cuenta = CuentaId.Crear("sub-123").Valor;
+        var resultado = Postulante.Registrar(cuenta, DatosValidos(), Ahora);
+        var evento = resultado.Valor.Eventos.Should().ContainSingle()
+            .Which.Should().BeOfType<PerfilDePostulanteRegistrado>().Subject;
+
+        evento.Identificacion.Should().Be("V-12345678");
+        var json = System.Text.Json.JsonSerializer.Serialize(evento, evento.GetType());
+        json.Should().Contain("V-12345678")
+            .And.NotContain("ana@correo.com")
+            .And.NotContain("04121234567")
+            .And.NotContain("Calle 1")
+            .And.NotContain("500")
+            .And.NotContain("ingresoFamiliar")
+            .And.NotContain("integrantes");
+    }
+
+    [Fact]
+    public void Actualizar_emite_identificacion_vigente_sin_valores_de_contacto_ni_socioeconomicos()
+    {
+        var postulante = Postulante.Registrar(CuentaId.Crear("sub-123").Valor, DatosValidos(), Ahora).Valor;
+        postulante.ExtraerEventos();
+        var nuevosDatos = new DatosPerfilPostulante(
+            postulante.Identificacion,
+            DatosDeContacto.Crear("otra@correo.com", "04990001122", "Calle 2").Valor,
+            postulante.Academicos,
+            DatosSocioeconomicos.Crear(999m, 6).Valor);
+
+        postulante.Actualizar(nuevosDatos, Ahora.AddMinutes(5));
+        var evento = postulante.Eventos.Should().ContainSingle()
+            .Which.Should().BeOfType<PerfilDePostulanteActualizado>().Subject;
+
+        evento.Identificacion.Should().Be("V-12345678");
+        var json = System.Text.Json.JsonSerializer.Serialize(evento, evento.GetType());
+        json.Should().Contain("V-12345678")
+            .And.NotContain("otra@correo.com")
+            .And.NotContain("04990001122")
+            .And.NotContain("Calle 2")
+            .And.NotContain("999")
+            .And.NotContain("1000");
     }
 
     [Fact]
@@ -50,6 +95,7 @@ public sealed class PostulanteTests
         var evento = postulante.Eventos.Should().ContainSingle()
             .Which.Should().BeOfType<PerfilDePostulanteActualizado>().Subject;
         evento.CamposCambiados.Should().BeEquivalentTo(new[] { "telefono", "ingresoFamiliar" });
+        evento.Identificacion.Should().Be("V-12345678");
     }
 
     [Fact]

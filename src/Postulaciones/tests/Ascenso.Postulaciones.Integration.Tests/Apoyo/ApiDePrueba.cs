@@ -23,8 +23,17 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
     private readonly BaseDeDatosFixture _bd;
+    private readonly string? _audiencia;
+    private readonly string? _emisorPublico;
 
-    public ApiDePrueba(BaseDeDatosFixture bd) => _bd = bd;
+    public ApiDePrueba(BaseDeDatosFixture bd) : this(bd, Audiencia, null) { }
+
+    public ApiDePrueba(BaseDeDatosFixture bd, string? audiencia, string? emisorPublico = null)
+    {
+        _bd = bd;
+        _audiencia = audiencia;
+        _emisorPublico = emisorPublico;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -32,7 +41,10 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Postulaciones", _bd.CadenaDeConexion);
         builder.UseSetting("POSTULACIONES_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifradoDePrueba);
         builder.UseSetting("KEYCLOAK_AUTHORITY", Emisor);
-        builder.UseSetting("KEYCLOAK_AUDIENCE", Audiencia);
+        if (_audiencia is not null)
+            builder.UseSetting("KEYCLOAK_AUDIENCE", _audiencia);
+        if (_emisorPublico is not null)
+            builder.UseSetting("POSTULACIONES_KEYCLOAK_ISSUER", _emisorPublico);
         builder.UseSetting("Hangfire:Habilitado", "false");
 
         builder.ConfigureTestServices(services =>
@@ -41,7 +53,6 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             {
                 opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
-                opciones.TokenValidationParameters.ValidIssuer = Emisor;
             });
         });
     }
@@ -54,11 +65,13 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         IEnumerable<Guid>? programas = null,
         bool segundoFactor = false,
         string? correoVerificadoTexto = null,
-        string? clienteAutorizado = null) =>
+        string? clienteAutorizado = null,
+        string? issuer = null,
+        string? audiencia = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = Emisor,
-            Audience = Audiencia,
+            Issuer = issuer ?? Emisor,
+            Audience = audiencia ?? Audiencia,
             Expires = DateTime.UtcNow.AddMinutes(10),
             SigningCredentials = new SigningCredentials(Clave, SecurityAlgorithms.HmacSha256),
             Claims = new Dictionary<string, object>

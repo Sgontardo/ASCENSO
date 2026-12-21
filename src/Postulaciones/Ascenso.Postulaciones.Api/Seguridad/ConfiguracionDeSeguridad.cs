@@ -22,15 +22,28 @@ public static class PoliticasDeAutorizacion
     public const string ExpedientesDeEvaluacion = "ExpedientesDeEvaluacion";
     public const string LecturaDeCiclos = "LecturaDeCiclos";
     public const string ReprocesarCierre = "ReprocesarCierre";
+    public const string PersonalConSegundoFactor = "PersonalConSegundoFactor";
+    public const string BusquedaDePostulantes = "BusquedaDePostulantes";
 }
 
 public static class ConfiguracionDeSeguridad
 {
+    private static readonly string[] RolesConSegundoFactor =
+    {
+        "Coordinador de programa", "Coordinador", "MiembroDelComite", "Direccion",
+        "AdministradorFinanciero", "PersonalInterno"
+    };
+
     public static IServiceCollection AddSeguridadKeycloak(this IServiceCollection services, IConfiguration configuration)
     {
         var autoridad = configuration["KEYCLOAK_AUTHORITY"] ?? "http://localhost:8080/realms/ascenso";
-        var audiencia = configuration["KEYCLOAK_AUDIENCE"] ?? "ascenso-postulaciones";
+        var audiencia = configuration["KEYCLOAK_AUDIENCE"] ?? "postulaciones-api";
         var emisorPublico = configuration["POSTULACIONES_KEYCLOAK_ISSUER"];
+        var emisores = new[] { autoridad.TrimEnd('/'), emisorPublico?.Trim().TrimEnd('/') }
+            .Where(emisor => !string.IsNullOrWhiteSpace(emisor))
+            .Select(emisor => emisor!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -39,8 +52,8 @@ public static class ConfiguracionDeSeguridad
                 options.Audience = audiencia;
                 options.RequireHttpsMetadata = autoridad.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                 options.MapInboundClaims = false; // conservar "sub", "amr" y "realm_access" tal como vienen
-                if (!string.IsNullOrWhiteSpace(emisorPublico))
-                    options.TokenValidationParameters.ValidIssuer = emisorPublico;
+                options.TokenValidationParameters.ValidIssuer = null;
+                options.TokenValidationParameters.ValidIssuers = emisores;
                 options.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sub;
                 options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
                 options.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };
@@ -58,11 +71,18 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole("Coordinador de programa", "Coordinador")
                 .RequireAssertion(ctx => ctx.User.HasClaim(c => c.Type == ClaimsDeAscenso.Amr && c.Value == "otp")))
+            .AddPolicy(PoliticasDeAutorizacion.PersonalConSegundoFactor, p => p
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx => EsPersonalConSegundoFactor(ctx.User)))
+            .AddPolicy(PoliticasDeAutorizacion.BusquedaDePostulantes, p => p
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx => ctx.User.IsInRole("ServicioInterno")
+                    || EsPersonalConSegundoFactor(ctx.User)))
             .AddPolicy(PoliticasDeAutorizacion.LecturaDeCiclos, p => p
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx => ctx.User.IsInRole("ServicioInterno")
-                    || (ctx.User.IsInRole("Coordinador de programa")
-                        && ctx.User.HasClaim(ClaimsDeAscenso.Amr, "otp"))))
+                    || ((ctx.User.IsInRole("Coordinador de programa") || ctx.User.IsInRole("Coordinador"))
+                        && TieneSegundoFactor(ctx.User))))
             .AddPolicy(PoliticasDeAutorizacion.ReprocesarCierre, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole("ServicioInterno")
@@ -79,6 +99,12 @@ public static class ConfiguracionDeSeguridad
 
         return services;
     }
+
+    private static bool TieneSegundoFactor(ClaimsPrincipal usuario) =>
+        usuario.HasClaim(ClaimsDeAscenso.Amr, "otp");
+
+    private static bool EsPersonalConSegundoFactor(ClaimsPrincipal usuario) =>
+        TieneSegundoFactor(usuario) && RolesConSegundoFactor.Any(usuario.IsInRole);
 
     /// <summary>Keycloak envía los roles dentro de "realm_access.roles"; se convierten en claims de rol.</summary>
     private static Task AgregarRolesDelRealm(TokenValidatedContext contexto)
@@ -113,11 +139,17 @@ public sealed class ContextoDeUsuarioMiddleware(RequestDelegate next)
                 "true",
                 StringComparison.OrdinalIgnoreCase);
             usuario.EsPostulante = context.User.IsInRole("Postulante");
-            usuario.EsCoordinador = context.User.IsInRole("Coordinador de programa");
+            usuario.EsCoordinador = context.User.IsInRole("Coordinador de programa")
+                || context.User.IsInRole("Coordinador");
             usuario.ProgramasAutorizados = context.User.FindAll(ClaimsDeAscenso.ProgramasAutorizados)
                 .Select(c => Guid.TryParse(c.Value, out var g) ? g : Guid.Empty)
                 .Where(g => g != Guid.Empty)
                 .ToArray();
+            usuario.Roles = context.User.FindAll(ClaimTypes.Role)
+                .Select(c => c.Value)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            usuario.TieneSegundoFactor = context.User.HasClaim(ClaimsDeAscenso.Amr, "otp");
         }
 
         await next(context);

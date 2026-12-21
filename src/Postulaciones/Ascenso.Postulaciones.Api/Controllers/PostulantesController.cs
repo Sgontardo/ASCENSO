@@ -18,6 +18,22 @@ public sealed class PostulantesController(ISender sender) : ControllerBase
     public async Task<IActionResult> NombreInterno(Guid personaId, CancellationToken ct) =>
         ResultadoHttp.AActionResult(await sender.Send(new ObtenerNombreInterno(personaId), ct));
 
+    [HttpGet("internos/personas/{personaId:guid}/contacto")]
+    [Authorize(Policy = PoliticasDeAutorizacion.ServicioInterno)]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> ContactoInterno(Guid personaId, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new ObtenerContactoInterno(personaId), ct));
+
+    [HttpGet("internos/postulantes/buscar")]
+    [Authorize(Policy = PoliticasDeAutorizacion.BusquedaDePostulantes)]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> BuscarPostulantes(
+        [FromQuery] string? termino,
+        [FromQuery] Guid? programaId,
+        CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(
+            new BuscarPostulantesParaConflictoQuery(termino, programaId, User.IsInRole("ServicioInterno")), ct));
+
     [HttpGet("universidades")]
     [Authorize(Policy = PoliticasDeAutorizacion.Postulante)]
     public async Task<IActionResult> ListarUniversidades(CancellationToken cancellationToken)
@@ -63,7 +79,7 @@ public sealed class PostulantesController(ISender sender) : ControllerBase
     }
 
     [HttpGet("postulantes/{id:guid}")]
-    [Authorize(Policy = PoliticasDeAutorizacion.CoordinadorDelPrograma)]
+    [Authorize(Policy = PoliticasDeAutorizacion.PersonalConSegundoFactor)]
     public async Task<IActionResult> ObtenerPerfilPostulante(Guid id, CancellationToken cancellationToken)
     {
         var resultado = await sender.Send(new ObtenerPerfilPostulanteQuery(id), cancellationToken);

@@ -10,7 +10,8 @@ namespace Ascenso.Postulaciones.Infrastructure.Adaptadores;
 internal sealed class AutenticacionDeServicio(
     IHttpClientFactory clientes,
     IConfiguration configuracion,
-    string destino = "CONVENIOS") : DelegatingHandler
+    string destino = "CONVENIOS",
+    bool opcional = false) : DelegatingHandler
 {
     internal const string ClienteKeycloak = "KeycloakConvenios";
     private TokenVigente? _token;
@@ -18,6 +19,11 @@ internal sealed class AutenticacionDeServicio(
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage solicitud, CancellationToken cancellationToken)
     {
+        if (opcional
+            && (string.IsNullOrWhiteSpace(configuracion[$"POSTULACIONES_{destino}_CLIENT_ID"])
+                || string.IsNullOrWhiteSpace(configuracion[$"POSTULACIONES_{destino}_CLIENT_SECRET"])))
+            return await base.SendAsync(solicitud, cancellationToken);
+
         var token = Volatile.Read(ref _token);
         if (token is null || token.VenceEn <= DateTimeOffset.UtcNow)
             token = await SolicitarTokenAsync(cancellationToken);

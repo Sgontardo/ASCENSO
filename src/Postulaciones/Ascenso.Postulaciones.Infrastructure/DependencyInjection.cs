@@ -4,6 +4,7 @@ using Ascenso.Postulaciones.Application.Convocatorias;
 using Ascenso.Postulaciones.Application.DobleBeneficio;
 using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Application.Postulaciones;
+using Ascenso.Postulaciones.Application.Postulantes.Consultas;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
 using Ascenso.Postulaciones.Infrastructure.Mensajeria;
@@ -45,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<ContextoDeUsuario>();
         services.AddScoped<IContextoDeUsuario>(sp => sp.GetRequiredService<ContextoDeUsuario>());
         services.AddScoped<IRepositorioDePostulantes, RepositorioDePostulantes>();
+        services.AddScoped<IBusquedaDePostulantes, BusquedaDePostulantes>();
+        services.AddScoped<IConsultaUsoDePeriodo, ConsultaUsoDePeriodo>();
         services.AddHttpClient<Ascenso.Postulaciones.Application.Postulantes.Consultas.INombreDeCuentaPort, NombreDeCuentaHttp>(
             c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
@@ -98,6 +101,8 @@ public static class DependencyInjection
         services.AddScoped<IExpedientesDeEvaluacion, ExpedientesDeEvaluacion>();
         services.AddScoped<ResolverCompletitudVencidaJob>();
 
+        services.AddHttpContextAccessor();
+        AgregarAutorizacion(services, configuration, usarAdaptadoresSimulados);
         AgregarMensajeria(services, configuration, connectionString);
 
         if (usarAdaptadoresSimulados)
@@ -162,6 +167,34 @@ public static class DependencyInjection
         return baseUrl.Uri;
     }
 
+    private static void AgregarAutorizacion(
+        IServiceCollection services, IConfiguration configuration, bool usarAdaptadoresSimulados)
+    {
+        if (usarAdaptadoresSimulados)
+        {
+            services.AddSingleton<AutorizacionSimulada>();
+            services.AddSingleton<IAutorizacion>(sp => sp.GetRequiredService<AutorizacionSimulada>());
+            return;
+        }
+
+        var url = configuration[AutorizacionHttp.ClaveUrl]?.Trim();
+        if (Uri.TryCreate(url, UriKind.Absolute, out var baseUri)
+            && (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps))
+        {
+            services.AddHttpClient<IAutorizacion, AutorizacionHttp>(http =>
+                {
+                    http.BaseAddress = new Uri(baseUri.AbsoluteUri.TrimEnd('/') + "/");
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new AutenticacionDeServicio(
+                    sp.GetRequiredService<IHttpClientFactory>(), configuration, "ADMINISTRACION", opcional: true));
+            return;
+        }
+
+        services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
+    }
+
     private static void AgregarMensajeria(
         IServiceCollection services,
         IConfiguration configuration,
@@ -170,12 +203,31 @@ public static class DependencyInjection
         services.AddSingleton<DespachadorDeOutbox>();
         services.AddTransient<TrabajoDespacharOutbox>();
 
-        var destino = configuration[ClaveDestinoDeEventos];
-        if (string.IsNullOrWhiteSpace(destino))
+        var destinos = PublicadorDeIntegracionHttp.DestinosDesde(
+            configuration[PublicadorDeIntegracionHttp.ClaveDestinos],
+            configuration[ClaveDestinoDeEventos]);
+        Uri? destinoDeBitacora = Uri.TryCreate(
+            configuration[PublicadorDeIntegracionHttp.ClaveDestinoDeBitacora]?.Trim(),
+            UriKind.Absolute, out var bitacoraUri)
+            && (bitacoraUri.Scheme == Uri.UriSchemeHttp || bitacoraUri.Scheme == Uri.UriSchemeHttps)
+            && string.IsNullOrEmpty(bitacoraUri.UserInfo)
+            ? bitacoraUri
+            : null;
+
+        if (destinos.Count == 0)
+        {
             services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
+        }
         else
-            services.AddHttpClient<IPublicadorDeIntegracion, PublicadorDeIntegracionHttp>(http =>
-                http.BaseAddress = new Uri(destino));
+        {
+            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), http => http.Timeout = TimeSpan.FromSeconds(15))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+            services.AddScoped<IPublicadorDeIntegracion>(sp => new PublicadorDeIntegracionHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)),
+                destinos,
+                sp.GetService<IServiceScopeFactory>(),
+                destinoDeBitacora));
+        }
 
         if (!configuration.GetValue<bool>(ClaveHangfireHabilitado))
             return;
