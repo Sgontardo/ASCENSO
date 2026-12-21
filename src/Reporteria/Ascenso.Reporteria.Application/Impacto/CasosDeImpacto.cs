@@ -53,8 +53,8 @@ public interface IGeneradorDePdfDeImpacto
 /// <summary>El PDF de cada reporte y los enlaces de descarga que recibe el donante.</summary>
 public interface IArchivosDeImpacto
 {
-    void Guardar(Guid reporteId, byte[] pdf);
-    Task<byte[]?> LeerAsync(Guid reporteId, CancellationToken ct = default);
+    Task<Result> GuardarAsync(Guid reporteId, byte[] pdf, CancellationToken ct = default);
+    Task<Result<byte[]?>> LeerAsync(Guid reporteId, CancellationToken ct = default);
 
     /// <summary>Un enlace opaco que vence; devuelve el token que va en la URL.</summary>
     string CrearEnlace(Guid reporteId, DateTimeOffset venceEn);
@@ -187,7 +187,9 @@ internal sealed class CasosDeImpacto :
     {
         var reporte = await Existente(consulta.ReporteId, ct);
         if (reporte.EsFallo) return reporte.Error;
-        return await _archivos.LeerAsync(reporte.Valor.Id, ct) is { } pdf
+        var leido = await _archivos.LeerAsync(reporte.Valor.Id, ct);
+        if (leido.EsFallo) return leido.Error;
+        return leido.Valor is { } pdf
             ? new PdfDeImpacto(reporte.Valor.NombreDelArchivo, pdf) : ImpactoErrors.NoEncontrado;
     }
 
@@ -211,7 +213,10 @@ internal sealed class CasosDeImpacto :
         if (string.IsNullOrWhiteSpace(consulta.Token) || consulta.Token.Length > 100) return ImpactoErrors.EnlaceVencido;
         if (await _archivos.ReporteDelEnlaceAsync(consulta.Token, _reloj.Ahora, ct) is not { } id) return ImpactoErrors.EnlaceVencido;
         var reporte = await _reportes.ObtenerAsync(id, ct);
-        return reporte is not null && await _archivos.LeerAsync(id, ct) is { } pdf
+        if (reporte is null) return ImpactoErrors.EnlaceVencido;
+        var leido = await _archivos.LeerAsync(id, ct);
+        if (leido.EsFallo) return leido.Error;
+        return leido.Valor is { } pdf
             ? new PdfDeImpacto(reporte.NombreDelArchivo, pdf) : ImpactoErrors.EnlaceVencido;
     }
 
@@ -277,7 +282,8 @@ internal sealed class CasosDeImpacto :
             datos.Programas, consentimientos, _politica.Umbral, quien, programacionId, fechaDeCorte);
         if (reporte.EsFallo) return reporte.Error;
 
-        _archivos.Guardar(reporte.Valor.Id, _pdf.Generar(reporte.Valor));
+        var guardado = await _archivos.GuardarAsync(reporte.Valor.Id, _pdf.Generar(reporte.Valor), ct);
+        if (guardado.EsFallo) return guardado.Error;
         _reportes.Agregar(reporte.Valor);
         return reporte;
     }

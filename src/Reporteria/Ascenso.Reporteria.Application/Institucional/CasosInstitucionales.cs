@@ -30,8 +30,8 @@ public interface IExportacionesDeReporteRepository
 
 public interface IArchivosInstitucionales
 {
-    void Guardar(Guid exportacionId, byte[] contenido);
-    Task<byte[]?> LeerAsync(Guid exportacionId, CancellationToken ct = default);
+    Task<Result> GuardarAsync(Guid exportacionId, byte[] contenido, string tipoDeContenido, CancellationToken ct = default);
+    Task<Result<byte[]?>> LeerAsync(Guid exportacionId, CancellationToken ct = default);
 }
 
 public interface IGeneradorDeArchivoInstitucional
@@ -148,7 +148,9 @@ internal sealed class CasosInstitucionales :
         if (propia.EsFallo) return propia.Error;
         var exportacion = propia.Valor;
         if (exportacion.Estado != EstadoDeExportacionDeReporte.Lista) return InstitucionalErrors.NoLista;
-        return await _archivos.LeerAsync(exportacion.Id, ct) is { } contenido
+        var leido = await _archivos.LeerAsync(exportacion.Id, ct);
+        if (leido.EsFallo) return leido.Error;
+        return leido.Valor is { } contenido
             ? new ArchivoInstitucional(exportacion.NombreDelArchivo,
                 exportacion.Formato == FormatoDeReporte.Csv ? "text/csv" : "application/pdf", contenido)
             : InstitucionalErrors.NoEncontrada;
@@ -170,7 +172,10 @@ internal sealed class CasosInstitucionales :
     {
         var consolidado = await Calcular(exportacion.Filtros, ct);
         if (consolidado.EsFallo) return consolidado.Error;
-        _archivos.Guardar(exportacion.Id, _generador.Generar(consolidado.Valor, exportacion.Formato));
+        var tipoDeContenido = exportacion.Formato == FormatoDeReporte.Csv ? "text/csv" : "application/pdf";
+        var guardado = await _archivos.GuardarAsync(exportacion.Id,
+            _generador.Generar(consolidado.Valor, exportacion.Formato), tipoDeContenido, ct);
+        if (guardado.EsFallo) return guardado.Error;
         return exportacion.Completar(_reloj.Ahora);
     }
 

@@ -41,29 +41,25 @@ internal sealed class ExportacionesRepository : IExportacionesRepository
 }
 
 /// <summary>
-/// El paquete queda en la base del servicio (bytea) y se entrega por la API del propio servicio, que valida quién lo
-/// pide y que el enlace no venció. Cuando el equipo habilite Firebase Storage para el Área 6, este puerto se cambia
-/// por uno que suba el ZIP y entregue una URL firmada.
+/// El paquete ZIP vive en Firebase Storage (<c>reporteria/auditoria/{exportacionId}.zip</c>) hasta que vence su enlace;
+/// la descarga se entrega por la API del propio servicio, que valida quién lo pide y que el enlace no venció.
 /// </summary>
-internal sealed class AlmacenDePaquetesEnBase : IAlmacenDePaquetes
+internal sealed class AlmacenDePaquetesEnAlmacen : IAlmacenDePaquetes
 {
-    private readonly ReporteriaDbContext _db;
-    private readonly IReloj _reloj;
+    private readonly IAlmacenDeArchivos _almacen;
 
-    public AlmacenDePaquetesEnBase(ReporteriaDbContext db, IReloj reloj)
-    {
-        _db = db;
-        _reloj = reloj;
-    }
+    public AlmacenDePaquetesEnAlmacen(IAlmacenDeArchivos almacen) => _almacen = almacen;
 
-    public Task GuardarAsync(Guid exportacionId, byte[] contenido, CancellationToken ct = default)
-    {
-        _db.Paquetes.Add(new PaqueteGuardado { ExportacionId = exportacionId, Contenido = contenido, GuardadoEn = _reloj.Ahora });
-        return Task.CompletedTask;
-    }
+    public static string Clave(Guid exportacionId) => $"reporteria/auditoria/{exportacionId:D}.zip";
 
-    public async Task<byte[]?> ObtenerAsync(Guid exportacionId, CancellationToken ct = default) =>
-        await _db.Paquetes.AsNoTracking().Where(p => p.ExportacionId == exportacionId).Select(p => p.Contenido).SingleOrDefaultAsync(ct);
+    public Task<Result> GuardarAsync(Guid exportacionId, byte[] contenido, CancellationToken ct = default) =>
+        _almacen.GuardarAsync(Clave(exportacionId), contenido, "application/zip", ct);
+
+    public Task<Result<byte[]?>> ObtenerAsync(Guid exportacionId, CancellationToken ct = default) =>
+        _almacen.LeerAsync(Clave(exportacionId), ct);
+
+    public Task<Result> EliminarAsync(Guid exportacionId, CancellationToken ct = default) =>
+        _almacen.EliminarAsync(Clave(exportacionId), ct);
 }
 
 internal sealed class PoliticaDeExportacionDesdeConfiguracion : IPoliticaDeExportacion
@@ -370,7 +366,11 @@ public sealed class TrabajoGenerarPaquetesDeAuditoria
             : armado.Error == ExportacionErrors.YaTerminada ? Result.Exito()
             : await EnAlcance(s => s.Send(new FallarExportacionParaAuditoria(id, armado.Error.Descripcion), ct));
         if (resultado.EsFallo)
+        {
             _logger.LogWarning("La exportación {Exportacion} no se pudo cerrar: {Error}", id, resultado.Error);
+            if (armado.EsExito)
+                await EnAlcance(s => s.Send(new FallarExportacionParaAuditoria(id, resultado.Error.Descripcion), ct));
+        }
     }
 
     private async Task<T> EnAlcance<T>(Func<ISender, Task<T>> accion)
@@ -380,13 +380,25 @@ public sealed class TrabajoGenerarPaquetesDeAuditoria
         return await accion(alcance.ServiceProvider.GetRequiredService<ISender>());
     }
 
+    /// <summary>
+    /// Borra los objetos remotos de los paquetes cuyo enlace venció hace más de un día. Una falla se registra como
+    /// advertencia y no detiene el resto; el proceso es idempotente y se reintenta en la siguiente pasada.
+    /// </summary>
     private async Task PurgarVencidos(CancellationToken ct)
     {
         await using var alcance = _alcances.CreateAsyncScope();
-        var db = alcance.ServiceProvider.GetRequiredService<ReporteriaDbContext>();
-        var limite = alcance.ServiceProvider.GetRequiredService<IReloj>().Ahora.AddDays(-1);
-        await db.Paquetes
-            .Where(p => db.Exportaciones.Any(e => e.Id == p.ExportacionId && e.VenceEn < limite))
-            .ExecuteDeleteAsync(ct);
+        var servicios = alcance.ServiceProvider;
+        var db = servicios.GetRequiredService<ReporteriaDbContext>();
+        var limite = servicios.GetRequiredService<IReloj>().Ahora.AddDays(-1);
+        var vencidas = await db.Exportaciones.AsNoTracking()
+            .Where(e => e.Estado == EstadoDeExportacion.Generada && e.VenceEn != null && e.VenceEn < limite)
+            .Select(e => e.Id).ToListAsync(ct);
+        var almacen = servicios.GetRequiredService<IAlmacenDePaquetes>();
+        foreach (var id in vencidas)
+        {
+            var eliminado = await almacen.EliminarAsync(id, ct);
+            if (eliminado.EsFallo)
+                _logger.LogWarning("No se pudo eliminar el paquete vencido de la exportación {Exportacion}: {Error}", id, eliminado.Error);
+        }
     }
 }

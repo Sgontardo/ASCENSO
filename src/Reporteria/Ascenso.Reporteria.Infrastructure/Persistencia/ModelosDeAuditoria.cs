@@ -101,11 +101,3 @@ public sealed class DocumentoProyectado
     public DateOnly? VigenteHasta { get; set; }
     public string Descripcion { get; set; } = string.Empty;
 }
-
-/// <summary>El ZIP generado, hasta que vence su enlace.</summary>
-public sealed class PaqueteGuardado
-{
-    public Guid ExportacionId { get; set; }
-    public byte[] Contenido { get; set; } = Array.Empty<byte>();
-    public DateTimeOffset GuardadoEn { get; set; }
-}

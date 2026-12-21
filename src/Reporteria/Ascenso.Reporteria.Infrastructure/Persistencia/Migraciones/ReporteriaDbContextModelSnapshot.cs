@@ -635,23 +635,6 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                     b.ToTable("oferta_proyectada", "reporteria");
                 });
 
-            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Impacto.PdfDeReporte", b =>
-                {
-                    b.Property<Guid>("ReporteId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reporte_id");
-
-                    b.Property<byte[]>("Contenido")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("contenido");
-
-                    b.HasKey("ReporteId")
-                        .HasName("pk_pdf_de_reporte_de_impacto");
-
-                    b.ToTable("pdf_de_reporte_de_impacto", "reporteria");
-                });
-
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Impacto.PromedioProyectado", b =>
                 {
                     b.Property<Guid>("BecaId")
@@ -663,10 +646,20 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("periodo");
 
+                    b.Property<decimal>("EscalaMaxima")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("escala_maxima");
+
                     b.Property<decimal>("Promedio")
-                        .HasPrecision(6, 2)
-                        .HasColumnType("numeric(6,2)")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("numeric(8,4)")
                         .HasColumnName("promedio");
+
+                    b.Property<decimal>("PromedioOriginal")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("promedio_original");
 
                     b.Property<DateTimeOffset>("RegistradoEn")
                         .HasColumnType("timestamp with time zone")
@@ -704,23 +697,6 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_riesgo_de_beca");
 
                     b.ToTable("riesgo_de_beca", "reporteria");
-                });
-
-            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Institucional.ArchivoInstitucionalGuardado", b =>
-                {
-                    b.Property<Guid>("ExportacionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("exportacion_id");
-
-                    b.Property<byte[]>("Contenido")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("contenido");
-
-                    b.HasKey("ExportacionId")
-                        .HasName("pk_archivo_de_reporte_institucional");
-
-                    b.ToTable("archivo_de_reporte_institucional", "reporteria");
                 });
 
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Institucional.PostulacionProyectada", b =>
@@ -1131,27 +1107,6 @@ namespace Ascenso.Reporteria.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_outbox_procesado_en_ocurrido_en");
 
                     b.ToTable("outbox", "reporteria");
-                });
-
-            modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.PaqueteGuardado", b =>
-                {
-                    b.Property<Guid>("ExportacionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("exportacion_id");
-
-                    b.Property<byte[]>("Contenido")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("contenido");
-
-                    b.Property<DateTimeOffset>("GuardadoEn")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("guardado_en");
-
-                    b.HasKey("ExportacionId")
-                        .HasName("pk_paquete_de_auditoria");
-
-                    b.ToTable("paquete_de_auditoria", "reporteria");
                 });
 
             modelBuilder.Entity("Ascenso.Reporteria.Infrastructure.Persistencia.PresupuestoProyectado", b =>

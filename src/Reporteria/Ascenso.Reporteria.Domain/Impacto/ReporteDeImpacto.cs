@@ -187,11 +187,14 @@ public sealed class ReporteDeImpacto : RaizDeAgregado
     {
         if (consentimiento?.PresentacionA(fechaDeCorte, periodo.Inicio, beca.FinDeLaBeca) is not { } cambio) return null;
         bool Autorizo(DatoAutorizado dato) => cambio.Datos.Contains(dato);
+        decimal? promedio = Autorizo(DatoAutorizado.Promedio) && beca.Promedio is { } valor
+            ? Math.Round(valor, 2, MidpointRounding.AwayFromZero)
+            : null;
         return new PerfilIndividual(programa,
             Autorizo(DatoAutorizado.Nombre) ? beca.Nombre ?? NombreNoDisponible : null,
             Autorizo(DatoAutorizado.Universidad) ? beca.Universidad : null,
             Autorizo(DatoAutorizado.Carrera) ? beca.Carrera : null,
-            Autorizo(DatoAutorizado.Promedio) ? beca.Promedio : null,
+            promedio,
             Autorizo(DatoAutorizado.Testimonio) ? cambio.Testimonio : null);
     }
 }

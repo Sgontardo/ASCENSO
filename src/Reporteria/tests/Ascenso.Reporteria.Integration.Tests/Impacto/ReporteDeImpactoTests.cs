@@ -9,6 +9,7 @@ using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
 using Ascenso.Reporteria.Integration.Tests.Apoyo;
 using Ascenso.Reporteria.Integration.Tests.Bitacora;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -212,6 +213,87 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
             new { donanteId = donante, periodo = "2026-2", programas = new[] { Guid.NewGuid() } });
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ElPdfSeGuardaEnElAlmacenConClaveSanitizada()
+    {
+        var donante = Guid.NewGuid();
+        var (u, c) = await Universidad("UCV", "Ingeniería");
+        await Programa(donante, 5_000m, Enumerable.Repeat((u, c), 5));
+        await Procesar();
+
+        var reporte = await Generar(new { donanteId = donante, periodo = "2026-2" });
+
+        _api.Almacen.Rutas.Should().Contain($"reporteria/impacto/{reporte.Id:D}.pdf");
+        var pdf = await Direccion().GetAsync($"api/reporteria/reportes-de-impacto/{reporte.Id}/pdf");
+        pdf.StatusCode.Should().Be(HttpStatusCode.OK);
+        Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync()).Should().StartWith("%PDF");
+    }
+
+    [Fact]
+    public async Task SiElAlmacenFallaAlGuardarNoConfirmaElReporteYResponde503()
+    {
+        var donante = Guid.NewGuid();
+        var (u, c) = await Universidad("UCV", "Ingeniería");
+        await Programa(donante, 5_000m, Enumerable.Repeat((u, c), 5));
+        await Procesar();
+        _api.Almacen.FallarGuardar = true;
+        try
+        {
+            var respuesta = await Direccion().PostAsJsonAsync("api/reporteria/reportes-de-impacto",
+                new { donanteId = donante, periodo = "2026-2" });
+
+            respuesta.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await respuesta.Content.ReadFromJsonAsync<ProblemDetails>())!.Title
+                .Should().Be("Integracion.AlmacenDeArchivosNoDisponible");
+        }
+        finally
+        {
+            _api.Almacen.FallarGuardar = false;
+        }
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ReporteriaDbContext>();
+        (await db.ReportesDeImpacto.AsNoTracking().CountAsync(r => r.DonanteId == donante)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SiFallaLaLecturaDelPdfResponde503YSiNoExiste404O410()
+    {
+        var donante = Guid.NewGuid();
+        var (u, c) = await Universidad("USB", "Física");
+        await Programa(donante, 5_000m, Enumerable.Repeat((u, c), 5));
+        await Procesar();
+        _api.Services.GetRequiredService<ContactoDeDonantesSimulado>().Registrar(donante, "Fundación Amiga", "contacto@amiga.org");
+        var reporte = await Generar(new { donanteId = donante, periodo = "2026-2" });
+        var url = $"api/reporteria/reportes-de-impacto/{reporte.Id}/pdf";
+        var direccion = Direccion();
+        (await direccion.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        _api.Almacen.FallarLeer = true;
+        try
+        {
+            var fallo = await direccion.GetAsync(url);
+            fallo.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await fallo.Content.ReadFromJsonAsync<ProblemDetails>())!.Title
+                .Should().Be("Integracion.AlmacenDeArchivosNoDisponible");
+        }
+        finally
+        {
+            _api.Almacen.FallarLeer = false;
+        }
+
+        var enviado = await Leer<ReporteDeImpactoDto>(await Direccion().PostAsync(
+            $"api/reporteria/reportes-de-impacto/{reporte.Id}/envio", null));
+        enviado.Estado.Should().Be("Enviado");
+        var evento = await Outbox("ReporteDeImpactoEnviado", reporte.Id);
+        var enlace = JsonDocument.Parse(evento).RootElement.GetProperty("enlace").GetString()!;
+        (await _api.Almacen.EliminarAsync($"reporteria/impacto/{reporte.Id:D}.pdf")).EsExito.Should().BeTrue();
+
+        (await direccion.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var porEnlace = await _api.CreateClient().GetAsync(new Uri(enlace).PathAndQuery.TrimStart('/'));
+        porEnlace.StatusCode.Should().Be(HttpStatusCode.Gone);
     }
 
     // ── Apoyo ─────────────────────────────────────────────────────────────────────────────────────────────────

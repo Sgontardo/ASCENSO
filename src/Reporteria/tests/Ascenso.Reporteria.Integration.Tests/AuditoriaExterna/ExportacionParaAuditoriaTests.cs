@@ -9,6 +9,7 @@ using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
 using Ascenso.Reporteria.Integration.Tests.Apoyo;
 using Ascenso.Reporteria.Integration.Tests.Bitacora;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -235,6 +236,116 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
             new StringContent(cuerpo, Encoding.UTF8, "application/json"));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ElPaqueteSeGuardaEnElAlmacenYPurgarVencidosEliminaElObjeto()
+    {
+        var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
+        var programa = Guid.NewGuid();
+        var beca = await Beca(programa, new DateTimeOffset(2026, 9, 1, 14, 0, 0, TimeSpan.Zero));
+        await Pago(beca, new DateTimeOffset(2026, 9, 20, 14, 0, 0, TimeSpan.Zero), 300m);
+        await Procesar();
+        var exportacion = await Solicitar(administrador, new { programaId = programa, desde = "2026-09-01", hasta = "2026-09-30" });
+        await GenerarPendientes();
+        var clave = $"reporteria/auditoria/{exportacion.Id:D}.zip";
+
+        _api.Almacen.Rutas.Should().Contain(clave);
+        (await _api.Almacen.LeerAsync(clave)).Valor.Should().NotBeNull();
+        await Sql($"UPDATE reporteria.exportacion_para_auditoria SET vence_en = now() - interval '2 days' WHERE id = '{exportacion.Id}'");
+
+        await GenerarPendientes();
+
+        (await _api.Almacen.LeerAsync(clave)).Valor.Should().BeNull();
+        _api.Almacen.Eliminadas.Should().Contain(clave);
+    }
+
+    [Fact]
+    public async Task SiElAlmacenFallaAlGuardarElPaqueteLaExportacionQuedaFallida()
+    {
+        var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
+        var programa = Guid.NewGuid();
+        var beca = await Beca(programa, new DateTimeOffset(2026, 9, 1, 14, 0, 0, TimeSpan.Zero));
+        await Pago(beca, new DateTimeOffset(2026, 9, 20, 14, 0, 0, TimeSpan.Zero), 300m);
+        await Procesar();
+        var exportacion = await Solicitar(administrador, new { programaId = programa, desde = "2026-09-01", hasta = "2026-09-30" });
+        _api.Almacen.FallarGuardar = true;
+        try
+        {
+            await GenerarPendientes();
+        }
+        finally
+        {
+            _api.Almacen.FallarGuardar = false;
+        }
+
+        var estado = await Estado(administrador, exportacion.Id);
+        estado.Estado.Should().Be("Fallida");
+        _api.Almacen.Rutas.Should().NotContain($"reporteria/auditoria/{exportacion.Id:D}.zip");
+    }
+
+    [Fact]
+    public async Task SiFallaLaLecturaDelPaqueteResponde503YObjetoAusente410()
+    {
+        var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
+        var programa = Guid.NewGuid();
+        var beca = await Beca(programa, new DateTimeOffset(2026, 9, 1, 14, 0, 0, TimeSpan.Zero));
+        await Pago(beca, new DateTimeOffset(2026, 9, 20, 14, 0, 0, TimeSpan.Zero), 300m);
+        await Procesar();
+        var exportacion = await Solicitar(administrador, new { programaId = programa, desde = "2026-09-01", hasta = "2026-09-30" });
+        await GenerarPendientes();
+        var url = $"api/reporteria/auditoria/exportaciones/{exportacion.Id}/paquete";
+
+        _api.Almacen.FallarLeer = true;
+        try
+        {
+            var fallo = await administrador.GetAsync(url);
+            fallo.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await fallo.Content.ReadFromJsonAsync<ProblemDetails>())!.Title
+                .Should().Be("Integracion.AlmacenDeArchivosNoDisponible");
+        }
+        finally
+        {
+            _api.Almacen.FallarLeer = false;
+        }
+
+        (await _api.Almacen.EliminarAsync($"reporteria/auditoria/{exportacion.Id:D}.zip")).EsExito.Should().BeTrue();
+        var ausente = await administrador.GetAsync(url);
+        ausente.StatusCode.Should().Be(HttpStatusCode.Gone);
+    }
+
+    [Fact]
+    public async Task PurgarVencidosNoAbortaSiUnaEliminacionFallaYReintentaDeFormaIdempotente()
+    {
+        var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
+        var programa = Guid.NewGuid();
+        var beca = await Beca(programa, new DateTimeOffset(2026, 9, 1, 14, 0, 0, TimeSpan.Zero));
+        await Pago(beca, new DateTimeOffset(2026, 9, 20, 14, 0, 0, TimeSpan.Zero), 300m);
+        await Procesar();
+        var primera = await Solicitar(administrador, new { programaId = programa, desde = "2026-09-01", hasta = "2026-09-30" });
+        await GenerarPendientes();
+        var segunda = await Solicitar(administrador, new { programaId = programa, desde = "2026-09-01", hasta = "2026-09-30" });
+        await GenerarPendientes();
+        var claves = new[]
+        {
+            $"reporteria/auditoria/{primera.Id:D}.zip", $"reporteria/auditoria/{segunda.Id:D}.zip"
+        };
+        await Sql($"UPDATE reporteria.exportacion_para_auditoria SET vence_en = now() - interval '2 days' WHERE id IN ('{primera.Id}', '{segunda.Id}')");
+
+        _api.Almacen.FallarEliminar = true;
+        try
+        {
+            await GenerarPendientes();
+        }
+        finally
+        {
+            _api.Almacen.FallarEliminar = false;
+        }
+        foreach (var clave in claves) (await _api.Almacen.LeerAsync(clave)).Valor.Should().NotBeNull();
+
+        await GenerarPendientes();
+
+        foreach (var clave in claves) (await _api.Almacen.LeerAsync(clave)).Valor.Should().BeNull();
     }
 
     // ── Apoyo ─────────────────────────────────────────────────────────────────────────────────────────────────

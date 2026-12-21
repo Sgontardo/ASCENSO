@@ -30,7 +30,6 @@ public sealed class ReporteriaDbContext : DbContext
     public DbSet<MensajeDeOutbox> Outbox => Set<MensajeDeOutbox>();
     public DbSet<EventoRecibido> EventosRecibidos => Set<EventoRecibido>();
     public DbSet<ExportacionParaAuditoria> Exportaciones => Set<ExportacionParaAuditoria>();
-    public DbSet<PaqueteGuardado> Paquetes => Set<PaqueteGuardado>();
     public DbSet<BecaProyectada> Becas => Set<BecaProyectada>();
     public DbSet<DesembolsoProyectado> Desembolsos => Set<DesembolsoProyectado>();
     public DbSet<AporteProyectado> Aportes => Set<AporteProyectado>();
@@ -80,13 +79,6 @@ public sealed class ReporteriaDbContext : DbContext
             exportacion.Ignore(e => e.Filtros);
             exportacion.HasIndex(e => new { e.Estado, e.EnSegundoPlano });
             exportacion.Property<uint>(Version).IsRowVersion();
-        });
-
-        modelo.Entity<ArchivoInstitucionalGuardado>(archivo =>
-        {
-            archivo.ToTable("archivo_de_reporte_institucional");
-            archivo.HasKey(a => a.ExportacionId);
-            archivo.Property(a => a.ExportacionId).ValueGeneratedNever();
         });
 
         modelo.Entity<PostulacionProyectada>(postulacion =>
@@ -153,13 +145,6 @@ public sealed class ReporteriaDbContext : DbContext
             programacion.Property<uint>(Version).IsRowVersion();
         });
 
-        modelo.Entity<PdfDeReporte>(pdf =>
-        {
-            pdf.ToTable("pdf_de_reporte_de_impacto");
-            pdf.HasKey(p => p.ReporteId);
-            pdf.Property(p => p.ReporteId).ValueGeneratedNever();
-        });
-
         modelo.Entity<EnlaceDeReporte>(enlace =>
         {
             enlace.ToTable("enlace_de_reporte_de_impacto");
@@ -198,7 +183,9 @@ public sealed class ReporteriaDbContext : DbContext
             promedio.ToTable("promedio_proyectado");
             promedio.HasKey(p => new { p.BecaId, p.Periodo });
             promedio.Property(p => p.Periodo).HasMaxLength(20);
-            promedio.Property(p => p.Promedio).HasPrecision(6, 2);
+            promedio.Property(p => p.Promedio).HasPrecision(8, 4);
+            promedio.Property(p => p.PromedioOriginal).HasPrecision(8, 4);
+            promedio.Property(p => p.EscalaMaxima).HasPrecision(8, 4);
         });
     }
 
@@ -275,13 +262,6 @@ public sealed class ReporteriaDbContext : DbContext
             exportacion.HasIndex(e => new { e.SolicitanteId, e.SolicitadaEn });
             exportacion.HasIndex(e => e.Estado);
             exportacion.Property<uint>(Version).IsRowVersion();
-        });
-
-        modelo.Entity<PaqueteGuardado>(paquete =>
-        {
-            paquete.ToTable("paquete_de_auditoria");
-            paquete.HasKey(p => p.ExportacionId);
-            paquete.Property(p => p.ExportacionId).ValueGeneratedNever();
         });
     }
 

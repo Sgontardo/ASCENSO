@@ -146,17 +146,24 @@ internal sealed class DatosDeImpactoEnBase : IDatosDeImpacto
         new DateTimeOffset(dia.ToDateTime(TimeOnly.MinValue), DesfaseDeLaFundacion).ToUniversalTime();
 }
 
-internal sealed class ArchivosDeImpactoEnBase : IArchivosDeImpacto
+internal sealed class ArchivosDeImpactoEnAlmacen : IArchivosDeImpacto
 {
     private readonly ReporteriaDbContext _db;
+    private readonly IAlmacenDeArchivos _almacen;
 
-    public ArchivosDeImpactoEnBase(ReporteriaDbContext db) => _db = db;
+    public ArchivosDeImpactoEnAlmacen(ReporteriaDbContext db, IAlmacenDeArchivos almacen)
+    {
+        _db = db;
+        _almacen = almacen;
+    }
 
-    public void Guardar(Guid reporteId, byte[] pdf) => _db.Add(new PdfDeReporte { ReporteId = reporteId, Contenido = pdf });
+    public static string Clave(Guid reporteId) => $"reporteria/impacto/{reporteId:D}.pdf";
 
-    public async Task<byte[]?> LeerAsync(Guid reporteId, CancellationToken ct = default) =>
-        (await _db.Set<PdfDeReporte>().AsNoTracking().SingleOrDefaultAsync(p => p.ReporteId == reporteId, ct))?.Contenido
-        ?? _db.ChangeTracker.Entries<PdfDeReporte>().FirstOrDefault(e => e.Entity.ReporteId == reporteId)?.Entity.Contenido;
+    public Task<Result> GuardarAsync(Guid reporteId, byte[] pdf, CancellationToken ct = default) =>
+        _almacen.GuardarAsync(Clave(reporteId), pdf, "application/pdf", ct);
+
+    public Task<Result<byte[]?>> LeerAsync(Guid reporteId, CancellationToken ct = default) =>
+        _almacen.LeerAsync(Clave(reporteId), ct);
 
     public string CrearEnlace(Guid reporteId, DateTimeOffset venceEn)
     {
@@ -190,56 +197,6 @@ internal sealed class PoliticaDeImpactoDesdeConfiguracion : IPoliticaDeImpacto
     public int Umbral { get; }
     public TimeSpan VigenciaDelEnlace { get; }
     public string UrlPublica { get; }
-}
-
-/// <summary>PDF de texto, sin librerías externas (como el de la bitácora). El diseño con logotipo queda pendiente.</summary>
-internal sealed class GeneradorDePdfDeImpacto : IGeneradorDePdfDeImpacto
-{
-    private static readonly CultureInfo Venezuela = CultureInfo.GetCultureInfo("es-VE");
-
-    public byte[] Generar(ReporteDeImpacto r)
-    {
-        var c = r.Contenido;
-        var lineas = new List<string>
-        {
-            "FUNDACIÓN ASCENSO · REPORTE DE IMPACTO",
-            $"Donante: {r.NombreDelDonante ?? r.DonanteId.ToString()}",
-            $"Periodo académico: {r.Periodo} ({r.Desde:dd/MM/yyyy} al {r.Hasta:dd/MM/yyyy})",
-            $"Datos al {r.FechaDeCorte.ToOffset(TimeSpan.FromHours(-4)):dd/MM/yyyy HH:mm} (hora de Venezuela)",
-            string.Empty,
-            $"Becarios: {c.Becarios}    Aporte del donante en el periodo: {Monto(c.AporteTotal)}",
-            string.Empty
-        };
-        foreach (var p in c.Programas)
-        {
-            lineas.Add($"PROGRAMA {p.ProgramaId}");
-            lineas.Add($"  Becarios: {p.Becarios}    Promedio académico: {(p.PromedioAgregado is { } prom ? prom.ToString("0.00", Venezuela) : "sin datos suficientes")}");
-            lineas.Add($"  Aporte del donante: {Monto(p.AporteDelDonante)}    Comprometido: {Monto(p.Comprometido)}    Desembolsado: {Monto(p.Desembolsado)}");
-            lineas.Add($"  Renovación: {p.TasaDeRenovacion:0.#}%    Conclusión: {p.TasaDeConclusion:0.#}%    Revocación: {p.TasaDeRevocacion:0.#}%");
-            lineas.Add("  Por universidad: " + string.Join(", ", p.PorUniversidad.Select(g => $"{g.Nombre} ({g.Becarios})")));
-            lineas.Add("  Por carrera: " + string.Join(", ", p.PorCarrera.Select(g => $"{g.Nombre} ({g.Becarios})")));
-            lineas.Add(string.Empty);
-        }
-        lineas.Add("PERFILES INDIVIDUALES");
-        if (c.Perfiles.Count == 0)
-            lineas.Add("  " + ContenidoDelReporte.SinPerfiles);
-        foreach (var perfil in c.Perfiles)
-        {
-            var datos = new[]
-            {
-                perfil.Nombre, perfil.Universidad, perfil.Carrera,
-                perfil.Promedio is { } pr ? $"promedio {pr.ToString("0.00", Venezuela)}" : null
-            }.Where(d => d is not null);
-            lineas.Add("  - " + (string.Join(" · ", datos) is { Length: > 0 } texto ? texto : "Becario del programa"));
-            if (perfil.Testimonio is { } testimonio) lineas.Add($"    \"{testimonio}\"");
-        }
-        lineas.Add(string.Empty);
-        lineas.Add($"Los grupos con menos de {c.Umbral} becarios se muestran en \"Otras\". Este reporte no contiene datos socioeconómicos");
-        lineas.Add("ni de identificación de los becarios; los perfiles solo incluyen lo que cada becario autorizó.");
-        return PdfDeTexto.Crear(lineas);
-    }
-
-    private static string Monto(decimal monto) => monto.ToString("N2", Venezuela);
 }
 
 /// <summary>
