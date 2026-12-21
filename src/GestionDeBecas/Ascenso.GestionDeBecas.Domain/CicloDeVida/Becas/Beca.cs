@@ -385,7 +385,8 @@ public sealed partial class Beca : RaizDeAgregado
         bool compromisoAprobado,
         IEnumerable<Renovacion>? renovaciones = null,
         long? versionFinanciera = null,
-        Suspension? suspension = null, CierreDeRenovacion? cierre = null)
+        Suspension? suspension = null, CierreDeRenovacion? cierre = null,
+        IEnumerable<SolicitudDePausa>? pausas = null)
     {
         ArgumentNullException.ThrowIfNull(datos);
 
@@ -410,6 +411,7 @@ public sealed partial class Beca : RaizDeAgregado
             SuspensionVigente = suspension
         };
         beca.Cierre = cierre;
+        if (pausas != null) beca._pausas.AddRange(pausas);
         if (renovaciones is not null)
             beca._renovaciones.AddRange(renovaciones);
         return beca;

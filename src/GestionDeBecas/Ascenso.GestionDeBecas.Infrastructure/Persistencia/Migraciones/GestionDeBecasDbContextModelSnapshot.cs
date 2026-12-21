@@ -22,6 +22,93 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.SolicitudDePausa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinador_id");
+
+                    b.Property<int>("DuracionMaximaAplicadaEnDias")
+                        .HasColumnType("integer")
+                        .HasColumnName("duracion_maxima_aplicada_en_dias");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("Fin")
+                        .HasColumnType("date")
+                        .HasColumnName("fin");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date")
+                        .HasColumnName("inicio");
+
+                    b.Property<string>("Justificante")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("justificante");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("motivo");
+
+                    b.Property<Guid>("PeriodoAcademicoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset?>("RetiradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retirada_en");
+
+                    b.Property<Guid?>("RetiradaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("retirada_por");
+
+                    b.Property<DateTimeOffset>("SolicitadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("solicitada_en");
+
+                    b.Property<Guid>("SolicitadaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitada_por");
+
+                    b.Property<bool>("Urgente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("urgente");
+
+                    b.HasKey("Id")
+                        .HasName("pk_solicitudes_de_pausa");
+
+                    b.HasIndex("BecaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_solicitudes_de_pausa_beca_id")
+                        .HasFilter("estado = 'Pendiente'");
+
+                    b.HasIndex("BecaId", "SolicitadaEn")
+                        .HasDatabaseName("ix_solicitudes_de_pausa_beca_id_solicitada_en");
+
+                    b.ToTable("solicitudes_de_pausa", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pausa_estado", "estado IN ('Pendiente','Aprobada','Rechazada','Retirada')");
+
+                            t.HasCheckConstraint("ck_pausa_fechas", "fin > inicio AND duracion_maxima_aplicada_en_dias >= fin - inicio + 1");
+
+                            t.HasCheckConstraint("ck_pausa_retiro", "(estado = 'Retirada') = (retirada_en IS NOT NULL) AND (retirada_en IS NULL) = (retirada_por IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.Seguimiento.ConsecuenciaPropuesta", b =>
                 {
                     b.Property<Guid>("Id")
@@ -892,6 +979,16 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         {
                             t.HasCheckConstraint("ck_ventana_fechas", "desde < hasta");
                         });
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.SolicitudDePausa", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.BecaFila", null)
+                        .WithMany()
+                        .HasForeignKey("BecaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_de_pausa_becas_beca_id");
                 });
 
             modelBuilder.Entity("Ascenso.GestionDeBecas.Domain.Seguimiento.ConsecuenciaPropuesta", b =>

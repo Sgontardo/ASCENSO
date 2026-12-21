@@ -125,9 +125,12 @@ public sealed class UnidadDeTrabajo(
                         auditado.Decision.Rol,
                         auditado.Decision.Justificacion,
                         evento.OcurridoEn,
-                        mensaje.ContenidoJson),
+                        evento is EventoDePausa pausa
+                            ? System.Text.Json.JsonSerializer.Serialize(new { pausa.SolicitudId, pausa.BecaId, pausa.Inicio, pausa.Fin, pausa.Instante },
+                                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
+                            : mensaje.ContenidoJson),
                     ct);
-                if (evento is EventoDeConclusion or RenovacionSolicitada or ResultadoPresupuestario or RenovacionAprobada or BecaRenovada or RenovacionRechazada)
+                if (evento is EventoDePausa or EventoDeConclusion or RenovacionSolicitada or ResultadoPresupuestario or RenovacionAprobada or BecaRenovada or RenovacionRechazada)
                 {
                     using var doc = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
                     db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -145,7 +148,10 @@ public sealed class UnidadDeTrabajo(
                             entidad = new { tipo = "Beca", id = auditado.AgregadoId.ToString() },
                             justificacion = auditado.Decision.Justificacion, programaId = evento is SolicitudTardiaAutorizada tardia
                                 ? tardia.ProgramaId : doc.RootElement.GetProperty("programaId").GetGuid(),
-                            datos = doc.RootElement
+                            datos = evento is EventoDePausa p
+                                ? (object)new { solicitudId = p.SolicitudId, becaId = p.BecaId, inicio = p.Inicio, fin = p.Fin,
+                                    personaId = p.PersonaId, estado = p is PausaSolicitada ? "Pendiente" : "Retirada" }
+                                : doc.RootElement
                         })
                     });
                     // Programas publica la confirmación presupuestaria a sus propios consumidores.

@@ -92,6 +92,21 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
             b.HasIndex(x => x.SeguimientoId).IsUnique().HasFilter("es_vigente");
             b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<Domain.CicloDeVida.Becas.SolicitudDePausa>(b =>
+        {
+            b.ToTable("solicitudes_de_pausa", t =>
+            {
+                t.HasCheckConstraint("ck_pausa_fechas", "fin > inicio AND duracion_maxima_aplicada_en_dias >= fin - inicio + 1");
+                t.HasCheckConstraint("ck_pausa_estado", "estado IN ('Pendiente','Aprobada','Rechazada','Retirada')");
+                t.HasCheckConstraint("ck_pausa_retiro", "(estado = 'Retirada') = (retirada_en IS NOT NULL) AND (retirada_en IS NULL) = (retirada_por IS NULL)");
+            });
+            b.HasKey(p => p.Id);
+            b.Property(p => p.Estado).HasConversion<string>();
+            b.HasOne<BecaFila>().WithMany().HasForeignKey(p => p.BecaId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(p => new { p.BecaId, p.SolicitadaEn });
+            b.HasIndex(p => p.BecaId).IsUnique().HasFilter("estado = 'Pendiente'");
+        });
+
         modelBuilder.Entity<AvanceDeConclusion>(b =>
         {
             b.ToTable("avance_de_conclusion");
