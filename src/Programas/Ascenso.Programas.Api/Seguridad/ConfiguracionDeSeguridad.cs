@@ -10,7 +10,6 @@ namespace Ascenso.Programas.Api.Seguridad;
 /// KEYCLOAK_AUDIENCIA, o KEYCLOAK_CLIENT_ID si no se define) y registra las políticas del Área 3 (design decisión 4).
 /// PROGRAMAS_KEYCLOAK_ISSUER (opcional) es el emisor público con el que el navegador obtiene el token cuando difiere
 /// de KEYCLOAK_URL (en Docker Compose: localhost:8080 frente a keycloak:8080); se aceptan ambos emisores del realm.
-/// Copiado de Ascenso.Evaluacion.Api/Seguridad. No hay otra forma de autenticarse: sin token válido, 401.
 /// </summary>
 public static class ConfiguracionDeSeguridad
 {
@@ -24,9 +23,6 @@ public static class ConfiguracionDeSeguridad
                 "Falta la configuración de Keycloak para validar los JWT: defina KEYCLOAK_URL, KEYCLOAK_REALM y " +
                 "KEYCLOAK_AUDIENCIA (o KEYCLOAK_CLIENT_ID). Ver .env.example.");
 
-        // En Compose el contenedor consulta Keycloak por la red interna (http://keycloak:8080), pero el navegador
-        // obtiene el token con el emisor público (http://localhost:8080). Se aceptan ambos emisores exactos;
-        // la firma, la audiencia y el vencimiento se siguen validando contra el JWKS de Authority.
         var emisorInterno = $"{url}/realms/{realm}";
         var emisorPublico = (configuracion["PROGRAMAS_KEYCLOAK_ISSUER"] ?? configuracion["KEYCLOAK_ISSUER"])?.TrimEnd('/');
 
@@ -37,10 +33,9 @@ public static class ConfiguracionDeSeguridad
                 opciones.Audience = audiencia;
                 opciones.RequireHttpsMetadata = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                 opciones.MapInboundClaims = false; // conservar "sub" y "amr" tal como vienen
-                var emisorPublico = configuracion["PROGRAMAS_KEYCLOAK_ISSUER"]?.TrimEnd('/');
-                if (!string.IsNullOrWhiteSpace(emisorPublico))
-                    // Las pantallas traen el emisor público; las cuentas de servicio, el interno de KEYCLOAK_URL.
-                    opciones.TokenValidationParameters.ValidIssuers = [$"{url}/realms/{realm}", emisorPublico];
+                var publico = configuracion["PROGRAMAS_KEYCLOAK_ISSUER"]?.TrimEnd('/');
+                if (!string.IsNullOrWhiteSpace(publico))
+                    opciones.TokenValidationParameters.ValidIssuers = [$"{url}/realms/{realm}", publico];
                 opciones.TokenValidationParameters.NameClaimType = ClaimsDeAscenso.Sujeto;
                 opciones.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
                 opciones.Events = new JwtBearerEvents { OnTokenValidated = AgregarRolesDelRealm };
@@ -54,36 +49,37 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .Build();
 
-            // HU-26 y HU-28: solo la Dirección, con verificación en dos pasos (RN-12).
+            // HU-26 y HU-28: Dirección o tipo personalizado (PersonalInterno) con verificación en dos pasos (RN-12).
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaDireccion, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(TiposDeUsuario.Direccion)
+                .RequireRole(TiposDeUsuario.Direccion, TiposDeUsuario.PersonalInterno)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
-            // HU-27: Coordinador con 2FA; que sea el responsable lo verifica AlcanceDelProgramaBehavior.
+            // HU-27: Coordinador o PersonalInterno con 2FA; que sea el responsable lo verifica AlcanceDelProgramaBehavior.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinador, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(TiposDeUsuario.Coordinador)
+                .RequireRole(TiposDeUsuario.Coordinador, TiposDeUsuario.PersonalInterno)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
-            // HU-28: personal interno que publica o supervisa ciclos (Coordinador o Dirección) con 2FA.
+            // HU-28: personal interno que publica o supervisa ciclos con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaUsuarioInterno, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion)
+                .RequireRole(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion, TiposDeUsuario.PersonalInterno)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
-            // HU-29: donantes, aportes y ajustes; Administrador financiero o Dirección con 2FA (CA-29.6).
+            // HU-29: donantes, aportes y ajustes; Administrador financiero, Dirección o PersonalInterno con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaFinanzasODireccion, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)
+                .RequireRole(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion, TiposDeUsuario.PersonalInterno)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
-            // HU-30: convenios para el Área 1; rol de servicio, o Dirección o Coordinador con 2FA.
+            // HU-30: convenios para el Área 1; rol de servicio, o Dirección, Coordinador o PersonalInterno con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaConveniosParaIntegracion, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireAssertion(c =>
                     c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
-                    || ((c.User.IsInRole(TiposDeUsuario.Direccion) || c.User.IsInRole(TiposDeUsuario.Coordinador))
+                    || ((c.User.IsInRole(TiposDeUsuario.Direccion) || c.User.IsInRole(TiposDeUsuario.Coordinador)
+                         || c.User.IsInRole(TiposDeUsuario.PersonalInterno))
                         && TieneSegundoFactor(c.User))));
 
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCondicionesParaCiclos, politica => politica
@@ -95,11 +91,16 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion));
 
-            // HU-32/HU-33: cifras del programa; Dirección, Finanzas o Coordinador (responsable, lo verifica el alcance) con 2FA.
+            // HU-32/HU-33 y Área 4 §2: cifras del programa; Integración M2M o personal humano con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaPresupuestoDelPrograma, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador)
-                .RequireAssertion(c => TieneSegundoFactor(c.User)));
+                .RequireAssertion(c =>
+                    c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || ((c.User.IsInRole(TiposDeUsuario.Direccion)
+                         || c.User.IsInRole(TiposDeUsuario.AdministradorFinanciero)
+                         || c.User.IsInRole(TiposDeUsuario.Coordinador)
+                         || c.User.IsInRole(TiposDeUsuario.PersonalInterno))
+                        && TieneSegundoFactor(c.User))));
 
             // HU-35: el postulante responde su oferta; la HU solo exige sesión iniciada.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaPostulante, politica => politica
@@ -111,30 +112,49 @@ public static class ConfiguracionDeSeguridad
                 .RequireAuthenticatedUser()
                 .RequireRole(TiposDeUsuario.Becario));
 
-            // HU-37 (CA-37.3): ¿habilita desembolsos? Área 4 (servicio), o Finanzas o Dirección con 2FA.
+            // HU-37 (CA-37.3): ¿habilita desembolsos? Área 4 (servicio), o Finanzas, Dirección o PersonalInterno con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaDesembolsos, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireAssertion(c =>
                     c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
-                    || ((c.User.IsInRole(TiposDeUsuario.AdministradorFinanciero) || c.User.IsInRole(TiposDeUsuario.Direccion))
+                    || ((c.User.IsInRole(TiposDeUsuario.AdministradorFinanciero)
+                         || c.User.IsInRole(TiposDeUsuario.Direccion)
+                         || c.User.IsInRole(TiposDeUsuario.PersonalInterno))
                         && TieneSegundoFactor(c.User))));
 
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaBeneficiosParaPostular, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion));
 
-            // HU-39: historial de becas; Coordinador, Dirección o Finanzas con 2FA (el alcance lo aplica la política del dominio).
+            // HU-39: historial de becas; Coordinador, Dirección, Finanzas o PersonalInterno con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaHistorial, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero)
+                .RequireRole(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion,
+                    TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.PersonalInterno)
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));
 
-            // Eventos de integración: rol de servicio, o Dirección con 2FA para pruebas manuales; nunca anónimo.
+            // Eventos de integración: rol de servicio Integracion/ServicioInterno, o Dirección con 2FA.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireAssertion(c =>
                     c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || c.User.IsInRole(ClaimsDeAscenso.RolServicioInterno)
                     || (c.User.IsInRole(TiposDeUsuario.Direccion) && TieneSegundoFactor(c.User))));
+
+            // §5.3: rutas internas servicio a servicio (Integracion o ServicioInterno).
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaServicioInterno, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireAssertion(c =>
+                    c.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || c.User.IsInRole(ClaimsDeAscenso.RolServicioInterno)));
+
+            // §7.1: documentos de auditoría; rol Integracion y, si se configura, azp = PROGRAMAS_AUDITORIA_CLIENT_ID.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaAuditoriaInterna, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion)
+                .RequireAssertion(c =>
+                    string.IsNullOrWhiteSpace(configuracion["PROGRAMAS_AUDITORIA_CLIENT_ID"])
+                    || c.User.HasClaim("azp", configuracion["PROGRAMAS_AUDITORIA_CLIENT_ID"]!)));
         });
 
         return services;

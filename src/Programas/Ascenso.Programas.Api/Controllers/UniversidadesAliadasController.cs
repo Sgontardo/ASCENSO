@@ -70,7 +70,7 @@ public class UniversidadesAliadasController : ControllerBase
 
     /// <summary>Detalle con convenios, carreras y costos; la cuenta bancaria va enmascarada.</summary>
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioInterno)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaConveniosParaIntegracion)]
     [ProducesResponseType(typeof(UniversidadDetalleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UniversidadDetalleDto>> Obtener(Guid id, CancellationToken ct)

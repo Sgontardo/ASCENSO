@@ -26,6 +26,7 @@ public sealed record AporteDto(
 /// No incluye presupuestoTotal ni estado (calculados exclusivamente por el servidor - RD-09).
 /// </summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarProgramas)]
 public record RegistrarProgramaCommand(
     string Nombre,
     string? Descripcion,

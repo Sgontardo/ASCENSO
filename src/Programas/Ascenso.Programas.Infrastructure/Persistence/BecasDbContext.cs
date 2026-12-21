@@ -252,6 +252,8 @@ public class BecasDbContext : DbContext
             builder.Property(b => b.Id).ValueGeneratedNever();
             builder.Ignore(b => b.EventosDominio);
             builder.Property(b => b.Identificacion).HasMaxLength(30).IsRequired();
+            // HU-68: el nombre viaja en el evento BecarioHabilitado; no requiere columna nueva (sin migración).
+            builder.Ignore(b => b.Nombre);
             builder.HasIndex(b => b.PostulanteId).IsUnique();
         });
 

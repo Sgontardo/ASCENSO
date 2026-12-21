@@ -9,6 +9,7 @@ using MediatR;
 namespace Ascenso.Programas.Application.Programas.CambiarCoordinador;
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarProgramas)]
 public sealed record CambiarCoordinadorCommand(
     Guid ProgramaId,
     Guid NuevoCoordinadorId,

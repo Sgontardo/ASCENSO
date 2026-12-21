@@ -189,6 +189,8 @@ public sealed record ReservasDelProgramaDto(
     IReadOnlyList<ReservaDto> Reservas);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.VerConsolidadoInstitucional, PermisosDeProgramas.EmitirOfertas,
+    PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record ReservasDelProgramaQuery(Guid ProgramaId) : IRequest<Result<ReservasDelProgramaDto>>, IOperacionDelPrograma;
 
 public sealed class ReservasDelProgramaHandler : IRequestHandler<ReservasDelProgramaQuery, Result<ReservasDelProgramaDto>>

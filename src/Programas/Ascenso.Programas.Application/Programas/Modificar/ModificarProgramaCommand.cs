@@ -10,6 +10,7 @@ using MediatR;
 namespace Ascenso.Programas.Application.Programas.Modificar;
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarProgramas)]
 public sealed record ModificarProgramaCommand(
     Guid ProgramaId,
     string Nombre,

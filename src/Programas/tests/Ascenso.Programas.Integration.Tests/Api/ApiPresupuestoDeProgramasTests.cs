@@ -315,7 +315,7 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
             .StatusCode.Should().Be(HttpStatusCode.OK);
         (await _api.Cliente("Direccion").GetAsync($"/api/programas/{Guid.NewGuid()}/presupuesto")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await _api.Cliente("AdministradorFinanciero", con2FA: false).GetAsync("/api/programas/presupuesto")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await _api.Cliente("Integracion", con2FA: false).GetAsync("/api/programas/presupuesto")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await _api.Cliente("Integracion", con2FA: false).GetAsync("/api/programas/presupuesto")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

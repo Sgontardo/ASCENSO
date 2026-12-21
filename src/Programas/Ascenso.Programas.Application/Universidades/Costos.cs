@@ -29,6 +29,7 @@ public sealed record HistorialDeCostosDeCarreraDto(Guid CarreraId, string Nombre
 // ── Registrar costos de un periodo (HU-31 pasos 1–5, CA-31.1, FA-2) ─────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record RegistrarCostosDeMatriculaCommand(Guid UniversidadId, Guid PeriodoAcademicoId, IReadOnlyList<CostoDeCarreraDto> Costos)
     : IRequest<Result>, ICommand;
 
@@ -88,6 +89,7 @@ public sealed class RegistrarCostosDeMatriculaValidator : AbstractValidator<Regi
 // ── Corregir un costo no usado (HU-31 FA-1, CA-31.4) ────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record CorregirCostoDeMatriculaCommand(Guid UniversidadId, Guid CarreraId, Guid PeriodoAcademicoId, decimal Monto, string Justificacion)
     : IRequest<Result>, ICommand;
 
@@ -140,6 +142,7 @@ public sealed class CorregirCostoDeMatriculaValidator : AbstractValidator<Correg
 // ── Historial de costos (HU-31 CA-31.2: cada periodo con su valor y sus correcciones) ──
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios, PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record HistorialDeCostosQuery(Guid UniversidadId) : IRequest<Result<IReadOnlyList<HistorialDeCostosDeCarreraDto>>>;
 
 public sealed class HistorialDeCostosHandler : IRequestHandler<HistorialDeCostosQuery, Result<IReadOnlyList<HistorialDeCostosDeCarreraDto>>>

@@ -43,6 +43,7 @@ internal static class RevisionAutorizada
 public sealed record ArchivoParaRevisionDto(byte[] Contenido, string TipoMime, string Nombre);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RevisarCompromisos)]
 public sealed record ArchivoParaRevisionQuery(Guid CompromisoId, int Numero) : IRequest<Result<ArchivoParaRevisionDto>>;
 
 public sealed class ArchivoParaRevisionHandler(ICompromisoRepository compromisos, IProgramaRepository programas,
@@ -74,6 +75,7 @@ public sealed class ArchivoParaRevisionHandler(ICompromisoRepository compromisos
 // ── Aprobar (pasos 3–6, FA-3) ──────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RevisarCompromisos)]
 public sealed record AprobarCompromisoCommand(Guid CompromisoId) : IRequest<Result>, ICommand;
 
 public sealed class AprobarCompromisoHandler : IRequestHandler<AprobarCompromisoCommand, Result>
@@ -121,6 +123,7 @@ public sealed class AprobarCompromisoHandler : IRequestHandler<AprobarCompromiso
 // ── Rechazar (FA-1, FA-2) ──────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RevisarCompromisos)]
 public sealed record RechazarCompromisoCommand(Guid CompromisoId, string? Motivo) : IRequest<Result>, ICommand;
 
 public sealed class RechazarCompromisoHandler : IRequestHandler<RechazarCompromisoCommand, Result>
@@ -173,6 +176,7 @@ public sealed record CompromisoPorRevisarDto(
     DateTimeOffset CargadaEn);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RevisarCompromisos)]
 public sealed record CompromisosPorRevisarQuery : IRequest<Result<IReadOnlyList<CompromisoPorRevisarDto>>>;
 
 public sealed class CompromisosPorRevisarHandler : IRequestHandler<CompromisosPorRevisarQuery, Result<IReadOnlyList<CompromisoPorRevisarDto>>>

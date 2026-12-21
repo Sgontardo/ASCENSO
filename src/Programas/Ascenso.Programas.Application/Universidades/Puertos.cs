@@ -19,6 +19,9 @@ public interface IUniversidadAliadaRepository
 
     /// <summary>Universidades con convenio Vigente cuya fecha de fin es anterior a <paramref name="hoy"/> (CA-30.4).</summary>
     Task<IReadOnlyList<Guid>> ObtenerIdsConConvenioVencidoAsync(DateOnly hoy, CancellationToken ct = default);
+
+    /// <summary>Documentos de auditoría (Tarea 5.3): convenio de universidad por su id, o null si no existe.</summary>
+    Task<Convenio?> ObtenerConvenioPorIdAsync(Guid convenioId, CancellationToken ct = default);
 }
 
 /// <summary>Servicio de archivos de la Fundación (Firebase; RN-13, CA-30.5).</summary>

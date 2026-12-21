@@ -72,6 +72,19 @@ public class ResponderOfertaHandlersTests
     private RechazarOfertaHandler Rechazar() => new(_ofertas, _programas, _postulante, _reloj, _publisher);
 
     [Fact]
+    public async Task HU68_AceptarOferta_PropagaNombreDelPostulanteAlBecarioHabilitado()
+    {
+        _seleccionadas.ObtenerNombreAsync(_oferta.PostulacionId, Arg.Any<CancellationToken>()).Returns("María Fernanda Rojas");
+
+        var r = await Aceptar().Handle(new AceptarOfertaCommand(_oferta.Id), CancellationToken.None);
+
+        r.EsExito.Should().BeTrue();
+        await _publisher.Received(1).Publish(Arg.Is<object>(o => NotificacionDe.Es<BecarioHabilitado>(o,
+            n => n.DomainEvent.Nombre == "María Fernanda Rojas")), Arg.Any<CancellationToken>());
+        await _seleccionadas.Received(1).ObtenerNombreAsync(_oferta.PostulacionId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CA351_AceptarSinCompromiso_HabilitaAlBecario_YPublica()
     {
         var r = await Aceptar().Handle(new AceptarOfertaCommand(_oferta.Id), CancellationToken.None);

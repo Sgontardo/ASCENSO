@@ -11,6 +11,7 @@ namespace Ascenso.Programas.Application.Universidades;
 // ── Consultas de la Dirección ───────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios, PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record BuscarUniversidadesAliadasQuery(string? Texto) : IRequest<Result<IReadOnlyList<UniversidadResumenDto>>>;
 
 public sealed class BuscarUniversidadesAliadasHandler : IRequestHandler<BuscarUniversidadesAliadasQuery, Result<IReadOnlyList<UniversidadResumenDto>>>
@@ -35,7 +36,8 @@ public sealed class BuscarUniversidadesAliadasHandler : IRequestHandler<BuscarUn
     }
 }
 
-[RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequiereTipoDeUsuario(TiposDeUsuario.Integracion, TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios, PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record ObtenerUniversidadAliadaQuery(Guid UniversidadId) : IRequest<Result<UniversidadDetalleDto>>;
 
 public sealed class ObtenerUniversidadAliadaHandler : IRequestHandler<ObtenerUniversidadAliadaQuery, Result<UniversidadDetalleDto>>
@@ -59,6 +61,7 @@ public sealed class ObtenerUniversidadAliadaHandler : IRequestHandler<ObtenerUni
 }
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios, PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record DocumentoDeConvenioQuery(Guid UniversidadId, Guid ConvenioId) : IRequest<Result<byte[]>>;
 
 public sealed class DocumentoDeConvenioHandler(IUniversidadAliadaRepository universidades, IAlmacenDeDocumentos almacen)
@@ -82,6 +85,7 @@ public sealed class DocumentoDeConvenioHandler(IUniversidadAliadaRepository univ
 // ── Consultas para el Área 1 (contrato de su ConveniosHttpAdapter; design decisión 7) ──
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Integracion, TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios, PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record UniversidadesConConvenioVigenteQuery : IRequest<Result<IReadOnlyList<UniversidadConConvenioVigenteDto>>>;
 
 public sealed class UniversidadesConConvenioVigenteHandler
@@ -98,6 +102,7 @@ public sealed class UniversidadesConConvenioVigenteHandler
 }
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Integracion, TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios, PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record CarrerasDeUniversidadQuery(Guid UniversidadId) : IRequest<Result<IReadOnlyList<CarreraElegibleDto>>>;
 
 public sealed class CarrerasDeUniversidadHandler : IRequestHandler<CarrerasDeUniversidadQuery, Result<IReadOnlyList<CarreraElegibleDto>>>

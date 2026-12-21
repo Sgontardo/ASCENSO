@@ -139,7 +139,7 @@ public class PresupuestoHandlersTests
         var lista = (RequiereTipoDeUsuarioAttribute)Attribute.GetCustomAttribute(typeof(PresupuestoDeProgramasQuery), typeof(RequiereTipoDeUsuarioAttribute))!;
         lista.Permite(TiposDeUsuario.AdministradorFinanciero).Should().BeTrue();
         lista.Permite(TiposDeUsuario.Coordinador).Should().BeTrue();
-        lista.Permite(TiposDeUsuario.Integracion).Should().BeFalse();
+        lista.Permite(TiposDeUsuario.Integracion).Should().BeTrue();
         lista.Requiere2FA.Should().BeTrue();
         typeof(IOperacionDelPrograma).IsAssignableFrom(typeof(DetalleDelPresupuestoQuery)).Should().BeTrue();
     }

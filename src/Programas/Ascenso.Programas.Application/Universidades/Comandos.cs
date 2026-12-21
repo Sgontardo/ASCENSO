@@ -13,6 +13,7 @@ namespace Ascenso.Programas.Application.Universidades;
 // ── Registrar (HU-30 pasos 1–7, CA-30.1, CA-30.2, CA-30.3, CA-30.5, FA-1, FA-2) ──
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record RegistrarUniversidadAliadaCommand(
     string Nombre,
     string Identificacion,
@@ -126,6 +127,7 @@ public sealed class RegistrarUniversidadAliadaValidator : AbstractValidator<Regi
 // ── Renovar convenio (FA-3) ─────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record RenovarConvenioCommand(Guid UniversidadId, ConvenioDto Convenio, DocumentoDto Documento)
     : IRequest<Result<UniversidadDetalleDto>>, ICommand;
 
@@ -179,6 +181,7 @@ public sealed class RenovarConvenioHandler : IRequestHandler<RenovarConvenioComm
 // ── Carreras (FA-4) ─────────────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record AgregarCarreraAlConvenioCommand(Guid UniversidadId, CarreraConCostoDto Carrera)
     : IRequest<Result<UniversidadDetalleDto>>, ICommand;
 
@@ -220,6 +223,7 @@ public sealed class AgregarCarreraAlConvenioHandler : IRequestHandler<AgregarCar
 }
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record RetirarCarreraDelConvenioCommand(Guid UniversidadId, Guid CarreraId) : IRequest<Result>, ICommand;
 
 public sealed class RetirarCarreraDelConvenioHandler : IRequestHandler<RetirarCarreraDelConvenioCommand, Result>
@@ -254,6 +258,7 @@ public sealed class RetirarCarreraDelConvenioHandler : IRequestHandler<RetirarCa
 // ── Datos bancarios con OTP en dos pasos (nota de la HU-30, RN-11) ─────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record SolicitarCambioDeDatosBancariosCommand(Guid UniversidadId, DatosBancariosDto DatosBancarios)
     : IRequest<Result<EmisionDeOtp>>;
 
@@ -283,6 +288,7 @@ public sealed class SolicitarCambioDeDatosBancariosHandler : IRequestHandler<Sol
 }
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarConvenios)]
 public sealed record ConfirmarCambioDeDatosBancariosCommand(Guid UniversidadId, DatosBancariosDto DatosBancarios, string Codigo)
     : IRequest<Result>, ICommand;
 

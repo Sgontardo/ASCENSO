@@ -3,8 +3,12 @@ using Ascenso.Programas.Application.Compromisos;
 using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Application.Programas.Presupuesto;
 using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Application.Aperturas;
+using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Donantes;
+using Ascenso.Programas.Application.Periodos;
 using Ascenso.Programas.Application.Programas.Aportes;
+using Ascenso.Programas.Application.Programas.Configurar;
 using Ascenso.Programas.Application.Universidades;
 using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Application.Events;
@@ -27,6 +31,7 @@ using Ascenso.Programas.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Ascenso.Programas.Infrastructure;
 
@@ -57,6 +62,9 @@ public static class DependencyInjection
         services.AddSingleton<INotificador, NotificadorAdapter>();
         services.AddSingleton<IReloj, SystemReloj>();
         services.AddScoped<IUsuarioActual, UsuarioActualContext>();
+
+        AgregarAutorizacion(services, configuration);
+        AgregarIntegracionesAreas67(services, configuration);
 
         services.AddSingleton<IPeriodoAcademicoReader, PeriodoAcademicoReader>();
         services.AddSingleton<IUsuarioReader, UsuarioReader>();
@@ -111,6 +119,13 @@ public static class DependencyInjection
         services.AddTransient<TrabajoVencerConvenios>();
         services.AddScoped<ExpiracionDeOfertas>();
         services.AddTransient<TrabajoExpirarOfertas>();
+        services.AddScoped<IRepositorioDeAperturasAcademicas, RepositorioDeAperturasAcademicas>();
+        services.AddScoped<EmisionDeAperturasAcademicas>(sp => new EmisionDeAperturasAcademicas(
+            sp.GetRequiredService<ICalendarioParaAperturas>(),
+            sp.GetRequiredService<IRepositorioDeAperturasAcademicas>(),
+            sp.GetRequiredService<IReloj>(),
+            mensaje => sp.GetRequiredService<ILogger<EmisionDeAperturasAcademicas>>().LogWarning("{Mensaje}", mensaje)));
+        services.AddTransient<TrabajoEmitirAperturasAcademicas>();
 
         // Documentos del convenio en Firebase (CA-30.5) si está configurado; en desarrollo, el almacén local
         // (AgregarAdaptadoresSimuladosDeDesarrollo). Fuera de desarrollo, sin Firebase el servicio no arranca.
@@ -126,6 +141,53 @@ public static class DependencyInjection
         AgregarDespachoDeEventos(services, configuration, cadena);
 
         return services;
+    }
+
+    /// <summary>
+    /// Autorización dinámica D-A7-08 (HU-76/HU-77): HTTP si existe AREA7_AUTORIZACION_URL y, si no está
+    /// configurada, fail-closed 503 en tiempo de solicitud sin lanzar al construir DI. En Development/Testing,
+    /// AgregarAdaptadoresSimuladosDeDesarrollo sustituye por AutorizacionSimulada cuando corresponde.
+    /// </summary>
+    private static void AgregarAutorizacion(IServiceCollection services, IConfiguration configuracion)
+    {
+        var url = configuracion[AutorizacionHttp.ClaveUrl]?.Trim();
+        if (Uri.TryCreate(url, UriKind.Absolute, out var baseUri)
+            && baseUri.Scheme is "http" or "https" && baseUri.UserInfo.Length == 0)
+        {
+            services.AddHttpClient(AutorizacionHttp.NombreCliente, http =>
+                {
+                    http.BaseAddress = new Uri(baseUri.AbsoluteUri.TrimEnd('/') + "/");
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+            services.AddScoped<IAutorizacion>(sp => new AutorizacionHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(AutorizacionHttp.NombreCliente),
+                configuracion,
+                sp.GetService<ILogger<AutorizacionHttp>>()));
+            return;
+        }
+
+        services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
+    }
+
+    private static void AgregarIntegracionesAreas67(IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddHttpClient(ConsultaContactoUsuarioHttp.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IConsultaContactoUsuario>(sp => new ConsultaContactoUsuarioHttp(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(ConsultaContactoUsuarioHttp.NombreCliente),
+            configuracion,
+            sp.GetService<ILogger<ConsultaContactoUsuarioHttp>>()));
+
+        services.AddScoped<IResolutorDePeriodoPorCodigo, ResolutorDePeriodoPorCodigoHttp>();
+        services.AddScoped<IConsultaUsoDePeriodoProgramas, ConsultaUsoDePeriodoProgramas>();
+
+        services.AddHttpClient(CalendarioParaAperturasHttp.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ICalendarioParaAperturas>(sp => new CalendarioParaAperturasHttp(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(CalendarioParaAperturasHttp.NombreCliente),
+            configuracion,
+            sp.GetService<ILogger<CalendarioParaAperturasHttp>>()));
     }
 
     public const string ClaveHangfireHabilitado = "Hangfire:Habilitado";
@@ -153,6 +215,7 @@ public static class DependencyInjection
 
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos])
             .Where(d => d != destinoBecas && d != destinoEvaluacion && d != destinoAdministracion && d != destinoComunicaciones).ToArray();
+        var destinoBitacora = PublicadorDeIntegracionHttp.DestinoBitacoraDesde(configuracion);
         services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
         services.AddHttpClient(PublicadorDeEventosAutenticados.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -163,10 +226,14 @@ public static class DependencyInjection
         {
             var clientes = sp.GetRequiredService<IHttpClientFactory>();
             IPublicadorDeIntegracion publicador = new PublicadorDeIntegracionHttp(
-                clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos);
+                clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos,
+                sp.GetRequiredService<IServiceScopeFactory>(), destinoBitacora);
             if (destinoBecas is not null)
                 publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
-                    destinoBecas, prefijoBecas, [nameof(OfertaAceptada), nameof(CompromisoAprobado)]);
+                    destinoBecas, prefijoBecas,
+                    [nameof(OfertaAceptada), nameof(CompromisoAprobado),
+                     EmisionDeAperturasAcademicas.TipoPeriodoDeReporteAbierto,
+                     EmisionDeAperturasAcademicas.TipoVentanaDeRenovacionAbierta]);
             if (destinoEvaluacion is not null)
                 publicador = new PublicadorDeEventosAutenticados(publicador, clientes, configuracion,
                     destinoEvaluacion, prefijoEvaluacion,
@@ -235,6 +302,34 @@ public static class DependencyInjection
 
         services.AddSingleton<ServicioOtpSimulado>();
         services.AddSingleton<IServicioOtp>(sp => sp.GetRequiredService<ServicioOtpSimulado>());
+
+        services.AddHttpContextAccessor();
+        var banderaAutorizacion = configuration[AutorizacionSimulada.ClaveUsar];
+        var usarAutorizacionSimulada = bool.TryParse(banderaAutorizacion, out var explicita)
+            ? explicita
+            : string.IsNullOrWhiteSpace(configuration[AutorizacionHttp.ClaveUrl]);
+        if (usarAutorizacionSimulada)
+        {
+            services.RemoveAll<IAutorizacion>();
+            services.AddSingleton<AutorizacionSimulada>();
+            services.AddSingleton<IAutorizacion>(sp => sp.GetRequiredService<AutorizacionSimulada>());
+        }
+
+        var urlAdministracion = !string.IsNullOrWhiteSpace(configuration["AREA7_ADMINISTRACION_URL"])
+            ? configuration["AREA7_ADMINISTRACION_URL"]
+            : configuration[AutorizacionHttp.ClaveUrl];
+        if (string.IsNullOrWhiteSpace(urlAdministracion))
+        {
+            services.RemoveAll<IConsultaContactoUsuario>();
+            services.AddSingleton<IConsultaContactoUsuario, ConsultaContactoUsuarioSimulada>();
+        }
+
+        if (string.IsNullOrWhiteSpace(configuration["AREA7_CALENDARIO_URL"]))
+        {
+            services.RemoveAll<IResolutorDePeriodoPorCodigo>();
+            services.AddSingleton<IResolutorDePeriodoPorCodigo, ResolutorDePeriodoPorCodigoSimulado>();
+        }
+
         return services;
     }
 
@@ -268,6 +363,9 @@ internal sealed class RegistroDeTrabajosRecurrentes : IHostedService
             new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
         // HU-36: expiración de ofertas no respondidas cada 5 minutos (doc 15).
         _trabajos.AddOrUpdate<TrabajoExpirarOfertas>(TrabajoExpirarOfertas.Id, t => t.Ejecutar(), "*/5 * * * *");
+        // §2.2: emisión idempotente de aperturas académicas para programas Vigentes.
+        _trabajos.AddOrUpdate<TrabajoEmitirAperturasAcademicas>(TrabajoEmitirAperturasAcademicas.Id,
+            t => t.Ejecutar(), Cron.Daily(0, 15), new RecurringJobOptions { TimeZone = ZonaHorariaDeCaracas() });
         return Task.CompletedTask;
     }
 

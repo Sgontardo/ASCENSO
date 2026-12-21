@@ -26,6 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ascenso.Programas.Application\Ascenso.Programas.Application.csproj" />
     <ProjectReference Include="..\Ascenso.Programas.Domain\Ascenso.Programas.Domain.csproj" />
   </ItemGroup>
