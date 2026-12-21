@@ -1,7 +1,16 @@
 ## ADDED Requirements
 
 ### Requirement: Bandeja de pausas por evaluar
-El sistema MUST mostrar al Coordinador responsable cada solicitud de pausa Pendiente con el motivo, las fechas, la duración frente al máximo, el justificante y los desembolsos programados que quedarían detenidos. MUST NOT mostrar casos de becarios con conflicto declarado. (RN-02)
+El sistema MUST mostrar al Coordinador responsable cada solicitud de pausa Pendiente con el motivo, las fechas, la duración frente al máximo, el justificante y el indicador de programados del periodo o su indisponibilidad temporal (D14). MUST NOT mostrar casos de becarios con conflicto declarado. (RN-02)
+
+#### Scenario: Descarga privada del justificante
+- **GIVEN** una solicitud pendiente visible para el Coordinador
+- **WHEN** descarga el justificante
+- **THEN** recibe el documento con Cache-Control no-store sin conocer la ruta de almacenamiento
+
+#### Scenario: D14 no disponible
+- **WHEN** la consulta financiera no responde
+- **THEN** la bandeja sigue disponible con detalleFinancieroDisponible falso y hayProgramados null
 
 #### Scenario: Solicitud completa
 - **GIVEN** una solicitud de pausa Pendiente
@@ -10,6 +19,15 @@ El sistema MUST mostrar al Coordinador responsable cada solicitud de pausa Pendi
 
 ### Requirement: Aprobar una pausa
 El sistema MUST permitir al Coordinador aprobar una solicitud Pendiente de una beca Activa o Renovada, MUST registrar PausaAprobada y, en la fecha de inicio (de inmediato si es hoy), MUST suspender la beca con tipo pausa solicitada, la acción esperada "presentar constancia de reincorporación y matrícula al terminar la pausa" y fecha de revisión igual a la fecha de fin. MUST aplicar la pausa una sola vez. (RF-27, RN-21, INV-BEC-11)
+
+#### Scenario: Aprobación tardía
+- **GIVEN** el inicio ya pasó y el fin es posterior al día local
+- **WHEN** se aprueba
+- **THEN** se suspende de inmediato sin efectos retroactivos
+
+#### Scenario: Fallo al suspender
+- **WHEN** falla la suspensión de una aprobación inmediata o el fin ya no es futuro
+- **THEN** la solicitud permanece Pendiente sin registrar eventos
 
 #### Scenario: CA-60.1 Inicio inmediato
 - **GIVEN** una solicitud Pendiente con inicio hoy y fin 2027-06-30
@@ -66,23 +84,32 @@ Si antes de la fecha de inicio la beca fue suspendida por otra causa, revocada o
 - **WHEN** llega la fecha de inicio
 - **THEN** la pausa no se aplica y el Coordinador es informado
 
-### Requirement: Efectos en otros servicios por eventos
+### Requirement: Efectos financieros de la aplicación de una pausa
 Al aplicar la pausa, el sistema MUST publicar BecaSuspendida con el tipo, la acción esperada, la fecha de revisión, la versión y la hora, y MUST NOT detener pagos de forma síncrona: el servicio de pagos reacciona por el evento y notifica al Administrador financiero. (Decisión 5)
+
+#### Scenario: Privacidad del motivo
+- **WHEN** se aprueba la solicitud y se aplica la suspensión
+- **THEN** los eventos y la bitácora usan la justificación operativa sin motivo privado, documento ni ruta
 
 #### Scenario: Suspensión publicada
 - **GIVEN** una pausa que se aplica
 - **WHEN** el cambio se confirma
 - **THEN** se publica BecaSuspendida con tipo pausa solicitada, acción esperada, fecha de revisión, versión y hora
 
-### Requirement: Autorización del Coordinador
+### Requirement: Autorización del Coordinador para evaluar pausas
 El sistema MUST permitir decidir solo al Coordinador responsable del programa con verificación en dos pasos y sin conflicto declarado con el becario. Dos decisiones simultáneas sobre la misma beca MUST serializarse. (RD-23, RN-02)
+
+#### Scenario: Conflicto declarado
+- **GIVEN** un Coordinador con conflicto declarado con el Becario
+- **WHEN** consulta la bandeja o intenta acceder directamente
+- **THEN** la solicitud se oculta y se deniegan descarga, aprobación y rechazo
 
 #### Scenario: Coordinador de otro programa
 - **GIVEN** un Coordinador sin asignación al programa
 - **WHEN** intenta aprobar o rechazar
 - **THEN** el sistema le niega el acceso
 
-### Requirement: Bitácora y notificación
+### Requirement: Bitácora y notificación de la evaluación de pausas
 Cada decisión y aplicación MUST registrarse en la bitácora inmutable junto con el cambio mediante PausaAprobada, PausaRechazada o BecaSuspendida (tipo pausa). El sistema MUST notificar al Becario lo que debe presentar al regresar (el aviso a finanzas ocurre por reacción a `BecaSuspendida` en Área 4/Comunicaciones); una falla al notificar MUST NOT revertir la decisión. (RN-03)
 
 #### Scenario: Registro en bitácora

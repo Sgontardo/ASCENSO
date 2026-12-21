@@ -58,6 +58,21 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
                 db.Entry(fila!).CurrentValues.SetValues(pausa);
             }
         }
+        // La aplicación diferida y la reactivación solo emiten eventos del ciclo de vida.
+        foreach (var e in beca.EventosPendientes.OfType<BecaSuspendida>())
+        {
+            var pausa = beca.SolicitudesDePausa.SingleOrDefault(p => p.SuspensionId == e.SuspensionId);
+            if (pausa == null) continue;
+            var fila = await db.Set<SolicitudDePausa>().FindAsync([pausa.Id], ct);
+            db.Entry(fila!).CurrentValues.SetValues(pausa);
+        }
+        foreach (var e in beca.EventosPendientes.OfType<BecaReactivada>())
+        {
+            var pausa = beca.SolicitudesDePausa.SingleOrDefault(p => p.SuspensionId == e.SuspensionId);
+            if (pausa == null) continue;
+            var fila = await db.Set<SolicitudDePausa>().FindAsync([pausa.Id], ct);
+            db.Entry(fila!).Property(p => p.ReactivadaEn).CurrentValue = e.OcurridoEn.ToUniversalTime();
+        }
         foreach (var renovacion in beca.Renovaciones)
         {
             var fila = await db.Renovaciones.FindAsync([renovacion.Id], ct);

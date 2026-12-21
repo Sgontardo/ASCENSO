@@ -130,7 +130,7 @@ public sealed class UnidadDeTrabajo(
                                 new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
                             : mensaje.ContenidoJson),
                     ct);
-                if (evento is EventoDePausa or EventoDeConclusion or RenovacionSolicitada or ResultadoPresupuestario or RenovacionAprobada or BecaRenovada or RenovacionRechazada)
+                if (evento is BecaSuspendida { Tipo: Domain.CicloDeVida.Becas.TipoDeSuspension.PausaSolicitada } or EventoDePausa or EventoDeConclusion or RenovacionSolicitada or ResultadoPresupuestario or RenovacionAprobada or BecaRenovada or RenovacionRechazada)
                 {
                     using var doc = System.Text.Json.JsonDocument.Parse(mensaje.ContenidoJson);
                     db.OutboxMensajes.Add(new OutboxMensajeFila
@@ -142,7 +142,7 @@ public sealed class UnidadDeTrabajo(
                         Contenido = System.Text.Json.JsonSerializer.Serialize(new
                         {
                             registroId = evento.EventoId, accion = mensaje.Tipo, ocurridoEn = evento.OcurridoEn,
-                            actor = evento is ResultadoPresupuestario or BecaConcluida or RenovacionNoSolicitada
+                            actor = auditado.Decision.Rol == "Sistema" || evento is ResultadoPresupuestario or BecaConcluida or RenovacionNoSolicitada
                                 ? (object)new { tipo = "Sistema", nombre = "Gestión de Becas", rol = "Sistema" }
                                 : new { tipo = "Usuario", usuarioId = auditado.Decision.ActorId, rol = auditado.Decision.Rol },
                             entidad = new { tipo = "Beca", id = auditado.AgregadoId.ToString() },
@@ -150,7 +150,9 @@ public sealed class UnidadDeTrabajo(
                                 ? tardia.ProgramaId : doc.RootElement.GetProperty("programaId").GetGuid(),
                             datos = evento is EventoDePausa p
                                 ? (object)new { solicitudId = p.SolicitudId, becaId = p.BecaId, inicio = p.Inicio, fin = p.Fin,
-                                    personaId = p.PersonaId, estado = p is PausaSolicitada ? "Pendiente" : "Retirada" }
+                                    personaId = p.PersonaId, coordinadorId = p.CoordinadorId, causa = (p as PausaNoAplicada)?.Causa,
+                                    estado = p switch { PausaSolicitada => "Pendiente", SolicitudDePausaRetirada => "Retirada",
+                                        PausaRechazada => "Rechazada", _ => "Aprobada" } }
                                 : doc.RootElement
                         })
                     });

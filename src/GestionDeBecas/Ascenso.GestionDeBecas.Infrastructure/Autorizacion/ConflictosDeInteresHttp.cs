@@ -41,3 +41,6 @@ internal class ConflictosDeInteresHttp
 
 internal sealed class AccesoARenovacionesHttp(HttpClient cliente, IConfiguration config)
     : ConflictosDeInteresHttp(cliente, config, "EvaluarRenovaciones"), Application.Renovaciones.IAccesoRenovaciones;
+
+internal sealed class AccesoAPausasHttp(HttpClient cliente, IConfiguration config)
+    : ConflictosDeInteresHttp(cliente, config, "EvaluarPausas"), Application.Pausas.IAccesoAPausas;

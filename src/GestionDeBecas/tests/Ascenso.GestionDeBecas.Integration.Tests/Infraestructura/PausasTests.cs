@@ -32,19 +32,58 @@ public class PausasTests(PostgresFixture postgres)
         Assert.Equal(esperado, cfg.DuracionMaximaDePausaEnDias);
     }
 
-    private sealed class Receptor : HttpMessageHandler
+    private sealed class Receptor(string tipo = "PausaSolicitada") : HttpMessageHandler
     {
         public List<Guid> Intentos { get; } = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var sobre = JsonSerializer.Deserialize<JsonElement>(await request.Content!.ReadAsStringAsync(ct));
-            if (sobre.GetProperty("tipo").GetString() == "PausaSolicitada")
+            if (sobre.GetProperty("tipo").GetString() == tipo)
             {
                 Intentos.Add(sobre.GetProperty("eventoId").GetGuid());
                 if (Intentos.Count == 1) return new(HttpStatusCode.ServiceUnavailable);
             }
             return new(HttpStatusCode.OK);
         }
+    }
+
+    [Fact]
+    public async Task Reintenta_el_rechazo_sin_revertir_la_decision()
+    {
+        var receptor = new Receptor("PausaRechazada");
+        await using var bd = await postgres.CrearBaseMigradaAsync(s =>
+            s.AddHttpClient(DespachadorDeOutbox.NombreHttpClient).ConfigurePrimaryHttpMessageHandler(() => receptor),
+            new Dictionary<string,string?> { ["EVENTOS_DESTINOS"] = "http://comunicaciones:8080/internos/eventos" });
+        await using var scope = bd.CrearScope();
+        var sp = scope.ServiceProvider;
+        var db = sp.GetRequiredService<GestionDeBecasDbContext>();
+        var id = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var solicitud = Guid.NewGuid();
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var alta = await sp.GetRequiredService<ISender>().Send(new ProcesarOfertaAceptada(Guid.NewGuid(), id,
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "2026-1", 1200m, "USD", 4, false));
+        Assert.True(alta.EsExito);
+        db.Add(new SolicitudDePausa(solicitud, id, Guid.NewGuid(), "privado", hoy, hoy.AddDays(2),
+            "becas/privado.pdf", 30, actor, false, Guid.NewGuid(), DateTimeOffset.UtcNow));
+        await db.SaveChangesAsync();
+        var repo = sp.GetRequiredService<Application.Abstracciones.IBecaRepository>();
+        var unidad = sp.GetRequiredService<Application.Abstracciones.IUnidadDeTrabajo>();
+        await unidad.IniciarTransaccionAsync();
+        var beca = (await repo.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
+        var decision = ContextoDeDecision.Crear(actor, "Coordinador", DateTimeOffset.UtcNow, "Incompleta").Valor;
+        Assert.True(beca.RechazarPausa(solicitud, "Incompleta", decision).EsExito);
+        await repo.GuardarAsync(beca);
+        await unidad.ConfirmarAsync();
+        for (var i = 0; i < 2; i++)
+        {
+            await using var envio = bd.CrearScope();
+            await envio.ServiceProvider.GetRequiredService<DespachadorDeOutbox>().DespacharPendientesAsync();
+            Assert.Equal(EstadoSolicitudDePausa.Rechazada, await db.Set<SolicitudDePausa>().Select(p => p.Estado).SingleAsync());
+        }
+        Assert.Equal(2, receptor.Intentos.Count);
+        Assert.Single(receptor.Intentos.Distinct());
     }
 
     [Fact]
@@ -97,6 +136,8 @@ public class PausasTests(PostgresFixture postgres)
             var fila = await db.Set<SolicitudDePausa>().AsNoTracking().SingleAsync();
             var ruta = Path.Combine(carpeta.FullName, fila.Justificante);
             Assert.True(File.Exists(ruta));
+            var lectura = await sp.GetRequiredService<ILectorDeJustificante>().Leer(fila.Justificante, default);
+            Assert.Equal("%PDF-1"u8.ToArray(), lectura.Valor.Bytes);
             for (var n = 0; n < 2; n++)
             {
                 await using var envio = bd.CrearScope();

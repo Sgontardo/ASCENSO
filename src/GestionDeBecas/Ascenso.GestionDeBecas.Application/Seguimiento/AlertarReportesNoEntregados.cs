@@ -15,8 +15,10 @@ public interface INotificador
 {
     Guid Encolar(string tipo, string correlacion, DateTimeOffset ahora, object contenido);
 }
+public record PausaHistorica(DateTimeOffset Inicio, DateOnly Fin, DateTimeOffset ReactivadaEn);
 public interface IAlertasDeReporte
 {
+    Task<PausaHistorica[]> Historicas(Guid beca, CancellationToken ct);
     Task Registrar(CandidatoDeReporte candidato, DateOnly dia, DateTimeOffset ahora, int intervalo,
         ConfiguracionAcademica? configuracion, CancellationToken ct);
     Task Incidencia(CandidatoDeReporte candidato, string causa, DateTimeOffset ahora, CancellationToken ct);
@@ -30,16 +32,19 @@ public sealed class AlertarReportesNoEntregados(IIntervaloAcademico calendario, 
     {
         var ahora = reloj.Ahora.ToUniversalTime();
         DateOnly Local(DateTimeOffset t) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(t, zona).DateTime);
-        if (c.Tipo == "PausaSolicitada")
+        var anteriores = await alertas.Historicas(c.BecaId, ct);
+        if (c.Tipo == "PausaSolicitada" || anteriores.Length > 0)
         {
             var periodo = await calendario.Obtener(c.PeriodoId, ct);
             if (periodo == null || periodo.Inicio == default || periodo.Fin < periodo.Inicio ||
-                c.InicioPausa == null || c.FinPausa == null)
+                (c.Tipo == "PausaSolicitada" && (c.InicioPausa == null || c.FinPausa == null)))
             {
                 await alertas.Incidencia(c, "IntervaloAcademico", ahora, ct);
                 return;
             }
-            if (Local(c.InicioPausa.Value) <= periodo.Inicio && c.FinPausa >= periodo.Fin) return;
+            if (c.Tipo == "PausaSolicitada" && Local(c.InicioPausa!.Value) <= periodo.Inicio && c.FinPausa >= periodo.Fin) return;
+            if (anteriores.Any(p => Local(p.Inicio) <= periodo.Inicio && p.Fin >= periodo.Fin &&
+                Local(p.ReactivadaEn) > periodo.Fin)) return;
         }
         var resultado = await programas.Obtener(c.ProgramaId, c.UniversidadId, ct);
         await alertas.Registrar(c, Local(ahora), ahora, opciones.Intervalo, resultado.EsExito ? resultado.Valor : null, ct);

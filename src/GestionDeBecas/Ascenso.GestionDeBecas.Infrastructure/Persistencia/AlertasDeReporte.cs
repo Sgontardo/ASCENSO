@@ -23,6 +23,12 @@ internal sealed class AvisoFila
 internal sealed class AlertasDeReporte(GestionDeBecasDbContext db, UnidadDeTrabajo unidad,
     INotificador notificador, OpcionesDeAlertas opciones) : IAlertasDeReporte
 {
+    public Task<PausaHistorica[]> Historicas(Guid beca, CancellationToken ct) =>
+        db.Set<Domain.CicloDeVida.Becas.SolicitudDePausa>().AsNoTracking()
+            .Where(p => p.BecaId == beca && p.AplicadaEn != null && p.ReactivadaEn != null)
+            .Select(p => new PausaHistorica(p.AplicadaEn!.Value, p.Fin, p.ReactivadaEn!.Value))
+            .ToArrayAsync(ct);
+
     public async Task Incidencia(CandidatoDeReporte c, string causa, DateTimeOffset ahora, CancellationToken ct)
     {
         await unidad.IniciarTransaccionAsync(ct);

@@ -29,13 +29,29 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AplicadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aplicada_en");
+
                     b.Property<Guid>("BecaId")
                         .HasColumnType("uuid")
                         .HasColumnName("beca_id");
 
+                    b.Property<string>("CausaNoAplicacion")
+                        .HasColumnType("text")
+                        .HasColumnName("causa_no_aplicacion");
+
                     b.Property<Guid>("CoordinadorId")
                         .HasColumnType("uuid")
                         .HasColumnName("coordinador_id");
+
+                    b.Property<DateTimeOffset?>("DecididaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decidida_en");
+
+                    b.Property<Guid?>("DecididaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decidida_por");
 
                     b.Property<int>("DuracionMaximaAplicadaEnDias")
                         .HasColumnType("integer")
@@ -64,9 +80,21 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("text")
                         .HasColumnName("motivo");
 
+                    b.Property<string>("MotivoRechazo")
+                        .HasColumnType("text")
+                        .HasColumnName("motivo_rechazo");
+
+                    b.Property<DateTimeOffset?>("NoAplicableEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("no_aplicable_en");
+
                     b.Property<Guid>("PeriodoAcademicoId")
                         .HasColumnType("uuid")
                         .HasColumnName("periodo_academico_id");
+
+                    b.Property<DateTimeOffset?>("ReactivadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reactivada_en");
 
                     b.Property<DateTimeOffset?>("RetiradaEn")
                         .HasColumnType("timestamp with time zone")
@@ -84,6 +112,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("solicitada_por");
 
+                    b.Property<Guid?>("SuspensionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspension_id");
+
                     b.Property<bool>("Urgente")
                         .HasColumnType("boolean")
                         .HasColumnName("urgente");
@@ -99,8 +131,14 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("BecaId", "SolicitadaEn")
                         .HasDatabaseName("ix_solicitudes_de_pausa_beca_id_solicitada_en");
 
+                    b.HasIndex("Inicio", "Id")
+                        .HasDatabaseName("ix_solicitudes_de_pausa_inicio_id")
+                        .HasFilter("estado = 'Aprobada' AND aplicada_en IS NULL AND no_aplicable_en IS NULL");
+
                     b.ToTable("solicitudes_de_pausa", null, t =>
                         {
+                            t.HasCheckConstraint("ck_pausa_aplicacion", "(aplicada_en IS NULL OR no_aplicable_en IS NULL) AND (aplicada_en IS NULL) = (suspension_id IS NULL) AND (no_aplicable_en IS NULL) = (causa_no_aplicacion IS NULL)");
+
                             t.HasCheckConstraint("ck_pausa_estado", "estado IN ('Pendiente','Aprobada','Rechazada','Retirada')");
 
                             t.HasCheckConstraint("ck_pausa_fechas", "fin > inicio AND duracion_maxima_aplicada_en_dias >= fin - inicio + 1");
