@@ -189,6 +189,8 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
 
             b.HasIndex(x => x.EventoId).IsUnique().HasDatabaseName("ix_bitacora_evento_id");
             b.HasIndex(x => x.AgregadoId).HasDatabaseName("ix_bitacora_agregado_id");
+            b.HasIndex(x => new { x.AgregadoId, x.OcurridoEn, x.EventoId })
+                .HasDatabaseName("ix_bitacora_agregado_id_ocurrido_en_evento_id");
         });
 
         modelBuilder.Entity<OutboxMensajeFila>(b =>

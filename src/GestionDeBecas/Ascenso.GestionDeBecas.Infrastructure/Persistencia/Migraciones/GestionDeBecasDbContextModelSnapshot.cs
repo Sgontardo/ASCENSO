@@ -502,6 +502,9 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ix_bitacora_evento_id");
 
+                    b.HasIndex("AgregadoId", "OcurridoEn", "EventoId")
+                        .HasDatabaseName("ix_bitacora_agregado_id_ocurrido_en_evento_id");
+
                     b.ToTable("bitacora", (string)null);
                 });
 

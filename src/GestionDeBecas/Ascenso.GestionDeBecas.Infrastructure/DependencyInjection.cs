@@ -100,6 +100,11 @@ public static class DependencyInjection
             Positivo("INTERVALO_DIAS", 7), Positivo("TAMANO_LOTE", 100),
             configuracion["GESTION_BECAS_ALERTAS_REPORTE:URL_BASE_BECAS"]));
         services.AddScoped<IBecasQueries, BecasQueries>();
+        services.AddScoped<Application.LineaDeTiempo.IFuenteDeLineaDeTiempo, FuenteLocalDeLineaDeTiempo>();
+        services.AddHttpClient<Application.LineaDeTiempo.IContextoDePersonal, Mensajeria.ContextoDePersonalHttp>(http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient<Application.LineaDeTiempo.IReporteriaDeBecas, Mensajeria.ReporteriaDeBecasHttp>(http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.Pausas.IPausasDelTitular, PausasDelTitular>();
         services.AddSingleton(new Application.Pausas.PoliticaDeUrgenciaDePausa(
             configuracion.GetValue("Pausas:DiasDeAntelacionUrgente", 3)));
