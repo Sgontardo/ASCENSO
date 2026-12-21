@@ -3,6 +3,7 @@ using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Renovaciones;
 using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.GestionDeBecas.Infrastructure.Renovaciones;
@@ -16,6 +17,8 @@ public sealed class RecuperarLiberacionesDeRenovacion(GestionDeBecasDbContext db
         db.Renovaciones.Where(r => r.OperacionDeLiberacionId != null && r.LiberadaEn == null &&
             r.Estado != "Aprobada" && r.ProximaLiberacionEn <= ahora);
 
+    [DisableConcurrentExecution(timeoutInSeconds: 120)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task EjecutarAsync(CancellationToken ct)
     {
         var ids = await Pendientes(reloj.Ahora).OrderBy(r => r.ProximaLiberacionEn).Select(r => r.Id).Take(50).ToListAsync(ct);

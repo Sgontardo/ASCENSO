@@ -22,13 +22,36 @@ public sealed class ColeccionPostgres : ICollectionFixture<PostgresFixture>
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
+    public const string BasePlantilla = "gestion_becas_plantilla";
+
     private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder()
         .WithImage("postgres:16-alpine")
         .Build();
 
     public string CadenaBase => _contenedor.GetConnectionString();
 
-    public async Task InitializeAsync() => await _contenedor.StartAsync();
+    public async Task InitializeAsync()
+    {
+        await _contenedor.StartAsync();
+
+        await using (var adminConn = new NpgsqlConnection(CadenaBase))
+        {
+            await adminConn.OpenAsync();
+            await using var cmd = adminConn.CreateCommand();
+            cmd.CommandText = $"CREATE DATABASE \"{BasePlantilla}\";";
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var plantillaCs = new NpgsqlConnectionStringBuilder(CadenaBase) { Database = BasePlantilla }.ConnectionString;
+        var opciones = new DbContextOptionsBuilder<GestionDeBecasDbContext>()
+            .UseNpgsql(plantillaCs)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        await using (var db = new GestionDeBecasDbContext(opciones))
+            await db.Database.MigrateAsync();
+
+        NpgsqlConnection.ClearAllPools();
+    }
 
     public async Task DisposeAsync() => await _contenedor.DisposeAsync();
 
@@ -42,7 +65,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         {
             await adminConn.OpenAsync();
             await using var cmd = adminConn.CreateCommand();
-            cmd.CommandText = $"CREATE DATABASE \"{nombreDb}\";";
+            cmd.CommandText = $"CREATE DATABASE \"{nombreDb}\" TEMPLATE \"{BasePlantilla}\";";
             await cmd.ExecuteNonQueryAsync();
         }
 
@@ -72,12 +95,6 @@ public sealed class PostgresFixture : IAsyncLifetime
         sobrescribirServicios?.Invoke(services);
 
         var provider = services.BuildServiceProvider();
-
-        await using (var scope = provider.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
-            await db.Database.MigrateAsync();
-        }
 
         return new BaseAislada(connectionString, provider);
     }

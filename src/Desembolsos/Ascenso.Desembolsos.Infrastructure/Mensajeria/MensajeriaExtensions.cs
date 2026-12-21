@@ -50,7 +50,11 @@ public static class MensajeriaExtensions
                 : null;
             IPublicadorDeIntegracion general = destinos.Length == 0
                 ? new PublicadorDeIntegracionEnLog(sp.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
-                : new PublicadorDeIntegracionHttp(clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos, entregas);
+                : new PublicadorDeIntegracionHttp(
+                    clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)),
+                    destinos,
+                    entregas,
+                    sp.GetService<IServiceScopeFactory>());
             return destinoProgramas is null ? general : new PublicadorParaProgramas(general, clientes, configuracion, destinoProgramas,
                     sp.GetRequiredService<ILogger<PublicadorParaProgramas>>(),
                     sp.GetService<Seguridad.ProveedorDeTokenDeServicio>(),

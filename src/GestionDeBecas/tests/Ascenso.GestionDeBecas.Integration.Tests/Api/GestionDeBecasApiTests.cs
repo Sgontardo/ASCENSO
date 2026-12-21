@@ -830,7 +830,7 @@ public partial class GestionDeBecasApiTests(PostgresFixture postgres)
         {
             await adminConn.OpenAsync();
             await using var cmd = adminConn.CreateCommand();
-            cmd.CommandText = $"CREATE DATABASE \"{nombreDb}\";";
+            cmd.CommandText = $"CREATE DATABASE \"{nombreDb}\" TEMPLATE \"{PostgresFixture.BasePlantilla}\";";
             await cmd.ExecuteNonQueryAsync();
         }
 

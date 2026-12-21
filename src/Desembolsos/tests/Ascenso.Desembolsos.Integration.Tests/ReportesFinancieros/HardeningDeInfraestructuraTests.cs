@@ -171,12 +171,20 @@ public sealed class HardeningDeInfraestructuraTests
     [Fact]
     public async Task PublicadorDeIntegracionHttp_aisla_destinos_y_no_duplica_en_reintento()
     {
-        var llamadas = new List<string>();
+        var llamadas = new List<(string Uri, string? Tipo)>();
         var fallarSegundo = true;
-        var handler = new HandlerPorUri(req =>
+        var handler = new HandlerPorUriAsync(async req =>
         {
             var u = req.RequestUri!.AbsoluteUri;
-            llamadas.Add(u);
+            var json = req.Content is null ? null : await req.Content.ReadAsStringAsync();
+            string? tipo = null;
+            if (!string.IsNullOrEmpty(json))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("tipo", out var prop))
+                    tipo = prop.GetString();
+            }
+            llamadas.Add((u, tipo));
             if (u.Contains("reporteria") && fallarSegundo)
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             return new HttpResponseMessage(HttpStatusCode.OK);
@@ -189,20 +197,29 @@ public sealed class HardeningDeInfraestructuraTests
         var msg = new OutboxFila { Id = Guid.NewGuid(), TipoEvento = "DesembolsoPagado", PayloadJson = "{}", CreadoEn = DateTimeOffset.UtcNow };
 
         await Assert.ThrowsAsync<HttpRequestException>(() => pub.Publicar(msg));
-        llamadas.Should().Equal("http://comunicaciones:8080/internos/eventos", "http://reporteria:8080/internos/eventos");
+        llamadas.Should().Equal(
+            ("http://comunicaciones:8080/internos/eventos", "DesembolsoPagado"),
+            ("http://reporteria:8080/internos/eventos", "DesembolsoPagado"));
 
         fallarSegundo = false;
         await pub.Publicar(msg);
         llamadas.Should().Equal(
-            "http://comunicaciones:8080/internos/eventos",
-            "http://reporteria:8080/internos/eventos",
-            "http://reporteria:8080/internos/eventos");
+            ("http://comunicaciones:8080/internos/eventos", "DesembolsoPagado"),
+            ("http://reporteria:8080/internos/eventos", "DesembolsoPagado"),
+            ("http://reporteria:8080/internos/eventos", "DesembolsoPagado"),
+            ("http://reporteria:8080/internos/eventos", "RegistroDeBitacora"));
     }
 
     private sealed class HandlerPorUri(Func<HttpRequestMessage, HttpResponseMessage> fn) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
             Task.FromResult(fn(request));
+    }
+
+    private sealed class HandlerPorUriAsync(Func<HttpRequestMessage, Task<HttpResponseMessage>> fn) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            fn(request);
     }
 
     private sealed class EntregasEnMemoria : IEntregasDeOutbox

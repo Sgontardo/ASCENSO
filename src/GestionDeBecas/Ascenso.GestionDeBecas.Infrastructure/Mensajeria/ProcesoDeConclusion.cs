@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Conclusion;
+using Hangfire;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -75,6 +76,8 @@ internal sealed class ConsultaDeDesembolsosPendientesHttp(
 
 public sealed class ProcesoDeConclusion(IServiceScopeFactory scopes, IBecasQueries consultas, ILogger<ProcesoDeConclusion> log)
 {
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task Ejecutar(bool fin, CancellationToken ct)
     {
         Guid? despues = null;

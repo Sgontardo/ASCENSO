@@ -3,6 +3,7 @@ using System.Text.Json;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Seguimiento;
 using Ascenso.GestionDeBecas.Infrastructure.Calendario;
+using Hangfire;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -34,6 +35,8 @@ internal sealed class IntervaloAcademicoHttp(IHttpClientFactory clientes, IConfi
 public sealed class ProcesoDeAlertasDeReporte(IServiceScopeFactory scopes, IBecasQueries consultas,
     IReloj reloj, TimeZoneInfo zona, OpcionesDeAlertas opciones, ILogger<ProcesoDeAlertasDeReporte> log)
 {
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task Ejecutar(CancellationToken ct)
     {
         var dia = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.Ahora, zona).DateTime);
