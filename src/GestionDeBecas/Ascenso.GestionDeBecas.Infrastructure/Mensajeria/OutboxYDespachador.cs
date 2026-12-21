@@ -255,6 +255,7 @@ public sealed class DespachadorDeOutbox(
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task<int> DespacharPendientesAsync(CancellationToken ct = default)
     {
         var destinoProgramas = ResolverDestino(PrefijoProgramas);
@@ -315,7 +316,7 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
                             WHEN 'ReporteAcademicoRecibido' THEN {comunicaciones is not null && reporteria is not null}
                             WHEN 'ReporteAcademicoTardio' THEN {comunicaciones is not null}
-                            ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
+                            ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial})) OR ({reporteria is not null} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
                 ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','PausaAprobada','PausaRechazada','PausaNoAplicada','PausaSolicitada','SolicitudDePausaRetirada','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote}
@@ -380,6 +381,16 @@ public sealed class DespachadorDeOutbox(
                     }
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, vigente, ct);
                     envio.EnsureSuccessStatusCode();
+                    if (mensaje.Tipo == "ReporteAcademicoNoEntregado")
+                    {
+                        if (destinoProgramas != null)
+                            await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, vigente, ct);
+                        if (reporteria != null)
+                        {
+                            using var envioRep = await cliente.PostAsJsonAsync(reporteria, vigente, ct);
+                            envioRep.EnsureSuccessStatusCode();
+                        }
+                    }
                 }
                 else if (mensaje.Tipo is "ConsecuenciaDescartada" or "PermanenciaCumplida" or "PermanenciaIncumplida" or "LlamadoDeAtencionRegistrado")
                 {
@@ -391,6 +402,11 @@ public sealed class DespachadorDeOutbox(
                     aviso["avisarCoordinador"] = incumple && (aviso["propuestaId"] != null || aviso["incidencia"]?.GetValue<bool>() == true);
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre with { Contenido = JsonSerializer.SerializeToElement(aviso) }, ct);
                     envio.EnsureSuccessStatusCode();
+                    if (reporteria != null && mensaje.Tipo is "PermanenciaCumplida" or "PermanenciaIncumplida")
+                    {
+                        using var envioRep = await cliente.PostAsJsonAsync(reporteria, sobre, ct);
+                        envioRep.EnsureSuccessStatusCode();
+                    }
                 }
                 else if (EventosUniversitarios.Contains(mensaje.Tipo))
                 {
@@ -398,6 +414,16 @@ public sealed class DespachadorDeOutbox(
                     aviso.Remove("promedio");
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre with { Contenido = JsonSerializer.SerializeToElement(aviso) }, ct);
                     envio.EnsureSuccessStatusCode();
+                    if (mensaje.Tipo == "ReporteAcademicoCertificadoPorUniversidad")
+                    {
+                        if (destinoProgramas != null)
+                            await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
+                        if (reporteria != null)
+                        {
+                            using var envioRep = await cliente.PostAsJsonAsync(reporteria, sobre, ct);
+                            envioRep.EnsureSuccessStatusCode();
+                        }
+                    }
                 }
                 else if (mensaje.Tipo == "ProyeccionAcademicaCertificada")
                 {
@@ -424,6 +450,11 @@ public sealed class DespachadorDeOutbox(
                         using var envio = await cliente.PostAsJsonAsync(reporteria, sobre, ct);
                         envio.EnsureSuccessStatusCode();
                     }
+                    else if (reporteria != null)
+                    {
+                        using var envio = await cliente.PostAsJsonAsync(reporteria, sobre, ct);
+                        envio.EnsureSuccessStatusCode();
+                    }
                 }
                 else if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo && mensaje.Tipo == "OfertaAceptada")
                     await EntregarConJwtAsync(destinoAdministracion!, PrefijoAdministracion, sobre, ct);
@@ -434,9 +465,12 @@ public sealed class DespachadorDeOutbox(
                     if (destinoProgramas is not null && EventosDeHistorial.Contains(mensaje.Tipo))
                         await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
 
-                    var receptores = mensaje.Tipo == "BecaConcluida" && comunicaciones != null
-                        ? destinos.Append(comunicaciones).Distinct() : destinos;
-                    foreach (var destino in receptores)
+                    IEnumerable<Uri> receptores = destinos;
+                    if (mensaje.Tipo == "BecaConcluida" && comunicaciones != null)
+                        receptores = receptores.Append(comunicaciones);
+                    if (reporteria != null && mensaje.Tipo is "BecaActivada" or "BecaRenovada" or "BecaSuspendida" or "BecaReactivada" or "BecaRevocada" or "BecaConcluida")
+                        receptores = receptores.Append(reporteria);
+                    foreach (var destino in receptores.Distinct())
                     {
                         using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino);
                         var entrega = sobre;
@@ -456,6 +490,9 @@ public sealed class DespachadorDeOutbox(
                             throw new HttpRequestException(
                                 $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
                     }
+
+                    if (reporteria != null && mensaje.Tipo is "BecaOtorgada" or "BecaActivada" or "BecaSuspendida" or "FechaDeRevisionModificada" or "BecaReactivada" or "BecaRevocada")
+                        await EntregarBitacoraAReporteriaAsync(cliente, reporteria, mensaje, doc.RootElement, ct);
                 }
 
                 mensaje.ProcesadoEn = reloj.Ahora;
@@ -524,6 +561,48 @@ public sealed class DespachadorDeOutbox(
             || destino.Scheme is not ("http" or "https") || destino.UserInfo.Length != 0)
             throw new InvalidOperationException($"{prefijo}_EVENTOS_URL debe ser una URL HTTP o HTTPS sin credenciales.");
         return destino;
+    }
+
+    private async Task EntregarBitacoraAReporteriaAsync(
+        HttpClient cliente, Uri reporteria, OutboxMensajeFila mensaje, JsonElement datos, CancellationToken ct)
+    {
+        // PausaSolicitada ya emite RegistroDeBitacora desde UnidadDeTrabajo.
+        if (mensaje.Tipo == "BecaSuspendida" && datos.TryGetProperty("tipo", out var tipoSusp) &&
+            tipoSusp.ValueKind == JsonValueKind.String &&
+            string.Equals(tipoSusp.GetString(), "PausaSolicitada", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var fila = await db.Bitacora.AsNoTracking().SingleOrDefaultAsync(b => b.EventoId == mensaje.Id, ct);
+        if (fila is null)
+            return;
+
+        var eventoBitacoraId = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"bitacora:{mensaje.Id:D}"))[..16]);
+        var programaId = datos.TryGetProperty("programaId", out var p) && p.ValueKind == JsonValueKind.String && p.TryGetGuid(out var pid)
+            ? (Guid?)pid : null;
+        var contenidoBitacora = JsonSerializer.SerializeToElement(new
+        {
+            registroId = fila.EventoId,
+            accion = fila.TipoDeEvento,
+            ocurridoEn = fila.OcurridoEn,
+            actor = fila.ActorRol == "Sistema"
+                ? (object)new { tipo = "Sistema", nombre = "Gestión de Becas", rol = "Sistema" }
+                : new { tipo = "Usuario", usuarioId = fila.ActorId, rol = fila.ActorRol },
+            entidad = new { tipo = "Beca", id = fila.AgregadoId.ToString() },
+            justificacion = fila.Justificacion,
+            programaId,
+            datos
+        }, Json);
+
+        var sobreBitacora = new SobreDeEvento(
+            eventoBitacoraId,
+            "RegistroDeBitacora",
+            mensaje.Origen,
+            fila.OcurridoEn.ToUniversalTime(),
+            mensaje.Correlacion,
+            contenidoBitacora);
+        using var respuesta = await cliente.PostAsJsonAsync(reporteria, sobreBitacora, ct);
+        respuesta.EnsureSuccessStatusCode();
     }
 
     private async Task EntregarConJwtAsync(Uri destino, string prefijo, SobreDeEvento sobre, CancellationToken ct)

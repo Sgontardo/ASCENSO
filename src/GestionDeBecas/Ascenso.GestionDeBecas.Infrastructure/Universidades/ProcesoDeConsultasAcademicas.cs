@@ -5,6 +5,7 @@ using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
 using Ascenso.GestionDeBecas.Domain.Seguimiento;
 using Ascenso.GestionDeBecas.Infrastructure.Otorgamiento;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,8 @@ public sealed class ProcesoDeConsultasAcademicas(GestionDeBecasDbContext db, ISe
     private DateOnly Hoy => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.Ahora,
         zona ?? TimeZoneInfo.FindSystemTimeZoneById("America/Caracas")).DateTime);
 
+    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task Ejecutar(CancellationToken ct)
     {
         var ids = await db.Set<SeguimientoFila>().Where(x => !x.SinCertificacion && !x.RetiroInformado)

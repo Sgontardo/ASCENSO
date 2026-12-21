@@ -1,6 +1,10 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Desembolsos.Infrastructure.Mensajeria;
@@ -17,14 +21,17 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
     private readonly HttpClient _http;
     private readonly IReadOnlyList<Uri> _destinos;
     private readonly IEntregasDeOutbox? _entregas;
+    private readonly IServiceScopeFactory? _scopes;
 
-    public PublicadorDeIntegracionHttp(HttpClient http) : this(http, Array.Empty<Uri>(), null) { }
+    public PublicadorDeIntegracionHttp(HttpClient http) : this(http, Array.Empty<Uri>(), null, null) { }
 
-    public PublicadorDeIntegracionHttp(HttpClient http, IReadOnlyList<Uri> destinos, IEntregasDeOutbox? entregas = null)
+    public PublicadorDeIntegracionHttp(
+        HttpClient http, IReadOnlyList<Uri> destinos, IEntregasDeOutbox? entregas = null, IServiceScopeFactory? scopes = null)
     {
         _http = http;
         _destinos = destinos;
         _entregas = entregas;
+        _scopes = scopes;
     }
 
     public static IReadOnlyList<Uri> DestinosDesde(string? valorPrimario, string? valorRespaldo = null)
@@ -79,6 +86,8 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
             {
                 using var respuesta = await _http.PostAsJsonAsync(destino, sobre, ct);
                 respuesta.EnsureSuccessStatusCode();
+                if (EsReporteria(destino) && !string.Equals(mensaje.TipoEvento, "RegistroDeBitacora", StringComparison.Ordinal))
+                    await EnviarRegistroDeBitacoraAsync(destino, mensaje, contenido.RootElement, ct);
                 if (_entregas is not null)
                     await _entregas.RegistrarEntregaAsync(mensaje.Id, claveDestino, ct);
             }
@@ -97,6 +106,46 @@ public sealed class PublicadorDeIntegracionHttp : IPublicadorDeIntegracion
 
         if (fallos is { Count: > 0 })
             throw fallos.Count == 1 ? fallos[0] : new AggregateException("Falló el envío a uno o más destinos.", fallos);
+    }
+
+    private static bool EsReporteria(Uri destino) =>
+        destino.Host.Contains("reporteria", StringComparison.OrdinalIgnoreCase);
+
+    private async Task EnviarRegistroDeBitacoraAsync(
+        Uri destino, OutboxFila mensaje, JsonElement datos, CancellationToken ct)
+    {
+        BitacoraFila? fila = null;
+        if (_scopes is not null)
+        {
+            await using var scope = _scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetService<DesembolsosDbContext>();
+            if (db is not null)
+                fila = await db.Bitacora.AsNoTracking().SingleOrDefaultAsync(b => b.Id == mensaje.Id, ct);
+        }
+
+        var eventoBitacoraId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"bitacora:{mensaje.Id:D}"))[..16]);
+        var sobreBitacora = new
+        {
+            eventoId = eventoBitacoraId,
+            tipo = "RegistroDeBitacora",
+            origen = "Ascenso.Desembolsos",
+            ocurridoEn = fila?.OcurridoEn ?? mensaje.CreadoEn,
+            correlacion = fila?.CorrelacionId,
+            contenido = new
+            {
+                registroId = mensaje.Id,
+                evento = fila?.Evento ?? mensaje.TipoEvento,
+                agregado = "Desembolso",
+                actorId = fila?.ActorId,
+                actorRol = fila?.ActorRol ?? "Sistema",
+                ocurridoEn = fila?.OcurridoEn ?? mensaje.CreadoEn,
+                personaAfectadaId = fila?.BecarioId,
+                datos
+            }
+        };
+
+        using var respuesta = await _http.PostAsJsonAsync(destino, sobreBitacora, ct);
+        respuesta.EnsureSuccessStatusCode();
     }
 }
 

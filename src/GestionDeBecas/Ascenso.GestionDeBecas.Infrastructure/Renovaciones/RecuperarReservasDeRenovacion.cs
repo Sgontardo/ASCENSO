@@ -1,6 +1,7 @@
 using Ascenso.GestionDeBecas.Application.Abstracciones;
 using Ascenso.GestionDeBecas.Application.Renovaciones;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.GestionDeBecas.Infrastructure.Renovaciones;
@@ -46,6 +47,8 @@ public sealed class IntentosDeReserva(GestionDeBecasDbContext db) : IIntentosDeR
 
 public sealed class RecuperarReservasDeRenovacion(IntentosDeReserva intentos, GestionarReservaDeRenovacion gestor, IReloj reloj)
 {
+    [DisableConcurrentExecution(timeoutInSeconds: 120)]
+    [AutomaticRetry(Attempts = 0)]
     public async Task EjecutarAsync(CancellationToken ct)
     {
         var ids = await intentos.Pendientes(reloj.Ahora).OrderBy(r => r.ProximoIntentoEn)
