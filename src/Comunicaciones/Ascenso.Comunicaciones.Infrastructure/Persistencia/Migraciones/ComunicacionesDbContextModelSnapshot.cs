@@ -196,6 +196,11 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                                 .HasColumnType("character varying(200)")
                                 .HasColumnName("destinatario_nombre");
 
+                            b1.Property<string>("Telefono")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("destinatario_telefono");
+
                             b1.Property<string>("Tipo")
                                 .IsRequired()
                                 .HasMaxLength(20)
@@ -377,30 +382,6 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_politica_de_comunicacion");
 
                     b.ToTable("politica_de_comunicacion", "comunicaciones");
-                });
-
-            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.AdjuntoDeConsultaGuardado", b =>
-                {
-                    b.Property<Guid>("AdjuntoId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("adjunto_id");
-
-                    b.Property<Guid>("ConsultaId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("consulta_id");
-
-                    b.Property<byte[]>("Contenido")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("contenido");
-
-                    b.HasKey("AdjuntoId")
-                        .HasName("pk_adjunto_de_consulta");
-
-                    b.HasIndex("ConsultaId")
-                        .HasDatabaseName("ix_adjunto_de_consulta_consulta_id");
-
-                    b.ToTable("adjunto_de_consulta", "comunicaciones");
                 });
 
             modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Consultas.AlternoConocido", b =>

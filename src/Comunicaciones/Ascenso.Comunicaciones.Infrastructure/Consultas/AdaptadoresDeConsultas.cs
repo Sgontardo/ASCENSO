@@ -52,13 +52,6 @@ public sealed class AlternoConocido
     public Guid ResponsableOriginalId { get; set; }
 }
 
-public sealed class AdjuntoDeConsultaGuardado
-{
-    public Guid AdjuntoId { get; set; }
-    public Guid ConsultaId { get; set; }
-    public byte[] Contenido { get; set; } = Array.Empty<byte>();
-}
-
 /// <summary>
 /// Proyecciones para las consultas: expedientes, cuentas de becarios, conflictos y alternos. Idempotentes (vuelven a
 /// escribir lo mismo); un evento sin los datos mínimos se descarta.
@@ -232,20 +225,6 @@ internal sealed class LecturaDeConsultas : ILecturaDeConsultas
 
     private static string Extracto(string? texto) =>
         texto is null ? string.Empty : texto.Length <= LongitudDelExtracto ? texto : texto[..LongitudDelExtracto] + "…";
-}
-
-internal sealed class AdjuntosDeConsultasEnBase : IAdjuntosDeConsultas
-{
-    private readonly ComunicacionesDbContext _db;
-
-    public AdjuntosDeConsultasEnBase(ComunicacionesDbContext db) => _db = db;
-
-    public void Guardar(Guid consultaId, Guid adjuntoId, byte[] contenido) =>
-        _db.Add(new AdjuntoDeConsultaGuardado { AdjuntoId = adjuntoId, ConsultaId = consultaId, Contenido = contenido });
-
-    public async Task<byte[]?> LeerAsync(Guid consultaId, Guid adjuntoId, CancellationToken ct = default) =>
-        (await _db.Set<AdjuntoDeConsultaGuardado>().AsNoTracking()
-            .SingleOrDefaultAsync(a => a.AdjuntoId == adjuntoId && a.ConsultaId == consultaId, ct))?.Contenido;
 }
 
 internal sealed class PoliticaDeAdjuntosDesdeConfiguracion : IPoliticaDeAdjuntos

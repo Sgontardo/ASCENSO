@@ -1,6 +1,7 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Consultas;
 using Ascenso.Comunicaciones.Application.Notificaciones;
+using Ascenso.Comunicaciones.Infrastructure.Almacenamiento;
 using Ascenso.Comunicaciones.Infrastructure.Autorizacion;
 using Ascenso.Comunicaciones.Infrastructure.Consultas;
 using Ascenso.Comunicaciones.Application.Recordatorios;
@@ -50,7 +51,7 @@ public static class DependencyInjection
         AgregarAutorizacion(services, configuracion);
         AgregarNotificaciones(services, configuracion);
         AgregarRecordatorios(services);
-        AgregarConsultas(services);
+        AgregarConsultas(services, configuracion);
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
@@ -94,7 +95,7 @@ public static class DependencyInjection
         services.AddScoped<INotificacionesRepository, NotificacionesRepository>();
         services.AddScoped<ILecturaDeNotificaciones, LecturaDeNotificaciones>();
         services.AddSingleton<IPoliticaDeReintentos, PoliticaDeReintentos>();
-        services.AddSingleton<ICanalesDelPrograma, SinCanalesAdicionales>();
+        services.AddSingleton<ICanalesDelPrograma, CanalesDelProgramaDesdeConfiguracion>();
         services.AddSingleton<IEmisorEnTiempoReal, EmisorEnTiempoRealNulo>(); // la API lo reemplaza por SignalR
         services.AddScoped<IManejadorDeEventoRecibido, NotificarHitoAlRecibirEvento>();
         services.AddSingleton<TrabajoEnviarNotificaciones>();
@@ -103,6 +104,12 @@ public static class DependencyInjection
             services.AddSingleton<ICanalDeEnvio, CanalDeCorreoEnLog>();
         else
             services.AddSingleton<ICanalDeEnvio, CanalDeCorreoSmtp>();
+        services.AddSingleton<ICanalDeEnvio, CanalDeSms>();
+
+        if (string.IsNullOrWhiteSpace(configuracion[CanalSmsHttp.ClaveWebhook]))
+            services.AddSingleton<ICanalSms, CanalSmsEnLog>();
+        else
+            services.AddHttpClient<ICanalSms, CanalSmsHttp>(http => http.Timeout = TimeSpan.FromSeconds(5));
 
         if (configuracion.GetValue<bool>(DirectorioDeDestinatariosSimulado.ClaveUsar))
         {
@@ -156,16 +163,24 @@ public static class DependencyInjection
     }
 
     /// <summary>Consultas a la Fundación (HU-65/66): agregado, proyecciones de expedientes y conflictos, adjuntos.</summary>
-    private static void AgregarConsultas(IServiceCollection services)
+    private static void AgregarConsultas(IServiceCollection services, IConfiguration configuracion)
     {
         services.AddScoped<IConsultasRepository, ConsultasRepository>();
         services.AddScoped<ILecturaDeConsultas, LecturaDeConsultas>();
         services.AddScoped<IExpedientesConocidos, ExpedientesConocidosEnBase>();
         services.AddScoped<IConflictosConocidos, ConflictosConocidosEnBase>();
-        services.AddScoped<IAdjuntosDeConsultas, AdjuntosDeConsultasEnBase>();
+        services.AddScoped<IAdjuntosDeConsultas, AdjuntosDeConsultasEnAlmacen>();
         services.AddSingleton<IPoliticaDeAdjuntos, PoliticaDeAdjuntosDesdeConfiguracion>();
         services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeConsultas>();
         services.AddSingleton<TrabajoConsultasSinRespuesta>();
+
+        if (configuracion.GetValue<bool>("AlmacenDeArchivos:UsarSimulado"))
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosEnMemoria>();
+        else if (string.IsNullOrWhiteSpace(configuracion["FIREBASE_STORAGE_BUCKET"])
+                 || string.IsNullOrWhiteSpace(configuracion["FIREBASE_CREDENTIALS_PATH"]))
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosNoDisponible>();
+        else
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosFirebase>();
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)

@@ -39,6 +39,15 @@ public class NotificacionTests
     }
 
     [Fact]
+    public void FA_3_SinTelefonoConservaLaEntregaPorSmsParaValidarlaAlEnviar()
+    {
+        var notificacion = Nueva(adicionales: Canal.Sms);
+
+        notificacion.Destinatario.Telefono.Should().BeNull();
+        notificacion.Entregas.Select(e => e.Canal).Should().BeEquivalentTo(new[] { Canal.Correo, Canal.Sms });
+    }
+
+    [Fact]
     public void FA_4_SinCorreoValidoSoloQuedaEnLaPlataforma()
     {
         var notificacion = Nueva(correo: "malo");

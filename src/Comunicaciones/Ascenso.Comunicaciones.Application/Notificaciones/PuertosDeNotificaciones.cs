@@ -49,8 +49,9 @@ public sealed record DestinatarioSolicitado(
         new(ClaseDeDestinatario.Externo, id, Nombre: nombre, Correo: correo);
 }
 
-/// <summary>Destinatario con su cuenta, nombre y correo (puede faltar).</summary>
-public sealed record DestinatarioResuelto(UsuarioId CuentaId, TipoDeDestinatario Tipo, string Nombre, string? Correo);
+/// <summary>Destinatario con su cuenta, nombre, correo y teléfono (ambos opcionales).</summary>
+public sealed record DestinatarioResuelto(
+    UsuarioId CuentaId, TipoDeDestinatario Tipo, string Nombre, string? Correo, string? Telefono = null);
 
 /// <summary>
 /// Resuelve la cuenta, el nombre y el correo (ResolutorDeDestinatarios): postulantes y becarios del Área 1, internos y
@@ -73,6 +74,12 @@ public interface ICanalDeEnvio
 {
     Canal Canal { get; }
     Task<Result> EnviarAsync(Notificacion notificacion, string titulo, CancellationToken ct = default);
+}
+
+/// <summary>Proveedor SMS concreto (webhook del proveedor o respaldo en log).</summary>
+public interface ICanalSms
+{
+    Task<Result> EnviarAsync(string telefono, string mensaje, CancellationToken ct = default);
 }
 
 /// <summary>Reintentos de envío configurados (3 por defecto).</summary>

@@ -51,7 +51,8 @@ builder.Services.AddSingleton<IEmisorEnTiempoReal, EmisorSignalR>();
 builder.Services.AddSingleton<IEmisorDeConsultas, EmisorDeConsultasSignalR>(); // chat de consultas (HU-65/66)
 
 // Los adaptadores simulados solo se admiten en desarrollo (misma regla que el Área 2).
-string[] clavesSimuladas = ["DirectorioDeDestinatarios:UsarSimulado", "Autorizacion:UsarSimulado"];
+string[] clavesSimuladas =
+    ["DirectorioDeDestinatarios:UsarSimulado", "Autorizacion:UsarSimulado", "AlmacenDeArchivos:UsarSimulado"];
 foreach (var claveSimulada in clavesSimuladas)
     if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(claveSimulada))
         throw new InvalidOperationException($"{claveSimulada} solo puede usarse en el entorno Development.");

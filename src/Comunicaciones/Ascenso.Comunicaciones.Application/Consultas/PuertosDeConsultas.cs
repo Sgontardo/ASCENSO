@@ -36,11 +36,14 @@ public interface IConflictosConocidos
     Task<IReadOnlyList<Guid>> PersonasComoAlternoAsync(UsuarioId personal, CancellationToken ct = default);
 }
 
-/// <summary>Contenido de los adjuntos (hasta que el Área 6 tenga Firebase Storage se guarda en la base del servicio).</summary>
+/// <summary>Contenido de los adjuntos de consultas, guardado en el almacén de archivos (Firebase Storage, RD-01 / RN-13).</summary>
 public interface IAdjuntosDeConsultas
 {
-    void Guardar(Guid consultaId, Guid adjuntoId, byte[] contenido);
-    Task<byte[]?> LeerAsync(Guid consultaId, Guid adjuntoId, CancellationToken ct = default);
+    /// <summary>Guarda el adjunto con una clave determinística del almacén, nunca con el nombre original.</summary>
+    Task<Result> GuardarAsync(Guid consultaId, Guid adjuntoId, string tipoDeContenido, byte[] contenido, CancellationToken ct = default);
+
+    /// <summary>Devuelve el contenido o null si ya no existe en el almacén.</summary>
+    Task<Result<byte[]?>> LeerAsync(Guid consultaId, Guid adjuntoId, CancellationToken ct = default);
 }
 
 /// <summary>Tamaño máximo del adjunto (<c>Consultas:TamanoMaximoDelAdjuntoEnMb</c>, 10 por defecto).</summary>

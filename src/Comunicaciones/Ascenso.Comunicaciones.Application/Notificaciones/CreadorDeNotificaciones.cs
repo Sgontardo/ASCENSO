@@ -59,7 +59,8 @@ internal sealed class CreadorDeNotificaciones
                 || await _notificaciones.ExisteAsync(evento.Id, resuelto.CuentaId, solicitud.Tipo, ct))
                 continue; // I-N2, CA-62.5
 
-            var destinatario = Destinatario.Crear(resuelto.CuentaId, resuelto.Tipo, resuelto.Nombre, resuelto.Correo);
+            var destinatario = Destinatario.Crear(resuelto.CuentaId, resuelto.Tipo, resuelto.Nombre, resuelto.Correo,
+                resuelto.Telefono);
             if (destinatario.EsFallo) return destinatario.Error;
 
             var notificacion = Notificacion.Crear(solicitud.Tipo, evento, destinatario.Valor, contenido.Valor, canales,
