@@ -260,6 +260,11 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_limite");
 
+                    b.Property<string>("Periodo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("periodo");
+
                     b.Property<Guid>("ProgramaId")
                         .HasColumnType("uuid")
                         .HasColumnName("programa_id");
@@ -652,6 +657,33 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_bitacora_ocurrido_en");
 
                     b.ToTable("bitacora", "comunicaciones");
+                });
+
+            modelBuilder.Entity("Ascenso.Comunicaciones.Infrastructure.Recordatorios.BecaVigenteParaPlazos", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("BecarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("becario_id");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("programa_id");
+
+                    b.Property<bool>("Vigente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("vigente");
+
+                    b.HasKey("BecaId")
+                        .HasName("pk_beca_vigente_para_plazos");
+
+                    b.HasIndex("Vigente", "ProgramaId")
+                        .HasDatabaseName("ix_beca_vigente_para_plazos_vigente_programa_id");
+
+                    b.ToTable("beca_vigente_para_plazos", "comunicaciones");
                 });
 
             modelBuilder.Entity("Ascenso.Comunicaciones.Domain.Consultas.Consulta", b =>

@@ -4,6 +4,7 @@ using Ascenso.Comunicaciones.Domain.Consultas;
 using Ascenso.Comunicaciones.Infrastructure.Consultas;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Recordatorios;
+using Ascenso.Comunicaciones.Infrastructure.Recordatorios;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -29,6 +30,7 @@ public sealed class ComunicacionesDbContext : DbContext
 
     public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
     public DbSet<Plazo> Plazos => Set<Plazo>();
+    public DbSet<BecaVigenteParaPlazos> BecasVigentesParaPlazos => Set<BecaVigenteParaPlazos>();
     public DbSet<PoliticaDeComunicacion> PoliticasDeComunicacion => Set<PoliticaDeComunicacion>();
     public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
@@ -49,6 +51,7 @@ public sealed class ComunicacionesDbContext : DbContext
 
         modelo.Entity<Notificacion>(MapearNotificacion);
         modelo.Entity<Plazo>(MapearPlazo);
+        modelo.Entity<BecaVigenteParaPlazos>(MapearBecaVigenteParaPlazos);
         modelo.Entity<PoliticaDeComunicacion>(MapearPoliticaDeComunicacion);
         modelo.Entity<Consulta>(MapearConsulta);
         MapearProyeccionesDeConsultas(modelo);
@@ -122,6 +125,7 @@ public sealed class ComunicacionesDbContext : DbContext
         plazo.Property(p => p.Tipo).HasConversion<string>().HasMaxLength(30);
         plazo.Property(p => p.TipoDeResponsable).HasConversion<string>().HasMaxLength(20);
         plazo.Property(p => p.Estado).HasConversion<string>().HasMaxLength(20);
+        plazo.Property(p => p.Periodo).HasMaxLength(20);
         plazo.Ignore(p => p.RecordatoriosEnviados);
         plazo.Property<List<int>>("_recordatoriosEnviados").HasColumnName("recordatorios_enviados");
         plazo.Ignore(p => p.Evaluaciones);
@@ -137,6 +141,14 @@ public sealed class ComunicacionesDbContext : DbContext
         plazo.HasIndex(p => p.AsignacionesSinAvisar).HasFilter("asignaciones_sin_avisar > 0");
         plazo.Property<uint>(Version).IsRowVersion();
         plazo.Ignore(p => p.EventosPendientes);
+    }
+
+    private static void MapearBecaVigenteParaPlazos(EntityTypeBuilder<BecaVigenteParaPlazos> beca)
+    {
+        beca.ToTable("beca_vigente_para_plazos");
+        beca.HasKey(b => b.BecaId);
+        beca.Property(b => b.BecaId).ValueGeneratedNever();
+        beca.HasIndex(b => new { b.Vigente, b.ProgramaId });
     }
 
     private static void MapearPoliticaDeComunicacion(EntityTypeBuilder<PoliticaDeComunicacion> politica)

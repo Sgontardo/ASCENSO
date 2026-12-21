@@ -256,6 +256,61 @@ public sealed class CatalogoDeNotificaciones
                 null, null, "/becas/desembolsos")
         });
 
+        // ── Área 5 · Gestión de Becas (seguimiento académico y renovación; nunca exponer promedio) ───────────────
+        Agregar("ReporteAcademicoRecibido", "Reporte académico recibido", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Recibimos su reporte académico del periodo {e.Texto("periodo")}.",
+                null, null, $"/becas/{e.Id("becaId")}/seguimiento")
+        });
+        Agregar("ReporteAcademicoTardio", "Reporte académico entregado fuera de plazo", e => new[]
+        {
+            Para(e, ResponsableDeBeca(e),
+                $"El becario entregó su reporte académico del periodo {e.Texto("periodo")} fuera de plazo.",
+                "Revise el seguimiento académico de la beca", null, $"/becas/{e.Id("becaId")}/seguimiento")
+        });
+        Agregar("ReporteAcademicoCertificadoPorUniversidad", "Reporte académico certificado por la universidad", e =>
+        {
+            var pendientes = e.Textos("pendientes");
+            var texto = $"La universidad certificó su reporte académico del periodo {e.Texto("periodo")}.";
+            if (pendientes.Length > 0)
+                texto += $" Condiciones pendientes: {string.Join(", ", pendientes)}.";
+            return new[]
+            {
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), texto,
+                    pendientes.Length > 0 ? "Revise las condiciones pendientes de su seguimiento académico" : null,
+                    null, $"/becas/{e.Id("becaId")}/seguimiento")
+            };
+        });
+        Agregar("RenovacionSolicitada", "Renovación de beca solicitada", e =>
+        {
+            var becaId = e.Id("becaId");
+            var texto = $"Se solicitó la renovación de su beca para el periodo {e.Texto("periodo")}.";
+            var enlace = $"/becas/{becaId}/renovacion";
+            var solicitudes = new List<SolicitudDeNotificacion>();
+            if (!e.Tiene("avisarBecario") || e.Booleano("avisarBecario"))
+                solicitudes.Add(Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")), texto, null, null, enlace));
+            if (!e.Tiene("avisarCoordinador") || e.Booleano("avisarCoordinador"))
+                solicitudes.Add(Para(e, ResponsableDeBeca(e), texto, null, null, enlace));
+            if (e.Booleano("informarADireccion"))
+                solicitudes.Add(Para(e, DestinatarioSolicitado.ConRol("Direccion"), texto, null, null, enlace));
+            return solicitudes;
+        });
+        Agregar("RenovacionAprobada", "Renovación de beca aprobada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se aprobó la renovación de su beca para el periodo {e.Texto("periodo")}.",
+                null, null, $"/becas/{e.Id("becaId")}")
+        });
+        Agregar("ReservaDePresupuestoRechazada", "Reserva de presupuesto rechazada", e => new[]
+        {
+            Para(e, ResponsableDeBeca(e),
+                $"Se rechazó la reserva de presupuesto para la renovación del periodo {e.Texto("periodo")}. " +
+                $"Motivo: {e.Texto("motivo")}.",
+                "Revise la disponibilidad presupuestaria con la Dirección", null,
+                $"/becas/{e.Id("becaId")}/renovacion")
+        });
+
         // ── Área 6 · Reportería ─────────────────────────────────────────────────────────────────────────────────
         // HU-67: confirmación al becario de lo que decidió sobre su presentación al donante (CA-67.2).
         Agregar("ConsentimientoOtorgado", "Consentimiento registrado", e => new[]
@@ -488,6 +543,8 @@ public sealed class CatalogoDeNotificaciones
         DestinatarioSolicitado.Postulante(e.Id("personaId"));
     private static DestinatarioSolicitado ResponsableDePostulacion(Lector e) => e.IdOpcional("coordinadorId") is Guid id
         ? DestinatarioSolicitado.Usuario(id) : DestinatarioSolicitado.CoordinadorDe(e.Id("programaId"));
+    private static DestinatarioSolicitado ResponsableDeBeca(Lector e) => e.IdOpcional("coordinadorId") is Guid id
+        ? DestinatarioSolicitado.Usuario(id) : DestinatarioSolicitado.CoordinadorDe(e.Id("programaId"));
 
     private static IEnumerable<SolicitudDeNotificacion> AvisarSubsanacion(Lector e)
     {
@@ -579,6 +636,23 @@ public sealed class CatalogoDeNotificaciones
             return valor is { ValueKind: JsonValueKind.String } texto && texto.TryGetGuid(out var id) && id != Guid.Empty ? id : null;
         }
 
+        /// <summary>Como <see cref="IdOpcional"/>, pero un valor presente vacío o inválido es ilegible (FormatException).</summary>
+        public Guid? IdOpcionalEstricto(string campo)
+        {
+            var crudo = Campo(campo);
+            if (crudo is null || crudo.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                return null;
+            var valor = crudo.Value;
+            if (valor.ValueKind == JsonValueKind.Object)
+            {
+                if (!valor.TryGetProperty("valor", out valor) && !valor.TryGetProperty("value", out valor))
+                    throw new FormatException($"El evento {Tipo} trae un '{campo}' inválido.");
+            }
+            return valor.ValueKind == JsonValueKind.String && valor.TryGetGuid(out var id) && id != Guid.Empty
+                ? id
+                : throw new FormatException($"El evento {Tipo} trae un '{campo}' inválido.");
+        }
+
         public string Texto(string campo) => TextoOpcional(campo) ?? throw Falta(campo);
 
         public string? TextoOpcional(string campo) =>
@@ -610,6 +684,20 @@ public sealed class CatalogoDeNotificaciones
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetDecimal().ToString("N2", Venezuela) : throw Falta(campo);
 
         public DateTimeOffset Fecha(string campo) => FechaOpcional(campo) ?? throw Falta(campo);
+
+        /// <summary>Lee una fecha ISO-8601; una fecha inclusiva YYYY-MM-DD se marca como <see cref="DateOnly"/> para las 23:59 locales.</summary>
+        public (DateTimeOffset Fecha, DateOnly? FechaSoloDia) FechaOSoloDia(string campo)
+        {
+            if (Campo(campo) is not { ValueKind: JsonValueKind.String } valor)
+                throw Falta(campo);
+            var texto = valor.GetString()!.Trim();
+            if (texto.Length == 10 && DateOnly.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var soloDia))
+                return (new DateTimeOffset(soloDia.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), soloDia);
+            if (DateTimeOffset.TryParse(texto, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fecha))
+                return (fecha.ToUniversalTime(), null);
+            throw new FormatException($"El evento {Tipo} no trae una fecha válida en '{campo}'.");
+        }
 
         public bool Booleano(string campo) => Campo(campo) is { ValueKind: JsonValueKind.True };
 

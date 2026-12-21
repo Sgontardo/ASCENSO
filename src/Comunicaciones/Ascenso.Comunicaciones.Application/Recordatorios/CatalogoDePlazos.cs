@@ -13,19 +13,21 @@ public enum OperacionSobrePlazo
     Anular,
     AgregarEvaluacion,
     QuitarEvaluacion,
-    AnularPorResponsable
+    AnularPorResponsable,
+    AbrirParaBecasVigentes,
+    AnularPorBecario
 }
 
 public sealed record AccionSobrePlazo(OperacionSobrePlazo Operacion, TipoDePlazo Tipo, Guid ReferenciaId,
     TipoDeDestinatario TipoDeResponsable = TipoDeDestinatario.Postulante, Guid ResponsableId = default,
     Guid ProgramaId = default, DateTimeOffset FechaLimite = default, Guid EvaluacionId = default, bool Avisar = false,
-    Guid? LoteId = null);
+    Guid? LoteId = null, Guid? ProgramaIdOpcional = null, string? Periodo = null, DateOnly? FechaSoloDia = null,
+    Guid? PeriodoAcademicoId = null, Guid? BecaId = null, Guid? BecarioId = null);
 
 /// <summary>
 /// Capa anticorrupción de la HU-63: qué evento real de otra área abre, cumple o anula cada plazo
 /// (docs/ddd/area-6/07 §3), con los nombres y campos que publican hoy Postulaciones (Área 1), Programas (Área 3),
-/// Evaluación (Área 2) y Administración (Área 7). Faltan los del Área 5 (reporte académico y renovación) y la
-/// revocación de becas: sus tipos de plazo existen, pero nada los abre o anula todavía.
+/// Evaluación (Área 2), Gestión de Becas (Área 5) y Administración (Área 7).
 /// </summary>
 public sealed class CatalogoDePlazos
 {
@@ -94,6 +96,66 @@ public sealed class CatalogoDePlazos
             new AccionSobrePlazo(OperacionSobrePlazo.AnularPorResponsable, TipoDePlazo.RevisionDelComite,
                 Guid.Empty, TipoDeDestinatario.Interno, e.Id("usuarioId"))
         });
+
+        // Área 5 · Gestión de Becas (Tareas 3.2 y 3.3): aperturas de reporte/renovación, cumplimiento y revocación.
+        Agregar("PeriodoDeReporteAbierto", e =>
+        {
+            var periodoAcademicoId = e.Id("periodoAcademicoId");
+            var periodo = e.Texto("periodo");
+            var (fechaLimite, fechaSoloDia) = e.FechaOSoloDia("fechaLimiteDeEntrega");
+            var programaId = e.IdOpcionalEstricto("programaId");
+            var becaId = e.IdOpcional("becaId");
+            var becarioId = e.IdOpcional("becarioId");
+            var directo = becaId is not null && becarioId is not null;
+            return new[]
+            {
+                new AccionSobrePlazo(OperacionSobrePlazo.AbrirParaBecasVigentes, TipoDePlazo.ReporteAcademico,
+                    Guid.Empty, TipoDeDestinatario.Becario, Guid.Empty, programaId ?? Guid.Empty, fechaLimite,
+                    ProgramaIdOpcional: programaId, Periodo: periodo, FechaSoloDia: fechaSoloDia,
+                    PeriodoAcademicoId: periodoAcademicoId,
+                    BecaId: directo ? becaId : null, BecarioId: directo ? becarioId : null)
+            };
+        });
+        Agregar("VentanaDeRenovacionAbierta", e =>
+        {
+            var programaId = e.Id("programaId");
+            var periodoAcademicoId = e.Id("periodoAcademicoId");
+            var periodo = e.Texto("periodo");
+            var (hasta, hastaSoloDia) = e.FechaOSoloDia("hasta");
+            var becaId = e.IdOpcional("becaId");
+            var becarioId = e.IdOpcional("becarioId");
+            var directo = becaId is not null && becarioId is not null;
+            return new[]
+            {
+                new AccionSobrePlazo(OperacionSobrePlazo.AbrirParaBecasVigentes, TipoDePlazo.VentanaDeRenovacion,
+                    Guid.Empty, TipoDeDestinatario.Becario, Guid.Empty, programaId, hasta,
+                    ProgramaIdOpcional: programaId, Periodo: periodo, FechaSoloDia: hastaSoloDia,
+                    PeriodoAcademicoId: periodoAcademicoId,
+                    BecaId: directo ? becaId : null, BecarioId: directo ? becarioId : null)
+            };
+        });
+        Agregar("ReporteAcademicoRecibido", e => new[]
+        {
+            Cumplir(TipoDePlazo.ReporteAcademico,
+                ReferenciaDeReporteAcademico(e.Id("becaId"), e.Id("periodoAcademicoId")))
+        });
+        Agregar("ReporteAcademicoTardio", e => new[]
+        {
+            Cumplir(TipoDePlazo.ReporteAcademico,
+                ReferenciaDeReporteAcademico(e.Id("becaId"), e.Id("periodoAcademicoId")))
+        });
+        Agregar("ReporteAcademicoCertificadoPorUniversidad", e => new[]
+        {
+            Cumplir(TipoDePlazo.ReporteAcademico,
+                ReferenciaDeReporteAcademico(e.Id("becaId"), e.Id("periodoAcademicoId")))
+        });
+        Agregar("RenovacionSolicitada", e => new[]
+        {
+            Cumplir(TipoDePlazo.VentanaDeRenovacion,
+                ReferenciaDeVentanaDeRenovacion(e.Id("becaId"), e.Id("periodoAcademicoId")))
+        });
+        Agregar("BecaRevocada", AnularPorBecario);
+        Agregar("BecaConcluida", AnularPorBecario);
     }
 
     public bool Conoce(string tipo) => _entradas.ContainsKey(tipo);
@@ -109,10 +171,29 @@ public sealed class CatalogoDePlazos
         new(OperacionSobrePlazo.Abrir, tipo, referencia, tipoDeResponsable, responsable, e.Id("programaId"), e.Fecha(campoDeFecha));
 
     /// <summary>Identidad fija del plazo del comité de un evaluador en un ciclo.</summary>
-    public static Guid ReferenciaDelComite(Guid cicloId, Guid evaluadorId)
+    public static Guid ReferenciaDelComite(Guid cicloId, Guid evaluadorId) =>
+        Hash($"comite|{cicloId:N}|{evaluadorId:N}");
+
+    /// <summary>Identidad fija del plazo de reporte académico de una beca y un periodo académico (CA-63.4/CA-63.5).</summary>
+    public static Guid ReferenciaDeReporteAcademico(Guid becaId, Guid periodoAcademicoId) =>
+        Hash($"reporte-academico|{becaId:N}|{periodoAcademicoId:N}");
+
+    /// <summary>Identidad fija del plazo de la ventana de renovación de una beca y un periodo académico.</summary>
+    public static Guid ReferenciaDeVentanaDeRenovacion(Guid becaId, Guid periodoAcademicoId) =>
+        Hash($"ventana-renovacion|{becaId:N}|{periodoAcademicoId:N}");
+
+    private static Guid Hash(string clave)
     {
-        var clave = System.Text.Encoding.UTF8.GetBytes($"comite|{cicloId:N}|{evaluadorId:N}");
-        return new Guid(System.Security.Cryptography.SHA256.HashData(clave).AsSpan(0, 16));
+        var bytes = System.Text.Encoding.UTF8.GetBytes(clave);
+        return new Guid(System.Security.Cryptography.SHA256.HashData(bytes).AsSpan(0, 16));
+    }
+
+    private static IEnumerable<AccionSobrePlazo> AnularPorBecario(Lector e)
+    {
+        var becarioId = e.Id("becarioId");
+        var programaId = e.IdOpcional("programaId") ?? Guid.Empty;
+        yield return new AccionSobrePlazo(OperacionSobrePlazo.AnularPorBecario, TipoDePlazo.Compromiso,
+            Guid.Empty, TipoDeDestinatario.Becario, becarioId, programaId);
     }
 
     private static AccionSobrePlazo QuitarEvaluacion(Guid evaluacion) =>

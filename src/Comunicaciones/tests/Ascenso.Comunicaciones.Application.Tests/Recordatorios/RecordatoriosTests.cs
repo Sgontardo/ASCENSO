@@ -76,6 +76,183 @@ public class CatalogoDePlazosTests
         Catalogo.Traducir("EvaluadorAsignado", Json(Evento(null))).Should().ContainSingle()
             .Which.LoteId.Should().BeNull();
     }
+
+    [Fact]
+    public void CA_63_4_PeriodoDeReporteAbierto_LeePeriodoFechaSoloDiaEIdentidadDeterministica()
+    {
+        var programa = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+
+        var accion = Catalogo.Traducir("PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = periodoAcademico, periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20",
+            programaId = programa
+        })).Should().ContainSingle().Subject;
+
+        accion.Operacion.Should().Be(OperacionSobrePlazo.AbrirParaBecasVigentes);
+        accion.Tipo.Should().Be(TipoDePlazo.ReporteAcademico);
+        accion.ProgramaIdOpcional.Should().Be(programa);
+        accion.ProgramaId.Should().Be(programa);
+        accion.Periodo.Should().Be("2027-1");
+        accion.FechaSoloDia.Should().Be(new DateOnly(2027, 3, 20));
+        accion.PeriodoAcademicoId.Should().Be(periodoAcademico);
+        accion.TipoDeResponsable.Should().Be(TipoDeDestinatario.Becario);
+    }
+
+    [Fact]
+    public void CA_63_4_PeriodoDeReporteAbierto_SinProgramaEsAperturaGlobal()
+    {
+        var accion = Catalogo.Traducir("PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20"
+        })).Should().ContainSingle().Subject;
+
+        accion.Operacion.Should().Be(OperacionSobrePlazo.AbrirParaBecasVigentes);
+        accion.ProgramaIdOpcional.Should().BeNull();
+        accion.FechaSoloDia.Should().Be(new DateOnly(2027, 3, 20));
+    }
+
+    [Fact]
+    public void PeriodoDeReporteAbierto_ProgramaGuidEmpty_EsInvalido()
+    {
+        FluentActions.Invoking(() => Catalogo.Traducir("PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20",
+            programaId = Guid.Empty
+        }))).Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void CA_63_4_PeriodoDeReporteAbierto_SinPeriodoOFechaLimite_EsIlegible()
+    {
+        FluentActions.Invoking(() => Catalogo.Traducir("PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = Guid.NewGuid(), fechaLimiteDeEntrega = "2027-03-20"
+        }))).Should().Throw<FormatException>();
+        FluentActions.Invoking(() => Catalogo.Traducir("PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2027-1"
+        }))).Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void VentanaDeRenovacionAbierta_UsaElCierreHastaYElPrograma()
+    {
+        var programa = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+        var hasta = new DateTimeOffset(2027, 2, 15, 3, 59, 59, TimeSpan.Zero);
+
+        var accion = Catalogo.Traducir("VentanaDeRenovacionAbierta", Json(new
+        {
+            programaId = programa, periodoAcademicoId = periodoAcademico, periodo = "2026-2",
+            desde = new DateTimeOffset(2027, 1, 15, 4, 0, 0, TimeSpan.Zero), hasta, version = 1
+        })).Should().ContainSingle().Subject;
+
+        accion.Operacion.Should().Be(OperacionSobrePlazo.AbrirParaBecasVigentes);
+        accion.Tipo.Should().Be(TipoDePlazo.VentanaDeRenovacion);
+        accion.ProgramaIdOpcional.Should().Be(programa);
+        accion.ProgramaId.Should().Be(programa);
+        accion.Periodo.Should().Be("2026-2");
+        accion.FechaLimite.Should().Be(hasta);
+        accion.FechaSoloDia.Should().BeNull();
+        accion.PeriodoAcademicoId.Should().Be(periodoAcademico);
+    }
+
+    [Theory]
+    [InlineData("ReporteAcademicoRecibido")]
+    [InlineData("ReporteAcademicoTardio")]
+    [InlineData("ReporteAcademicoCertificadoPorUniversidad")]
+    public void CA_63_5_ReporteRecibidoTardioOCertificado_CumpleReporteAcademico(string tipo)
+    {
+        var beca = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+
+        var accion = Catalogo.Traducir(tipo, Json(new
+        {
+            becaId = beca, becarioId = Guid.NewGuid(), periodoAcademicoId = periodoAcademico, periodo = "2026-2",
+            promedio = 18.5m
+        })).Should().ContainSingle().Subject;
+
+        accion.Operacion.Should().Be(OperacionSobrePlazo.Cumplir);
+        accion.Tipo.Should().Be(TipoDePlazo.ReporteAcademico);
+        accion.ReferenciaId.Should().Be(CatalogoDePlazos.ReferenciaDeReporteAcademico(beca, periodoAcademico));
+    }
+
+    [Fact]
+    public void RenovacionSolicitada_CumpleVentanaDeRenovacion()
+    {
+        var beca = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+
+        var accion = Catalogo.Traducir("RenovacionSolicitada", Json(new
+        {
+            renovacionId = Guid.NewGuid(), becaId = beca, becarioId = Guid.NewGuid(),
+            programaId = Guid.NewGuid(), periodoAcademicoId = periodoAcademico, periodo = "2026-2"
+        })).Should().ContainSingle().Subject;
+
+        accion.Operacion.Should().Be(OperacionSobrePlazo.Cumplir);
+        accion.Tipo.Should().Be(TipoDePlazo.VentanaDeRenovacion);
+        accion.ReferenciaId.Should().Be(CatalogoDePlazos.ReferenciaDeVentanaDeRenovacion(beca, periodoAcademico));
+    }
+
+    [Fact]
+    public void ReferenciasDeterministicas_UsanSha256YNoDependenDelTipo()
+    {
+        var beca = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        var periodo = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        var esperadaReporte = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"reporte-academico|{beca:N}|{periodo:N}")).AsSpan(0, 16));
+        var esperadaVentana = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"ventana-renovacion|{beca:N}|{periodo:N}")).AsSpan(0, 16));
+
+        CatalogoDePlazos.ReferenciaDeReporteAcademico(beca, periodo).Should().Be(esperadaReporte);
+        CatalogoDePlazos.ReferenciaDeVentanaDeRenovacion(beca, periodo).Should().Be(esperadaVentana);
+        esperadaReporte.Should().NotBe(esperadaVentana);
+    }
+
+    [Theory]
+    [InlineData("BecaRevocada")]
+    [InlineData("BecaConcluida")]
+    public void Tarea_3_3_BecaTerminada_AnulaPorBecarioConProgramaOpcional(string tipo)
+    {
+        var becario = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+
+        var conPrograma = Catalogo.Traducir(tipo, Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = becario, programaId = programa, motivo = "Fin"
+        })).Should().ContainSingle().Subject;
+        conPrograma.Operacion.Should().Be(OperacionSobrePlazo.AnularPorBecario);
+        conPrograma.ResponsableId.Should().Be(becario);
+        conPrograma.ProgramaId.Should().Be(programa);
+
+        var sinPrograma = Catalogo.Traducir(tipo, Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = becario, motivo = "Fin"
+        })).Should().ContainSingle().Subject;
+        sinPrograma.Operacion.Should().Be(OperacionSobrePlazo.AnularPorBecario);
+        sinPrograma.ResponsableId.Should().Be(becario);
+        sinPrograma.ProgramaId.Should().Be(Guid.Empty);
+    }
+
+    [Fact]
+    public void CA_63_4_ContenidoDeRecordatorio_ReporteAcademicoYRenovacionMuestranPeriodo()
+    {
+        var ahora = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var fechaLocal = new DateTimeOffset(2027, 3, 20, 23, 59, 0, TimeSpan.FromHours(-4));
+        var becario = Guid.NewGuid();
+        var reporte = Plazo.Abrir(TipoDePlazo.ReporteAcademico, TipoDeDestinatario.Becario, becario,
+            Guid.NewGuid(), Guid.NewGuid(), fechaLocal, ahora, "2027-1").Valor;
+        var ventana = Plazo.Abrir(TipoDePlazo.VentanaDeRenovacion, TipoDeDestinatario.Becario, becario,
+            Guid.NewGuid(), Guid.NewGuid(), fechaLocal, ahora, "2027-1").Valor;
+
+        var contenidoReporte = ContenidoDeRecordatorios.Para(reporte, 7, fechaLocal);
+        contenidoReporte.QueOcurrio.Should().Contain("Reporte académico 2027-1")
+            .And.Contain("20/03/2027").And.Contain("Faltan 7 días");
+        contenidoReporte.Enlace.Should().Be("/beca/seguimiento");
+        var contenidoVentana = ContenidoDeRecordatorios.Para(ventana, 2, fechaLocal);
+        contenidoVentana.QueOcurrio.Should().Contain("renovación de su beca (2027-1)");
+    }
 }
 
 public class ManejadoresDeRecordatoriosTests
@@ -85,20 +262,44 @@ public class ManejadoresDeRecordatoriosTests
 
     private readonly List<Plazo> _plazos = new();
     private readonly List<Notificacion> _notificaciones = new();
+    private readonly List<BecaVigente> _becas = new();
     private readonly IPoliticasDeComunicacionRepository _politicas = Substitute.For<IPoliticasDeComunicacionRepository>();
     private readonly IDirectorioDeDestinatarios _directorio = Substitute.For<IDirectorioDeDestinatarios>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
     private readonly IAutorizacion _autorizacion = Substitute.For<IAutorizacion>();
+    private readonly IPlazosRepository _plazosRepo;
+    private readonly IBecasVigentesParaPlazos _becasVigentes = Substitute.For<IBecasVigentesParaPlazos>();
+    private readonly IHorarioDeLaFundacion _horario = Substitute.For<IHorarioDeLaFundacion>();
+    private readonly IReloj _reloj = Substitute.For<IReloj>();
     private readonly ManejadoresDeRecordatorios _manejadores;
 
     public ManejadoresDeRecordatoriosTests()
     {
-        var plazos = Substitute.For<IPlazosRepository>();
-        plazos.When(r => r.Agregar(Arg.Any<Plazo>())).Do(c => _plazos.Add(c.Arg<Plazo>()));
-        plazos.PendientesDeAsync(Arg.Any<TipoDePlazo>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _plazosRepo = Substitute.For<IPlazosRepository>();
+        _plazosRepo.When(r => r.Agregar(Arg.Any<Plazo>())).Do(c => _plazos.Add(c.Arg<Plazo>()));
+        _plazosRepo.PendientesDeAsync(Arg.Any<TipoDePlazo>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(c => _plazos.Where(p => p.Tipo == c.Arg<TipoDePlazo>() && p.ReferenciaId == c.Arg<Guid>()
                                              && p.Estado == EstadoDePlazo.Pendiente).ToList());
-        plazos.ObtenerAsync(Arg.Any<PlazoId>(), Arg.Any<CancellationToken>()).Returns(c => _plazos.SingleOrDefault(p => p.Id == c.Arg<PlazoId>()));
+        _plazosRepo.ExisteCumplidoAsync(Arg.Any<TipoDePlazo>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => _plazos.Any(p => p.Tipo == c.Arg<TipoDePlazo>() && p.ReferenciaId == c.Arg<Guid>()
+                                           && p.Estado == EstadoDePlazo.Cumplido));
+        _plazosRepo.PendientesDelBecarioAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(c => _plazos.Where(p => p.Estado == EstadoDePlazo.Pendiente
+                                             && p.TipoDeResponsable == TipoDeDestinatario.Becario
+                                             && p.ResponsableId == c.Arg<Guid>()
+                                             && (c.ArgAt<Guid?>(1) is null || p.ProgramaId == c.ArgAt<Guid?>(1)))
+                .ToList());
+        _plazosRepo.PendientesDelComiteDelResponsableAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => _plazos.Where(p => p.Tipo == TipoDePlazo.RevisionDelComite
+                                             && p.ResponsableId == c.Arg<Guid>()
+                                             && p.Estado == EstadoDePlazo.Pendiente).ToList());
+        _plazosRepo.ObtenerAsync(Arg.Any<PlazoId>(), Arg.Any<CancellationToken>()).Returns(c => _plazos.SingleOrDefault(p => p.Id == c.Arg<PlazoId>()));
+        _becasVigentes.VigentesAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(c =>
+            {
+                var programaId = c.ArgAt<Guid?>(0);
+                return _becas.Where(b => programaId is null || b.ProgramaId == programaId).ToList();
+            });
 
         var notificaciones = Substitute.For<INotificacionesRepository>();
         notificaciones.When(r => r.Agregar(Arg.Any<Notificacion>())).Do(c => _notificaciones.Add(c.Arg<Notificacion>()));
@@ -109,11 +310,11 @@ public class ManejadoresDeRecordatoriosTests
             }));
         var canales = Substitute.For<ICanalesDelPrograma>();
         canales.AdicionalesAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<Canal>());
-        var horario = Substitute.For<IHorarioDeLaFundacion>();
-        horario.Hoy.Returns(DateOnly.FromDateTime(Ahora.UtcDateTime));
-        horario.ALaHoraLocal(Arg.Any<DateTimeOffset>()).Returns(c => c.Arg<DateTimeOffset>());
-        var reloj = Substitute.For<IReloj>();
-        reloj.Ahora.Returns(Ahora);
+        _horario.Hoy.Returns(DateOnly.FromDateTime(Ahora.UtcDateTime));
+        _horario.ALaHoraLocal(Arg.Any<DateTimeOffset>()).Returns(c => c.Arg<DateTimeOffset>());
+        _horario.FinDelDiaLocal(Arg.Any<DateOnly>()).Returns(c =>
+            new DateTimeOffset(c.Arg<DateOnly>().ToDateTime(new TimeOnly(23, 59)), TimeSpan.FromHours(-4)).ToUniversalTime());
+        _reloj.Ahora.Returns(Ahora);
 
         _politicas.ObtenerAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<PoliticaDeComunicacion?>(null));
@@ -123,8 +324,8 @@ public class ManejadoresDeRecordatoriosTests
                     new HashSet<string> { PermisosDeComunicaciones.ConfigurarComunicacionesDelPrograma }, true, Array.Empty<Guid>())
                 : ContextoDeAcceso.SinAcceso)));
 
-        _manejadores = new ManejadoresDeRecordatorios(new CatalogoDePlazos(), plazos, _politicas, notificaciones, _directorio,
-            canales, horario, _usuario, reloj, _autorizacion);
+        _manejadores = new ManejadoresDeRecordatorios(new CatalogoDePlazos(), _plazosRepo, _politicas, notificaciones, _directorio,
+            canales, _horario, _usuario, _reloj, _autorizacion, _becasVigentes);
     }
 
     private static JsonElement Oferta(Guid oferta, DateTimeOffset limite) => JsonSerializer.SerializeToElement(new
@@ -229,6 +430,184 @@ public class ManejadoresDeRecordatoriosTests
                 new HashSet<string> { PermisosDeComunicaciones.ConfigurarComunicacionesDelPrograma }, false, new[] { Programa }))));
 
         (await _manejadores.Handle(new CambiarAntelacionesDelPrograma(Programa, new[] { 3 }), default)).EsExito.Should().BeTrue();
+    }
+
+    private static JsonElement Json(object valor) => JsonSerializer.SerializeToElement(valor, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+    [Fact]
+    public async Task CA_63_4_PeriodoDeReporteAbierto_AbrePlazoAFinDelDiaConPeriodoYRecordatorio()
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+        _becas.Add(new BecaVigente(beca, becario, Programa));
+
+        var resultado = await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = periodoAcademico, periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20",
+            programaId = Programa
+        })), default);
+
+        resultado.Valor.Should().Be(1);
+        var plazo = _plazos.Should().ContainSingle().Subject;
+        plazo.Tipo.Should().Be(TipoDePlazo.ReporteAcademico);
+        plazo.TipoDeResponsable.Should().Be(TipoDeDestinatario.Becario);
+        plazo.ResponsableId.Should().Be(becario);
+        plazo.ProgramaId.Should().Be(Programa);
+        plazo.ReferenciaId.Should().Be(CatalogoDePlazos.ReferenciaDeReporteAcademico(beca, periodoAcademico));
+        plazo.Periodo.Should().Be("2027-1");
+        plazo.FechaLimite.Should().Be(new DateTimeOffset(2027, 3, 21, 3, 59, 0, TimeSpan.Zero));
+
+        _horario.Hoy.Returns(new DateOnly(2027, 3, 13));
+        _reloj.Ahora.Returns(new DateTimeOffset(2027, 3, 13, 12, 0, 0, TimeSpan.Zero));
+        _horario.ALaHoraLocal(Arg.Any<DateTimeOffset>())
+            .Returns(new DateTimeOffset(2027, 3, 20, 23, 59, 0, TimeSpan.FromHours(-4)));
+        (await _manejadores.Handle(new RecordarPlazo(plazo.Id.Valor), default)).Valor.Should().BeTrue();
+        _notificaciones.Should().ContainSingle().Which.Contenido.QueOcurrio
+            .Should().Contain("Reporte académico 2027-1").And.Contain("20/03/2027");
+    }
+
+    [Fact]
+    public async Task CA_63_4_PeriodoDeReporteAbierto_SinProgramaAbreParaTodasLasBecasVigentes()
+    {
+        var becaA = Guid.NewGuid();
+        var becaB = Guid.NewGuid();
+        _becas.Add(new BecaVigente(becaA, Guid.NewGuid(), Guid.NewGuid()));
+        _becas.Add(new BecaVigente(becaB, Guid.NewGuid(), Guid.NewGuid()));
+
+        var resultado = await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20"
+        })), default);
+
+        resultado.EsExito.Should().BeTrue();
+        _plazos.Should().HaveCount(2).And.OnlyContain(p => p.Tipo == TipoDePlazo.ReporteAcademico);
+        await _becasVigentes.Received().VigentesAsync(null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PeriodoDeReporteAbierto_ProgramaGuidEmpty_DevuelveErrorDeValidacion()
+    {
+        var resultado = await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "PeriodoDeReporteAbierto", Json(new
+        {
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20",
+            programaId = Guid.Empty
+        })), default);
+
+        resultado.EsFallo.Should().BeTrue();
+        resultado.Error.Codigo.Should().StartWith("Validacion.");
+        _plazos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task VentanaDeRenovacionAbierta_AbreYRenovacionSolicitadaCumple()
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+        var hasta = new DateTimeOffset(2027, 2, 15, 3, 59, 59, TimeSpan.Zero);
+        _becas.Add(new BecaVigente(beca, becario, Programa));
+
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "VentanaDeRenovacionAbierta", Json(new
+        {
+            programaId = Programa, periodoAcademicoId = periodoAcademico, periodo = "2026-2",
+            desde = new DateTimeOffset(2027, 1, 15, 4, 0, 0, TimeSpan.Zero), hasta, version = 1
+        })), default);
+
+        var plazo = _plazos.Should().ContainSingle().Subject;
+        plazo.Tipo.Should().Be(TipoDePlazo.VentanaDeRenovacion);
+        plazo.ReferenciaId.Should().Be(CatalogoDePlazos.ReferenciaDeVentanaDeRenovacion(beca, periodoAcademico));
+        plazo.Periodo.Should().Be("2026-2");
+        plazo.FechaLimite.Should().Be(hasta);
+
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "RenovacionSolicitada", Json(new
+        {
+            renovacionId = Guid.NewGuid(), becaId = beca, becarioId = becario, programaId = Programa,
+            periodoAcademicoId = periodoAcademico, periodo = "2026-2"
+        })), default);
+
+        plazo.Estado.Should().Be(EstadoDePlazo.Cumplido);
+    }
+
+    [Theory]
+    [InlineData("ReporteAcademicoRecibido")]
+    [InlineData("ReporteAcademicoTardio")]
+    [InlineData("ReporteAcademicoCertificadoPorUniversidad")]
+    public async Task CA_63_5_ReporteRecibidoTardioOCertificado_CumpleYNoSeReabreAlReenviarApertura(string tipoEvento)
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var periodoAcademico = Guid.NewGuid();
+        _becas.Add(new BecaVigente(beca, becario, Programa));
+        object Apertura() => new
+        {
+            periodoAcademicoId = periodoAcademico, periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20",
+            programaId = Programa
+        };
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "PeriodoDeReporteAbierto", Json(Apertura())), default);
+
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), tipoEvento, Json(new
+        {
+            becaId = beca, becarioId = becario, programaId = Programa, periodoAcademicoId = periodoAcademico,
+            periodo = "2027-1", promedio = 18.5m
+        })), default);
+
+        var plazo = _plazos.Should().ContainSingle().Subject;
+        plazo.Estado.Should().Be(EstadoDePlazo.Cumplido);
+
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "PeriodoDeReporteAbierto", Json(Apertura())), default);
+
+        _plazos.Should().ContainSingle().Which.Estado.Should().Be(EstadoDePlazo.Cumplido);
+        _plazos.Should().NotContain(p => p.Estado == EstadoDePlazo.Pendiente);
+    }
+
+    [Fact]
+    public async Task Tarea_3_3_BecaRevocadaSinProgramaId_AnulaSoloPlazosPendientesDelBecario()
+    {
+        var becario = Guid.NewGuid();
+        var otroBecario = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        var delBecario = new[]
+        {
+            Plazo.Abrir(TipoDePlazo.Compromiso, TipoDeDestinatario.Becario, becario, Guid.NewGuid(), programa, Ahora.AddDays(5), Ahora).Valor,
+            Plazo.Abrir(TipoDePlazo.ReporteAcademico, TipoDeDestinatario.Becario, becario, Guid.NewGuid(), programa, Ahora.AddDays(5), Ahora).Valor,
+            Plazo.Abrir(TipoDePlazo.VentanaDeRenovacion, TipoDeDestinatario.Becario, becario, Guid.NewGuid(), programa, Ahora.AddDays(5), Ahora).Valor
+        };
+        var ajeno = Plazo.Abrir(TipoDePlazo.Compromiso, TipoDeDestinatario.Becario, otroBecario, Guid.NewGuid(), programa, Ahora.AddDays(5), Ahora).Valor;
+        var comite = Plazo.Abrir(TipoDePlazo.RevisionDelComite, TipoDeDestinatario.Interno, Guid.NewGuid(), Guid.NewGuid(), programa, Ahora.AddDays(5), Ahora).Valor;
+        _plazos.AddRange(delBecario);
+        _plazos.Add(ajeno);
+        _plazos.Add(comite);
+
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "BecaRevocada", Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = becario, motivo = "Incumplimiento"
+        })), default);
+
+        delBecario.Should().OnlyContain(p => p.Estado == EstadoDePlazo.Anulado);
+        ajeno.Estado.Should().Be(EstadoDePlazo.Pendiente);
+        comite.Estado.Should().Be(EstadoDePlazo.Pendiente);
+    }
+
+    [Fact]
+    public async Task Tarea_3_3_BecaConcluida_AnulaLosPlazosPendientesDelBecarioEnSuPrograma()
+    {
+        var becario = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        var pendiente = Plazo.Abrir(TipoDePlazo.ReporteAcademico, TipoDeDestinatario.Becario, becario, Guid.NewGuid(),
+            programa, Ahora.AddDays(5), Ahora).Valor;
+        var deOtroPrograma = Plazo.Abrir(TipoDePlazo.Compromiso, TipoDeDestinatario.Becario, becario, Guid.NewGuid(),
+            Guid.NewGuid(), Ahora.AddDays(5), Ahora).Valor;
+        _plazos.Add(pendiente);
+        _plazos.Add(deOtroPrograma);
+
+        await _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(), "BecaConcluida", Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = becario, programaId = programa, motivo = "Fin del periodo"
+        })), default);
+
+        pendiente.Estado.Should().Be(EstadoDePlazo.Anulado);
+        deOtroPrograma.Estado.Should().Be(EstadoDePlazo.Pendiente);
     }
 }
 
