@@ -10,6 +10,8 @@ namespace Ascenso.Evaluacion.Application.Rankings.Consultas;
 /// Consulta el ranking actual del ciclo (Preliminar o Emitido, HU-20 paso 7, RD-46). La Jefatura activa del comité
 /// también puede consultarlo, pero no consolidar ni emitir (HU-23 CA-23.5, RD-99).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking, PermisosDeEvaluacion.ResolverCasosLimite,
+    PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ObtenerRanking(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<RankingDto>>, IConsulta;
 

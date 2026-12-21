@@ -14,6 +14,7 @@ using Evaluacion = Ascenso.Evaluacion.Domain.Evaluaciones.Evaluacion;
 // ── Bandeja del evaluador (HU-17 paso 1, RD-60) ─────────────────────────────────────────────────
 
 /// <summary>Evaluaciones no Anuladas del evaluador en todos sus programas, con el postulante identificado.</summary>
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ObtenerMiBandeja : IRequest<Result<IReadOnlyList<MiEvaluacionDto>>>, IConsulta;
 
 public sealed class ObtenerMiBandejaHandler : IRequestHandler<ObtenerMiBandeja, Result<IReadOnlyList<MiEvaluacionDto>>>
@@ -43,6 +44,7 @@ public sealed class ObtenerMiBandejaHandler : IRequestHandler<ObtenerMiBandeja, 
 
 // ── Una evaluación del evaluador (HU-17 paso 2) ─────────────────────────────────────────────────
 
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ObtenerMiEvaluacion(Guid EvaluacionId) : IRequest<Result<MiEvaluacionDto>>, IConsulta;
 
 public sealed class ObtenerMiEvaluacionValidator : AbstractValidator<ObtenerMiEvaluacion>
@@ -80,6 +82,7 @@ public sealed class ObtenerMiEvaluacionHandler : IRequestHandler<ObtenerMiEvalua
 
 // ── Expediente y rúbrica, solo tras declarar sin conflicto (HU-17 paso 5, CA-17.1, CA-17.2) ─────
 
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ObtenerExpedienteDeMiEvaluacion(Guid EvaluacionId)
     : IRequest<Result<ExpedienteParaEvaluarDto>>, IConsulta;
 

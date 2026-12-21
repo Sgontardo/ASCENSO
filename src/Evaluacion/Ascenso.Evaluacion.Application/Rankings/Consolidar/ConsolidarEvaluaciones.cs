@@ -12,6 +12,7 @@ namespace Ascenso.Evaluacion.Application.Rankings.Consolidar;
 /// Consolida las evaluaciones del ciclo y crea o recalcula el ranking Preliminar (HU-20 pasos 1 a 7, FA-1, FA-6,
 /// CA-20.1 a CA-20.4, CA-20.7, RD-81 a RD-86).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking)]
 public sealed record ConsolidarEvaluaciones(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<RankingDto>>, IComando, IRequiereProgramaACargo;
 

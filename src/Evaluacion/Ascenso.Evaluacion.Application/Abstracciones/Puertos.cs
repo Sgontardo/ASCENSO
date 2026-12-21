@@ -8,6 +8,11 @@ public interface IComiteEvaluadorRepository
 {
     Task<ComiteEvaluador?> ObtenerDelPrograma(ProgramaId programaId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Comités de todos los programas donde el usuario figura como miembro activo (CA-75.5).
+    /// </summary>
+    Task<IReadOnlyList<ComiteEvaluador>> ObtenerActivosDelMiembro(UsuarioId usuarioId, CancellationToken ct = default);
+
     /// <summary>Registra un comité nuevo; se guarda al confirmar la unidad de trabajo.</summary>
     void Agregar(ComiteEvaluador comite);
 }

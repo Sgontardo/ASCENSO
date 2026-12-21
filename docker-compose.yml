@@ -124,10 +124,12 @@ services:
       EVALUACION_KEYCLOAK_ISSUER: ${EVALUACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080/api}   # condiciones de otorgamiento (HU-20)
       AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}   # conflictos del Coordinador (HU-22)
+      AREA7_AUTORIZACION_URL: http://administracion:8080   # autorización dinámica D-A7-08 (HU-76/HU-77)
       EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-};${EVALUACION_EVENTOS_DESTINO_URL:-}"
       Hangfire__Habilitado: "true"          # despacho del outbox sobre la misma base del servicio
     ports: ["${EVALUACION_PORT:-5002}:8080"]   # EVALUACION_PORT en .env si el 5002 está ocupado en tu máquina
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
 
   programas:              # Área 3 · :5003 · /api/programas
@@ -286,7 +288,7 @@ services:
       KEYCLOAK_AUDIENCIA: administracion-api
       # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
       ADMINISTRACION_KEYCLOAK_ISSUER: ${ADMINISTRACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
-      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;http://evaluacion:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${ADMINISTRACION_PORT:-5007}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }

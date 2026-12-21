@@ -14,6 +14,7 @@ using Evaluacion = Ascenso.Evaluacion.Domain.Evaluaciones.Evaluacion;
 /// Consulta la discrepancia de una postulación con sus evaluaciones Enviadas, el consolidado, la diferencia y el
 /// umbral, la adicional vigente, los miembros elegibles y las acciones disponibles (HU-22 paso 1, FA-3).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking)]
 public sealed record ObtenerDiscrepancia(Guid ProgramaId, Guid CicloId, Guid PostulacionId)
     : IRequest<Result<DiscrepanciaDto>>, IConsulta, IRequiereProgramaACargo;
 

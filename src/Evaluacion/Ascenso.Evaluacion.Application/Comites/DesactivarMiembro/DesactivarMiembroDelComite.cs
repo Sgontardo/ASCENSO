@@ -10,6 +10,7 @@ namespace Ascenso.Evaluacion.Application.Comites.DesactivarMiembro;
 /// El Coordinador desactiva a un miembro del comité (HU-14 FA-3). Sus evaluaciones pendientes se anulan
 /// después, al procesarse <see cref="MiembroDesactivadoDelComite"/> (RD-39).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ConformarComite)]
 public sealed record DesactivarMiembroDelComite(Guid ProgramaId, Guid UsuarioId)
     : IRequest<Result<RespuestaDelComite>>, IComando, IRequiereProgramaACargo;
 

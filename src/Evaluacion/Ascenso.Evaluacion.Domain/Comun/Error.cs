@@ -14,6 +14,12 @@ public sealed record Error(string Codigo, string Descripcion)
     public static readonly Error AccesoDenegado =
         new("General.AccesoDenegado", "No tiene permiso para realizar esta operación.");
 
+    /// <summary>
+    /// No se pudo verificar el acceso contra el servicio de autorización del Área 7 (fail-closed, HTTP 503).
+    /// </summary>
+    public static readonly Error AutorizacionNoDisponible = new("Integracion.AutorizacionNoDisponible",
+        "No se pudo verificar su acceso con el servicio de autorización; inténtelo más tarde.");
+
     /// <summary>Otra persona modificó el mismo caso al mismo tiempo (se traduce a HTTP 409).</summary>
     public static readonly Error ConflictoDeConcurrencia =
         new("Concurrencia.Conflicto", "El caso fue modificado por otra persona. Vuelva a intentarlo.");

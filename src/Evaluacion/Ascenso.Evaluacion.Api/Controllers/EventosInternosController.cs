@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Ascenso.Evaluacion.Api.Http;
 using Ascenso.Evaluacion.Api.Seguridad;
+using Ascenso.Evaluacion.Application.Evaluaciones.UsuarioDesactivado;
 using Ascenso.Evaluacion.Application.ListasDeEspera.Integracion;
 using Ascenso.Evaluacion.Domain.ListasDeEspera;
 using MediatR;
@@ -36,6 +37,9 @@ public sealed class EventosInternosController : ControllerBase
     /// <summary>Tipo del sobre que retira una postulación de la lista al emitirse su oferta (Área 3).</summary>
     public const string OfertaEmitida = "OfertaEmitida";
     public const string OfertaRevertida = "OfertaRevertida";
+
+    /// <summary>Tipo del sobre que desactiva un usuario en Evaluación (CA-75.5, Área 7).</summary>
+    public const string UsuarioDesactivado = "UsuarioDesactivado";
 
     private readonly ISender _sender;
     private readonly ILogger<EventosInternosController> _logger;
@@ -92,12 +96,80 @@ public sealed class EventosInternosController : ControllerBase
                 return (await _sender.Send(new ReintegrarTrasReversionDeOferta(
                     sobre.EventoId.Value, cicloRevertido, postulacionRevertida, ofertaRevertida), ct)).ARespuesta();
 
+            case UsuarioDesactivado:
+                if (!TryLeerUsuarioDesactivado(sobre.Contenido, out var usuarioDesactivadoId, out var motivo,
+                        out var ocurridoEn))
+                    return SobreInvalido($"El evento {UsuarioDesactivado} requiere usuarioId válido en contenido.");
+                return (await _sender.Send(new ProcesarUsuarioDesactivado(
+                    sobre.EventoId.Value, usuarioDesactivadoId, motivo, ocurridoEn ?? sobre.OcurridoEn), ct))
+                    .ARespuesta();
+
             default:
                 _logger.LogInformation(
                     "Evento {Tipo} ({EventoId}) ignorado por Ascenso.Evaluacion: no pertenece al Área 2",
                     sobre.Tipo, sobre.EventoId);
                 return SobreIgnorado(sobre);
         }
+    }
+
+    private static bool TryLeerUsuarioDesactivado(
+        JsonElement? contenido, out Guid usuarioId, out string? motivo, out DateTimeOffset? ocurridoEn)
+    {
+        usuarioId = Guid.Empty;
+        motivo = null;
+        ocurridoEn = null;
+        if (contenido is not { ValueKind: JsonValueKind.Object } raiz)
+            return false;
+
+        if (!TryGetProperty(raiz, "usuarioId", out var dato))
+            return false;
+
+        if (dato.ValueKind == JsonValueKind.String)
+        {
+            if (!dato.TryGetGuid(out usuarioId))
+                return false;
+        }
+        else if (dato.ValueKind == JsonValueKind.Object
+                 && TryGetProperty(dato, "valor", out var valor)
+                 && valor.ValueKind == JsonValueKind.String)
+        {
+            if (!valor.TryGetGuid(out usuarioId))
+                return false;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (usuarioId == Guid.Empty)
+            return false;
+
+        if (TryGetProperty(raiz, "motivo", out var motivoJson) && motivoJson.ValueKind == JsonValueKind.String)
+            motivo = motivoJson.GetString();
+
+        if (TryGetProperty(raiz, "ocurridoEn", out var ocurridoJson)
+            && ocurridoJson.ValueKind == JsonValueKind.String
+            && ocurridoJson.TryGetDateTimeOffset(out var fecha))
+            ocurridoEn = fecha;
+
+        return true;
+    }
+
+    private static bool TryGetProperty(JsonElement objeto, string nombre, out JsonElement valor)
+    {
+        if (objeto.TryGetProperty(nombre, out valor))
+            return true;
+
+        foreach (var propiedad in objeto.EnumerateObject())
+        {
+            if (!string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+                continue;
+            valor = propiedad.Value;
+            return true;
+        }
+
+        valor = default;
+        return false;
     }
 
     private bool EsGestorDelEnsayo() =>

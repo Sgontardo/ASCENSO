@@ -21,6 +21,12 @@ internal sealed class ComiteEvaluadorRepository : IComiteEvaluadorRepository
     public Task<ComiteEvaluador?> ObtenerDelPrograma(ProgramaId programaId, CancellationToken ct = default) =>
         _db.Comites.SingleOrDefaultAsync(c => c.ProgramaId == programaId, ct);
 
+    public async Task<IReadOnlyList<ComiteEvaluador>> ObtenerActivosDelMiembro(
+        UsuarioId usuarioId, CancellationToken ct = default) =>
+        await _db.Comites
+            .Where(c => c.Miembros.Any(m => m.UsuarioId == usuarioId && m.EstaActivo))
+            .ToListAsync(ct);
+
     public void Agregar(ComiteEvaluador comite) => _db.Comites.Add(comite);
 }
 
@@ -95,6 +101,13 @@ internal sealed class EvaluacionRepository : IEvaluacionRepository
         UsuarioId miembroId, ProgramaId programaId, CancellationToken ct = default) =>
         await _db.Evaluaciones
             .Where(e => e.EvaluadorId == miembroId && e.ProgramaId == programaId &&
+                        (e.Estado == EstadoEvaluacion.Asignada || e.Estado == EstadoEvaluacion.EnBorrador))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Evaluacion>> ObtenerPendientesDelEvaluador(
+        UsuarioId evaluadorId, CancellationToken ct = default) =>
+        await _db.Evaluaciones
+            .Where(e => e.EvaluadorId == evaluadorId &&
                         (e.Estado == EstadoEvaluacion.Asignada || e.Estado == EstadoEvaluacion.EnBorrador))
             .ToListAsync(ct);
 

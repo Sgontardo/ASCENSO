@@ -11,6 +11,7 @@ namespace Ascenso.Evaluacion.Application.Rankings.Emitir;
 /// Emite definitivamente el ranking Preliminar del ciclo con la vigencia de la lista de espera
 /// (HU-20 pasos 8 a 10, CA-20.5 a CA-20.7, FA-2, FA-3, RD-84 a RD-86).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking)]
 public sealed record EmitirRanking(Guid ProgramaId, Guid CicloId, DateOnly VigenciaListaDeEspera)
     : IRequest<Result<RankingEmitidoDto>>, IComando, IRequiereProgramaACargo;
 

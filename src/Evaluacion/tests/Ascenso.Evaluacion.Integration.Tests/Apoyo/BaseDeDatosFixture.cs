@@ -5,6 +5,7 @@ using Ascenso.Evaluacion.Domain.Comun;
 using Ascenso.Evaluacion.Domain.Rankings;
 using Ascenso.Evaluacion.Infrastructure;
 using Ascenso.Evaluacion.Infrastructure.Contexto;
+using Ascenso.Evaluacion.Infrastructure.Identidad;
 using Ascenso.Evaluacion.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -75,6 +76,9 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
         services.AddSingleton<ICondicionesDelPrograma>(Condiciones);
         services.RemoveAll<IConflictosDelCoordinador>();
         services.AddSingleton(ConflictosDelCoordinador);
+        // Los servicios directos de persistencia no tienen request HTTP: autorizan con el perfil base del usuario.
+        services.RemoveAll<IAutorizacion>();
+        services.AddScoped<IAutorizacion, AutorizacionDePrueba>();
         ajustes?.Invoke(services);
         return services.BuildServiceProvider();
     }
@@ -93,6 +97,30 @@ public sealed class BaseDeDatosFixture : IAsyncLifetime
         var ciclo = CicloId.Nuevo();
         Catalogo.Obtener(ciclo, Arg.Any<CancellationToken>()).Returns(new CicloDePostulacion(ciclo, programa, apertura));
         return ciclo;
+    }
+}
+
+/// <summary>Autorización de prueba para alcances directos (sin HTTP): mismo perfil base D-A7-08 del rol actual.</summary>
+internal sealed class AutorizacionDePrueba(IUsuarioActual usuario) : IAutorizacion
+{
+    private static readonly IReadOnlySet<string> TodosLosPermisos = new HashSet<string>(StringComparer.Ordinal)
+    {
+        PermisosDeEvaluacion.ConformarComite, PermisosDeEvaluacion.ConfigurarRubrica,
+        PermisosDeEvaluacion.AsignarEvaluadores, PermisosDeEvaluacion.CerrarRevision,
+        PermisosDeEvaluacion.EmitirRanking, PermisosDeEvaluacion.ResolverCasosLimite,
+        PermisosDeEvaluacion.EvaluarPostulaciones, PermisosDeEvaluacion.VerDatosSocioeconomicos
+    };
+
+    public Task<ContextoDeAutorizacion?> ObtenerContextoAsync(Guid usuarioId, CancellationToken ct = default)
+    {
+        // Las pruebas de fallo atómico de bitácora ponen el rol en null para violar la restricción NOT NULL;
+        // se deja pasar la autorización para que el comando llegue a confirmar y falle en la base.
+        if (usuario.Rol is null)
+            return Task.FromResult<ContextoDeAutorizacion?>(new ContextoDeAutorizacion(
+                usuarioId, true, "Coordinador", TodosLosPermisos, "Todos", new HashSet<Guid>()));
+
+        return Task.FromResult<ContextoDeAutorizacion?>(PerfilDeAutorizacionBase.Desde(
+            usuarioId, usuario.Rol, usuario.ProgramasACargo.Select(p => p.Valor)));
     }
 }
 

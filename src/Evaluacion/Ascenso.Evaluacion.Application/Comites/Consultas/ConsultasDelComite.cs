@@ -7,6 +7,7 @@ namespace Ascenso.Evaluacion.Application.Comites.Consultas;
 
 // ── Obtener el comité del programa (HU-14 paso 2) ────────────────────────────────────────────────
 
+[RequierePermiso(PermisosDeEvaluacion.ConformarComite)]
 public sealed record ObtenerComiteDelPrograma(Guid ProgramaId)
     : IRequest<Result<ComiteDto>>, IConsulta, IRequiereProgramaACargo;
 
@@ -26,6 +27,7 @@ public sealed record CandidatoDto(Guid UsuarioId, string Nombre, string Tipo);
 
 public sealed record CandidatosAlComiteDto(IReadOnlyList<CandidatoDto> Candidatos, string? Mensaje);
 
+[RequierePermiso(PermisosDeEvaluacion.ConformarComite)]
 public sealed record BuscarCandidatosAlComite(Guid ProgramaId, string Texto)
     : IRequest<Result<CandidatosAlComiteDto>>, IConsulta, IRequiereProgramaACargo;
 

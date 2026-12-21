@@ -50,30 +50,41 @@ public static class ConfiguracionDeSeguridad
                 .RequireRole("ServicioInterno")
                 .RequireAssertion(ctx => configuracion["EVALUACION_RANKING_POSTULACIONES_CLIENT_ID"] is { Length: > 0 } cliente
                     && ctx.User.HasClaim("azp", cliente)));
+            // Coordinador o PersonalInterno con 2FA; AdministradorFinanciero queda rechazado (CA-77.8).
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorDelPrograma, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(ClaimsDeAscenso.RolCoordinador)
+                .RequireRole(ClaimsDeAscenso.RolCoordinador, ClaimsDeAscenso.RolPersonalInterno)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
 
-            // HU-23: consultar el ranking y resolver casos límite con Coordinador o Jefatura activa del comité (RD-99).
+            // HU-23: consultar el ranking y resolver casos límite con Coordinador, Jefatura activa o PersonalInterno (RD-99).
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaCoordinadorOJefaturaDelComite, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(ClaimsDeAscenso.RolCoordinador, ClaimsDeAscenso.RolMiembroDelComite)
+                .RequireRole(ClaimsDeAscenso.RolCoordinador, ClaimsDeAscenso.RolMiembroDelComite,
+                    ClaimsDeAscenso.RolPersonalInterno)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
 
             // HU-17: el alcance no es un programa sino el dueño de la evaluación, que verifica cada handler (RD-56).
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaEvaluadorDelComite, politica => politica
                 .RequireAuthenticatedUser()
-                .RequireRole(ClaimsDeAscenso.RolMiembroDelComite)
+                .RequireRole(ClaimsDeAscenso.RolMiembroDelComite, ClaimsDeAscenso.RolPersonalInterno)
                 .RequireAssertion(contexto => TieneSegundoFactor(contexto.User)));
 
-            // HU-24 RD-107: eventos de Área 3/4 con rol de integración o Coordinador con 2FA; nunca anónimo.
+            // HU-24 RD-107 y §5.3: eventos con rol Integracion/ServicioInterno o Coordinador con 2FA; nunca anónimo.
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracionDeEventos, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireAssertion(contexto =>
                     contexto.User.IsInRole(ClaimsDeAscenso.RolIntegracion)
+                    || contexto.User.IsInRole(ClaimsDeAscenso.RolServicioInterno)
                     || (contexto.User.IsInRole(ClaimsDeAscenso.RolCoordinador)
                         && TieneSegundoFactor(contexto.User))));
+
+            // Tarea 5.3 §7.1: Reportería se autentica como M2M Integracion; azp restringido si está configurado.
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaAuditoriaInterna, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion)
+                .RequireAssertion(contexto =>
+                    string.IsNullOrWhiteSpace(configuracion["EVALUACION_AUDITORIA_CLIENT_ID"])
+                    || contexto.User.HasClaim("azp", configuracion["EVALUACION_AUDITORIA_CLIENT_ID"]!)));
         });
 
         return services;

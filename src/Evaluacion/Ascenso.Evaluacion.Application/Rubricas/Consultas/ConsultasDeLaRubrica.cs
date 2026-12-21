@@ -11,6 +11,7 @@ namespace Ascenso.Evaluacion.Application.Rubricas.Consultas;
 /// La rúbrica del ciclo. Si aún no se guardó ninguna, un Borrador vacío, sin escribir nada; en ambos casos
 /// indica si se puede ofrecer la rúbrica del ciclo anterior (RD-45).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ConfigurarRubrica)]
 public sealed record ObtenerRubricaDelCiclo(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<RubricaDto>>, IConsulta, IRequiereProgramaACargo;
 
@@ -54,6 +55,7 @@ public sealed class ObtenerRubricaDelCicloHandler : IRequestHandler<ObtenerRubri
 /// La rúbrica Vigente o Congelada del ciclo más reciente del mismo programa, o null. Es solo un punto de partida:
 /// no crea ni cambia ninguna rúbrica.
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ConfigurarRubrica)]
 public sealed record ObtenerRubricaDelCicloAnterior(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<RubricaAnteriorDto?>>, IConsulta, IRequiereProgramaACargo;
 

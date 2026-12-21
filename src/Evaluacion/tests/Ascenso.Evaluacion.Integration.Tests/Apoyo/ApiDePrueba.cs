@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Ascenso.Evaluacion.Application.Abstracciones;
 using Ascenso.Evaluacion.Domain.Comun;
+using Ascenso.Evaluacion.Infrastructure.Identidad;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -32,6 +33,9 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
     public const string Audiencia = "evaluacion-api";
 
+    /// <summary>Cliente M2M de Reportería autorizado para descargar documentos de auditoría (§7.1).</summary>
+    public const string ClienteAuditoria = "reporteria-auditoria";
+
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
     private readonly BaseDeDatosFixture _bd;
     private readonly string? _emisorPublico;
@@ -58,6 +62,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         if (_emisorPublico is not null)
             builder.UseSetting("EVALUACION_KEYCLOAK_ISSUER", _emisorPublico);
         builder.UseSetting("EVALUACION_RANKING_POSTULACIONES_CLIENT_ID", "postulaciones-prueba");
+        builder.UseSetting("EVALUACION_AUDITORIA_CLIENT_ID", ClienteAuditoria);
+        builder.UseSetting("Autorizacion:UsarSimulado", "true");
         builder.UseSetting("Keycloak:UsarDirectorioSimulado", "true");
         builder.UseSetting("CatalogoDeCiclos:UsarSimulado", "true");
         builder.UseSetting("CatalogoDePostulaciones:UsarSimulado", "true");
@@ -110,6 +116,26 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     /// <summary>Cliente HTTP autenticado como Coordinador de los programas dados.</summary>
     public HttpClient ComoCoordinador(params ProgramaId[] programas) =>
         ConToken(Token(UsuarioId.Nuevo(), new[] { "Coordinador" }, programas));
+
+    /// <summary>Configura un override de autorización simulada para el usuario indicado.</summary>
+    public void ConfigurarAutorizacion(
+        Guid usuarioId,
+        IEnumerable<string> permisos,
+        string alcance = "Todos",
+        IEnumerable<Guid>? programas = null,
+        bool activo = true,
+        string tipo = "PersonalInterno") =>
+        Services.GetRequiredService<AutorizacionSimulada>()
+            .Configurar(usuarioId, permisos, alcance, programas, activo, tipo);
+
+    public void RevocarPermiso(Guid usuarioId, string permiso) =>
+        Services.GetRequiredService<AutorizacionSimulada>().Revocar(usuarioId, permiso);
+
+    public void DesactivarUsuario(Guid usuarioId) =>
+        Services.GetRequiredService<AutorizacionSimulada>().Desactivar(usuarioId);
+
+    public void RestablecerAutorizacion(Guid usuarioId) =>
+        Services.GetRequiredService<AutorizacionSimulada>().Restablecer(usuarioId);
 
     public HttpClient ConToken(string token)
     {

@@ -9,6 +9,7 @@ namespace Ascenso.Evaluacion.Application.Revision.Cerrar;
 /// <summary>
 /// El Coordinador cierra definitivamente el periodo de revisión del ciclo (HU-19, CA-19.1, FA-1, FA-2, RD-71 a RD-74, RD-77).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.CerrarRevision)]
 public sealed record CerrarPeriodoDeRevision(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<PeriodoCerradoDto>>, IComando, IRequiereProgramaACargo;
 

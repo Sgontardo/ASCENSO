@@ -7,6 +7,7 @@ using MediatR;
 namespace Ascenso.Evaluacion.Application.Comites.DesignarJefatura;
 
 /// <summary>El Coordinador designa la jefatura del comité (HU-14 paso 6, FA-4, CA-14.3).</summary>
+[RequierePermiso(PermisosDeEvaluacion.ConformarComite)]
 public sealed record DesignarJefaturaDelComite(Guid ProgramaId, Guid UsuarioId)
     : IRequest<Result<RespuestaDelComite>>, IComando, IRequiereProgramaACargo;
 

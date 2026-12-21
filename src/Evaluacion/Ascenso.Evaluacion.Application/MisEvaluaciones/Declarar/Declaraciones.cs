@@ -12,6 +12,7 @@ using Evaluacion = Ascenso.Evaluacion.Domain.Evaluaciones.Evaluacion;
 // ── Declarar sin conflicto (HU-17 pasos 3 y 4, CA-17.2) ─────────────────────────────────────────
 
 /// <summary>El evaluador declara que no tiene conflicto de interés con el postulante; luego puede ver el expediente.</summary>
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record DeclararSinConflicto(Guid EvaluacionId) : IRequest<Result<DeclaracionRegistradaDto>>, IComando;
 
 public sealed class DeclararSinConflictoValidator : AbstractValidator<DeclararSinConflicto>
@@ -50,6 +51,7 @@ public sealed class DeclararSinConflictoHandler : IRequestHandler<DeclararSinCon
 /// El evaluador declara conflicto de interés con su causa y una explicación (obligatoria para cualquier causa, RD-59).
 /// La evaluación queda Anulada y el Coordinador recibe la alerta de reasignación (RD-61). No se puede deshacer (RD-58).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record DeclararConflictoDeInteres(Guid EvaluacionId, string? Causa, string? Explicacion)
     : IRequest<Result<DeclaracionRegistradaDto>>, IComando;
 

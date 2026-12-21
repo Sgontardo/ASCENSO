@@ -9,6 +9,7 @@ namespace Ascenso.Evaluacion.Application.Rankings.Discrepancias;
 /// El Coordinador confirma el consolidado con una justificación no vacía: quita la marca sin cambiar el consolidado
 /// ni las evaluaciones (HU-22 FA-1, CA-22.2, CA-22.3, RD-93).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking)]
 public sealed record ConfirmarPuntajeEnDiscrepancia(
     Guid ProgramaId,
     Guid CicloId,

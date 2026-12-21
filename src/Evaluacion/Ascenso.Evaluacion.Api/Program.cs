@@ -49,6 +49,8 @@ if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>
     throw new InvalidOperationException("CondicionesDelPrograma:UsarSimulado solo puede usarse en el entorno Development.");
 if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ConflictosDelCoordinador:UsarSimulado"))
     throw new InvalidOperationException("ConflictosDelCoordinador:UsarSimulado solo puede usarse en el entorno Development.");
+if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Autorizacion:UsarSimulado"))
+    throw new InvalidOperationException("Autorizacion:UsarSimulado solo puede usarse en el entorno Development.");
 
 builder.Services
     .AddControllers()
