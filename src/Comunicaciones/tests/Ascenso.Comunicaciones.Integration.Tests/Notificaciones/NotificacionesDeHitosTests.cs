@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Ascenso.Comunicaciones.Application.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
+using Ascenso.Comunicaciones.Domain.Recordatorios;
 using Ascenso.Comunicaciones.Infrastructure.Mensajeria;
 using Ascenso.Comunicaciones.Infrastructure.Notificaciones;
 using Ascenso.Comunicaciones.Infrastructure.Persistencia;
@@ -296,6 +297,174 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
         }
         await ProcesarBandeja();
         (await db.Notificaciones.CountAsync(n => n.EventoOrigen.Id == suspensionId)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task C6_IntegridadDeBitacoraYPermisosDeUsuarioGeneranNotificaciones()
+    {
+        var secuencia = (long)int.MaxValue + 42L;
+        var registroAfectado = Guid.NewGuid();
+        var integridad = Sobre("IntegridadDeBitacoraComprometida", new
+        {
+            registroAfectadoId = registroAfectado, secuencia, motivo = "El sello no coincide",
+            detectadaEn = DateTimeOffset.UtcNow, registroDeAlertaId = Guid.NewGuid(),
+            destinatarios = new[] { "Direccion" }
+        });
+        var usuarioTodos = Guid.NewGuid();
+        var permisosTodos = Sobre("PermisosDeUsuarioCambiados", new
+        {
+            usuarioId = usuarioTodos, tipoAnterior = "Coordinador", tipoNuevo = "Direccion",
+            alcanceAnterior = "Programas", programasAnteriores = new[] { Guid.NewGuid() },
+            alcanceNuevo = "Todos", programasNuevos = Array.Empty<Guid>(), ocurridoEn = DateTimeOffset.UtcNow
+        });
+        var usuarioProgramas = Guid.NewGuid();
+        var permisosProgramas = Sobre("PermisosDeUsuarioCambiados", new
+        {
+            usuarioId = usuarioProgramas, tipoAnterior = "EvaluadorExterno", tipoNuevo = "Coordinador",
+            alcanceAnterior = "ComitesDe", programasAnteriores = Array.Empty<Guid>(),
+            alcanceNuevo = "Programas", programasNuevos = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() },
+            ocurridoEn = DateTimeOffset.UtcNow
+        });
+
+        foreach (var sobre in new[] { integridad, permisosTodos, permisosProgramas })
+            await Publicar(sobre);
+        await ProcesarBandeja();
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        var avisosIntegridad = await db.Notificaciones.AsNoTracking()
+            .Where(n => n.EventoOrigen.Id == integridad.eventoId).ToListAsync();
+        var avisoIntegridad = avisosIntegridad.Should().ContainSingle().Subject;
+        avisoIntegridad.Destinatario.CuentaId.Valor.Should().Be(ApiDePrueba.UsuarioDeDireccion);
+        avisoIntegridad.Contenido.QueOcurrio.Should().Contain(secuencia.ToString())
+            .And.Contain(registroAfectado.ToString()).And.Contain("El sello no coincide");
+        avisoIntegridad.Contenido.Enlace.Should().Be("/auditoria/bitacora");
+
+        var avisoTodos = (await db.Notificaciones.AsNoTracking()
+                .Where(n => n.EventoOrigen.Id == permisosTodos.eventoId).ToListAsync())
+            .Should().ContainSingle().Subject;
+        avisoTodos.Destinatario.CuentaId.Valor.Should().Be(usuarioTodos);
+        avisoTodos.Contenido.QueOcurrio.Should().Contain("Direccion").And.Contain("todos los programas")
+            .And.Contain("siguiente operación");
+        avisoTodos.Contenido.Enlace.Should().Be("/");
+
+        var avisoProgramas = (await db.Notificaciones.AsNoTracking()
+                .Where(n => n.EventoOrigen.Id == permisosProgramas.eventoId).ToListAsync())
+            .Should().ContainSingle().Subject;
+        avisoProgramas.Destinatario.CuentaId.Valor.Should().Be(usuarioProgramas);
+        avisoProgramas.Contenido.QueOcurrio.Should().Contain("Coordinador").And.Contain("3 programas");
+    }
+
+    [Fact]
+    public async Task C6_UsuarioDesactivadoNotificaAlUsuarioYAnulaSuPlazoDelComite()
+    {
+        var evaluador = Guid.NewGuid();
+        await Publicar(Sobre("EvaluadorAsignado", new
+        {
+            evaluacionId = new { valor = Guid.NewGuid() }, programaId = new { valor = ApiDePrueba.ProgramaConCoordinador },
+            cicloId = new { valor = Guid.NewGuid() }, postulacionId = new { valor = Guid.NewGuid() },
+            evaluadorId = new { valor = evaluador }, fechaLimite = DateTimeOffset.UtcNow.AddDays(5)
+        }));
+        await ProcesarBandeja();
+
+        var desactivacion = Sobre("UsuarioDesactivado", new
+        {
+            usuarioId = evaluador, tipo = "EvaluadorExterno", clase = "Evaluador",
+            motivo = "Fin de contrato", ocurridoEn = DateTimeOffset.UtcNow
+        });
+        await Publicar(desactivacion);
+        await ProcesarBandeja();
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        var plazo = await db.Plazos.AsNoTracking().SingleAsync(
+            p => p.ResponsableId == evaluador && p.Tipo == TipoDePlazo.RevisionDelComite);
+        plazo.Estado.Should().Be(EstadoDePlazo.Anulado);
+
+        var avisos = await db.Notificaciones.AsNoTracking()
+            .Where(n => n.EventoOrigen.Id == desactivacion.eventoId).ToListAsync();
+        var aviso = avisos.Where(n => n.Destinatario.CuentaId.Valor == evaluador).Should().ContainSingle().Subject;
+        aviso.Tipo.Should().Be("UsuarioDesactivado");
+        aviso.Contenido.QueOcurrio.Should().Contain("EvaluadorExterno").And.Contain("Fin de contrato");
+        aviso.Contenido.Accion.Descripcion.Should().Be("Ninguna");
+        aviso.Contenido.Enlace.Should().Be("/");
+    }
+
+    [Fact]
+    public async Task C6_DatosDePagoReporteFinancieroYDesembolsoReprogramadoNotificanSinDatosSensibles()
+    {
+        var becarioPropio = Guid.NewGuid();
+        var datosPropios = Sobre("DatosDePagoRegistrados", new
+        {
+            becarioId = becarioPropio, ultimosCuatro = "1234", titularTerceroConfirmado = false,
+            ocurridoEn = DateTimeOffset.UtcNow
+        });
+        var becarioTercero = Guid.NewGuid();
+        var datosTercero = Sobre("DatosDePagoRegistrados", new
+        {
+            becarioId = becarioTercero, ultimosCuatro = "5678", titularTerceroConfirmado = true,
+            ocurridoEn = DateTimeOffset.UtcNow
+        });
+        var usuarioReporte = Guid.NewGuid();
+        var reporteId = Guid.NewGuid();
+        var reporte = Sobre("ReporteFinancieroListo", new
+        {
+            reporteId, usuarioId = usuarioReporte, formato = "pdf", fechaDeCorte = "2026-12-15",
+            estado = "Listo", archivoDisponible = true,
+            urlFirmada = "https://almacenamiento.prueba/privado?token=secreto"
+        });
+        var becarioReprogramado = Guid.NewGuid();
+        var reprogramado = Sobre("DesembolsoReprogramado", new
+        {
+            becaId = Guid.NewGuid(), becarioId = becarioReprogramado, desembolsoId = Guid.NewGuid(),
+            desembolsoOrigenId = Guid.NewGuid(), monto = 1250.5m, moneda = "USD",
+            fechaProgramada = "2027-02-15", estado = "Programado", destinatarioTipo = "Becario",
+            destinatarioId = becarioReprogramado, ocurridoEn = DateTimeOffset.UtcNow
+        });
+
+        foreach (var sobre in new[] { datosPropios, datosTercero, reporte, reprogramado })
+            await Publicar(sobre);
+        await ProcesarBandeja();
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+
+        var avisoPropio = (await db.Notificaciones.AsNoTracking()
+                .Where(n => n.EventoOrigen.Id == datosPropios.eventoId).ToListAsync())
+            .Should().ContainSingle().Subject;
+        avisoPropio.Destinatario.CuentaId.Valor.Should().Be(becarioPropio);
+        avisoPropio.Contenido.QueOcurrio.Should().Contain("1234").And.NotContain("tercero");
+        avisoPropio.Contenido.Enlace.Should().Be("/becas/datos-de-pago");
+
+        var avisosTercero = await db.Notificaciones.AsNoTracking()
+            .Where(n => n.EventoOrigen.Id == datosTercero.eventoId).ToListAsync();
+        avisosTercero.Should().HaveCount(3);
+        var delBecario = avisosTercero.Should().ContainSingle(n => n.Destinatario.CuentaId.Valor == becarioTercero).Subject;
+        delBecario.Contenido.QueOcurrio.Should().Contain("5678").And.Contain("tercero");
+        var financieros = avisosTercero.Where(n => n.Destinatario.CuentaId.Valor != becarioTercero).ToList();
+        financieros.Select(n => n.Destinatario.CuentaId.Valor).Should().BeEquivalentTo(
+            new[] { ApiDePrueba.AdministradorFinanciero, ApiDePrueba.SegundoFinanciero });
+        financieros.Should().OnlyContain(n => n.Contenido.QueOcurrio.Contains("5678")
+                                               && n.Contenido.Enlace == "/desembolsos"
+                                               && n.Contenido.Accion.Descripcion == "Ninguna");
+
+        var avisoReporte = (await db.Notificaciones.AsNoTracking()
+                .Where(n => n.EventoOrigen.Id == reporte.eventoId).ToListAsync())
+            .Should().ContainSingle().Subject;
+        avisoReporte.Destinatario.CuentaId.Valor.Should().Be(usuarioReporte);
+        avisoReporte.Contenido.QueOcurrio.Should().Contain("PDF").And.Contain("15/12/2026")
+            .And.NotContain("secreto").And.NotContain("https://");
+        avisoReporte.Contenido.Accion.Descripcion.Should().Be("Descargue el reporte financiero");
+        avisoReporte.Contenido.Enlace.Should().Be($"/desembolsos/reportes/{reporteId}");
+
+        var avisoReprogramado = (await db.Notificaciones.AsNoTracking()
+                .Where(n => n.EventoOrigen.Id == reprogramado.eventoId).ToListAsync())
+            .Should().ContainSingle().Subject;
+        avisoReprogramado.Destinatario.CuentaId.Valor.Should().Be(becarioReprogramado);
+        avisoReprogramado.Contenido.QueOcurrio.Should().Contain("USD").And.Contain("15/02/2027")
+            .And.Contain("reprogramado");
+        avisoReprogramado.Contenido.Accion.Descripcion.Should().Be("Ninguna");
+        avisoReprogramado.Contenido.Enlace.Should().Be("/becas/desembolsos");
     }
 
     private static SobreDePrueba Sobre(string tipo, object contenido) =>

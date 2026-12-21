@@ -1,3 +1,4 @@
+using System.Reflection;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Recordatorios;
 
@@ -226,4 +227,140 @@ public class PlazoDelComiteTests
         politica.AntelacionesDelComite.DeUrgencia.Should().Be(12);
         politica.CambiarAntelacionesDelComite(new[] { 0 }, Ahora).Error.Should().Be(RecordatoriosErrors.HorasFueraDeRango);
     }
+
+    [Fact]
+    public void HU_64_MismoLoteId_AgrupaLasEvaluacionesEnUnUnicoAviso()
+    {
+        var plazo = Abrir();
+        var lote = Guid.NewGuid();
+        for (var i = 0; i < 8; i++)
+            plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora.AddSeconds(i), lote);
+
+        plazo.AsignacionesSinAvisar.Should().Be(8);
+        plazo.LotesListosParaAvisar(Ahora.AddSeconds(30), TimeSpan.FromMinutes(1)).Should().BeEmpty();
+        plazo.LotesListosParaAvisar(Ahora.AddMinutes(2), TimeSpan.FromMinutes(1))
+            .Should().ContainSingle().Which.Should().Be(new AvisoDeLoteListo(lote, 8));
+
+        plazo.RegistrarAvisoDeLote(lote, Ahora.AddMinutes(2));
+
+        plazo.AsignacionesSinAvisar.Should().Be(0);
+        plazo.AvisosEnviados.Should().Be(1);
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>()
+            .Should().ContainSingle(e => e.Cantidad == 8 && e.LoteId == lote);
+    }
+
+    [Fact]
+    public void HU_64_DosLotesDistintos_NoSeMezclanNiReinicianSusTemporizadores()
+    {
+        var plazo = Abrir();
+        var loteA = Guid.NewGuid();
+        var loteB = Guid.NewGuid();
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora, loteA);
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora.AddSeconds(30), loteB);
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora.AddSeconds(50), loteA);
+
+        plazo.AsignacionesSinAvisar.Should().Be(3);
+        plazo.LotesListosParaAvisar(Ahora.AddSeconds(95), TimeSpan.FromMinutes(1))
+            .Should().ContainSingle().Which.Should().Be(new AvisoDeLoteListo(loteB, 1));
+        plazo.LotesListosParaAvisar(Ahora.AddSeconds(120), TimeSpan.FromMinutes(1))
+            .Should().BeEquivalentTo(new[] { new AvisoDeLoteListo(loteA, 2), new AvisoDeLoteListo(loteB, 1) });
+
+        plazo.RegistrarAvisoDeLote(loteA, Ahora.AddSeconds(120));
+        plazo.RegistrarAvisoDeLote(loteB, Ahora.AddSeconds(120));
+
+        plazo.AsignacionesSinAvisar.Should().Be(0);
+        plazo.AvisosEnviados.Should().Be(2);
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>()
+            .Should().BeEquivalentTo(new[]
+            {
+                new { Cantidad = 2, LoteId = (Guid?)loteA },
+                new { Cantidad = 1, LoteId = (Guid?)loteB }
+            });
+    }
+
+    [Fact]
+    public void HU_64_SinLoteId_MantieneElRespaldoPorVentanaDeUnMinuto()
+    {
+        var plazo = Abrir();
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora);
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora.AddSeconds(20));
+
+        plazo.AsignacionesSinAvisar.Should().Be(2);
+        plazo.AvisoPendiente(Ahora.AddSeconds(79), TimeSpan.FromMinutes(1)).Should().BeNull();
+        plazo.LotesListosParaAvisar(Ahora.AddSeconds(80), TimeSpan.FromMinutes(1))
+            .Should().ContainSingle().Which.Should().Be(new AvisoDeLoteListo(null, 2));
+        plazo.AvisoPendiente(Ahora.AddSeconds(80), TimeSpan.FromMinutes(1)).Should().Be(2);
+
+        plazo.RegistrarAviso(Ahora.AddSeconds(80));
+
+        plazo.AsignacionesSinAvisar.Should().Be(0);
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>()
+            .Should().ContainSingle(e => e.Cantidad == 2 && e.LoteId == null);
+    }
+
+    [Fact]
+    public void HU_64_QuitarEvaluacion_DescuentaDelLotePendienteYEliminaElLoteVacio()
+    {
+        var plazo = Abrir();
+        var lote = Guid.NewGuid();
+        var evaluacion1 = Guid.NewGuid();
+        var evaluacion2 = Guid.NewGuid();
+        var evaluacion3 = Guid.NewGuid();
+        plazo.AgregarEvaluacion(evaluacion1, Cierre, avisar: true, Ahora, lote);
+        plazo.AgregarEvaluacion(evaluacion2, Cierre, avisar: true, Ahora, lote);
+        plazo.AgregarEvaluacion(evaluacion3, Cierre, avisar: true, Ahora, lote);
+
+        plazo.QuitarEvaluacion(evaluacion1, Ahora.AddSeconds(10));
+
+        plazo.AsignacionesSinAvisar.Should().Be(2);
+        plazo.LotesListosParaAvisar(Ahora.AddMinutes(2), TimeSpan.FromMinutes(1))
+            .Should().ContainSingle().Which.Should().Be(new AvisoDeLoteListo(lote, 2));
+
+        plazo.QuitarEvaluacion(evaluacion2, Ahora.AddSeconds(20));
+        plazo.QuitarEvaluacion(evaluacion3, Ahora.AddSeconds(30));
+
+        plazo.Estado.Should().Be(EstadoDePlazo.Cumplido);
+        plazo.AsignacionesSinAvisar.Should().Be(0);
+        plazo.LotesListosParaAvisar(Ahora.AddMinutes(2), TimeSpan.FromMinutes(1)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void HU_64_QuitarEvaluacion_DeUnLote_NoAlteraOtroLote()
+    {
+        var plazo = Abrir();
+        var loteA = Guid.NewGuid();
+        var loteB = Guid.NewGuid();
+        var deA = Guid.NewGuid();
+        plazo.AgregarEvaluacion(deA, Cierre, avisar: true, Ahora, loteA);
+        plazo.AgregarEvaluacion(Guid.NewGuid(), Cierre, avisar: true, Ahora, loteB);
+
+        plazo.QuitarEvaluacion(deA, Ahora.AddSeconds(5));
+
+        plazo.AsignacionesSinAvisar.Should().Be(1);
+        plazo.LotesListosParaAvisar(Ahora.AddMinutes(2), TimeSpan.FromMinutes(1))
+            .Should().ContainSingle().Which.Should().Be(new AvisoDeLoteListo(loteB, 1));
+    }
+
+    [Fact]
+    public void HU_64_FilaLegadaConAsignacionesSinAvisarSinLotes_UsaElRespaldoPorVentana()
+    {
+        var plazo = Abrir();
+        Establecer(plazo, nameof(Plazo.AsignacionesSinAvisar), 3);
+        Establecer(plazo, nameof(Plazo.UltimaAsignacionEn), Ahora);
+
+        plazo.LotesListosParaAvisar(Ahora.AddSeconds(30), TimeSpan.FromMinutes(1)).Should().BeEmpty();
+        plazo.LotesListosParaAvisar(Ahora.AddSeconds(60), TimeSpan.FromMinutes(1))
+            .Should().ContainSingle().Which.Should().Be(new AvisoDeLoteListo(null, 3));
+        plazo.AvisoPendiente(Ahora.AddSeconds(60), TimeSpan.FromMinutes(1)).Should().Be(3);
+
+        plazo.RegistrarAvisoDeLote(null, Ahora.AddSeconds(60));
+
+        plazo.AsignacionesSinAvisar.Should().Be(0);
+        plazo.AvisosEnviados.Should().Be(1);
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>()
+            .Should().ContainSingle(e => e.Cantidad == 3 && e.LoteId == null);
+    }
+
+    private static void Establecer(object objeto, string propiedad, object? valor) =>
+        objeto.GetType().GetProperty(propiedad)!.GetSetMethod(nonPublic: true)!.Invoke(objeto, new[] { valor });
 }

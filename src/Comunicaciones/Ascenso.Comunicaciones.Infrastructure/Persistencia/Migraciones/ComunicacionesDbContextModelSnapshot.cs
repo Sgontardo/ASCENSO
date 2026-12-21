@@ -299,6 +299,13 @@ namespace Ascenso.Comunicaciones.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid[]")
                         .HasColumnName("evaluaciones");
 
+                    b.Property<string>("_lotesPendientes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lotes_sin_avisar")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<List<int>>("_recordatoriosEnviados")
                         .IsRequired()
                         .HasColumnType("integer[]")

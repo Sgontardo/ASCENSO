@@ -218,6 +218,43 @@ public sealed class CatalogoDeNotificaciones
                 $"Se modificaron sus datos de pago: ahora la cuenta termina en {e.Texto("ultimosCuatroNuevo")}.",
                 "Si usted no hizo este cambio, comuníquese con la Fundación", null, "/becas/datos-de-pago")
         });
+        // HU-40 (RD-25): solo los últimos 4 dígitos; si la cuenta es de tercero, también avisa a Finanzas.
+        Agregar("DatosDePagoRegistrados", "Datos de pago registrados", e =>
+        {
+            var ultimosCuatro = e.Texto("ultimosCuatro");
+            var cuentaDeTercero = e.Booleano("titularTerceroConfirmado");
+            var solicitudes = new List<SolicitudDeNotificacion>
+            {
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    cuentaDeTercero
+                        ? $"Se registraron sus datos de pago para una cuenta de tercero terminada en {ultimosCuatro}."
+                        : $"Se registraron sus datos de pago: la cuenta termina en {ultimosCuatro}.",
+                    "Si usted no registró estos datos, comuníquese con la Fundación", null, "/becas/datos-de-pago")
+            };
+            if (cuentaDeTercero)
+                solicitudes.Add(Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                    $"Se registró una cuenta de tercero terminada en {ultimosCuatro} para un becario.",
+                    null, null, "/desembolsos"));
+            return solicitudes;
+        });
+        // HU-50: nunca se incluye una URL firmada; solo el formato, la fecha de corte y si hay archivo.
+        Agregar("ReporteFinancieroListo", "Reporte financiero listo", e =>
+        {
+            var archivoDisponible = e.Booleano("archivoDisponible");
+            var texto = $"Su reporte financiero en formato {e.Texto("formato").ToUpperInvariant()} con fecha de corte " +
+                $"{e.FechaTexto("fechaDeCorte")} está listo. " +
+                (archivoDisponible ? "El archivo está disponible para descarga." : "El archivo no está disponible.");
+            return [Para(e, DestinatarioSolicitado.Usuario(e.Id("usuarioId")), texto,
+                archivoDisponible ? "Descargue el reporte financiero" : null, null,
+                $"/desembolsos/reportes/{e.Id("reporteId")}")];
+        });
+        Agregar("DesembolsoReprogramado", "Desembolso reprogramado", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Su desembolso de {e.Monto("monto")} {e.Texto("moneda")} fue reprogramado para el " +
+                $"{e.FechaTexto("fechaProgramada")}.",
+                null, null, "/becas/desembolsos")
+        });
 
         // ── Área 6 · Reportería ─────────────────────────────────────────────────────────────────────────────────
         // HU-67: confirmación al becario de lo que decidió sobre su presentación al donante (CA-67.2).
@@ -255,6 +292,17 @@ public sealed class CatalogoDeNotificaciones
         {
             Para(e, DestinatarioSolicitado.Usuario(e.Id("solicitanteId")), $"No se pudo generar su paquete de auditoría: {e.Texto("motivo")}",
                 "Regenere la exportación", null, $"/reporteria/auditoria/exportaciones/{e.Id("exportacionParaAuditoriaId")}")
+        });
+        // HU-70 CA-70.5: la verificación diaria detectó un sello que no coincide; alerta a la Dirección.
+        Agregar("IntegridadDeBitacoraComprometida", "Alerta: integridad de bitácora comprometida", e =>
+        {
+            var secuencia = e.EnteroLargo("secuencia");
+            var registroAfectado = e.IdOpcional("registroAfectadoId");
+            var texto = $"La verificación de integridad de la bitácora detectó una alteración en la secuencia {secuencia}" +
+                (registroAfectado is { } registro ? $" (registro afectado {registro})" : string.Empty) +
+                $". Motivo: {e.Texto("motivo")}.";
+            return [Para(e, DestinatarioSolicitado.ConRol("Direccion"), texto,
+                "Revise de inmediato la bitácora de auditoría y el registro afectado", null, "/auditoria/bitacora")];
         });
 
         Agregar("ReporteDeImpactoEnviado", "Reporte de impacto de su aporte", e => new[]
@@ -336,6 +384,26 @@ public sealed class CatalogoDeNotificaciones
             Para(e, DestinatarioSolicitado.Usuario(e.Id("usuarioId")),
                 $"Se ingresaron {e.Entero("intentos")} códigos de verificación incorrectos y su inicio de sesión quedó bloqueado 15 minutos.",
                 "Si no fue usted, avise a la Dirección para que restablezca su segundo factor", null, "/")
+        });
+
+        // HU-75: la Dirección desactivó al usuario; además de anular sus plazos, se le avisa por su cuenta.
+        Agregar("UsuarioDesactivado", "Su cuenta fue desactivada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Usuario(e.Id("usuarioId")),
+                $"Su cuenta fue desactivada. Tipo: {e.Texto("tipo")}. Motivo: {e.Texto("motivo")}.",
+                null, null, "/")
+        });
+        // HU-75 (CA-75.4): cambio de tipo o alcance; rige desde la siguiente operación.
+        Agregar("PermisosDeUsuarioCambiados", "Cambios en sus permisos de acceso", e =>
+        {
+            var alcanceNuevo = e.Texto("alcanceNuevo");
+            var programasNuevos = e.Textos("programasNuevos");
+            var alcance = string.Equals(alcanceNuevo, "Todos", StringComparison.OrdinalIgnoreCase)
+                ? "todos los programas"
+                : $"{programasNuevos.Length} {(programasNuevos.Length == 1 ? "programa" : "programas")}";
+            return [Para(e, DestinatarioSolicitado.Usuario(e.Id("usuarioId")),
+                $"Su tipo de usuario es ahora {e.Texto("tipoNuevo")} con alcance de {alcance}. " +
+                "El cambio rige desde su siguiente operación.", null, null, "/")];
         });
 
         _entradas[TipoDestinatarioSinCorreo] = ("Destinatario sin correo", _ => Array.Empty<SolicitudDeNotificacion>());
@@ -533,6 +601,10 @@ public sealed class CatalogoDeNotificaciones
 
         public int Entero(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetInt32() : throw Falta(campo);
+
+        public long EnteroLargo(string campo) =>
+            Campo(campo) is { ValueKind: JsonValueKind.Number } valor && valor.TryGetInt64(out var n)
+                ? n : throw Falta(campo);
 
         public string Monto(string campo) =>
             Campo(campo) is { ValueKind: JsonValueKind.Number } valor ? valor.GetDecimal().ToString("N2", Venezuela) : throw Falta(campo);

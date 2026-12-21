@@ -17,6 +17,7 @@ public sealed class Plazo : RaizDeAgregado
 {
     private readonly List<int> _recordatoriosEnviados = new();
     private readonly List<Guid> _evaluaciones = new();
+    private readonly List<LoteDeAvisoPendiente> _lotesPendientes = new();
 
     public PlazoId Id { get; private set; }
     public TipoDePlazo Tipo { get; private set; }
@@ -113,17 +114,32 @@ public sealed class Plazo : RaizDeAgregado
 
     /// <summary>
     /// Suma una evaluación asignada al evaluador. Idempotente por evaluación (el outbox entrega al menos una vez).
-    /// Con <paramref name="avisar"/> la asignación entra en el próximo aviso agrupado (CA-64.1).
+    /// Con <paramref name="avisar"/> la asignación entra en el lote de aviso indicado por <paramref name="loteId"/>
+    /// (o en el respaldo por ventana cuando es null), sin reiniciar el temporizador de otros lotes (CA-64.1).
     /// </summary>
-    public void AgregarEvaluacion(Guid evaluacionId, DateTimeOffset fechaLimite, bool avisar, DateTimeOffset ahora)
+    public void AgregarEvaluacion(Guid evaluacionId, DateTimeOffset fechaLimite, bool avisar, DateTimeOffset ahora,
+        Guid? loteId = null)
     {
         if (Estado != EstadoDePlazo.Pendiente || _evaluaciones.Contains(evaluacionId))
             return;
         _evaluaciones.Add(evaluacionId);
         if (avisar)
         {
-            AsignacionesSinAvisar++;
-            UltimaAsignacionEn = ahora;
+            var indice = _lotesPendientes.FindIndex(l => l.LoteId == loteId);
+            if (indice >= 0)
+            {
+                var lote = _lotesPendientes[indice];
+                if (!lote.Evaluaciones.Contains(evaluacionId))
+                    lote.Evaluaciones.Add(evaluacionId);
+                _lotesPendientes[indice] = lote with { UltimaAsignacionEn = ahora };
+            }
+            else
+            {
+                _lotesPendientes.Add(new LoteDeAvisoPendiente(loteId, new List<Guid> { evaluacionId }, ahora));
+            }
+            if (loteId is null)
+                UltimaAsignacionEn = ahora;
+            AsignacionesSinAvisar = _lotesPendientes.Sum(l => l.Evaluaciones.Count);
         }
         Reprogramar(fechaLimite, ahora);
     }
@@ -133,23 +149,71 @@ public sealed class Plazo : RaizDeAgregado
     {
         if (Estado != EstadoDePlazo.Pendiente || !_evaluaciones.Remove(evaluacionId))
             return;
-        if (AsignacionesSinAvisar > _evaluaciones.Count)
-            AsignacionesSinAvisar = _evaluaciones.Count;
+        var estabaEnLote = false;
+        foreach (var lote in _lotesPendientes)
+        {
+            if (lote.Evaluaciones.Remove(evaluacionId))
+                estabaEnLote = true;
+        }
+        _lotesPendientes.RemoveAll(l => l.Evaluaciones.Count == 0);
+        if (_lotesPendientes.Count > 0 || estabaEnLote)
+            AsignacionesSinAvisar = _lotesPendientes.Sum(l => l.Evaluaciones.Count);
+        else if (AsignacionesSinAvisar > _evaluaciones.Count)
+            AsignacionesSinAvisar = _evaluaciones.Count; // fila legada sin lotes persistidos
         if (_evaluaciones.Count == 0)
             Cumplir(ahora);
     }
 
+    /// <summary>
+    /// Lotes cuyas asignaciones ya se pueden avisar: los lotes con <c>LoteId</c> cuando pasó la ventana desde su
+    /// última asignación, el lote de respaldo (<c>LoteId == null</c>) usando también <see cref="UltimaAsignacionEn"/>
+    /// y, por compatibilidad, las filas legadas con asignaciones sin avisar y sin lotes persistidos.
+    /// </summary>
+    public IReadOnlyList<AvisoDeLoteListo> LotesListosParaAvisar(DateTimeOffset ahora, TimeSpan ventana)
+    {
+        if (Estado != EstadoDePlazo.Pendiente || AsignacionesSinAvisar <= 0)
+            return Array.Empty<AvisoDeLoteListo>();
+
+        var limite = ahora - ventana;
+        if (_lotesPendientes.Count == 0)
+            return UltimaAsignacionEn is { } ultima && ultima <= limite
+                ? [new AvisoDeLoteListo(null, AsignacionesSinAvisar)]
+                : Array.Empty<AvisoDeLoteListo>();
+
+        var listos = new List<AvisoDeLoteListo>();
+        foreach (var lote in _lotesPendientes)
+        {
+            var ultima = lote.LoteId is null
+                ? UltimaAsignacionEn ?? lote.UltimaAsignacionEn
+                : lote.UltimaAsignacionEn;
+            if (ultima <= limite && lote.Evaluaciones.Count > 0)
+                listos.Add(new AvisoDeLoteListo(lote.LoteId, lote.Evaluaciones.Count));
+        }
+        return listos;
+    }
+
     /// <summary>Cuántas asignaciones avisar, si el lote ya se cerró (pasó la ventana sin asignaciones nuevas).</summary>
     public int? AvisoPendiente(DateTimeOffset ahora, TimeSpan ventana) =>
-        Estado == EstadoDePlazo.Pendiente && AsignacionesSinAvisar > 0 && UltimaAsignacionEn <= ahora - ventana
-            ? AsignacionesSinAvisar : null;
+        LotesListosParaAvisar(ahora, ventana).FirstOrDefault()?.Cantidad;
 
-    public void RegistrarAviso(DateTimeOffset ahora)
+    public void RegistrarAvisoDeLote(Guid? loteId, DateTimeOffset ahora)
     {
-        Registrar(new AsignacionesAvisadasAlComite(Id, ResponsableId, AsignacionesSinAvisar, FechaLimite, ahora));
+        var indice = _lotesPendientes.FindIndex(l => l.LoteId == loteId);
+        var lote = indice >= 0 ? _lotesPendientes[indice] : null;
+        var cantidad = lote?.Evaluaciones.Count
+            ?? (_lotesPendientes.Count == 0 ? AsignacionesSinAvisar : 0);
+        if (cantidad <= 0)
+            return;
+
+        if (indice >= 0)
+            _lotesPendientes.RemoveAt(indice);
+        Registrar(new AsignacionesAvisadasAlComite(Id, ResponsableId, cantidad, FechaLimite, ahora, loteId));
         AvisosEnviados++;
-        AsignacionesSinAvisar = 0;
+        AsignacionesSinAvisar = _lotesPendientes.Sum(l => l.Evaluaciones.Count);
     }
+
+    public void RegistrarAviso(DateTimeOffset ahora) =>
+        RegistrarAvisoDeLote(_lotesPendientes.FirstOrDefault()?.LoteId, ahora);
 
     /// <summary>
     /// Specification del comité: la antelación en horas que toca ahora. Si el proceso estuvo detenido y se juntaron

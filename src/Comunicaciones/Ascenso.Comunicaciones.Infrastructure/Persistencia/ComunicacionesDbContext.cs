@@ -1,8 +1,10 @@
+using System.Text.Json;
 using Ascenso.Comunicaciones.Domain.Comun;
 using Ascenso.Comunicaciones.Domain.Consultas;
 using Ascenso.Comunicaciones.Infrastructure.Consultas;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Recordatorios;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +21,9 @@ public sealed class ComunicacionesDbContext : DbContext
 
     /// <summary>Nombre de la propiedad sombra que EF Core mapea a la columna de sistema xmin.</summary>
     public const string Version = "Version";
+
+    /// <summary>Opciones estables (camelCase) para la columna jsonb de los lotes pendientes de aviso.</summary>
+    internal static readonly JsonSerializerOptions OpcionesJsonDeLotes = new(JsonSerializerDefaults.Web);
 
     public ComunicacionesDbContext(DbContextOptions<ComunicacionesDbContext> options) : base(options) { }
 
@@ -122,6 +127,11 @@ public sealed class ComunicacionesDbContext : DbContext
         plazo.Ignore(p => p.Evaluaciones);
         plazo.Ignore(p => p.Pendientes);
         plazo.Property<List<Guid>>("_evaluaciones").HasColumnName("evaluaciones");
+        plazo.Property<List<LoteDeAvisoPendiente>>("_lotesPendientes")
+            .HasColumnName("lotes_sin_avisar")
+            .HasColumnType("jsonb")
+            .HasDefaultValueSql("'[]'::jsonb")
+            .HasConversion(new LotesDeAvisoPendienteConverter(), new LotesDeAvisoPendienteComparer());
         plazo.HasIndex(p => new { p.Tipo, p.ReferenciaId }).IsUnique().HasFilter("estado = 'Pendiente'");
         plazo.HasIndex(p => new { p.Estado, p.FechaLimite });
         plazo.HasIndex(p => p.AsignacionesSinAvisar).HasFilter("asignaciones_sin_avisar > 0");
@@ -261,3 +271,24 @@ public sealed class ComunicacionesDbContext : DbContext
 internal sealed class UsuarioIdConverter() : ValueConverter<UsuarioId, Guid>(id => id.Valor, valor => new UsuarioId(valor));
 internal sealed class NotificacionIdConverter() : ValueConverter<NotificacionId, Guid>(id => id.Valor, valor => new NotificacionId(valor));
 internal sealed class PlazoIdConverter() : ValueConverter<PlazoId, Guid>(id => id.Valor, valor => new PlazoId(valor));
+
+/// <summary>Serializa los lotes pendientes de aviso como JSON camelCase estable en la columna jsonb.</summary>
+internal sealed class LotesDeAvisoPendienteConverter()
+    : ValueConverter<List<LoteDeAvisoPendiente>, string>(
+        lotes => JsonSerializer.Serialize(lotes, ComunicacionesDbContext.OpcionesJsonDeLotes),
+        json => string.IsNullOrWhiteSpace(json)
+            ? new List<LoteDeAvisoPendiente>()
+            : JsonSerializer.Deserialize<List<LoteDeAvisoPendiente>>(json, ComunicacionesDbContext.OpcionesJsonDeLotes)
+              ?? new List<LoteDeAvisoPendiente>());
+
+/// <summary>Detecta mutaciones in-place de la lista (y de sus evaluaciones) comparando el JSON serializado.</summary>
+internal sealed class LotesDeAvisoPendienteComparer()
+    : ValueComparer<List<LoteDeAvisoPendiente>>(
+        (izquierda, derecha) => Serializar(izquierda) == Serializar(derecha),
+        lista => Serializar(lista).GetHashCode(StringComparison.Ordinal),
+        lista => JsonSerializer.Deserialize<List<LoteDeAvisoPendiente>>(
+            Serializar(lista), ComunicacionesDbContext.OpcionesJsonDeLotes) ?? new List<LoteDeAvisoPendiente>())
+{
+    private static string Serializar(List<LoteDeAvisoPendiente>? lista) =>
+        JsonSerializer.Serialize(lista ?? new List<LoteDeAvisoPendiente>(), ComunicacionesDbContext.OpcionesJsonDeLotes);
+}

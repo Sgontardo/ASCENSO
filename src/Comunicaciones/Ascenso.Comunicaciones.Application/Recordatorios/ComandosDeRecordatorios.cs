@@ -130,7 +130,7 @@ internal sealed class ManejadoresDeRecordatorios :
                         delComite = abierto.Valor;
                         _plazos.Agregar(delComite);
                     }
-                    delComite.AgregarEvaluacion(accion.EvaluacionId, accion.FechaLimite, accion.Avisar, ahora);
+                    delComite.AgregarEvaluacion(accion.EvaluacionId, accion.FechaLimite, accion.Avisar, ahora, accion.LoteId);
                     break;
                 case OperacionSobrePlazo.Abrir when pendientes.Count > 0:
                     foreach (var plazo in pendientes)
@@ -207,17 +207,24 @@ internal sealed class ManejadoresDeRecordatorios :
             return RecordatoriosErrors.PlazoNoEncontrado;
 
         var ahora = _reloj.Ahora;
-        if (plazo.AvisoPendiente(ahora, VentanaDelLote) is not { } cantidad)
+        var lotes = plazo.LotesListosParaAvisar(ahora, VentanaDelLote);
+        if (lotes.Count == 0)
             return false;
 
-        var evento = new ReferenciaDeEvento(IdFijo($"{plazo.Id.Valor:N}|aviso|{plazo.AvisosEnviados + 1}"), "AsignacionesAlComite", ahora);
-        var creada = await _creador.CrearAsync(
-            ContenidoDeRecordatorios.AvisoDeAsignaciones(plazo, cantidad, _horario.ALaHoraLocal(plazo.FechaLimite)),
-            evento, new HashSet<(UsuarioId, string)>(), ct);
-        if (creada.EsFallo)
-            return creada.Error;
+        foreach (var lote in lotes)
+        {
+            var clave = lote.LoteId is { } loteId
+                ? $"{plazo.Id.Valor:N}|lote|{loteId:N}|{plazo.AvisosEnviados + 1}"
+                : $"{plazo.Id.Valor:N}|aviso|{plazo.AvisosEnviados + 1}";
+            var evento = new ReferenciaDeEvento(IdFijo(clave), "AsignacionesAlComite", ahora);
+            var creada = await _creador.CrearAsync(
+                ContenidoDeRecordatorios.AvisoDeAsignaciones(plazo, lote.Cantidad, _horario.ALaHoraLocal(plazo.FechaLimite)),
+                evento, new HashSet<(UsuarioId, string)>(), ct);
+            if (creada.EsFallo)
+                return creada.Error;
 
-        plazo.RegistrarAviso(ahora);
+            plazo.RegistrarAvisoDeLote(lote.LoteId, ahora);
+        }
         return true;
     }
 

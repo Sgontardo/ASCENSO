@@ -337,4 +337,169 @@ public class CatalogoDeNotificacionesTests
 
         traducir.Should().Throw<FormatException>().WithMessage("*becarioId*");
     }
+
+    [Fact]
+    public void HU_70_IntegridadDeBitacoraComprometida_AlertaALaDireccionConSecuenciaLargaYRegistroAfectado()
+    {
+        var secuencia = (long)int.MaxValue + 1234L;
+        var registroAfectado = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("IntegridadDeBitacoraComprometida", Json(new
+        {
+            registroAfectadoId = registroAfectado, secuencia, motivo = "El sello no coincide",
+            detectadaEn = DateTimeOffset.UtcNow, registroDeAlertaId = Guid.NewGuid(),
+            destinatarios = new[] { "Direccion" }
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("IntegridadDeBitacoraComprometida").Should().Be("Alerta: integridad de bitácora comprometida");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.ConRol("Direccion"));
+        solicitud.QueOcurrio.Should().Contain(secuencia.ToString()).And.Contain(registroAfectado.ToString())
+            .And.Contain("El sello no coincide");
+        solicitud.AccionEsperada.Should().Be("Revise de inmediato la bitácora de auditoría y el registro afectado");
+        solicitud.Enlace.Should().Be("/auditoria/bitacora");
+    }
+
+    [Fact]
+    public void HU_70_IntegridadDeBitacoraComprometida_SinRegistroAfectado_SigueSiendoLegible()
+    {
+        var secuencia = (long)int.MaxValue + 99L;
+
+        var solicitud = _catalogo.Traducir("IntegridadDeBitacoraComprometida", Json(new
+        {
+            registroAfectadoId = (Guid?)null, secuencia, motivo = "Tramo incompleto",
+            detectadaEn = DateTimeOffset.UtcNow, registroDeAlertaId = Guid.NewGuid(),
+            destinatarios = new[] { "Direccion" }
+        })).Should().ContainSingle().Subject;
+
+        solicitud.QueOcurrio.Should().Contain(secuencia.ToString()).And.Contain("Tramo incompleto");
+        solicitud.Enlace.Should().Be("/auditoria/bitacora");
+    }
+
+    [Fact]
+    public void HU_75_UsuarioDesactivado_NotificaAlUsuarioConTipoYMotivo()
+    {
+        var usuario = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("UsuarioDesactivado", Json(new
+        {
+            usuarioId = usuario, tipo = "EvaluadorExterno", clase = "Evaluador", motivo = "Fin de contrato",
+            ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("UsuarioDesactivado").Should().Be("Su cuenta fue desactivada");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(usuario));
+        solicitud.QueOcurrio.Should().Contain("EvaluadorExterno").And.Contain("Fin de contrato");
+        solicitud.AccionEsperada.Should().BeNull();
+        solicitud.Enlace.Should().Be("/");
+    }
+
+    [Theory]
+    [InlineData("Todos", new string[0], "todos los programas")]
+    [InlineData("Programas", new[] { "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333" }, "3 programas")]
+    public void HU_75_PermisosDeUsuarioCambiados_InformaTipoNuevoAlcanceYVigencia(
+        string alcanceNuevo, string[] programasNuevos, string alcanceEsperado)
+    {
+        var usuario = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("PermisosDeUsuarioCambiados", Json(new
+        {
+            usuarioId = usuario, tipoAnterior = "Coordinador", tipoNuevo = "Direccion",
+            alcanceAnterior = "Programas", programasAnteriores = new[] { Guid.NewGuid() },
+            alcanceNuevo, programasNuevos, ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("PermisosDeUsuarioCambiados").Should().Be("Cambios en sus permisos de acceso");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(usuario));
+        solicitud.QueOcurrio.Should().Contain("Direccion").And.Contain(alcanceEsperado)
+            .And.Contain("siguiente operación");
+        solicitud.AccionEsperada.Should().BeNull();
+        solicitud.Enlace.Should().Be("/");
+    }
+
+    [Fact]
+    public void HU_40_DatosDePagoRegistrados_Propio_SoloNotificaAlBecarioConUltimosCuatro()
+    {
+        var becario = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("DatosDePagoRegistrados", Json(new
+        {
+            becarioId = becario, ultimosCuatro = "4321", titularTerceroConfirmado = false,
+            ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("DatosDePagoRegistrados").Should().Be("Datos de pago registrados");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        solicitud.QueOcurrio.Should().Contain("4321").And.NotContain("tercero");
+        solicitud.AccionEsperada.Should().Be("Si usted no registró estos datos, comuníquese con la Fundación");
+        solicitud.Enlace.Should().Be("/becas/datos-de-pago");
+    }
+
+    [Fact]
+    public void HU_40_DatosDePagoRegistrados_CuentaDeTercero_AvisaTambienAAdministradorFinanciero()
+    {
+        var becario = Guid.NewGuid();
+
+        var avisos = _catalogo.Traducir("DatosDePagoRegistrados", Json(new
+        {
+            becarioId = becario, ultimosCuatro = "9876", titularTerceroConfirmado = true,
+            ocurridoEn = DateTimeOffset.UtcNow
+        }));
+
+        avisos.Should().HaveCount(2);
+        var delBecario = avisos.Should().ContainSingle(a => a.Destinatario == DestinatarioSolicitado.Becario(becario)).Subject;
+        delBecario.QueOcurrio.Should().Contain("9876").And.Contain("tercero");
+        delBecario.AccionEsperada.Should().Be("Si usted no registró estos datos, comuníquese con la Fundación");
+        delBecario.Enlace.Should().Be("/becas/datos-de-pago");
+
+        var financiero = avisos.Should().ContainSingle(a =>
+            a.Destinatario == DestinatarioSolicitado.ConRol("AdministradorFinanciero")).Subject;
+        financiero.QueOcurrio.Should().Contain("9876").And.Contain("tercero");
+        financiero.AccionEsperada.Should().BeNull();
+        financiero.Enlace.Should().Be("/desembolsos");
+    }
+
+    [Theory]
+    [InlineData(true, "Descargue el reporte financiero", "El archivo está disponible")]
+    [InlineData(false, null, "El archivo no está disponible")]
+    public void HU_50_ReporteFinancieroListo_InformaFormatoFechaYArchivoSinUrlFirmada(
+        bool archivoDisponible, string? accionEsperada, string estadoDelArchivo)
+    {
+        var usuario = Guid.NewGuid();
+        var reporte = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("ReporteFinancieroListo", Json(new
+        {
+            reporteId = reporte, usuarioId = usuario, formato = "pdf", fechaDeCorte = "2026-12-15",
+            estado = "Listo", archivoDisponible,
+            urlFirmada = "https://almacenamiento.prueba/privado?token=secreto"
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("ReporteFinancieroListo").Should().Be("Reporte financiero listo");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(usuario));
+        solicitud.QueOcurrio.Should().Contain("PDF").And.Contain("15/12/2026").And.Contain(estadoDelArchivo)
+            .And.NotContain("secreto").And.NotContain("https://");
+        solicitud.AccionEsperada.Should().Be(accionEsperada);
+        solicitud.Enlace.Should().Be($"/desembolsos/reportes/{reporte}");
+    }
+
+    [Fact]
+    public void HU_44_DesembolsoReprogramado_NotificaAlBecarioMontoMonedaYNuevaFecha()
+    {
+        var becario = Guid.NewGuid();
+        var desembolso = Guid.NewGuid();
+
+        var solicitud = _catalogo.Traducir("DesembolsoReprogramado", Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = becario, desembolsoId = desembolso,
+            desembolsoOrigenId = Guid.NewGuid(), monto = 1500.5m, moneda = "USD",
+            fechaProgramada = "2027-02-15", estado = "Programado", destinatarioTipo = "Becario",
+            destinatarioId = becario, ocurridoEn = DateTimeOffset.UtcNow
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("DesembolsoReprogramado").Should().Be("Desembolso reprogramado");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        solicitud.QueOcurrio.Should().Contain("USD").And.Contain("15/02/2027").And.Contain("reprogramado");
+        solicitud.AccionEsperada.Should().BeNull();
+        solicitud.Enlace.Should().Be("/becas/desembolsos");
+    }
 }
