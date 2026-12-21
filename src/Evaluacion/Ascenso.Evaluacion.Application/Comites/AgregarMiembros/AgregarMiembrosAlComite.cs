@@ -7,6 +7,7 @@ using MediatR;
 namespace Ascenso.Evaluacion.Application.Comites.AgregarMiembros;
 
 /// <summary>El Coordinador agrega uno o varios miembros al comité del programa (HU-14 pasos 3 a 5).</summary>
+[RequierePermiso(PermisosDeEvaluacion.ConformarComite)]
 public sealed record AgregarMiembrosAlComite(Guid ProgramaId, IReadOnlyList<Guid> UsuarioIds)
     : IRequest<Result<RespuestaDelComite>>, IComando, IRequiereProgramaACargo;
 

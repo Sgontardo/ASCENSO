@@ -23,6 +23,9 @@ internal static class AutenticacionDeServicio
     /// <summary>Prefijo de las credenciales de Evaluación hacia Programas (Área 3).</summary>
     internal const string PrefijoServicioProgramas = "EVALUACION_PROGRAMAS";
 
+    /// <summary>Prefijo de las credenciales de Evaluación hacia Administración (Área 7).</summary>
+    internal const string PrefijoServicioAdministracion = "EVALUACION_ADMINISTRACION";
+
     /// <summary>Hay credenciales completas para el servicio indicado.</summary>
     internal static bool TieneCredenciales(IConfiguration configuracion, string prefijo) =>
         !string.IsNullOrWhiteSpace(configuracion[$"{prefijo}_CLIENT_ID"])

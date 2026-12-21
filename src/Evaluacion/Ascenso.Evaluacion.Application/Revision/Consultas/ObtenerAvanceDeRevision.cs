@@ -11,6 +11,7 @@ namespace Ascenso.Evaluacion.Application.Revision.Consultas;
 /// Avance de revisión del ciclo para el Coordinador (HU-19, CA-19.6, FA-2, RD-73, RD-76).
 /// Con el periodo abierto no devuelve puntuaciones, comentarios ni puntajes.
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.CerrarRevision)]
 public sealed record ObtenerAvanceDeRevision(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<AvanceDeRevisionDto>>, IConsulta, IRequiereProgramaACargo;
 

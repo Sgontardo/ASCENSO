@@ -14,6 +14,13 @@ public interface IEvaluacionRepository
     Task<IReadOnlyList<Evaluacion>> ObtenerPendientesDelMiembro(
         UsuarioId miembroId, ProgramaId programaId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Evaluaciones Asignadas o En borrador del evaluador en todos los programas (CA-75.5). Las Enviadas y
+    /// Anuladas no se devuelven.
+    /// </summary>
+    Task<IReadOnlyList<Evaluacion>> ObtenerPendientesDelEvaluador(
+        UsuarioId evaluadorId, CancellationToken ct = default);
+
     /// <summary>La evaluación completa, o null si no existe (HU-17).</summary>
     Task<Evaluacion?> ObtenerPorId(EvaluacionId evaluacionId, CancellationToken ct = default);
 

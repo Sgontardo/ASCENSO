@@ -8,6 +8,7 @@ namespace Ascenso.Evaluacion.Application.Evaluaciones.Consultas;
 /// Bandeja del Coordinador: evaluaciones anuladas del programa cuyas postulaciones necesitan reasignación
 /// (alerta de HU-14 FA-3; la reasignación es de la HU-16).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ConformarComite)]
 public sealed record ObtenerEvaluacionesQueRequierenReasignacion(Guid ProgramaId)
     : IRequest<Result<IReadOnlyList<EvaluacionPorReasignarDto>>>, IConsulta, IRequiereProgramaACargo;
 

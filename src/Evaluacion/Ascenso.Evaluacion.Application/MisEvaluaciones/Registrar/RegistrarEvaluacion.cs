@@ -24,6 +24,7 @@ public interface ISolicitudDeNotas
 // ── Guardar borrador (HU-18 FA-1, RD-64, RD-65) ─────────────────────────────────────────────────
 
 /// <summary>Guarda lo ingresado sin exigir completitud; reemplaza el borrador anterior.</summary>
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record GuardarBorradorDeEvaluacion(Guid EvaluacionId, IReadOnlyList<NotaSolicitada>? Notas)
     : IRequest<Result<NotasDeMiEvaluacionDto>>, IComando, ISolicitudDeNotas;
 
@@ -57,6 +58,7 @@ public sealed class GuardarBorradorDeEvaluacionHandler
 // ── Enviar (HU-18 pasos 4 a 9, CA-18.1, FA-2 a FA-6) ────────────────────────────────────────────
 
 /// <summary>Envía la evaluación completa; queda Enviada con su puntaje e inmodificable.</summary>
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record EnviarEvaluacion(Guid EvaluacionId, IReadOnlyList<NotaSolicitada>? Notas)
     : IRequest<Result<EvaluacionEnviadaDto>>, IComando, ISolicitudDeNotas;
 

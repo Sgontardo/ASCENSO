@@ -14,6 +14,7 @@ namespace Ascenso.Evaluacion.Application.Asignaciones.Consultas;
 /// Postulaciones En evaluación del ciclo con sus evaluaciones válidas y Anuladas frente a su mínimo, y el estado
 /// de la rúbrica y del periodo de revisión. Las que "Requieren reasignación" van primero (RD-54).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.AsignarEvaluadores)]
 public sealed record ObtenerBandejaDeAsignacion(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<BandejaDeAsignacionDto>>, IConsulta, IRequiereProgramaACargo;
 
@@ -93,6 +94,7 @@ public sealed class ObtenerBandejaDeAsignacionHandler
 /// postulación. Usa el mismo <see cref="ServicioDeAsignacion"/> que el comando, para que lo ofrecido y lo
 /// aceptado coincidan (CA-16.4, RD-50 a RD-52).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.AsignarEvaluadores)]
 public sealed record ObtenerEvaluadoresDisponibles(Guid ProgramaId, Guid CicloId, Guid PostulacionId)
     : IRequest<Result<EvaluadoresDisponiblesDto>>, IConsulta, IRequiereProgramaACargo;
 

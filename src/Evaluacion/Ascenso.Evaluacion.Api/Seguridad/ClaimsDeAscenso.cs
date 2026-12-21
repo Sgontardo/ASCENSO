@@ -29,6 +29,15 @@ public static class ClaimsDeAscenso
     /// <summary>Rol del Miembro del comité evaluador en Keycloak (el mismo que usa el directorio de la HU-14).</summary>
     public const string RolMiembroDelComite = "MiembroDelComite";
 
+    /// <summary>Rol de realm de los tipos de usuario internos personalizados (HU-76, D-A7-08).</summary>
+    public const string RolPersonalInterno = "PersonalInterno";
+
+    /// <summary>Rol de servicio interno entre microservicios (Equal a Integracion en políticas de eventos).</summary>
+    public const string RolServicioInterno = "ServicioInterno";
+
+    /// <summary>Rol del Administrador financiero (bloqueado en rúbricas, CA-77.8).</summary>
+    public const string RolAdministradorFinanciero = "AdministradorFinanciero";
+
     /// <summary>Política: Coordinador de programa con verificación en dos pasos (D-A2-06).</summary>
     public const string PoliticaCoordinadorDelPrograma = "CoordinadorDelPrograma";
 
@@ -46,4 +55,10 @@ public static class ClaimsDeAscenso
     /// llamadas servicio a servicio, o Coordinador con verificación en dos pasos para administración y pruebas E2E.
     /// </summary>
     public const string PoliticaIntegracionDeEventos = "IntegracionDeEventos";
+
+    /// <summary>
+    /// Política de los documentos de auditoría (Tarea 5.3, §7.1): JWT M2M de rol Integracion y audiencia de
+    /// Evaluación; si se configura EVALUACION_AUDITORIA_CLIENT_ID exige también el claim azp.
+    /// </summary>
+    public const string PoliticaAuditoriaInterna = "AuditoriaInterna";
 }

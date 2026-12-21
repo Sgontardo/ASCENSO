@@ -11,6 +11,7 @@ namespace Ascenso.Evaluacion.Application.Rankings.Discrepancias;
 /// El Coordinador pide una evaluación adicional a un miembro activo sin conflicto ni evaluación previa de la
 /// postulación, con una fecha límite propia futura (HU-22 pasos 2 y 3, RD-91, RD-93).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking)]
 public sealed record PedirEvaluacionAdicional(
     Guid ProgramaId,
     Guid CicloId,

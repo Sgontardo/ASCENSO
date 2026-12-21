@@ -9,6 +9,7 @@ namespace Ascenso.Evaluacion.Application.ListasDeEspera.Consultas;
 /// <summary>
 /// Consulta la lista de espera del ciclo para el Coordinador responsable del programa (HU-24 FA-4, RD-46, RD-107).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EmitirRanking)]
 public sealed record ObtenerListaDeEspera(Guid ProgramaId, Guid CicloId)
     : IRequest<Result<ListaDeEsperaDto>>, IConsulta;
 

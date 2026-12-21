@@ -13,6 +13,7 @@ public sealed record SeleccionDelCasoLimiteSolicitada(Guid PostulacionId, string
 /// Resuelve un caso límite del ranking Preliminar (HU-23 CA-23.1 a CA-23.6, FA-1 a FA-5, RD-96 a RD-101).
 /// Devuelve el ranking actualizado con el caso resuelto y las posiciones reubicadas.
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ResolverCasosLimite, PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ResolverCasoLimite(
     Guid ProgramaId,
     Guid CicloId,

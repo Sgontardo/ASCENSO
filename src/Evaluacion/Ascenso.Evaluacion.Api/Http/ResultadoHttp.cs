@@ -20,6 +20,7 @@ public static class ResultadoHttp
         var c when c.StartsWith("Concurrencia.", StringComparison.Ordinal) => StatusCodes.Status409Conflict,
         var c when c.StartsWith("Validacion.", StringComparison.Ordinal) => StatusCodes.Status400BadRequest,
         "Integracion.PostulacionesNoDisponible" => StatusCodes.Status503ServiceUnavailable,
+        "Integracion.AutorizacionNoDisponible" => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status422UnprocessableEntity
     };
 

@@ -12,6 +12,7 @@ using Evaluacion = Ascenso.Evaluacion.Domain.Evaluaciones.Evaluacion;
 /// <summary>
 /// Consulta el detalle de un caso límite del ranking Preliminar (HU-23 paso 2, CA-23.1, FA-1, FA-4, RD-100).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ResolverCasosLimite, PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ObtenerCasoLimite(Guid ProgramaId, Guid CicloId, Guid CasoLimiteId)
     : IRequest<Result<CasoLimiteDetalleDto>>, IConsulta;
 

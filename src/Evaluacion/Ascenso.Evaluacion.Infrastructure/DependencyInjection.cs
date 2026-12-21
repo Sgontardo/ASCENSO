@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<ILecturaDeRevision, LecturaDeRevision>();
         services.AddScoped<ILecturaDeRanking, LecturaDeRanking>();
         services.AddScoped<ILecturaDeListaDeEspera, LecturaDeListaDeEspera>();
+        services.AddScoped<ILecturaDeAuditoria, LecturaDeAuditoria>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 
@@ -75,6 +76,7 @@ public static class DependencyInjection
         services.AddSingleton<SerializadorDeEventos>();
 
         AgregarMensajeria(services, configuracion, cadena);
+        AgregarAutorizacion(services, configuracion);
         AgregarDirectorioDeEvaluadores(services, configuracion);
         services.AddTransient(sp => new AutenticacionDePostulaciones(sp.GetRequiredService<IHttpClientFactory>(), configuracion));
         services.AddHttpClient(AutenticacionDeServicio.ClienteIdentidad)
@@ -86,6 +88,49 @@ public static class DependencyInjection
         AgregarConflictosDelCoordinador(services, configuracion);
 
         return services;
+    }
+
+    /// <summary>
+    /// Autorización dinámica (HU-76/HU-77): simulado solo si se pide explícitamente (la API lo permite únicamente
+    /// en Development), HTTP si existe AREA7_AUTORIZACION_URL y, si ninguno está definido, fail-closed 503 en
+    /// tiempo de solicitud sin lanzar al construir DI.
+    /// </summary>
+    private static void AgregarAutorizacion(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(AutorizacionSimulada.ClaveUsar))
+        {
+            services.AddHttpContextAccessor();
+            services.AddSingleton<AutorizacionSimulada>();
+            services.AddSingleton<IAutorizacion>(sp => sp.GetRequiredService<AutorizacionSimulada>());
+            return;
+        }
+
+        var url = configuracion[AutorizacionHttp.ClaveUrl];
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            var cliente = services.AddHttpClient(AutorizacionHttp.NombreCliente, http =>
+                {
+                    http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+            if (AutenticacionDeServicio.TieneCredenciales(
+                    configuracion, AutenticacionDeServicio.PrefijoServicioAdministracion))
+                cliente.AddHttpMessageHandler(sp => new AutenticacionDeServicioHandler(
+                    sp.GetRequiredService<IHttpClientFactory>(), configuracion,
+                    AutenticacionDeServicio.PrefijoServicioAdministracion, "Administracion"));
+
+            services.AddScoped<IAutorizacion>(sp => new AutorizacionHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(AutorizacionHttp.NombreCliente),
+                configuracion,
+                sp.GetService<IHostEnvironment>(),
+                sp.GetService<IUsuarioActual>(),
+                sp.GetService<ILogger<AutorizacionHttp>>()));
+            return;
+        }
+
+        services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
     }
 
     /// <summary>
@@ -253,6 +298,7 @@ public static class DependencyInjection
         // HU-17/HU-20/HU-24 (RF-08, RF-09, RF-10, RF-37): los eventos de otorgamiento viajan con JWT al Área 3 y
         // se excluyen de EVENTOS_DESTINOS para no entregarlos dos veces (una autenticada y otra anónima).
         var destinoProgramas = PublicadorDeEventosAutenticados.DestinoDesde(configuracion);
+        var destinoBitacora = PublicadorDeIntegracionHttp.DestinoBitacoraDesde(configuracion);
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion);
         if (destinoProgramas is not null)
             destinos = destinos
@@ -267,9 +313,11 @@ public static class DependencyInjection
         services.AddScoped<IPublicadorDeIntegracion>(proveedor =>
         {
             var clientes = proveedor.GetRequiredService<IHttpClientFactory>();
-            IPublicadorDeIntegracion publicador = destinos.Count == 0
+            IPublicadorDeIntegracion publicador = destinos.Count == 0 && destinoBitacora is null
                 ? new PublicadorDeIntegracionEnLog(proveedor.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
-                : new PublicadorDeIntegracionHttp(clientes.CreateClient(), destinos);
+                : new PublicadorDeIntegracionHttp(
+                    clientes.CreateClient(), destinos, proveedor.GetRequiredService<IServiceScopeFactory>(),
+                    destinoBitacora);
             return destinoProgramas is null
                 ? publicador
                 : new PublicadorDeEventosAutenticados(publicador, clientes, configuracion, destinoProgramas);

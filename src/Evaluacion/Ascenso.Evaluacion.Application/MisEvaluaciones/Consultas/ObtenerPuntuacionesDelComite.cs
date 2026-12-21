@@ -12,6 +12,7 @@ namespace Ascenso.Evaluacion.Application.MisEvaluaciones.Consultas;
 /// Puntuaciones del comité de una postulación evaluada por el evaluador autenticado, visibles solo tras cerrar
 /// el periodo de revisión (RN-08, HU-19 CA-19.3, CA-19.4, RD-56, RD-75).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.EvaluarPostulaciones)]
 public sealed record ObtenerPuntuacionesDelComite(Guid EvaluacionId)
     : IRequest<Result<PuntuacionesDelComiteDto>>, IConsulta;
 

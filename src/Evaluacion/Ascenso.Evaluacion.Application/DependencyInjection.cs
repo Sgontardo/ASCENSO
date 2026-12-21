@@ -1,4 +1,5 @@
 using Ascenso.Evaluacion.Application.Abstracciones;
+using Ascenso.Evaluacion.Application.Auditoria;
 using Ascenso.Evaluacion.Application.Comportamientos;
 using Ascenso.Evaluacion.Application.Evaluaciones.AnularPorDesactivacion;
 using Ascenso.Evaluacion.Application.ListasDeEspera.Vencimiento;
@@ -28,6 +29,7 @@ public static class DependencyInjection
         {
             cfg.RegisterServicesFromAssembly(ensamblado);
             cfg.AddOpenBehavior(typeof(RegistroTecnicoBehavior<,>));
+            cfg.AddOpenBehavior(typeof(AutorizacionBehavior<,>));
             cfg.AddOpenBehavior(typeof(AlcanceDelProgramaBehavior<,>));
             cfg.AddOpenBehavior(typeof(ValidacionBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransaccionBehavior<,>));
@@ -52,6 +54,9 @@ public static class DependencyInjection
 
         // HU-25: orquestador del cierre automático de listas vencidas (RD-110).
         services.AddScoped<CerrarListasDeEsperaVencidas>();
+
+        // Documentos de auditoría (Tarea 5.3): generador PDF determinista en C# puro.
+        services.AddSingleton<GeneradorPdfAuditoria>();
 
         return services;
     }

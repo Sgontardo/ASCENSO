@@ -13,6 +13,7 @@ public sealed record CriterioSolicitado(string? Nombre, string? Descripcion, dec
 /// El Coordinador guarda la rúbrica del ciclo: la deja Vigente o la modifica antes de la primera asignación
 /// (HU-15 pasos 5 a 7, FA-1 a FA-4).
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.ConfigurarRubrica)]
 public sealed record GuardarRubricaDelCiclo(
     Guid ProgramaId,
     Guid CicloId,

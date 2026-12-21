@@ -18,6 +18,7 @@ public sealed record AsignacionSolicitada(Guid PostulacionId, IReadOnlyList<Guid
 /// a 8). La fecha límite de revisión solo se usa en la primera asignación del ciclo (RD-47). El lote es atómico
 /// (RD-49): si una postulación falla, el handler devuelve su error y <c>TransaccionBehavior</c> no confirma nada.
 /// </summary>
+[RequierePermiso(PermisosDeEvaluacion.AsignarEvaluadores)]
 public sealed record AsignarEvaluadores(
     Guid ProgramaId,
     Guid CicloId,
