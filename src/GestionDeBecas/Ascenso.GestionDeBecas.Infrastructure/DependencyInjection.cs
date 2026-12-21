@@ -90,6 +90,13 @@ public static class DependencyInjection
             Positivo("INTERVALO_DIAS", 7), Positivo("TAMANO_LOTE", 100),
             configuracion["GESTION_BECAS_ALERTAS_REPORTE:URL_BASE_BECAS"]));
         services.AddScoped<IBecasQueries, BecasQueries>();
+        services.AddScoped<Application.Conclusion.IFinDePeriodo, ConsultaDePeriodosHttp>();
+        services.AddScoped<Application.Conclusion.IConsultaDeDesembolsosPendientes, Mensajeria.ConsultaFinancieraIndisponible>();
+        services.AddScoped<Application.Conclusion.IAvanceDeConclusion, AvanceDeConclusionRepository>();
+        services.AddScoped<Application.Conclusion.ProcesarConclusion>();
+        services.AddScoped<Mensajeria.ProcesoDeConclusion>();
+        services.AddSingleton(new Application.Conclusion.PoliticaDeGracia(
+            configuracion.GetValue("ConclusionDeBecas:DiasDeGracia", 5)));
         services.AddScoped<IBitacoraDeAuditoria, BitacoraDeAuditoria>();
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<Application.Seguimiento.ISeguimientos, Seguimientos>();

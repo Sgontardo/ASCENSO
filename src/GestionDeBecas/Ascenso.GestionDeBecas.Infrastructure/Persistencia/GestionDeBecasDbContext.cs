@@ -92,6 +92,13 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
             b.HasIndex(x => x.SeguimientoId).IsUnique().HasFilter("es_vigente");
             b.HasOne<SeguimientoFila>().WithMany().HasForeignKey(x => x.SeguimientoId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<AvanceDeConclusion>(b =>
+        {
+            b.ToTable("avance_de_conclusion");
+            b.HasKey(x => new { x.BecaId, x.PeriodoId, x.Proceso, x.Dia });
+            b.HasOne<BecaFila>().WithMany().HasForeignKey(x => x.BecaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<BecaFila>(b =>
         {
             b.ToTable("becas");

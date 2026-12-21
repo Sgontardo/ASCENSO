@@ -18,6 +18,7 @@ public sealed class BecaFila
     public bool CompromisoAprobado { get; set; }
     public string Estado { get; set; } = string.Empty;
     public int PeriodosCubiertos { get; set; }
+    public string? CierreDeRenovacion { get; set; }
     public long? VersionFinanciera { get; set; }
     public Guid? SuspensionId { get; set; }
     public string? TipoSuspension { get; set; }

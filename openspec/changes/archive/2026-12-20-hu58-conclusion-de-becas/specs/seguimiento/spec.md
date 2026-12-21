@@ -84,7 +84,7 @@ Si un proceso se interrumpe, al reanudarse MUST procesar solo las becas que sigu
 - **WHEN** se reanuda
 - **THEN** procesa solo las pendientes y no repite notificaciones
 
-### Requirement: Efectos en otros servicios por eventos
+### Requirement: Efectos de BecaConcluida en Desembolsos y Programas
 Al concluir, el sistema MUST publicar BecaConcluida con su causa, la versión y la hora, y MUST NOT cancelar desembolsos ni liberar presupuesto de forma síncrona: los demás servicios reaccionan por el evento. (Decisión 5)
 
 #### Scenario: Conclusión publicada

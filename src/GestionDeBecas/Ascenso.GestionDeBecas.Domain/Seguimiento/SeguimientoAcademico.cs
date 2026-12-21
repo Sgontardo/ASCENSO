@@ -13,7 +13,8 @@ public record Condicion(string Nombre, int TipoDeDato, bool Obligatoria, bool Es
         && (TipoDeDato != 1 || ((Minimo.HasValue || Maximo.HasValue) && !(Minimo > Maximo)));
 }
 public record ConfiguracionAcademica(decimal EscalaMinima, decimal EscalaMaxima, Condicion[] Condiciones, Guid CoordinadorId, bool IntercambioDeDatosHabilitado = false, bool ConvenioVigente = false,
-    [property: System.Text.Json.Serialization.JsonIgnore] CicloDeVida.Becas.ConsecuenciaDePermanencia? ConsecuenciaPorReporteNoEntregado = null, decimal? PromedioMinimoDeRenovacion = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] CicloDeVida.Becas.ConsecuenciaDePermanencia? ConsecuenciaPorReporteNoEntregado = null, decimal? PromedioMinimoDeRenovacion = null,
+    bool? ExcepcionAConclusionAutomatica = null);
 public record Certificado(long Version, DatosAcademicos Datos, decimal EscalaMaxima, string Referencia);
 public record DatosAcademicos(decimal? Promedio, int? Aprobadas, int? Reprobadas, string? Matricula, Dictionary<string, string> Valores)
 {

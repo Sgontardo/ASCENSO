@@ -40,6 +40,9 @@ public sealed class OperacionesDeRenovacion(IBecaRepository becas, IContextosDeR
             if (beca is null || beca.PersonaId.Valor != solicitud.Titular)
                 return Error.NoEncontrado("No existe la beca para el titular autenticado.");
 
+            if (beca.Estado == EstadoBeca.Concluida)
+                return Error.Conflicto("La beca está Concluida. Debe postular de nuevo.");
+
             var contexto = await contextos.ObtenerAsync(beca, ct);
             if (contexto is null)
                 return Error.Conflicto(ElegibilidadDeRenovacion.Motivo(beca.Estado,
