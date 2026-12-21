@@ -81,6 +81,17 @@ public static class ContenidoDeRecordatorios
     public static SolicitudDeNotificacion Para(Plazo plazo, int antelacion, DateTimeOffset fechaLimiteLocal)
     {
         var (_, queVence, accion, enlace) = Plantillas[plazo.Tipo];
+        if (!string.IsNullOrWhiteSpace(plazo.Periodo))
+        {
+            queVence = plazo.Tipo switch
+            {
+                TipoDePlazo.ReporteAcademico =>
+                    $"El plazo para entregar su reporte académico {plazo.Periodo} vence (Reporte académico {plazo.Periodo})",
+                TipoDePlazo.VentanaDeRenovacion =>
+                    $"La ventana para solicitar la renovación de su beca ({plazo.Periodo}) cierra",
+                _ => queVence
+            };
+        }
         var cuando = Fecha(fechaLimiteLocal);
         var restante = antelacion == 1 ? "Falta 1 día." : $"Faltan {antelacion} días.";
         return new SolicitudDeNotificacion(TipoDeNotificacion(plazo.Tipo), Responsable(plazo),

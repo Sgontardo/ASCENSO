@@ -67,11 +67,12 @@ internal sealed class ManejadoresDeRecordatorios :
     private readonly IUsuarioActual _usuario;
     private readonly IReloj _reloj;
     private readonly IAutorizacion _autorizacion;
+    private readonly IBecasVigentesParaPlazos? _becasVigentes;
 
     public ManejadoresDeRecordatorios(CatalogoDePlazos catalogo, IPlazosRepository plazos,
         IPoliticasDeComunicacionRepository politicas, INotificacionesRepository notificaciones,
         IDirectorioDeDestinatarios directorio, ICanalesDelPrograma canalesDelPrograma, IHorarioDeLaFundacion horario,
-        IUsuarioActual usuario, IReloj reloj, IAutorizacion autorizacion)
+        IUsuarioActual usuario, IReloj reloj, IAutorizacion autorizacion, IBecasVigentesParaPlazos? becasVigentes = null)
     {
         _catalogo = catalogo;
         _plazos = plazos;
@@ -81,6 +82,7 @@ internal sealed class ManejadoresDeRecordatorios :
         _usuario = usuario;
         _reloj = reloj;
         _autorizacion = autorizacion;
+        _becasVigentes = becasVigentes;
         _creador = new CreadorDeNotificaciones(notificaciones, directorio, canalesDelPrograma, reloj);
     }
 
@@ -116,7 +118,68 @@ internal sealed class ManejadoresDeRecordatorios :
                 continue;
             }
 
+            if (accion.Operacion == OperacionSobrePlazo.AnularPorBecario)
+            {
+                var programaDelBecario = accion.ProgramaId == Guid.Empty ? (Guid?)null : accion.ProgramaId;
+                foreach (var plazo in await _plazos.PendientesDelBecarioAsync(accion.ResponsableId, programaDelBecario, ct))
+                    plazo.Anular(ahora);
+                tocados++;
+                continue;
+            }
+
+            if (accion.Operacion == OperacionSobrePlazo.AbrirParaBecasVigentes)
+            {
+                var fechaDeApertura = accion.FechaSoloDia is { } fechaSoloDia
+                    ? _horario.FinDelDiaLocal(fechaSoloDia)
+                    : accion.FechaLimite;
+                var periodoAcademicoId = accion.PeriodoAcademicoId ?? accion.ReferenciaId;
+                if (periodoAcademicoId == Guid.Empty)
+                    return Error.Validacion("AbrirParaBecasVigentes requiere periodoAcademicoId.");
+                IReadOnlyList<BecaVigente> becas;
+                if (accion.BecaId is { } becaDirecta && accion.BecarioId is { } becarioDirecto)
+                {
+                    var programaDeLaBeca = accion.ProgramaIdOpcional
+                                           ?? (accion.ProgramaId != Guid.Empty ? accion.ProgramaId : Guid.Empty);
+                    becas = new[] { new BecaVigente(becaDirecta, becarioDirecto, programaDeLaBeca) };
+                }
+                else
+                {
+                    becas = _becasVigentes is null
+                        ? Array.Empty<BecaVigente>()
+                        : await _becasVigentes.VigentesAsync(accion.ProgramaIdOpcional, ct);
+                }
+
+                foreach (var beca in becas)
+                {
+                    var referencia = accion.Tipo == TipoDePlazo.VentanaDeRenovacion
+                        ? CatalogoDePlazos.ReferenciaDeVentanaDeRenovacion(beca.BecaId, periodoAcademicoId)
+                        : CatalogoDePlazos.ReferenciaDeReporteAcademico(beca.BecaId, periodoAcademicoId);
+                    if (await _plazos.ExisteCumplidoAsync(accion.Tipo, referencia, ct))
+                        continue;
+
+                    var pendientesDeLaBeca = await _plazos.PendientesDeAsync(accion.Tipo, referencia, ct);
+                    if (pendientesDeLaBeca.Count > 0)
+                    {
+                        foreach (var pendiente in pendientesDeLaBeca)
+                            pendiente.Reprogramar(fechaDeApertura, ahora);
+                        continue;
+                    }
+
+                    var programaId = beca.ProgramaId != Guid.Empty ? beca.ProgramaId : accion.ProgramaId;
+                    var abierto = Plazo.Abrir(accion.Tipo, TipoDeDestinatario.Becario, beca.BecarioId, referencia,
+                        programaId, fechaDeApertura, ahora, accion.Periodo);
+                    if (abierto.EsFallo)
+                        return abierto.Error;
+                    _plazos.Agregar(abierto.Valor);
+                }
+                tocados++;
+                continue;
+            }
+
             var pendientes = await _plazos.PendientesDeAsync(accion.Tipo, accion.ReferenciaId, ct);
+            var fechaLimite = accion.FechaSoloDia is { } soloDia
+                ? _horario.FinDelDiaLocal(soloDia)
+                : accion.FechaLimite;
             switch (accion.Operacion)
             {
                 case OperacionSobrePlazo.AgregarEvaluacion:
@@ -134,11 +197,11 @@ internal sealed class ManejadoresDeRecordatorios :
                     break;
                 case OperacionSobrePlazo.Abrir when pendientes.Count > 0:
                     foreach (var plazo in pendientes)
-                        plazo.Reprogramar(accion.FechaLimite, ahora);
+                        plazo.Reprogramar(fechaLimite, ahora);
                     break;
                 case OperacionSobrePlazo.Abrir:
                     var nuevo = Plazo.Abrir(accion.Tipo, accion.TipoDeResponsable, accion.ResponsableId, accion.ReferenciaId,
-                        accion.ProgramaId, accion.FechaLimite, ahora);
+                        accion.ProgramaId, fechaLimite, ahora, accion.Periodo);
                     if (nuevo.EsFallo)
                         return nuevo.Error;
                     _plazos.Agregar(nuevo.Valor);

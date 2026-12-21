@@ -26,6 +26,7 @@ public sealed class Plazo : RaizDeAgregado
     public Guid ReferenciaId { get; private set; }
     public Guid ProgramaId { get; private set; }
     public DateTimeOffset FechaLimite { get; private set; }
+    public string? Periodo { get; private set; }
     public EstadoDePlazo Estado { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? CerradoEn { get; private set; }
@@ -41,7 +42,7 @@ public sealed class Plazo : RaizDeAgregado
     private Plazo() { }
 
     public static Result<Plazo> Abrir(TipoDePlazo tipo, TipoDeDestinatario tipoDeResponsable, Guid responsableId,
-        Guid referenciaId, Guid programaId, DateTimeOffset fechaLimite, DateTimeOffset ahora)
+        Guid referenciaId, Guid programaId, DateTimeOffset fechaLimite, DateTimeOffset ahora, string? periodo = null)
     {
         if (responsableId == Guid.Empty || referenciaId == Guid.Empty)
             return RecordatoriosErrors.ReferenciaRequerida;
@@ -55,6 +56,7 @@ public sealed class Plazo : RaizDeAgregado
             ReferenciaId = referenciaId,
             ProgramaId = programaId,
             FechaLimite = fechaLimite,
+            Periodo = periodo,
             Estado = EstadoDePlazo.Pendiente,
             CreadoEn = ahora
         };

@@ -16,7 +16,22 @@ public interface IPlazosRepository
     /// <summary>Solo comité: todos los plazos Pendientes de ese responsable, en cualquier programa o ciclo.</summary>
     Task<IReadOnlyList<Plazo>> PendientesDelComiteDelResponsableAsync(Guid responsableId, CancellationToken ct = default);
 
+    /// <summary>Plazos Pendientes del becario (Compromiso, ReporteAcademico, VentanaDeRenovacion), filtrados por programa si se indica.</summary>
+    Task<IReadOnlyList<Plazo>> PendientesDelBecarioAsync(Guid becarioId, Guid? programaId = null, CancellationToken ct = default);
+
+    /// <summary>Si ya existe un plazo Cumplido de ese tipo y referencia (no debe reabrirse).</summary>
+    Task<bool> ExisteCumplidoAsync(TipoDePlazo tipo, Guid referenciaId, CancellationToken ct = default);
+
     void Agregar(Plazo plazo);
+}
+
+/// <summary>Proyección local de becas vigentes para abrir plazos del Área 5 (sin consultar bases de otras áreas).</summary>
+public sealed record BecaVigente(Guid BecaId, Guid BecarioId, Guid ProgramaId);
+
+public interface IBecasVigentesParaPlazos
+{
+    /// <summary>Becas vigentes, filtrando por programa si se indica; null devuelve todas (apertura global).</summary>
+    Task<IReadOnlyList<BecaVigente>> VigentesAsync(Guid? programaId, CancellationToken ct = default);
 }
 
 public interface IPoliticasDeComunicacionRepository
@@ -39,6 +54,9 @@ public interface IHorarioDeLaFundacion
 {
     DateOnly Hoy { get; }
     DateTimeOffset ALaHoraLocal(DateTimeOffset momento);
+
+    /// <summary>Las 23:59 del día indicado en la zona horaria de la Fundación, convertidas a UTC (fecha inclusiva).</summary>
+    DateTimeOffset FinDelDiaLocal(DateOnly fecha);
 }
 
 public sealed record PoliticaDeComunicacionDto(Guid ProgramaId, IReadOnlyList<int> AntelacionesDeHoy,

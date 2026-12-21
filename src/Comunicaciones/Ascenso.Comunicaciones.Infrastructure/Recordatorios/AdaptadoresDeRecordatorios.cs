@@ -1,12 +1,22 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Domain.Comun;
+using Ascenso.Comunicaciones.Domain.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Recordatorios;
 using Ascenso.Comunicaciones.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace Ascenso.Comunicaciones.Infrastructure.Recordatorios;
+
+/// <summary>Proyección local de una beca vigente para abrir plazos del Área 5 sin consultar bases de otras áreas.</summary>
+public sealed class BecaVigenteParaPlazos
+{
+    public Guid BecaId { get; set; }
+    public Guid BecarioId { get; set; }
+    public Guid ProgramaId { get; set; }
+    public bool Vigente { get; set; }
+}
 
 internal sealed class PlazosRepository : IPlazosRepository
 {
@@ -46,7 +56,42 @@ internal sealed class PlazosRepository : IPlazosRepository
         return locales.Union(guardados).ToList();
     }
 
+    public async Task<IReadOnlyList<Plazo>> PendientesDelBecarioAsync(Guid becarioId, Guid? programaId = null,
+        CancellationToken ct = default)
+    {
+        var locales = _db.Plazos.Local
+            .Where(p => p.Estado == EstadoDePlazo.Pendiente && p.TipoDeResponsable == TipoDeDestinatario.Becario
+                        && p.ResponsableId == becarioId && (programaId == null || p.ProgramaId == programaId)).ToList();
+        var guardados = await _db.Plazos
+            .Where(p => p.Estado == EstadoDePlazo.Pendiente && p.TipoDeResponsable == TipoDeDestinatario.Becario
+                        && p.ResponsableId == becarioId && (programaId == null || p.ProgramaId == programaId))
+            .ToListAsync(ct);
+        return locales.Union(guardados).ToList();
+    }
+
+    public async Task<bool> ExisteCumplidoAsync(TipoDePlazo tipo, Guid referenciaId, CancellationToken ct = default)
+    {
+        if (_db.Plazos.Local.Any(p => p.Tipo == tipo && p.ReferenciaId == referenciaId && p.Estado == EstadoDePlazo.Cumplido))
+            return true;
+        return await _db.Plazos.AnyAsync(p => p.Tipo == tipo && p.ReferenciaId == referenciaId
+                                               && p.Estado == EstadoDePlazo.Cumplido, ct);
+    }
+
     public void Agregar(Plazo plazo) => _db.Plazos.Add(plazo);
+}
+
+/// <summary>Lee la proyección local de becas vigentes para los plazos del Área 5.</summary>
+public sealed class BecasVigentesParaPlazosEnBase : IBecasVigentesParaPlazos
+{
+    private readonly ComunicacionesDbContext _db;
+
+    public BecasVigentesParaPlazosEnBase(ComunicacionesDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<BecaVigente>> VigentesAsync(Guid? programaId, CancellationToken ct = default) =>
+        await _db.Set<BecaVigenteParaPlazos>().AsNoTracking()
+            .Where(b => b.Vigente && (programaId == null || b.ProgramaId == programaId))
+            .Select(b => new BecaVigente(b.BecaId, b.BecarioId, b.ProgramaId))
+            .ToListAsync(ct);
 }
 
 internal sealed class PoliticasDeComunicacionRepository : IPoliticasDeComunicacionRepository
@@ -99,6 +144,12 @@ public sealed class HorarioDeLaFundacion : IHorarioDeLaFundacion
     public DateOnly Hoy => DateOnly.FromDateTime(ALaHoraLocal(_reloj.Ahora).DateTime);
 
     public DateTimeOffset ALaHoraLocal(DateTimeOffset momento) => TimeZoneInfo.ConvertTime(momento, _zona);
+
+    public DateTimeOffset FinDelDiaLocal(DateOnly fecha)
+    {
+        var local = DateTime.SpecifyKind(fecha.ToDateTime(new TimeOnly(23, 59)), DateTimeKind.Unspecified);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, _zona), TimeSpan.Zero);
+    }
 
     public static TimeZoneInfo ZonaDesde(IConfiguration configuracion) =>
         TimeZoneInfo.FindSystemTimeZoneById(configuracion[ClaveZonaHoraria] is { Length: > 0 } zona ? zona : ZonaPorDefecto);

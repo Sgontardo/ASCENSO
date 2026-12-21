@@ -148,6 +148,8 @@ public static class DependencyInjection
         services.AddScoped<IPoliticasDeComunicacionRepository, PoliticasDeComunicacionRepository>();
         services.AddScoped<ILecturaDePlazos, LecturaDePlazos>();
         services.AddSingleton<IHorarioDeLaFundacion, HorarioDeLaFundacion>();
+        services.AddScoped<IBecasVigentesParaPlazos, BecasVigentesParaPlazosEnBase>();
+        services.AddScoped<IManejadorDeEventoRecibido, ProyeccionDeBecasParaPlazos>();
         services.AddScoped<IManejadorDeEventoRecibido, AplicarPlazosAlRecibirEvento>();
         services.AddSingleton<TrabajoEnviarRecordatoriosDelDia>();
         services.AddSingleton<TrabajoAvisosYRecordatoriosDelComite>();

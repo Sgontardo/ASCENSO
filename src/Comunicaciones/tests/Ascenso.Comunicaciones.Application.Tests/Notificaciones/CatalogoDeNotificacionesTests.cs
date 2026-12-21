@@ -502,4 +502,160 @@ public class CatalogoDeNotificacionesTests
         solicitud.AccionEsperada.Should().BeNull();
         solicitud.Enlace.Should().Be("/becas/desembolsos");
     }
+
+    [Fact]
+    public void Area5_ReporteAcademicoRecibido_NotificaAlBecarioSinPromedio()
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var solicitud = _catalogo.Traducir("ReporteAcademicoRecibido", Json(new
+        {
+            becaId = beca, becarioId = becario, programaId = Guid.NewGuid(),
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", promedio = 16.8m, escalaMaxima = 20m
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("ReporteAcademicoRecibido").Should().Be("Reporte académico recibido");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        solicitud.QueOcurrio.Should().Contain("2026-2").And.NotContain("16.8").And.NotContainEquivalentOf("promedio");
+        solicitud.AccionEsperada.Should().BeNull();
+        solicitud.Enlace.Should().Be($"/becas/{beca}/seguimiento");
+    }
+
+    [Fact]
+    public void Area5_ReporteAcademicoTardio_NotificaAlCoordinadorSinPromedio()
+    {
+        var beca = Guid.NewGuid();
+        var coordinador = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        var solicitud = _catalogo.Traducir("ReporteAcademicoTardio", Json(new
+        {
+            becaId = beca, becarioId = Guid.NewGuid(), programaId = programa, coordinadorId = coordinador,
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", promedio = 16.8m, escalaMaxima = 20m
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("ReporteAcademicoTardio").Should().Be("Reporte académico entregado fuera de plazo");
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(coordinador));
+        solicitud.QueOcurrio.Should().Contain("2026-2").And.Contain("fuera de plazo")
+            .And.NotContain("16.8").And.NotContainEquivalentOf("promedio");
+        solicitud.AccionEsperada.Should().Be("Revise el seguimiento académico de la beca");
+        solicitud.Enlace.Should().Be($"/becas/{beca}/seguimiento");
+
+        var delPrograma = _catalogo.Traducir("ReporteAcademicoTardio", Json(new
+        {
+            becaId = beca, becarioId = Guid.NewGuid(), programaId = programa, coordinadorId = (Guid?)null,
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", promedio = 19.9m
+        })).Should().ContainSingle().Subject;
+        delPrograma.Destinatario.Should().Be(DestinatarioSolicitado.CoordinadorDe(programa));
+        delPrograma.QueOcurrio.Should().NotContain("19.9");
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "Revise las condiciones pendientes de su seguimiento académico")]
+    public void Area5_ReporteAcademicoCertificadoPorUniversidad_ListaPendientesSinPromedio(
+        bool conPendientes, string? accionEsperada)
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var pendientes = conPendientes ? new[] { "Pago de matrícula", "Carta de conducta" } : Array.Empty<string>();
+        var solicitud = _catalogo.Traducir("ReporteAcademicoCertificadoPorUniversidad", Json(new
+        {
+            becaId = beca, becarioId = becario, programaId = Guid.NewGuid(),
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", pendientes, promedio = 17.4m, escalaMaxima = 20m
+        })).Should().ContainSingle().Subject;
+
+        solicitud.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        solicitud.QueOcurrio.Should().Contain("2026-2").And.NotContain("17.4").And.NotContainEquivalentOf("promedio");
+        if (conPendientes)
+            solicitud.QueOcurrio.Should().Contain("Pago de matrícula").And.Contain("Carta de conducta");
+        solicitud.AccionEsperada.Should().Be(accionEsperada);
+        solicitud.Enlace.Should().Be($"/becas/{beca}/seguimiento");
+        _catalogo.TituloDe("ReporteAcademicoCertificadoPorUniversidad")
+            .Should().Be("Reporte académico certificado por la universidad");
+    }
+
+    [Theory]
+    [InlineData(true, true, false, 2)]
+    [InlineData(false, false, false, 0)]
+    [InlineData(true, true, true, 3)]
+    [InlineData(false, false, true, 1)]
+    public void Area5_RenovacionSolicitada_RespetaLosAvisosDelEvento(
+        bool avisarBecario, bool avisarCoordinador, bool informarADireccion, int cantidad)
+    {
+        var becario = Guid.NewGuid();
+        var coordinador = Guid.NewGuid();
+        var beca = Guid.NewGuid();
+        var solicitud = new
+        {
+            becaId = beca, becarioId = becario, programaId = Guid.NewGuid(), coordinadorId = coordinador,
+            periodoAnalisis = "2026-2", periodo = "2026-2", avisarBecario, avisarCoordinador, informarADireccion,
+            promedio = 18.2m
+        };
+
+        var avisos = _catalogo.Traducir("RenovacionSolicitada", Json(solicitud));
+
+        _catalogo.TituloDe("RenovacionSolicitada").Should().Be("Renovación de beca solicitada");
+        avisos.Should().HaveCount(cantidad);
+        if (avisarBecario)
+            avisos.Should().ContainSingle(a => a.Destinatario == DestinatarioSolicitado.Becario(becario));
+        if (avisarCoordinador)
+            avisos.Should().ContainSingle(a => a.Destinatario == DestinatarioSolicitado.Usuario(coordinador));
+        if (informarADireccion)
+            avisos.Should().ContainSingle(a => a.Destinatario == DestinatarioSolicitado.ConRol("Direccion"));
+        foreach (var aviso in avisos)
+            aviso.Enlace.Should().Be($"/becas/{beca}/renovacion");
+        avisos.Should().NotContain(a => a.AccionEsperada != null
+            || a.QueOcurrio.Contains("18.2")
+            || a.QueOcurrio.Contains("promedio", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Area5_RenovacionAprobadaYNReservaRechazada_NotificanSinPromedio()
+    {
+        var beca = Guid.NewGuid();
+        var becario = Guid.NewGuid();
+        var aprobada = _catalogo.Traducir("RenovacionAprobada", Json(new
+        {
+            becaId = beca, becarioId = becario, programaId = Guid.NewGuid(),
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", promedio = 18.4m
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("RenovacionAprobada").Should().Be("Renovación de beca aprobada");
+        aprobada.Destinatario.Should().Be(DestinatarioSolicitado.Becario(becario));
+        aprobada.QueOcurrio.Should().Contain("2026-2").And.NotContain("18.4")
+            .And.NotContainEquivalentOf("promedio");
+        aprobada.AccionEsperada.Should().BeNull();
+        aprobada.Enlace.Should().Be($"/becas/{beca}");
+
+        var coordinador = Guid.NewGuid();
+        var rechazada = _catalogo.Traducir("ReservaDePresupuestoRechazada", Json(new
+        {
+            becaId = beca, programaId = Guid.NewGuid(), coordinadorId = coordinador,
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2026-2", motivo = "PresupuestoInsuficiente",
+            promedio = 18.4m
+        })).Should().ContainSingle().Subject;
+
+        _catalogo.TituloDe("ReservaDePresupuestoRechazada").Should().Be("Reserva de presupuesto rechazada");
+        rechazada.Destinatario.Should().Be(DestinatarioSolicitado.Usuario(coordinador));
+        rechazada.QueOcurrio.Should().Contain("PresupuestoInsuficiente").And.Contain("2026-2")
+            .And.NotContain("18.4").And.NotContainEquivalentOf("promedio");
+        rechazada.AccionEsperada.Should().Be("Revise la disponibilidad presupuestaria con la Dirección");
+        rechazada.Enlace.Should().Be($"/becas/{beca}/renovacion");
+    }
+
+    [Fact]
+    public void Area5_LasAperturasNoGeneranNotificacionDirecta()
+    {
+        var contenido = Json(new
+        {
+            becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), programaId = Guid.NewGuid(),
+            periodoAcademicoId = Guid.NewGuid(), periodo = "2027-1", fechaLimiteDeEntrega = "2027-03-20",
+            hasta = DateTimeOffset.UtcNow.AddDays(10)
+        });
+
+        _catalogo.Conoce("PeriodoDeReporteAbierto").Should().BeFalse();
+        _catalogo.Traducir("PeriodoDeReporteAbierto", contenido).Should().BeEmpty();
+        _catalogo.Conoce("VentanaDeRenovacionAbierta").Should().BeFalse();
+        _catalogo.Traducir("VentanaDeRenovacionAbierta", contenido).Should().BeEmpty();
+    }
 }

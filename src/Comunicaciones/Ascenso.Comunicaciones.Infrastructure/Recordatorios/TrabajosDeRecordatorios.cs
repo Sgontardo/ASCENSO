@@ -3,12 +3,82 @@ using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Domain.Comun;
 using Ascenso.Comunicaciones.Infrastructure.Contexto;
 using Ascenso.Comunicaciones.Infrastructure.Mensajeria;
+using Ascenso.Comunicaciones.Infrastructure.Persistencia;
 using Hangfire;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 
 namespace Ascenso.Comunicaciones.Infrastructure.Recordatorios;
+
+/// <summary>
+/// Proyección local de becas vigentes para plazos: marca Vigente=true ante otorgamiento/activación/renovación/
+/// reactivación/suspensión y Vigente=false ante revocación/conclusión (idempotente). Se registra antes de
+/// <see cref="AplicarPlazosAlRecibirEvento"/> para que una revocación no deje la beca vigente en la misma pasada.
+/// </summary>
+public sealed class ProyeccionDeBecasParaPlazos : IManejadorDeEventoRecibido
+{
+    private static readonly HashSet<string> Vigentes = new(StringComparer.Ordinal)
+    {
+        "OfertaAceptada", "BecaOtorgada", "BecaActivada", "BecaRenovada", "BecaReactivada", "BecaSuspendida"
+    };
+
+    private static readonly HashSet<string> NoVigentes = new(StringComparer.Ordinal)
+    {
+        "BecaRevocada", "BecaConcluida"
+    };
+
+    private readonly ComunicacionesDbContext _db;
+
+    public ProyeccionDeBecasParaPlazos(ComunicacionesDbContext db) => _db = db;
+
+    public bool Atiende(string tipo) => Vigentes.Contains(tipo) || NoVigentes.Contains(tipo);
+
+    public async Task<Result> ManejarAsync(EventoRecibidoParaProcesar evento, CancellationToken ct)
+    {
+        var contenido = evento.Contenido;
+        var becaId = Id(contenido, "becaId");
+        if (becaId is null)
+            return Error.Validacion($"El evento {evento.Tipo} no trae becaId para la proyección de becas vigentes.");
+        var fila = await _db.Set<BecaVigenteParaPlazos>().FindAsync(new object[] { becaId.Value }, ct);
+
+        if (Vigentes.Contains(evento.Tipo))
+        {
+            var becarioId = Id(contenido, "becarioId");
+            var programaId = Id(contenido, "programaId");
+            if (becarioId is null || programaId is null)
+                return Error.Validacion(
+                    $"El evento {evento.Tipo} no trae becarioId y programaId para la proyección de becas vigentes.");
+            if (fila is null)
+            {
+                fila = new BecaVigenteParaPlazos { BecaId = becaId.Value };
+                _db.Add(fila);
+            }
+            fila.BecarioId = becarioId.Value;
+            fila.ProgramaId = programaId.Value;
+            fila.Vigente = true;
+        }
+        else if (fila is not null)
+        {
+            fila.Vigente = false;
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return Result.Exito();
+    }
+
+    private static Guid? Id(JsonElement contenido, string nombre)
+    {
+        if (contenido.ValueKind != JsonValueKind.Object || !contenido.TryGetProperty(nombre, out var valor)) return null;
+        if (valor.ValueKind == JsonValueKind.Object
+            && (valor.TryGetProperty("valor", out var interno) || valor.TryGetProperty("value", out interno)))
+            valor = interno;
+        return valor.ValueKind == JsonValueKind.String && Guid.TryParse(valor.GetString(), out var id) && id != Guid.Empty
+            ? id : null;
+    }
+}
 
 /// <summary>Los eventos que abren, cumplen o anulan plazos llegan por la misma bandeja que los hitos.</summary>
 internal sealed class AplicarPlazosAlRecibirEvento : IManejadorDeEventoRecibido
