@@ -1,6 +1,7 @@
 using Ascenso.Reporteria.Application.Abstracciones;
 using Ascenso.Reporteria.Application.Bitacora;
 using Ascenso.Reporteria.Application.Consentimientos;
+using Ascenso.Reporteria.Infrastructure.Almacenamiento;
 using Ascenso.Reporteria.Infrastructure.Becas;
 using Ascenso.Reporteria.Application.Exportaciones;
 using Ascenso.Reporteria.Infrastructure.AuditoriaExterna;
@@ -51,6 +52,7 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        AgregarAlmacenDeArchivos(services, configuracion);
         AgregarAutorizacion(services, configuracion);
         AgregarBitacora(services);
         AgregarExportacionParaAuditoria(services, configuracion);
@@ -60,6 +62,21 @@ public static class DependencyInjection
         AgregarMensajeria(services, configuracion, cadena);
 
         return services;
+    }
+
+    /// <summary>
+    /// Almacén externo de archivos (Firebase Storage): memoria solo con <c>AlmacenDeArchivos:UsarSimulado</c> en
+    /// Development; sin configuración completa queda fail-closed (HTTP 503).
+    /// </summary>
+    private static void AgregarAlmacenDeArchivos(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>("AlmacenDeArchivos:UsarSimulado"))
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosEnMemoria>();
+        else if (string.IsNullOrWhiteSpace(configuracion["FIREBASE_STORAGE_BUCKET"])
+                 || string.IsNullOrWhiteSpace(configuracion["FIREBASE_CREDENTIALS_PATH"]))
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosNoDisponible>();
+        else
+            services.AddSingleton<IAlmacenDeArchivos, AlmacenDeArchivosFirebase>();
     }
 
     /// <summary>Permisos y alcance desde el servicio de autorización del Área 7 (HU-77).</summary>
@@ -104,7 +121,7 @@ public static class DependencyInjection
         services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesDeAuditoria>();
         services.AddScoped<IExportacionesRepository, ExportacionesRepository>();
         services.AddScoped<IDatosDeAuditoria, DatosDeAuditoriaEnBase>();
-        services.AddScoped<IAlmacenDePaquetes, AlmacenDePaquetesEnBase>();
+        services.AddScoped<IAlmacenDePaquetes, AlmacenDePaquetesEnAlmacen>();
         services.AddSingleton<IGeneradorDePaqueteDeAuditoria, GeneradorDePaqueteZip>();
         services.AddSingleton<IPoliticaDeExportacion, PoliticaDeExportacionDesdeConfiguracion>();
         services.AddSingleton<TrabajoGenerarPaquetesDeAuditoria>();
@@ -144,7 +161,7 @@ public static class DependencyInjection
         services.AddScoped<IReportesDeImpactoRepository, ReportesDeImpactoRepository>();
         services.AddScoped<IProgramacionesDeImpactoRepository, ProgramacionesDeImpactoRepository>();
         services.AddScoped<IDatosDeImpacto, DatosDeImpactoEnBase>();
-        services.AddScoped<IArchivosDeImpacto, ArchivosDeImpactoEnBase>();
+        services.AddScoped<IArchivosDeImpacto, ArchivosDeImpactoEnAlmacen>();
         services.AddSingleton<IPoliticaDeImpacto, PoliticaDeImpactoDesdeConfiguracion>();
         services.AddSingleton<IGeneradorDePdfDeImpacto, GeneradorDePdfDeImpacto>();
         services.AddSingleton<TrabajoReportesDeImpactoProgramados>();
@@ -170,7 +187,7 @@ public static class DependencyInjection
         services.AddScoped<IManejadorDeEventoRecibido, ProyeccionesInstitucionales>();
         services.AddScoped<IConsultaInstitucional, ConsultaInstitucionalEnBase>();
         services.AddScoped<IExportacionesDeReporteRepository, ExportacionesDeReporteRepository>();
-        services.AddScoped<IArchivosInstitucionales, ArchivosInstitucionalesEnBase>();
+        services.AddScoped<IArchivosInstitucionales, ArchivosInstitucionalesEnAlmacen>();
         services.AddSingleton<IGeneradorDeArchivoInstitucional, GeneradorDeArchivoInstitucional>();
         services.AddSingleton<TrabajoExportacionesInstitucionales>();
 

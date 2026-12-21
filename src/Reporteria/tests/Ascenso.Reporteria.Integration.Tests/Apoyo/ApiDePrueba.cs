@@ -1,10 +1,12 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using Ascenso.Reporteria.Application.Abstracciones;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -30,6 +32,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
+    public AlmacenDeArchivosDePrueba Almacen { get; } = new();
+
     public Task InitializeAsync() => _contenedor.StartAsync();
 
     public new async Task DisposeAsync()
@@ -51,14 +55,19 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Calendario:UsarSimulado", "true");
         builder.UseSetting("DocumentosDeAuditoria:UsarSimulado", "true");
         builder.UseSetting("Donantes:UsarSimulado", "true");
+        builder.UseSetting("AlmacenDeArchivos:UsarSimulado", "true");
 
         builder.ConfigureTestServices(services =>
+        {
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
             {
                 opciones.Configuration = new OpenIdConnectConfiguration { Issuer = Emisor };
                 opciones.TokenValidationParameters.IssuerSigningKey = Clave;
                 opciones.TokenValidationParameters.ValidIssuer = Emisor;
-            }));
+            });
+            services.RemoveAll<IAlmacenDeArchivos>();
+            services.AddSingleton<IAlmacenDeArchivos>(Almacen);
+        });
     }
 
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles y amr.</summary>

@@ -142,7 +142,9 @@ internal sealed class CasosDeExportacion :
         var exportacion = propia.Valor;
         if (exportacion.Estado != EstadoDeExportacion.Generada) return ExportacionErrors.NoGenerada;
         if (!exportacion.EnlaceVigente(_reloj.Ahora)) return ExportacionErrors.EnlaceVencido;
-        if (await _almacen.ObtenerAsync(exportacion.Id, ct) is not { } contenido) return ExportacionErrors.EnlaceVencido;
+        var leido = await _almacen.ObtenerAsync(exportacion.Id, ct);
+        if (leido.EsFallo) return leido.Error;
+        if (leido.Valor is not { } contenido) return ExportacionErrors.EnlaceVencido;
         return new PaqueteParaDescargar($"auditoria-{exportacion.Desde:yyyyMMdd}-{exportacion.Hasta:yyyyMMdd}-{exportacion.Id.ToString("N")[..8]}.zip",
             contenido);
     }
@@ -246,11 +248,12 @@ internal sealed class GeneracionDePaquetes :
             return ExportacionErrors.NoEncontrada;
         if (comando.Paquete is not { Contenido: { } contenido, Manifiesto: { } manifiesto })
             return exportacion.MarcarSinDatos(_reloj.Ahora);
+        if (exportacion.Estado != EstadoDeExportacion.Solicitada) return ExportacionErrors.YaTerminada;
 
+        var guardado = await _almacen.GuardarAsync(exportacion.Id, contenido, ct);
+        if (guardado.EsFallo) return guardado.Error;
         var completada = exportacion.Completar(manifiesto, _reloj.Ahora, _politica.VigenciaDelEnlace);
-        if (completada.EsFallo) return completada;
-        await _almacen.GuardarAsync(exportacion.Id, contenido, ct);
-        return Result.Exito();
+        return completada.EsFallo ? completada : Result.Exito();
     }
 
     public async Task<Result> Handle(FallarExportacionParaAuditoria comando, CancellationToken ct) =>

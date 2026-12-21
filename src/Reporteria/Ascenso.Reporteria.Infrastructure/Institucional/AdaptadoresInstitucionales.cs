@@ -34,12 +34,6 @@ public sealed class PostulacionProyectada
     public DateTimeOffset ActualizadoEn { get; set; }
 }
 
-public sealed class ArchivoInstitucionalGuardado
-{
-    public Guid ExportacionId { get; set; }
-    public byte[] Contenido { get; set; } = Array.Empty<byte>();
-}
-
 /// <summary>
 /// Proyección de postulaciones por estado para el consolidado (HU-69 §4.1 del DDD). Toma el último estado por fecha:
 /// un evento que llega tarde no pisa uno más reciente. El nombre del programa viene en <c>PostulacionRecibida</c>.
@@ -203,17 +197,19 @@ internal sealed class ExportacionesDeReporteRepository : IExportacionesDeReporte
             .OrderBy(e => e.SolicitadaEn).Take(maximo).Select(e => e.Id).ToListAsync(ct);
 }
 
-internal sealed class ArchivosInstitucionalesEnBase : IArchivosInstitucionales
+internal sealed class ArchivosInstitucionalesEnAlmacen : IArchivosInstitucionales
 {
-    private readonly ReporteriaDbContext _db;
+    private readonly IAlmacenDeArchivos _almacen;
 
-    public ArchivosInstitucionalesEnBase(ReporteriaDbContext db) => _db = db;
+    public ArchivosInstitucionalesEnAlmacen(IAlmacenDeArchivos almacen) => _almacen = almacen;
 
-    public void Guardar(Guid exportacionId, byte[] contenido) =>
-        _db.Add(new ArchivoInstitucionalGuardado { ExportacionId = exportacionId, Contenido = contenido });
+    public static string Clave(Guid exportacionId) => $"reporteria/institucional/{exportacionId:D}";
 
-    public async Task<byte[]?> LeerAsync(Guid exportacionId, CancellationToken ct = default) =>
-        (await _db.Set<ArchivoInstitucionalGuardado>().AsNoTracking().SingleOrDefaultAsync(a => a.ExportacionId == exportacionId, ct))?.Contenido;
+    public Task<Result> GuardarAsync(Guid exportacionId, byte[] contenido, string tipoDeContenido, CancellationToken ct = default) =>
+        _almacen.GuardarAsync(Clave(exportacionId), contenido, tipoDeContenido, ct);
+
+    public Task<Result<byte[]?>> LeerAsync(Guid exportacionId, CancellationToken ct = default) =>
+        _almacen.LeerAsync(Clave(exportacionId), ct);
 }
 
 /// <summary>CSV (";" y protección contra fórmulas) o PDF de texto, con los mismos totales que la vista.</summary>

@@ -34,7 +34,9 @@ internal sealed class ProyeccionesDeRiesgo : IManejadorDeEventoRecibido
         ["CompromisoCargado"] = r => r.CompromisoVencido = false,
         ["CompromisoAprobado"] = r => r.CompromisoVencido = false,
         ["ReporteAcademicoNoEntregado"] = r => r.ReporteVencido = true,
-        ["ReporteAcademicoRecibido"] = r => r.ReporteVencido = false
+        ["ReporteAcademicoRecibido"] = r => r.ReporteVencido = false,
+        ["ReporteAcademicoTardio"] = r => r.ReporteVencido = false,
+        ["ReporteAcademicoCertificadoPorUniversidad"] = r => r.ReporteVencido = false
     };
 
     private readonly ReporteriaDbContext _db;

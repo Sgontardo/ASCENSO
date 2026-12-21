@@ -1,0 +1,13 @@
+services:
+  reporteria:
+    environment:
+      AlmacenDeArchivos__UsarSimulado: "false"
+      FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase-reporteria.json
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:?Define FIREBASE_STORAGE_BUCKET en .env}
+    volumes:
+      - type: bind
+        source: ${REPORTERIA_FIREBASE_ARCHIVO:?Define REPORTERIA_FIREBASE_ARCHIVO en .env}
+        target: /run/secrets/firebase-reporteria.json
+        read_only: true
+        bind:
+          create_host_path: false

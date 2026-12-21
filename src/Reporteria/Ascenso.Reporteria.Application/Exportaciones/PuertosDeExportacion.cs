@@ -91,8 +91,9 @@ public sealed record ContenidoDelPaquete(
 /// <summary>Dónde queda el paquete hasta que vence su enlace.</summary>
 public interface IAlmacenDePaquetes
 {
-    Task GuardarAsync(Guid exportacionId, byte[] contenido, CancellationToken ct = default);
-    Task<byte[]?> ObtenerAsync(Guid exportacionId, CancellationToken ct = default);
+    Task<Result> GuardarAsync(Guid exportacionId, byte[] contenido, CancellationToken ct = default);
+    Task<Result<byte[]?>> ObtenerAsync(Guid exportacionId, CancellationToken ct = default);
+    Task<Result> EliminarAsync(Guid exportacionId, CancellationToken ct = default);
 }
 
 public interface IPoliticaDeExportacion

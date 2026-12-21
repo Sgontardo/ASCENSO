@@ -3,11 +3,13 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Ascenso.Reporteria.Application.Institucional;
+using Ascenso.Reporteria.Domain.Comun;
 using Ascenso.Reporteria.Infrastructure.Institucional;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
 using Ascenso.Reporteria.Integration.Tests.Apoyo;
 using Ascenso.Reporteria.Integration.Tests.Bitacora;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -129,6 +131,108 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
         Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync()).Should().StartWith("%PDF");
         var evento = await Outbox("ReporteInstitucionalExportado", exportacion.Id);
         evento.Should().Contain(solicitante.ToString()).And.Contain("\"enSegundoPlano\": true");
+    }
+
+    [Fact]
+    public async Task LaExportacionSeGuardaEnElAlmacenYSeDescarga()
+    {
+        var programa = Guid.NewGuid();
+        await PublicarPostulacion("PostulacionRecibida", new { postulacionId = Guid.NewGuid(), programaId = programa, recibidaEn = EnElPeriodo });
+        await Procesar();
+        var solicitante = _api.ClienteDe("Direccion", Guid.NewGuid());
+
+        var respuesta = await solicitante.PostAsJsonAsync("api/reporteria/consolidado-institucional/exportaciones",
+            new { periodo = "2026-2", programaId = programa, formato = "csv" });
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
+        var exportacion = (await respuesta.Content.ReadFromJsonAsync<ExportacionDeReporteDto>(Web))!;
+
+        _api.Almacen.Rutas.Should().Contain($"reporteria/institucional/{exportacion.Id:D}");
+        var archivo = await solicitante.GetAsync($"api/reporteria/consolidado-institucional/exportaciones/{exportacion.Id}/archivo");
+        archivo.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task SiElAlmacenFallaAlGuardarLaExportacionSincronaResponde503SinConfirmar()
+    {
+        var programa = Guid.NewGuid();
+        await PublicarPostulacion("PostulacionRecibida", new { postulacionId = Guid.NewGuid(), programaId = programa, recibidaEn = EnElPeriodo });
+        await Procesar();
+        var sujeto = Guid.NewGuid();
+        var solicitante = _api.ClienteDe("Direccion", sujeto);
+        _api.Almacen.FallarGuardar = true;
+        try
+        {
+            var respuesta = await solicitante.PostAsJsonAsync("api/reporteria/consolidado-institucional/exportaciones",
+                new { periodo = "2026-2", programaId = programa, formato = "csv" });
+
+            respuesta.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await respuesta.Content.ReadFromJsonAsync<ProblemDetails>())!.Title
+                .Should().Be("Integracion.AlmacenDeArchivosNoDisponible");
+        }
+        finally
+        {
+            _api.Almacen.FallarGuardar = false;
+        }
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ReporteriaDbContext>();
+        (await db.ExportacionesDeReporte.AsNoTracking().CountAsync(e => e.SolicitanteId == new UsuarioId(sujeto))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SiElAlmacenFallaEnSegundoPlanoLaExportacionQuedaFallida()
+    {
+        var sujeto = Guid.NewGuid();
+        var cliente = _api.ClienteDe("Direccion", sujeto);
+        _api.Almacen.FallarGuardar = true;
+        ExportacionDeReporteDto? exportacion;
+        try
+        {
+            var respuesta = await cliente.PostAsJsonAsync("api/reporteria/consolidado-institucional/exportaciones",
+                new { periodo = "todos", agrupar = "periodo", formato = "pdf" });
+            respuesta.StatusCode.Should().Be(HttpStatusCode.Accepted, await respuesta.Content.ReadAsStringAsync());
+            exportacion = (await respuesta.Content.ReadFromJsonAsync<ExportacionDeReporteDto>(Web))!;
+
+            await _api.Services.GetRequiredService<TrabajoExportacionesInstitucionales>().Ejecutar();
+        }
+        finally
+        {
+            _api.Almacen.FallarGuardar = false;
+        }
+
+        var final = await cliente.GetFromJsonAsync<ExportacionDeReporteDto>(
+            $"api/reporteria/consolidado-institucional/exportaciones/{exportacion!.Id}", Web);
+        final!.Estado.Should().Be("Fallida");
+        final.Motivo.Should().Contain("almacén");
+    }
+
+    [Fact]
+    public async Task SiFallaLaLecturaDelArchivoResponde503YSiNoExiste404()
+    {
+        var programa = Guid.NewGuid();
+        await PublicarPostulacion("PostulacionRecibida", new { postulacionId = Guid.NewGuid(), programaId = programa, recibidaEn = EnElPeriodo });
+        await Procesar();
+        var solicitante = _api.ClienteDe("Direccion", Guid.NewGuid());
+        var respuesta = await solicitante.PostAsJsonAsync("api/reporteria/consolidado-institucional/exportaciones",
+            new { periodo = "2026-2", programaId = programa, formato = "csv" });
+        var exportacion = (await respuesta.Content.ReadFromJsonAsync<ExportacionDeReporteDto>(Web))!;
+        var url = $"api/reporteria/consolidado-institucional/exportaciones/{exportacion.Id}/archivo";
+
+        _api.Almacen.FallarLeer = true;
+        try
+        {
+            var fallo = await solicitante.GetAsync(url);
+            fallo.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await fallo.Content.ReadFromJsonAsync<ProblemDetails>())!.Title
+                .Should().Be("Integracion.AlmacenDeArchivosNoDisponible");
+        }
+        finally
+        {
+            _api.Almacen.FallarLeer = false;
+        }
+
+        (await _api.Almacen.EliminarAsync($"reporteria/institucional/{exportacion.Id:D}")).EsExito.Should().BeTrue();
+        (await solicitante.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private HttpClient Direccion() => _api.ClienteDe("Direccion", Guid.NewGuid());

@@ -37,4 +37,24 @@ public sealed class BaseDelServicioTests : IClassFixture<ApiDePrueba>
         (await alcance.ServiceProvider.GetRequiredService<ReporteriaDbContext>().EventosRecibidos
             .CountAsync(e => e.EventoId == sobre.eventoId)).Should().Be(1);
     }
+
+    [Fact]
+    public async Task LaMigracionEliminaLasTresTablasByteaYActualizaPromedioProyectado()
+    {
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ReporteriaDbContext>();
+
+        var tablasBytea = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables " +
+            "WHERE table_schema = 'reporteria' AND table_name IN " +
+            "('archivo_de_reporte_institucional', 'pdf_de_reporte_de_impacto', 'paquete_de_auditoria')").SingleAsync();
+        var columnasPromedio = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*)::int AS \"Value\" FROM information_schema.columns " +
+            "WHERE table_schema = 'reporteria' AND table_name = 'promedio_proyectado' " +
+            "AND column_name IN ('promedio', 'promedio_original', 'escala_maxima') " +
+            "AND data_type = 'numeric' AND numeric_precision = 8 AND numeric_scale = 4").SingleAsync();
+
+        tablasBytea.Should().Be(0);
+        columnasPromedio.Should().Be(3);
+    }
 }

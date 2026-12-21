@@ -47,7 +47,7 @@ builder.Services.AddSingleton<EmisorDelPanel>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<EmisorDelPanel>());
 
 // Los adaptadores simulados solo existen para desarrollo y pruebas.
-string[] clavesSimuladas = ["Autorizacion:UsarSimulado", "Calendario:UsarSimulado", "DocumentosDeAuditoria:UsarSimulado", "Donantes:UsarSimulado"];
+string[] clavesSimuladas = ["AlmacenDeArchivos:UsarSimulado", "Autorizacion:UsarSimulado", "Calendario:UsarSimulado", "DocumentosDeAuditoria:UsarSimulado", "Donantes:UsarSimulado"];
 foreach (var claveSimulada in clavesSimuladas)
     if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(claveSimulada))
         throw new InvalidOperationException($"{claveSimulada} solo puede usarse en el entorno Development.");

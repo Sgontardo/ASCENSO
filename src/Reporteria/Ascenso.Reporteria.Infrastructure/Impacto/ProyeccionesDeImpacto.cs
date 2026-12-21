@@ -33,14 +33,16 @@ public sealed class PromedioProyectado
 
     /// <summary>Código del periodo (AAAA-N) o vacío si el evento no lo trae.</summary>
     public string Periodo { get; set; } = string.Empty;
-    public decimal Promedio { get; set; }
-    public DateTimeOffset RegistradoEn { get; set; }
-}
 
-public sealed class PdfDeReporte
-{
-    public Guid ReporteId { get; set; }
-    public byte[] Contenido { get; set; } = Array.Empty<byte>();
+    /// <summary>Promedio normalizado a la escala común 0–20 (contrato §2.6).</summary>
+    public decimal Promedio { get; set; }
+
+    /// <summary>Valor original recibido, para trazabilidad.</summary>
+    public decimal PromedioOriginal { get; set; }
+
+    /// <summary>Escala máxima del valor original.</summary>
+    public decimal EscalaMaxima { get; set; } = 20m;
+    public DateTimeOffset RegistradoEn { get; set; }
 }
 
 /// <summary>Enlace de descarga enviado al donante: solo se guarda el hash del token.</summary>
@@ -74,11 +76,17 @@ public sealed class EjecucionProgramada
 /// </summary>
 internal sealed class ProyeccionesDeImpacto : IManejadorDeEventoRecibido
 {
-    /// <summary>El Área 5 aún no publica el promedio; se aceptan estos nombres de evento (ver README).</summary>
+    /// <summary>
+    /// El Área 5 publica promedios con escala explícita; también se aceptan los nombres heredados de la plantilla
+    /// (contrato §2.5 y §2.6).
+    /// </summary>
     private static readonly HashSet<string> EventosDePromedio = new(StringComparer.Ordinal)
     {
-        "RendimientoAcademicoRegistrado", "ReporteAcademicoRecibido", "ReporteAcademicoValidado"
+        "RendimientoAcademicoRegistrado", "ReporteAcademicoRecibido", "ReporteAcademicoValidado",
+        "ReporteAcademicoTardio", "ReporteAcademicoCertificadoPorUniversidad"
     };
+
+    private const decimal EscalaComun = 20m;
 
     private readonly ReporteriaDbContext _db;
 
@@ -98,7 +106,7 @@ internal sealed class ProyeccionesDeImpacto : IManejadorDeEventoRecibido
             "CarreraDelConvenioAgregada" => await Nombre(NombreProyectado.Carrera, Id(c, "carreraId"), Texto(c, "nombre"), ct),
             "BecaRenovada" => await Renovacion(c, cuando, ct),
             "PeriodoActualCambiado" => await CierreDePeriodo(c, cuando, ct),
-            _ => await Promedio(c, cuando, ct)
+            _ => await Promedio(evento.Tipo, c, cuando, ct)
         };
         if (resultado.EsFallo) return resultado;
         await _db.SaveChangesAsync(ct);
@@ -143,14 +151,36 @@ internal sealed class ProyeccionesDeImpacto : IManejadorDeEventoRecibido
         return Result.Exito();
     }
 
-    private async Task<Result> Promedio(JsonElement c, DateTimeOffset cuando, CancellationToken ct)
+    private async Task<Result> Promedio(string tipo, JsonElement c, DateTimeOffset cuando, CancellationToken ct)
     {
-        if (Id(c, "becaId") is not { } becaId || Numero(c, "promedio") is not { } promedio || promedio is < 0 or > 100)
+        if (Id(c, "becaId") is not { } becaId) return Incompleto("promedio académico");
+        // §2.3.2: certificado universitario con pendientes sin nota definitiva: no modifica la proyección.
+        if (tipo == "ReporteAcademicoCertificadoPorUniversidad" && !TieneValor(c, "promedio"))
+            return Result.Exito();
+        if (Numero(c, "promedio") is not { } promedio) return Incompleto("promedio académico");
+
+        decimal? escalaDeclarada = null;
+        if (TieneValor(c, "escalaMaxima"))
+        {
+            if (Numero(c, "escalaMaxima") is not { } declarada) return Incompleto("promedio académico");
+            escalaDeclarada = declarada;
+        }
+
+        // §2.6.3: regla fija 20 solo para el certificado universitario y para el reetiquetado universitario actual
+        // (ReporteAcademicoRecibido con origen Universidad sin escala ni reporteId). En cualquier otro caso se rechaza.
+        var origenUniversidad = string.Equals(Texto(c, "origen"), "Universidad", StringComparison.OrdinalIgnoreCase);
+        var reglaFijaUniversitaria = tipo == "ReporteAcademicoCertificadoPorUniversidad"
+            || (tipo == "ReporteAcademicoRecibido" && origenUniversidad && escalaDeclarada is null && !TieneValor(c, "reporteId"));
+        decimal? escalaMaxima = escalaDeclarada ?? (reglaFijaUniversitaria ? EscalaComun : (decimal?)null);
+        if (escalaMaxima is not { } escala || escala <= 0m || promedio < 0m || promedio > escala)
             return Incompleto("promedio académico");
+
+        var normalizado = Math.Round(promedio * EscalaComun / escala, 4, MidpointRounding.AwayFromZero);
         var periodo = Texto(c, "periodo") ?? Texto(c, "codigoDePeriodo") ?? string.Empty;
         var fila = await _db.Set<PromedioProyectado>().FindAsync(new object[] { becaId, periodo }, ct);
+        if (fila is not null && cuando < fila.RegistradoEn) return Result.Exito();
         if (fila is null) _db.Add(fila = new PromedioProyectado { BecaId = becaId, Periodo = periodo });
-        (fila.Promedio, fila.RegistradoEn) = (promedio, cuando);
+        (fila.Promedio, fila.PromedioOriginal, fila.EscalaMaxima, fila.RegistradoEn) = (normalizado, promedio, escala, cuando);
         return Result.Exito();
     }
 
@@ -179,9 +209,19 @@ internal sealed class ProyeccionesDeImpacto : IManejadorDeEventoRecibido
         c.ValueKind == JsonValueKind.Object && c.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.String
         && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString()!.Trim() : null;
 
-    private static decimal? Numero(JsonElement c, string nombre) =>
-        !c.TryGetProperty(nombre, out var v) ? null
-        : v.ValueKind == JsonValueKind.Number ? v.GetDecimal()
-        : v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n
-        : null;
+    private static bool TieneValor(JsonElement c, string nombre) =>
+        c.ValueKind == JsonValueKind.Object && c.TryGetProperty(nombre, out var v)
+        && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
+        && !(v.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(v.GetString()));
+
+    private static decimal? Numero(JsonElement c, string nombre)
+    {
+        if (c.ValueKind != JsonValueKind.Object || !c.TryGetProperty(nombre, out var v)) return null;
+        return v.ValueKind switch
+        {
+            JsonValueKind.Number when v.TryGetDecimal(out var n) => n,
+            JsonValueKind.String when decimal.TryParse(v.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var n) => n,
+            _ => null
+        };
+    }
 }
