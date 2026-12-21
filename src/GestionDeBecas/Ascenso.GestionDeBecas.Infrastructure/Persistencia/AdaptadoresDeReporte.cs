@@ -15,6 +15,10 @@ internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration
     internal static ConfiguracionAcademica? Leer(JsonElement json)
     {
         var c = json.Deserialize<ConfiguracionAcademica>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        // D5: una pausa sin máximo válido no debe bloquear reportes ni renovaciones.
+        if (c != null && json.TryGetProperty("duracionMaximaDePausaEnDias", out var dias) &&
+            dias.ValueKind == JsonValueKind.Number && dias.TryGetInt32(out var maximo) && maximo > 0)
+            c = c with { DuracionMaximaDePausaEnDias = maximo };
         if (c?.Condiciones != null && json.TryGetProperty("condiciones", out var condiciones) &&
             condiciones.ValueKind == JsonValueKind.Array)
         {

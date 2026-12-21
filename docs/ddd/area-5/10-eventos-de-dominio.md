@@ -89,3 +89,7 @@ El contrato público de los eventos trasladados se coteja con el traductor y con
 ### HU-58 · Contratos de salida
 
 `RenovacionNoSolicitada` identifica becaId, becarioId, personaId, programaId, periodoAcademicoId, periodo e instante. `SolicitudTardiaAutorizada` contiene becaId, plazo, justificacion e instante. Los tres eventos de HU-58 generan RegistroDeBitacora con registroId igual a eventoId. En BecaConcluida la causa viaja como texto y versionFinancieraAnterior identifica el predecesor financiero efectivo. Los avisos operativos de Cierre, Gracia y Suspendida se detallan en [las decisiones de HU-58](15-decisiones-y-supuestos.md).
+
+### HU-59 · Solicitudes de pausa
+
+`PausaSolicitada` y `SolicitudDePausaRetirada` llevan solicitudId, becaId, becarioId, personaId, programaId, coordinadorId e instante. La primera añade inicio, fin y urgente. El sobre usa solicitudId como correlación. El motivo privado, el justificante y su referencia se excluyen de ambos eventos y de RegistroDeBitacora. La solicitud y el retiro conservan las versiones de estado y financiera.

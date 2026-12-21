@@ -4,7 +4,7 @@
 El sistema MUST aceptar la solicitud de pausa solo de una beca Activa o Renovada, con motivo, fecha de inicio, fecha de fin y un justificante guardado en el almacenamiento de la Fundación; MUST registrarla Pendiente y registrar PausaSolicitada, sin cambiar la beca ni sus desembolsos programados. (RF-27, RN-21, INV-BEC-11)
 
 #### Scenario: CA-59.1 Solicitud válida
-- **GIVEN** un máximo de 6 meses
+- **GIVEN** un máximo de 180 días calendario
 - **WHEN** el Becario solicita una pausa del 2027-03-01 al 2027-06-30 por licencia médica con su constancia
 - **THEN** queda Pendiente y el Coordinador es notificado
 
@@ -22,8 +22,8 @@ El sistema MUST aceptar la solicitud de pausa solo de una beca Activa o Renovada
 El sistema MUST rechazar la solicitud si el inicio está en el pasado, si el fin no es posterior al inicio o si la duración, sumando las extensiones, excede la duración máxima de pausa del programa, e MUST informar el máximo. (FA-1, FA-4 de HU-60)
 
 #### Scenario: CA-59.2 Excede el máximo
-- **GIVEN** un máximo de 6 meses
-- **WHEN** se solicita una pausa de 8 meses
+- **GIVEN** un máximo de 180 días calendario
+- **WHEN** se solicita una pausa de 240 días
 - **THEN** el sistema la rechaza e informa el máximo
 
 #### Scenario: Inicio en el pasado
@@ -37,8 +37,8 @@ El sistema MUST rechazar la solicitud si el inicio está en el pasado, si el fin
 - **THEN** el sistema la rechaza
 
 #### Scenario: Extensión que supera el máximo
-- **GIVEN** una pausa aprobada de 4 meses y un máximo de 6
-- **WHEN** el Becario solicita una extensión de 3 meses
+- **GIVEN** una pausa aprobada de 120 días y un máximo de 180 días
+- **WHEN** el Becario solicita una extensión contigua de 90 días
 - **THEN** el sistema la rechaza e informa el máximo
 
 ### Requirement: Justificante obligatorio y válido
@@ -83,7 +83,7 @@ Si la fecha de inicio es en menos de 3 días (configurable), el sistema MUST adv
 - **WHEN** se registra
 - **THEN** el Coordinador recibe el aviso marcado como urgente
 
-### Requirement: Acceso del Becario únicamente a su beca
+### Requirement: Titularidad del Becario en las solicitudes de pausa
 El sistema MUST permitir solicitar, consultar y retirar pausas solo al Becario titular, a partir de su sesión, y MUST negar cualquier otro acceso sin modificar nada. (RD-23)
 
 #### Scenario: Pausa de otra beca

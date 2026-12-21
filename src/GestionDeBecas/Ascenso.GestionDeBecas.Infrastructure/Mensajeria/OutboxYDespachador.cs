@@ -79,6 +79,15 @@ public sealed class TraductorDeEventosDeOutbox
                 e.VersionDeEstado,
                 e.Instante
             }),
+            PausaSolicitada e => (nameof(PausaSolicitada), e.SolicitudId.ToString(), (object)new
+            {
+                e.SolicitudId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.CoordinadorId,
+                e.Inicio, e.Fin, e.Urgente, e.Instante
+            }),
+            SolicitudDePausaRetirada e => (nameof(SolicitudDePausaRetirada), e.SolicitudId.ToString(), (object)new
+            {
+                e.SolicitudId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.CoordinadorId, e.Instante
+            }),
             BecaConcluida e => (nameof(BecaConcluida), e.BecaId.ToString(), (object)new
             {
                 e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId,
@@ -279,6 +288,8 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'RenovacionAprobada' THEN {comunicaciones is not null}
                             WHEN 'RenovacionRechazada' THEN {comunicaciones is not null}
                             WHEN 'BecaConcluida' THEN {hayDestinosGenerales || hayDestinoProgramas || comunicaciones != null}
+                            WHEN 'PausaSolicitada' THEN {comunicaciones is not null}
+                            WHEN 'SolicitudDePausaRetirada' THEN {comunicaciones is not null}
                             WHEN 'RenovacionNoSolicitada' THEN {comunicaciones is not null}
                             WHEN 'SolicitudTardiaAutorizada' THEN {comunicaciones is not null}
                             WHEN 'AvisoDeConclusion' THEN {comunicaciones is not null}
@@ -290,7 +301,7 @@ public sealed class DespachadorDeOutbox(
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','PausaSolicitada','SolicitudDePausaRetirada','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
@@ -318,7 +329,7 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Tipo is "RenovacionNoSolicitada" or "SolicitudTardiaAutorizada" or "AvisoDeConclusion" or "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
+                if (mensaje.Tipo is "PausaSolicitada" or "SolicitudDePausaRetirada" or "RenovacionNoSolicitada" or "SolicitudTardiaAutorizada" or "AvisoDeConclusion" or "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
                 {
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre, ct);
                     envio.EnsureSuccessStatusCode();

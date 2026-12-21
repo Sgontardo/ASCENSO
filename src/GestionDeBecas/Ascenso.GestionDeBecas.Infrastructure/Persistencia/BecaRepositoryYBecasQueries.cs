@@ -3,6 +3,7 @@ using Ascenso.GestionDeBecas.Application.Consultas;
 using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas;
 using Ascenso.GestionDeBecas.Domain.Comun;
 using Microsoft.EntityFrameworkCore;
+using Ascenso.GestionDeBecas.Domain.CicloDeVida.Becas.Eventos;
 
 namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 
@@ -47,6 +48,16 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         db.RegistrarAgregado(beca);
 
         var existente = await db.Becas.FindAsync([beca.Id.Valor], ct);
+        foreach (var evento in beca.EventosPendientes.OfType<EventoDePausa>())
+        {
+            var pausa = beca.SolicitudesDePausa.Single(p => p.Id == evento.SolicitudId);
+            if (evento is PausaSolicitada) db.Add(pausa);
+            else
+            {
+                var fila = await db.Set<SolicitudDePausa>().FindAsync([pausa.Id], ct);
+                db.Entry(fila!).CurrentValues.SetValues(pausa);
+            }
+        }
         foreach (var renovacion in beca.Renovaciones)
         {
             var fila = await db.Renovaciones.FindAsync([renovacion.Id], ct);
@@ -169,7 +180,8 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             { LiberacionPendiente = r.OperacionDeLiberacionId != null && r.LiberadaEn == null, Decision = r.Decision == null ? null : System.Text.Json.JsonSerializer.Deserialize<DecisionDeRenovacion>(r.Decision) });
         return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado,
             renovaciones, f.VersionFinanciera, suspension, f.CierreDeRenovacion == null ? null :
-                System.Text.Json.JsonSerializer.Deserialize<CierreDeRenovacion>(f.CierreDeRenovacion));
+                System.Text.Json.JsonSerializer.Deserialize<CierreDeRenovacion>(f.CierreDeRenovacion),
+            await db.Set<SolicitudDePausa>().AsNoTracking().Where(p => p.BecaId == f.Id).ToArrayAsync(ct));
     }
 }
 
