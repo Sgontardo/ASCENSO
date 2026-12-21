@@ -118,6 +118,24 @@ public class CalendarioHabilTests
     [Fact]
     public void UnaSemanaCompleta_SonCincoDias() =>
         CalendarioHabil.DiasHabilesEntre(new DateTime(2026, 12, 7, 10, 0, 0), new DateTime(2026, 12, 14, 10, 0, 0)).Should().Be(5);
+
+    [Fact]
+    public void UnFeriadoEntreSemana_NoCuentaComoDiaHabil()
+    {
+        var feriados = new HashSet<DateOnly> { new(2026, 12, 9) };
+
+        CalendarioHabil.DiasHabilesEntre(new DateTime(2026, 12, 7, 10, 0, 0), new DateTime(2026, 12, 14, 10, 0, 0), feriados)
+            .Should().Be(4);
+    }
+
+    [Fact]
+    public void UnFeriadoEnSabadoONoDescuentaDosVeces()
+    {
+        var feriados = new HashSet<DateOnly> { new(2026, 12, 12) };
+
+        CalendarioHabil.DiasHabilesEntre(new DateTime(2026, 12, 7, 10, 0, 0), new DateTime(2026, 12, 14, 10, 0, 0), feriados)
+            .Should().Be(5);
+    }
 }
 
 public class AdjuntoDeMensajeTests

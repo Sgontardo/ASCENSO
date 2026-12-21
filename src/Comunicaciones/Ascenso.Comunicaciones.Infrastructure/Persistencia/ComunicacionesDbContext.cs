@@ -85,7 +85,9 @@ public sealed class ComunicacionesDbContext : DbContext
             destinatario.Property(d => d.Tipo).HasColumnName("destinatario_tipo").HasConversion<string>().HasMaxLength(20);
             destinatario.Property(d => d.Nombre).HasColumnName("destinatario_nombre").HasMaxLength(200);
             destinatario.Property(d => d.Correo).HasColumnName("destinatario_correo").HasMaxLength(254);
+            destinatario.Property(d => d.Telefono).HasColumnName("destinatario_telefono").HasMaxLength(30);
             destinatario.Ignore(d => d.TieneCorreo);
+            destinatario.Ignore(d => d.TieneTelefono);
         });
         notificacion.ComplexProperty(n => n.Contenido, contenido =>
         {
@@ -203,7 +205,7 @@ public sealed class ComunicacionesDbContext : DbContext
         consulta.Navigation(c => c.Mensajes).HasField("_mensajes").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
-    /// <summary>Lo que las consultas saben de las otras áreas por sus eventos, y el contenido de los adjuntos.</summary>
+    /// <summary>Lo que las consultas saben de las otras áreas por sus eventos.</summary>
     private static void MapearProyeccionesDeConsultas(ModelBuilder modelo)
     {
         modelo.Entity<ExpedienteConocido>(e =>
@@ -229,13 +231,6 @@ public sealed class ComunicacionesDbContext : DbContext
             e.ToTable("alterno_conocido");
             e.HasKey(x => new { x.PostulanteId, x.AlternoId });
             e.HasIndex(x => x.AlternoId);
-        });
-        modelo.Entity<AdjuntoDeConsultaGuardado>(e =>
-        {
-            e.ToTable("adjunto_de_consulta");
-            e.HasKey(x => x.AdjuntoId);
-            e.Property(x => x.AdjuntoId).ValueGeneratedNever();
-            e.HasIndex(x => x.ConsultaId);
         });
     }
 

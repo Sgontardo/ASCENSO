@@ -72,16 +72,6 @@ internal sealed class PoliticaDeReintentos : IPoliticaDeReintentos
     public int MaximoDeIntentos { get; }
 }
 
-/// <summary>
-/// Mientras el Área 3 no publique los canales adicionales de cada programa (FA-3), solo se usa el correo y la
-/// plataforma. El dominio ya admite SMS cuando llegue ese contrato.
-/// </summary>
-internal sealed class SinCanalesAdicionales : ICanalesDelPrograma
-{
-    public Task<IReadOnlyList<Canal>> AdicionalesAsync(Guid? programaId, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<Canal>>(Array.Empty<Canal>());
-}
-
 /// <summary>Sin servidor de tiempo real (procesos de fondo y pruebas): no empuja nada.</summary>
 internal sealed class EmisorEnTiempoRealNulo : IEmisorEnTiempoReal
 {

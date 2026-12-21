@@ -185,6 +185,7 @@ public sealed class AutorizacionDinamicaTests : IClassFixture<ApiDePrueba>
     [Theory]
     [InlineData("Autorizacion:UsarSimulado")]
     [InlineData("DirectorioDeDestinatarios:UsarSimulado")]
+    [InlineData("AlmacenDeArchivos:UsarSimulado")]
     public void Simulado_fuera_de_development_rechaza_el_arranque(string clave)
     {
         using var fabrica = new FabricaConSimuladoEnProduccion(clave);

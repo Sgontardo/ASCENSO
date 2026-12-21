@@ -1,3 +1,4 @@
+using System.Globalization;
 using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Domain.Comun;
@@ -126,10 +127,15 @@ internal sealed class LecturaDePlazos : ILecturaDePlazos
             .ToListAsync(ct);
 }
 
-/// <summary>Fechas en la zona horaria de la Fundación (<c>Fundacion:ZonaHoraria</c>, por defecto America/Caracas).</summary>
+/// <summary>
+/// Fechas en la zona horaria de la Fundación (<c>Fundacion:ZonaHoraria</c>, por defecto America/Caracas) y feriados
+/// configurados en <c>Fundacion:Feriados</c> o <c>FUNDACION_FERIADOS</c> (YYYY-MM-DD separados por coma o punto y coma).
+/// </summary>
 public sealed class HorarioDeLaFundacion : IHorarioDeLaFundacion
 {
     public const string ClaveZonaHoraria = "Fundacion:ZonaHoraria";
+    public const string ClaveFeriados = "FUNDACION_FERIADOS";
+    public const string ClaveSeccionFeriados = "Fundacion:Feriados";
     public const string ZonaPorDefecto = "America/Caracas";
 
     private readonly IReloj _reloj;
@@ -139,9 +145,12 @@ public sealed class HorarioDeLaFundacion : IHorarioDeLaFundacion
     {
         _reloj = reloj;
         _zona = ZonaDesde(configuracion);
+        Feriados = FeriadosDesde(configuracion);
     }
 
     public DateOnly Hoy => DateOnly.FromDateTime(ALaHoraLocal(_reloj.Ahora).DateTime);
+
+    public IReadOnlySet<DateOnly> Feriados { get; }
 
     public DateTimeOffset ALaHoraLocal(DateTimeOffset momento) => TimeZoneInfo.ConvertTime(momento, _zona);
 
@@ -153,4 +162,26 @@ public sealed class HorarioDeLaFundacion : IHorarioDeLaFundacion
 
     public static TimeZoneInfo ZonaDesde(IConfiguration configuracion) =>
         TimeZoneInfo.FindSystemTimeZoneById(configuracion[ClaveZonaHoraria] is { Length: > 0 } zona ? zona : ZonaPorDefecto);
+
+    private static IReadOnlySet<DateOnly> FeriadosDesde(IConfiguration configuracion)
+    {
+        var feriados = new HashSet<DateOnly>();
+        AgregarFeriados(feriados, configuracion[ClaveSeccionFeriados], ClaveSeccionFeriados);
+        AgregarFeriados(feriados, configuracion[ClaveFeriados], ClaveFeriados);
+        foreach (var hijo in configuracion.GetSection(ClaveSeccionFeriados).GetChildren())
+            AgregarFeriados(feriados, hijo.Value, $"{ClaveSeccionFeriados}:{hijo.Key}");
+        return feriados;
+    }
+
+    private static void AgregarFeriados(HashSet<DateOnly> feriados, string? valor, string clave)
+    {
+        if (string.IsNullOrWhiteSpace(valor)) return;
+        foreach (var token in valor.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!DateOnly.TryParseExact(token, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha))
+                throw new InvalidOperationException(
+                    $"El feriado '{token}' de {clave} no es una fecha válida en formato YYYY-MM-DD.");
+            feriados.Add(fecha);
+        }
+    }
 }
