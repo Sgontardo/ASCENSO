@@ -51,4 +51,10 @@ public sealed class CiclosController(ISender sender) : ControllerBase
     public async Task<IActionResult> ReprocesarCierre(Guid cicloId, CancellationToken ct) =>
         ResultadoHttp.AActionResult(await sender.Send(new ReprocesarCierreCommand(cicloId), ct),
             trabajo => Accepted(trabajo));
+
+    [HttpGet("internos/periodos/{codigo}/en-uso")]
+    [Authorize(Policy = PoliticasDeAutorizacion.ServicioInterno)]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> PeriodoEnUso(string codigo, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new ConsultarUsoDePeriodoQuery(codigo), ct));
 }

@@ -1,3 +1,4 @@
+using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Application.Ciclos;
 using Ascenso.Postulaciones.Domain.Comun;
 using Ascenso.Postulaciones.Domain.Postulaciones;
@@ -29,7 +30,7 @@ public interface IRepositorioDeVerificacion
 }
 
 public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, IProgramasParaCiclos programas,
-    IAnulacionNoElegible anulacion)
+    IAnulacionNoElegible anulacion, IAutorizacion? autorizacion = null, IContextoDeUsuario? usuario = null)
 {
     public static readonly Error Conflicto = Error.Prohibido("Verificacion.ConflictoDeInteres",
         "Declaraste un conflicto de interés. Otra persona responsable debe verificar esta postulación.");
@@ -41,9 +42,11 @@ public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, 
         var visibles = new List<CicloDeVerificacion>();
         foreach (var grupo in ciclos.GroupBy(c => c.ProgramaId))
         {
-            var acceso = await AutorizarAsync(grupo.Key, coordinador, ct);
+            var acceso = await AutorizarAsync(grupo.Key, coordinador, PermisosDePostulaciones.VerificarPostulaciones, ct);
             if (acceso.EsExitoso) visibles.AddRange(grupo);
             else if (acceso.Error.Tipo == TipoDeError.ServicioNoDisponible)
+                return Result.Fallo<IReadOnlyList<CicloDeVerificacion>>(acceso.Error);
+            else if (acceso.Error == AutorizacionErrors.SinPermiso)
                 return Result.Fallo<IReadOnlyList<CicloDeVerificacion>>(acceso.Error);
         }
         return Result.Exito<IReadOnlyList<CicloDeVerificacion>>(visibles);
@@ -51,7 +54,8 @@ public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, 
 
     public async Task<Result<IReadOnlyList<FilaDeVerificacion>>> BandejaAsync(Guid ciclo, Guid coordinador, CancellationToken ct)
     {
-        var acceso = await AutorizarAsync(await repositorio.ProgramaDeCicloAsync(ciclo, ct), coordinador, ct);
+        var acceso = await AutorizarAsync(await repositorio.ProgramaDeCicloAsync(ciclo, ct), coordinador,
+            PermisosDePostulaciones.VerificarPostulaciones, ct);
         return acceso.EsExitoso ? Result.Exito(await repositorio.BandejaAsync(ciclo, coordinador, ct))
             : Result.Fallo<IReadOnlyList<FilaDeVerificacion>>(acceso.Error);
     }
@@ -59,7 +63,8 @@ public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, 
     public async Task<Result<DetalleDeVerificacion>> ConsultarAsync(Guid id, Guid coordinador,
         DecisionDocumental? decision, CancellationToken ct)
     {
-        var acceso = await AutorizarAsync(await repositorio.ProgramaDePostulacionAsync(id, ct), coordinador, ct);
+        var acceso = await AutorizarAsync(await repositorio.ProgramaDePostulacionAsync(id, ct), coordinador,
+            PermisosDePostulaciones.VerificarPostulaciones, ct);
         if (acceso.EsFallido) return acceso.Error;
         if (decision is not null) return await repositorio.DecidirAsync(id, coordinador, decision, ct);
         var detalle = await repositorio.DetalleAsync(id, coordinador, ct);
@@ -70,22 +75,41 @@ public sealed class VerificarDocumentos(IRepositorioDeVerificacion repositorio, 
     public async Task<Result<AnulacionConfirmada>> AnularAsync(Guid id, Guid coordinador, SolicitudDeAnulacion solicitud,
         CancellationToken ct)
     {
-        var acceso = await AutorizarAsync(await repositorio.ProgramaDePostulacionAsync(id, ct), coordinador, ct);
+        var acceso = await AutorizarAsync(await repositorio.ProgramaDePostulacionAsync(id, ct), coordinador,
+            PermisosDePostulaciones.AnularResultadoNoElegible, ct);
         return acceso.EsFallido ? acceso.Error : await anulacion.AnularAsync(id, coordinador, solicitud, ct);
     }
 
-    private async Task<Result> AutorizarAsync(Guid? programa, Guid coordinador, CancellationToken ct)
+    private async Task<Result> AutorizarAsync(Guid? programa, Guid coordinador, string permiso, CancellationToken ct)
     {
         if (programa is not Guid id) return Result.Fallo(NoEncontrado);
         try
         {
             var datos = await programas.ObtenerAsync(id, ct);
-            return datos?.CoordinadorId == coordinador ? Result.Exito()
-                : Result.Fallo(Error.Prohibido("Verificacion.FueraDeAlcance", "Se requiere ser el coordinador responsable del programa."));
+            if (datos?.CoordinadorId != coordinador)
+                return Result.Fallo(Error.Prohibido("Verificacion.FueraDeAlcance", "Se requiere ser el coordinador responsable del programa."));
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is (HttpRequestException or TaskCanceledException or TimeoutException))
         {
             return Result.Fallo(Error.ServicioNoDisponible("Verificacion.ProgramaNoDisponible", "No se pudo comprobar quién coordina el programa."));
         }
+
+        if (autorizacion is not null)
+        {
+            Result<ContextoDeAutorizacion> acceso;
+            try
+            {
+                acceso = await autorizacion.ObtenerAsync(coordinador, usuario?.RolParaAutorizacion() ?? "Coordinador", ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested
+                && ex is (HttpRequestException or TaskCanceledException or TimeoutException))
+            {
+                return Result.Fallo(AutorizacionErrors.NoDisponible);
+            }
+            if (acceso.EsFallido) return Result.Fallo(acceso.Error);
+            if (!acceso.Valor.Activo || !acceso.Valor.Tiene(permiso) || !acceso.Valor.CubrePrograma(id))
+                return Result.Fallo(AutorizacionErrors.SinPermiso);
+        }
+        return Result.Exito();
     }
 }

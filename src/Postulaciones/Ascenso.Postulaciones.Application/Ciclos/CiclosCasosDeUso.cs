@@ -59,7 +59,7 @@ public sealed record SincronizarEstadoCicloCommand(Guid CicloId) : IComando<bool
 
 public sealed class GestionDeCiclos(
     IContextoDeUsuario usuario, IRepositorioDeCiclos ciclos, IProgramasParaCiclos programas,
-    IPeriodosParaCiclos periodos, IReloj reloj)
+    IPeriodosParaCiclos periodos, IReloj reloj, IAutorizacion? autorizacion = null)
     : IRequestHandler<PublicarCicloCommand, Result<CicloDetalleDto>>,
       IRequestHandler<ModificarCicloCommand, Result<CicloDetalleDto>>,
       IRequestHandler<DatosParaNuevoCicloQuery, Result<ProgramaParaCiclo>>,
@@ -109,6 +109,9 @@ public sealed class GestionDeCiclos(
         var programa = await ObtenerProgramaAutorizadoAsync(comando.ProgramaId, requiereVigente: true, ct);
         if (programa.EsFallido)
             return programa.Error;
+        var permiso = await AutorizarPermisoAsync(programa.Valor.Id, PermisosDePostulaciones.PublicarConvocatorias, ct);
+        if (permiso.EsFallido)
+            return permiso.Error;
 
         var datos = comando.Datos;
         var validacion = await ValidarAsync(programa.Valor, datos, null, ct);
@@ -135,6 +138,9 @@ public sealed class GestionDeCiclos(
         var programa = await ObtenerProgramaAutorizadoAsync(ciclo.ProgramaId, requiereVigente: true, ct);
         if (programa.EsFallido)
             return programa.Error;
+        var permiso = await AutorizarPermisoAsync(programa.Valor.Id, PermisosDePostulaciones.PublicarConvocatorias, ct);
+        if (permiso.EsFallido)
+            return permiso.Error;
         if (!ciclo.PuedeEditar(reloj.AhoraUtc))
             return CicloPostulacion.ErrorReglaNoEditable;
 
@@ -177,6 +183,33 @@ public sealed class GestionDeCiclos(
                 $"El programa está en estado {programa.Estado}. La Dirección debe aprobarlo antes de publicar un ciclo.");
 
         return programa;
+    }
+
+    private async Task<Result> AutorizarPermisoAsync(Guid programaId, string permiso, CancellationToken ct)
+    {
+        if (autorizacion is null)
+            return Result.Exito();
+        if (!Guid.TryParse(usuario.CuentaId, out var usuarioId) || usuarioId == Guid.Empty)
+            return Result.Fallo(AutorizacionErrors.SinPermiso);
+
+        Result<ContextoDeAutorizacion> accesoResultado;
+        try
+        {
+            accesoResultado = await autorizacion.ObtenerAsync(usuarioId, usuario.RolParaAutorizacion(), ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && ex is HttpRequestException or TaskCanceledException or TimeoutException)
+        {
+            return Result.Fallo(AutorizacionErrors.NoDisponible);
+        }
+        if (accesoResultado.EsFallido)
+            return Result.Fallo(accesoResultado.Error);
+        var acceso = accesoResultado.Valor;
+        if (!acceso.Activo
+            || !acceso.Tiene(permiso)
+            || !acceso.CubrePrograma(programaId))
+            return Result.Fallo(AutorizacionErrors.SinPermiso);
+        return Result.Exito();
     }
 
     private async Task<Result<DatosValidados>> ValidarAsync(

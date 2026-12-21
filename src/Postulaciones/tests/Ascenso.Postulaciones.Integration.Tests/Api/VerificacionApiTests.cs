@@ -375,9 +375,9 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
         return (ciclo.Id, postulacion);
     }
 
-    private static void Token(HttpClient cliente, Guid cuenta, string rol, bool segundoFactor = false, string? servicio = null) =>
+    private void Token(HttpClient cliente, Guid cuenta, string rol, bool segundoFactor = false, string? servicio = null) =>
         cliente.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token(cuenta.ToString(), [rol],
-            segundoFactor: segundoFactor, clienteAutorizado: servicio));
+            programas: [_programa], segundoFactor: segundoFactor, clienteAutorizado: servicio));
 
     private sealed class Reloj : IReloj
     {

@@ -100,9 +100,11 @@ services:
       POSTULACIONES_KEYCLOAK_ISSUER: ${POSTULACIONES_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       AREA3_PROGRAMAS_URL: http://programas:8080/api/programas
       AREA7_CALENDARIO_URL: http://administracion:8080
+      AREA7_AUTORIZACION_URL: http://administracion:8080
+      EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;http://administracion:8080/internos/eventos;${EVENTOS_DESTINOS:-};${POSTULACIONES_EVENTOS_DESTINO_URL:-}"
       Hangfire__Habilitado: "true"
     ports: ["${POSTULACIONES_PORT:-5001}:8080"]
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
 
   evaluacion:             # Área 2 · :5002 · /api/evaluacion
@@ -213,7 +215,6 @@ services:
       IDENTIDAD_URL: http://administracion:8080
       IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
-      AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}
       AREA7_CALENDARIO_URL: http://administracion:8080   # resolución de periodoAcademicoId → código AAAA-N (D1)
       Hangfire__Habilitado: "true"
     volumes: [gestion-becas-reportes:/app/reportes-locales]

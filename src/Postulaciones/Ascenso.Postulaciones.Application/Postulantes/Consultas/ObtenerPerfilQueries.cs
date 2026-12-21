@@ -30,7 +30,8 @@ public sealed record ObtenerPerfilPostulanteQuery(Guid PostulanteId) : IConsulta
 
 public sealed class ObtenerPerfilPostulanteQueryHandler(
     IContextoDeUsuario usuario,
-    IRepositorioDePostulantes repositorio)
+    IRepositorioDePostulantes repositorio,
+    IAutorizacion? autorizacion = null)
     : IRequestHandler<ObtenerPerfilPostulanteQuery, Result<PerfilDto>>
 {
     public async Task<Result<PerfilDto>> Handle(ObtenerPerfilPostulanteQuery request, CancellationToken cancellationToken)
@@ -41,13 +42,46 @@ public sealed class ObtenerPerfilPostulanteQueryHandler(
             return PostulanteErrors.NoEncontrado;
 
         var esDueno = string.Equals(usuario.CuentaId, postulante.CuentaId.Valor, StringComparison.Ordinal);
-        var esCoordinadorResponsable = usuario.EsCoordinador &&
-            usuario.ProgramasAutorizados.Count > 0 &&
-            await repositorio.TienePostulacionEnviadaEnProgramasAsync(
-                postulante.Id,
-                usuario.ProgramasAutorizados,
-                cancellationToken);
+        if (esDueno)
+            return PerfilDto.Desde(postulante, incluirSocioeconomicos: true);
 
-        return PerfilDto.Desde(postulante, incluirSocioeconomicos: esDueno || esCoordinadorResponsable);
+        if (autorizacion is null)
+        {
+            var esCoordinadorResponsable = usuario.EsCoordinador &&
+                usuario.ProgramasAutorizados.Count > 0 &&
+                await repositorio.TienePostulacionEnviadaEnProgramasAsync(
+                    postulante.Id, usuario.ProgramasAutorizados, cancellationToken);
+            return PerfilDto.Desde(postulante, incluirSocioeconomicos: esCoordinadorResponsable);
+        }
+
+        if (string.IsNullOrWhiteSpace(usuario.CuentaId))
+            return AutorizacionErrors.SinPermiso;
+        _ = Guid.TryParse(usuario.CuentaId, out var usuarioId);
+
+        Result<ContextoDeAutorizacion> accesoResultado;
+        try
+        {
+            accesoResultado = await autorizacion.ObtenerAsync(
+                usuarioId, usuario.RolParaAutorizacion(), cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+            && ex is HttpRequestException or TaskCanceledException or TimeoutException)
+        {
+            return AutorizacionErrors.NoDisponible;
+        }
+        if (accesoResultado.EsFallido)
+            return accesoResultado.Error;
+
+        var acceso = accesoResultado.Valor;
+        if (!acceso.Activo)
+            return AutorizacionErrors.SinPermiso;
+
+        var incluirSocioeconomicos = acceso.Tiene(PermisosDePostulaciones.VerDatosSocioeconomicos) &&
+            (acceso.AlcanceTodos ||
+             (acceso.Programas.Count > 0 &&
+              await repositorio.TienePostulacionEnviadaEnProgramasAsync(
+                  postulante.Id, acceso.Programas.ToArray(), cancellationToken)));
+
+        return PerfilDto.Desde(postulante, incluirSocioeconomicos);
     }
 }

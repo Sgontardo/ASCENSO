@@ -819,11 +819,11 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         return (await respuesta.Content.ReadFromJsonAsync<CicloDetalleDto>())!;
     }
 
-    private static HttpClient Cliente(WebApplicationFactory<Program> api, Guid cuenta, string rol)
+    private HttpClient Cliente(WebApplicationFactory<Program> api, Guid cuenta, string rol)
     {
         var cliente = api.CreateClient();
         cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            ApiDePrueba.Token(cuenta.ToString(), [rol], segundoFactor: true));
+            ApiDePrueba.Token(cuenta.ToString(), [rol], programas: [_programa], segundoFactor: true));
         return cliente;
     }
 

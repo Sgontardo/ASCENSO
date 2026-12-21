@@ -272,11 +272,11 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
             services.AddSingleton<IPeriodosParaCiclos>(new CalendarioDePrueba(_periodo));
         }));
 
-    private static HttpClient Cliente(WebApplicationFactory<Program> api, Guid cuenta, string rol, bool segundoFactor = false)
+    private HttpClient Cliente(WebApplicationFactory<Program> api, Guid cuenta, string rol, bool segundoFactor = false)
     {
         var cliente = api.CreateClient();
         cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            ApiDePrueba.Token(cuenta.ToString(), [rol], segundoFactor: segundoFactor));
+            ApiDePrueba.Token(cuenta.ToString(), [rol], programas: [_programa], segundoFactor: segundoFactor));
         return cliente;
     }
 

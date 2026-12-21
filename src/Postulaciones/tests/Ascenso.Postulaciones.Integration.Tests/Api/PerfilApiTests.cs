@@ -283,6 +283,32 @@ public class PerfilApiTests
         evento.DatosJson.Should().NotContain("999.99");
         evento.DatosJson.Should().NotContain("04149998877");
         evento.DatosJson.Should().NotContain("composicionFamiliar");
+        evento.DatosJson.Should().Contain($"V-{numero}");
+    }
+
+    [Fact]
+    public async Task PostPerfil_EmiteIdentificacionNormalizadaEnElEventoDeRegistro()
+    {
+        using var api = new ApiDePrueba(_bd);
+        var sub = $"sub-alta-id-{Guid.NewGuid():N}";
+        using var cliente = api.ComoPostulante(sub);
+        var numero = NuevaIdentificacion();
+
+        var alta = await cliente.PostAsJsonAsync("/perfil", Perfil(numero));
+        alta.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        await using var servicios = _bd.CrearServicios();
+        await using var alcance = servicios.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        var evento = await db.Bitacora.AsNoTracking()
+            .SingleAsync(b => b.Evento == nameof(PerfilDePostulanteRegistrado) &&
+                              b.EntidadId == db.Postulantes.Where(p => p.CuentaId == sub).Select(p => p.Id).Single());
+        evento.DatosJson.Should().Contain($"V-{numero}");
+        evento.DatosJson.Should().NotContain("ana@correo.com");
+        evento.DatosJson.Should().NotContain("04121234567");
+        evento.DatosJson.Should().NotContain("Calle 1");
+        evento.DatosJson.Should().NotContain("ingresoFamiliar");
+        evento.DatosJson.Should().NotContain("integrantes");
     }
 
     [Fact]

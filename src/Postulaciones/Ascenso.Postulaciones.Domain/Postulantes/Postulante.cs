@@ -46,6 +46,7 @@ public sealed class Postulante : RaizDeAgregado<PostulanteId>
             Guid.NewGuid(),
             postulante.Id,
             cuentaId,
+            postulante.Identificacion.ToString(),
             ahora));
         return postulante;
     }
@@ -92,6 +93,7 @@ public sealed class Postulante : RaizDeAgregado<PostulanteId>
             Guid.NewGuid(),
             Id,
             CuentaId,
+            Identificacion.ToString(),
             cambiados.AsReadOnly(),
             ahora));
 

@@ -7,10 +7,9 @@ using NSubstitute;
 namespace Ascenso.Postulaciones.Application.Tests.Postulantes;
 
 /// <summary>
-/// Confidencialidad de los datos socioeconómicos (CA-01.5, RD-103). El escenario del Coordinador responsable
-/// se prueba aquí con el doble de <see cref="IRepositorioDePostulantes"/>; su integración real
-/// (<c>TienePostulacionEnviadaEnProgramasAsync</c> consultando la tabla <c>postulaciones</c>) y la copia del
-/// perfil al enviar (CA-01.6) se completan en HU-05, cuando exista esa tabla.
+/// Confidencialidad de los datos socioeconómicos (CA-01.5, RD-103) y proyección CA-77.3: el perfil solo incluye
+/// ingreso familiar e integrantes al dueño o a personal activo con VerDatosSocioeconomicos y alcance sobre una
+/// postulación enviada del programa.
 /// </summary>
 public sealed class ObtenerPerfilTests
 {
@@ -35,16 +34,17 @@ public sealed class ObtenerPerfilTests
         var postulante = CrearPostulante();
         var usuario = Substitute.For<IContextoDeUsuario>();
         usuario.CuentaId.Returns("sub-dueno");
-
+        var autorizacion = Substitute.For<IAutorizacion>();
         var repo = Substitute.For<IRepositorioDePostulantes>();
         repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
 
-        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo);
+        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion);
         var resultado = await handler.Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
 
         resultado.EsExitoso.Should().BeTrue();
         resultado.Valor.IngresoFamiliar.Should().Be(750m);
         resultado.Valor.Integrantes.Should().Be(4);
+        await autorizacion.DidNotReceiveWithAnyArgs().ObtenerAsync(default, default!, default);
     }
 
     [Fact]
@@ -53,16 +53,17 @@ public sealed class ObtenerPerfilTests
         var postulante = CrearPostulante();
         var programaId = Guid.NewGuid();
         var usuario = Substitute.For<IContextoDeUsuario>();
-        usuario.CuentaId.Returns("sub-coord");
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
         usuario.EsCoordinador.Returns(true);
         usuario.ProgramasAutorizados.Returns(new[] { programaId });
+        var autorizacion = Autorizacion(true, new[] { PermisosDePostulaciones.VerDatosSocioeconomicos }, false, programaId);
 
         var repo = Substitute.For<IRepositorioDePostulantes>();
         repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
-        repo.TienePostulacionEnviadaEnProgramasAsync(postulante.Id, usuario.ProgramasAutorizados, Arg.Any<CancellationToken>())
+        repo.TienePostulacionEnviadaEnProgramasAsync(postulante.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo);
+        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion);
         var resultado = await handler.Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
 
         resultado.EsExitoso.Should().BeTrue();
@@ -76,20 +77,94 @@ public sealed class ObtenerPerfilTests
         var postulante = CrearPostulante();
         var programaId = Guid.NewGuid();
         var usuario = Substitute.For<IContextoDeUsuario>();
-        usuario.CuentaId.Returns("sub-coord-ajeno");
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
         usuario.EsCoordinador.Returns(true);
         usuario.ProgramasAutorizados.Returns(new[] { programaId });
+        var autorizacion = Autorizacion(true, new[] { PermisosDePostulaciones.VerDatosSocioeconomicos }, false, programaId);
 
         var repo = Substitute.For<IRepositorioDePostulantes>();
         repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
-        repo.TienePostulacionEnviadaEnProgramasAsync(postulante.Id, usuario.ProgramasAutorizados, Arg.Any<CancellationToken>())
+        repo.TienePostulacionEnviadaEnProgramasAsync(postulante.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo);
+        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion);
         var resultado = await handler.Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
 
         resultado.EsExitoso.Should().BeTrue();
         resultado.Valor.IngresoFamiliar.Should().BeNull();
         resultado.Valor.Integrantes.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Personal_sin_VerDatosSocioeconomicos_no_ve_los_campos_CA77_3()
+    {
+        var postulante = CrearPostulante();
+        var programaId = Guid.NewGuid();
+        var usuario = Substitute.For<IContextoDeUsuario>();
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
+        var repo = Substitute.For<IRepositorioDePostulantes>();
+        repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
+        var autorizacion = Autorizacion(true, Array.Empty<string>(), true);
+
+        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion);
+        var resultado = await handler.Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
+
+        resultado.EsExitoso.Should().BeTrue();
+        resultado.Valor.IngresoFamiliar.Should().BeNull();
+        resultado.Valor.Integrantes.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Usuario_inactivo_devuelve_403_sin_datos()
+    {
+        var postulante = CrearPostulante();
+        var usuario = Substitute.For<IContextoDeUsuario>();
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
+        var repo = Substitute.For<IRepositorioDePostulantes>();
+        repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
+        var autorizacion = Autorizacion(false, new[] { PermisosDePostulaciones.VerDatosSocioeconomicos }, true);
+
+        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion);
+        var resultado = await handler.Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
+
+        resultado.EsFallido.Should().BeTrue();
+        resultado.Error.Tipo.Should().Be(TipoDeError.Prohibido);
+    }
+
+    [Fact]
+    public async Task Si_autorizacion_falla_devuelve_503()
+    {
+        var postulante = CrearPostulante();
+        var usuario = Substitute.For<IContextoDeUsuario>();
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
+        var repo = Substitute.For<IRepositorioDePostulantes>();
+        repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
+        var autorizacion = Substitute.For<IAutorizacion>();
+        autorizacion.ObtenerAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Fallo<ContextoDeAutorizacion>(
+                Error.ServicioNoDisponible("Area7.AutorizacionNoDisponible", "No disponible")));
+
+        var handler = new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion);
+        var resultado = await handler.Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
+
+        resultado.EsFallido.Should().BeTrue();
+        resultado.Error.Tipo.Should().Be(TipoDeError.ServicioNoDisponible);
+    }
+
+    private static IAutorizacion Autorizacion(
+        bool activo,
+        IEnumerable<string> permisos,
+        bool alcanceTodos,
+        params Guid[] programas)
+    {
+        var autorizacion = Substitute.For<IAutorizacion>();
+        autorizacion.ObtenerAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Exito(new ContextoDeAutorizacion(
+                activo,
+                "Coordinador",
+                permisos.ToHashSet(),
+                alcanceTodos,
+                programas.ToHashSet())));
+        return autorizacion;
     }
 }
