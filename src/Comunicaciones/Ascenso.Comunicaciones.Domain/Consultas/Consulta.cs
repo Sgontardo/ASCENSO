@@ -252,17 +252,19 @@ public sealed class Consulta : RaizDeAgregado
     }
 }
 
-/// <summary>Días hábiles (lunes a viernes) entre dos momentos en hora de la Fundación.</summary>
+/// <summary>Días hábiles (lunes a viernes, sin feriados configurados) entre dos momentos en hora de la Fundación.</summary>
 public static class CalendarioHabil
 {
     public const int DiasSinRespuestaPorDefecto = 2;
 
     /// <summary>Cuenta cada día hábil d posterior al inicio en que, a la misma hora del inicio, ya se llegó a <paramref name="hasta"/>.</summary>
-    public static int DiasHabilesEntre(DateTime desde, DateTime hasta)
+    public static int DiasHabilesEntre(DateTime desde, DateTime hasta, IReadOnlySet<DateOnly>? feriados = null)
     {
         var dias = 0;
         for (var dia = desde.Date.AddDays(1); dia <= hasta.Date; dia = dia.AddDays(1))
-            if (dia.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && dia + desde.TimeOfDay <= hasta)
+            if (dia.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+                && (feriados is null || !feriados.Contains(DateOnly.FromDateTime(dia)))
+                && dia + desde.TimeOfDay <= hasta)
                 dias++;
         return dias;
     }

@@ -28,6 +28,38 @@ public class ValoresDeNotificacionTests
     }
 
     [Theory]
+    [InlineData("+58 (412) 123-4567", "+584121234567")]
+    [InlineData(" 0412-123 45 67 ", "04121234567")]
+    [InlineData("+1 (809) 555-0101", "+18095550101")]
+    [InlineData("1234567", "1234567")]
+    [InlineData("+12345678901234567890", "+12345678901234567890")]
+    public void Destinatario_NormalizaElTelefonoValido(string telefono, string esperado)
+    {
+        var destinatario = Destinatario.Crear(UsuarioId.Nuevo(), TipoDeDestinatario.Postulante, "Ana", null, telefono).Valor;
+
+        destinatario.Telefono.Should().Be(esperado);
+        destinatario.TieneTelefono.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("123456")]
+    [InlineData("+123456789012345678901")]
+    [InlineData("no-es-telefono")]
+    [InlineData("0412#1234567")]
+    [InlineData("++584121234567")]
+    [InlineData("58412+1234567")]
+    public void Destinatario_DescartaElTelefonoInvalido(string? telefono)
+    {
+        var destinatario = Destinatario.Crear(UsuarioId.Nuevo(), TipoDeDestinatario.Postulante, "Ana", null, telefono).Valor;
+
+        destinatario.Telefono.Should().BeNull();
+        destinatario.TieneTelefono.Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("ninguna")]

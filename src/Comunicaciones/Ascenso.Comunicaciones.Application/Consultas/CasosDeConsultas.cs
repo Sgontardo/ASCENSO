@@ -103,8 +103,9 @@ internal sealed class CasosDeConsultas :
         var consulta = Consulta.Abrir(propio.Solicitante, propio.Expediente, comando.Asunto, comando.Texto, adjunto.Valor, comando.IdCliente,
             _reloj.Ahora);
         if (consulta.EsFallo) return consulta.Error;
+        var guardado = await GuardarAdjuntoAsync(consulta.Valor.Id, adjunto.Valor, comando.Adjunto, ct);
+        if (guardado.EsFallo) return guardado.Error;
         _consultas.Agregar(consulta.Valor);
-        GuardarAdjunto(consulta.Valor.Id, adjunto.Valor, comando.Adjunto);
         return Dto(consulta.Valor);
     }
 
@@ -116,7 +117,11 @@ internal sealed class CasosDeConsultas :
         if (adjunto.EsFallo) return adjunto.Error;
         var mensaje = consulta.EscribirComoSolicitante(_usuario.Id, comando.Texto, adjunto.Valor, comando.IdCliente, _reloj.Ahora);
         if (mensaje.EsFallo) return mensaje.Error;
-        if (mensaje.Valor.AdjuntoId == adjunto.Valor?.Id) GuardarAdjunto(consulta.Id, adjunto.Valor, comando.Adjunto);
+        if (mensaje.Valor.AdjuntoId == adjunto.Valor?.Id)
+        {
+            var guardado = await GuardarAdjuntoAsync(consulta.Id, adjunto.Valor, comando.Adjunto, ct);
+            if (guardado.EsFallo) return guardado.Error;
+        }
         return Dto(mensaje.Valor);
     }
 
@@ -129,7 +134,11 @@ internal sealed class CasosDeConsultas :
         if (adjunto.EsFallo) return adjunto.Error;
         var mensaje = consulta.Responder(_usuario.Id, rol, comando.Texto, adjunto.Valor, comando.IdCliente, _reloj.Ahora);
         if (mensaje.EsFallo) return mensaje.Error;
-        if (mensaje.Valor.AdjuntoId == adjunto.Valor?.Id) GuardarAdjunto(consulta.Id, adjunto.Valor, comando.Adjunto);
+        if (mensaje.Valor.AdjuntoId == adjunto.Valor?.Id)
+        {
+            var guardado = await GuardarAdjuntoAsync(consulta.Id, adjunto.Valor, comando.Adjunto, ct);
+            if (guardado.EsFallo) return guardado.Error;
+        }
         return Dto(mensaje.Valor);
     }
 
@@ -232,8 +241,10 @@ internal sealed class CasosDeConsultas :
         var visible = await Handle(new ObtenerConsulta(consulta.ConsultaId), ct);
         if (visible.EsFallo) return visible.Error;
         var adjunto = visible.Valor.Mensajes.FirstOrDefault(m => m.Id == consulta.MensajeId)?.Adjunto;
-        if (adjunto is null || await _adjuntos.LeerAsync(consulta.ConsultaId, adjunto.Id, ct) is not { } contenido)
-            return ConsultasErrors.NoEncontrada;
+        if (adjunto is null) return ConsultasErrors.NoEncontrada;
+        var lectura = await _adjuntos.LeerAsync(consulta.ConsultaId, adjunto.Id, ct);
+        if (lectura.EsFallo) return lectura.Error;
+        if (lectura.Valor is not { } contenido) return ConsultasErrors.NoEncontrada;
         return new ArchivoDeConsulta(adjunto.Nombre, adjunto.TipoDeContenido, contenido);
     }
 
@@ -260,7 +271,8 @@ internal sealed class CasosDeConsultas :
         (await _politicas.ObtenerAsync(programaId, ct))?.DiasSinRespuesta ?? PoliticaDeComunicacion.DiasSinRespuestaPorDefecto;
 
     private int DiasHabiles(DateTimeOffset desde, DateTimeOffset hasta) =>
-        CalendarioHabil.DiasHabilesEntre(_horario.ALaHoraLocal(desde).DateTime, _horario.ALaHoraLocal(hasta).DateTime);
+        CalendarioHabil.DiasHabilesEntre(_horario.ALaHoraLocal(desde).DateTime, _horario.ALaHoraLocal(hasta).DateTime,
+            _horario.Feriados);
 
     private Result<AdjuntoDeMensaje?> Adjunto(ArchivoSubido? archivo)
     {
@@ -269,9 +281,11 @@ internal sealed class CasosDeConsultas :
         return adjunto.EsFallo ? adjunto.Error : adjunto.Valor;
     }
 
-    private void GuardarAdjunto(Guid consultaId, AdjuntoDeMensaje? adjunto, ArchivoSubido? archivo)
+    private async Task<Result> GuardarAdjuntoAsync(Guid consultaId, AdjuntoDeMensaje? adjunto, ArchivoSubido? archivo,
+        CancellationToken ct)
     {
-        if (adjunto is not null && archivo is not null) _adjuntos.Guardar(consultaId, adjunto.Id, archivo.Contenido);
+        if (adjunto is null || archivo is null) return Result.Exito();
+        return await _adjuntos.GuardarAsync(consultaId, adjunto.Id, adjunto.TipoDeContenido, archivo.Contenido, ct);
     }
 
     internal static MensajeDto Dto(MensajeDeConsulta m) => new(m.Id, m.RolDelAutor, !m.EsDelSolicitante, m.Texto,

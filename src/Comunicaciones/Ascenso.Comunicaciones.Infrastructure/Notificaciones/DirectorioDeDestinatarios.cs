@@ -51,7 +51,7 @@ internal sealed class DirectorioDeDestinatariosSimulado : IDirectorioDeDestinata
         return contacto is null
             ? new DestinatarioResuelto(new UsuarioId(id), tipo, "Usuario de prueba", null)
             : new DestinatarioResuelto(new UsuarioId(Guid.Parse(contacto["CuentaId"] ?? contacto["Id"]!)), tipo,
-                contacto["Nombre"] ?? "Usuario de prueba", contacto["Correo"]);
+                contacto["Nombre"] ?? "Usuario de prueba", contacto["Correo"], contacto["Telefono"]);
     }
 }
 
@@ -134,7 +134,8 @@ internal sealed class DirectorioDeDestinatariosHttp : IDirectorioDeDestinatarios
                     new UsuarioId(contacto.UsuarioId == Guid.Empty ? id : contacto.UsuarioId),
                     TipoDe(contacto.Tipo),
                     contacto.Nombre ?? string.Empty,
-                    contacto.Correo)
+                    contacto.Correo,
+                    contacto.Telefono)
             };
             if (_ttl > TimeSpan.Zero)
                 _cache[id] = new EntradaCache(resueltos, ahora.Add(_ttl));
@@ -159,7 +160,8 @@ internal sealed class DirectorioDeDestinatariosHttp : IDirectorioDeDestinatarios
         return TipoDeDestinatario.Interno;
     }
 
-    internal sealed record ContactoDelUsuarioDto(Guid UsuarioId, string? Nombre, string? Correo, bool Activo, string? Tipo);
+    internal sealed record ContactoDelUsuarioDto(Guid UsuarioId, string? Nombre, string? Correo, bool Activo, string? Tipo,
+        string? Telefono = null);
 
     private sealed record EntradaCache(IReadOnlyList<DestinatarioResuelto> Destinatarios, DateTimeOffset ExpiraEn);
 }

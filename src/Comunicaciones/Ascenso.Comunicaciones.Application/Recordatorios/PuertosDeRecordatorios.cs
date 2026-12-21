@@ -57,6 +57,15 @@ public interface IHorarioDeLaFundacion
 
     /// <summary>Las 23:59 del día indicado en la zona horaria de la Fundación, convertidas a UTC (fecha inclusiva).</summary>
     DateTimeOffset FinDelDiaLocal(DateOnly fecha);
+
+    /// <summary>Feriados configurados de la Fundación (fechas que no cuentan como días hábiles).</summary>
+    IReadOnlySet<DateOnly> Feriados => FeriadosDeLaFundacion.Ninguno;
+}
+
+/// <summary>Conjunto vacío compartido para la implementación por defecto de <see cref="IHorarioDeLaFundacion.Feriados"/>.</summary>
+public static class FeriadosDeLaFundacion
+{
+    public static readonly IReadOnlySet<DateOnly> Ninguno = new HashSet<DateOnly>();
 }
 
 public sealed record PoliticaDeComunicacionDto(Guid ProgramaId, IReadOnlyList<int> AntelacionesDeHoy,

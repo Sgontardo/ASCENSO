@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Text;
 using Ascenso.Comunicaciones.Domain.Comun;
 
 namespace Ascenso.Comunicaciones.Domain.Notificaciones;
@@ -50,25 +51,72 @@ public sealed record Destinatario
         Correo = correo;
     }
 
+    private Destinatario(UsuarioId cuentaId, TipoDeDestinatario tipo, string nombre, string? correo, string? telefono)
+    {
+        CuentaId = cuentaId;
+        Tipo = tipo;
+        Nombre = nombre;
+        Correo = correo;
+        Telefono = telefono;
+    }
+
     public UsuarioId CuentaId { get; }
     public TipoDeDestinatario Tipo { get; }
     public string Nombre { get; }
     public string? Correo { get; }
+    public string? Telefono { get; }
 
     public bool TieneCorreo => Correo is not null;
+    public bool TieneTelefono => Telefono is not null;
 
-    public static Result<Destinatario> Crear(UsuarioId cuentaId, TipoDeDestinatario tipo, string? nombre, string? correo)
+    public static Result<Destinatario> Crear(UsuarioId cuentaId, TipoDeDestinatario tipo, string? nombre, string? correo,
+        string? telefono = null)
     {
         if (cuentaId.Valor == Guid.Empty)
             return NotificacionesErrors.DestinatarioRequerido;
 
         return new Destinatario(cuentaId, tipo, string.IsNullOrWhiteSpace(nombre) ? "Usuario" : nombre.Trim(),
-            EsCorreoValido(correo) ? correo!.Trim() : null);
+            EsCorreoValido(correo) ? correo!.Trim() : null, NormalizarTelefono(telefono));
     }
 
     private static bool EsCorreoValido(string? correo) =>
         !string.IsNullOrWhiteSpace(correo) && MailAddress.TryCreate(correo.Trim(), out var direccion)
         && direccion.Address == correo.Trim() && direccion.Host.Contains('.');
+
+    /// <summary>
+    /// Deja solo el <c>+</c> inicial (opcional) y los dígitos, descartando espacios y separadores habituales. Un
+    /// valor vacío, con caracteres inválidos o fuera de 7 a 20 dígitos se trata como ausente (null).
+    /// </summary>
+    private static string? NormalizarTelefono(string? telefono)
+    {
+        var texto = telefono?.Trim();
+        if (string.IsNullOrEmpty(texto)) return null;
+        var limpio = new StringBuilder(texto.Length);
+        var digitos = 0;
+        for (var i = 0; i < texto.Length; i++)
+        {
+            var caracter = texto[i];
+            if (caracter == '+')
+            {
+                if (i != 0) return null;
+                limpio.Append('+');
+            }
+            else if (caracter is >= '0' and <= '9')
+            {
+                limpio.Append(caracter);
+                digitos++;
+            }
+            else if (caracter is ' ' or '-' or '(' or ')')
+            {
+                continue;
+            }
+            else
+            {
+                return null;
+            }
+        }
+        return digitos is < 7 or > 20 ? null : limpio.ToString();
+    }
 }
 
 /// <summary>
