@@ -15,11 +15,18 @@ public static class ClaimsDeAscenso
     public const string RolCoordinador = "Coordinador";
     public const string RolAdministradorFinanciero = "AdministradorFinanciero";
     public const string RolMiembroDelComite = "MiembroDelComite";
+    public const string RolPersonalInterno = "PersonalInterno";
     public const string RolIntegracion = "Integracion";
     public const string RolServicioInterno = "ServicioInterno";
 
     /// <summary>Política: Dirección de la Fundación con verificación en dos pasos.</summary>
     public const string PoliticaDireccion = "Direccion";
+
+    /// <summary>
+    /// Política del personal interno (base o tipos PersonalInterno) con verificación en dos pasos: los permisos,
+    /// el tipo y el alcance se deciden en cada operación consultando IAutorizacion (HU-76 / HU-77).
+    /// </summary>
+    public const string PoliticaPersonal = "Personal";
 
     /// <summary>Política: llamadas servicio a servicio (rol Integracion o ServicioInterno).</summary>
     public const string PoliticaServicioInterno = "ServicioInterno";

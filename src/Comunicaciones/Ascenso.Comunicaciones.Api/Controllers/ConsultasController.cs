@@ -18,9 +18,6 @@ namespace Ascenso.Comunicaciones.Api.Controllers;
 [Produces("application/json")]
 public sealed class ConsultasController : ControllerBase
 {
-    private const string RolesDelPersonal =
-        ClaimsDeAscenso.RolCoordinador + "," + ClaimsDeAscenso.RolAdministradorFinanciero + "," + ClaimsDeAscenso.RolDireccion;
-
     private readonly ISender _sender;
 
     public ConsultasController(ISender sender) => _sender = sender;
@@ -47,7 +44,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Bandeja del personal: solo su alcance, Abiertas primero y las más antiguas arriba (HU-66).</summary>
     [HttpGet("bandeja")]
-    [Authorize(Roles = RolesDelPersonal)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(IReadOnlyList<ResumenDeConsultaDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Bandeja([FromQuery] string? estado, [FromQuery] Guid? programaId, CancellationToken ct) =>
@@ -73,7 +70,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Quien atiende la consulta responde; pasa a Respondida.</summary>
     [HttpPost("{id:guid}/respuestas")]
-    [Authorize(Roles = RolesDelPersonal)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MensajeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -85,7 +82,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Deriva la consulta al Administrador financiero (FA-3).</summary>
     [HttpPost("{id:guid}/derivacion")]
-    [Authorize(Roles = RolesDelPersonal)]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
     [ProducesResponseType(typeof(ConsultaDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

@@ -81,7 +81,8 @@ public class DesactivacionDeEvaluadorTests
         reloj.Setup(r => r.Ahora).Returns(() => _ahora);
 
         _manejadores = new ManejadoresDeRecordatorios(new CatalogoDePlazos(), _repo.Object, _politicas.Object,
-            _notificaciones.Object, directorio.Object, canales.Object, horario.Object, usuario.Object, reloj.Object);
+            _notificaciones.Object, directorio.Object, canales.Object, horario.Object, usuario.Object, reloj.Object,
+            new Mock<IAutorizacion>().Object);
     }
 
     private static JsonElement Json(object valor) =>

@@ -66,11 +66,15 @@ public sealed class DespachadorDeOutbox
                 return true;
 
             sp.GetRequiredService<ContextoDeEjecucion>().EstablecerSistema(mensaje.Correlacion);
-            var evento = sp.GetRequiredService<SerializadorDeEventos>().Deserializar(mensaje.Tipo, mensaje.Contenido);
             var unidad = sp.GetRequiredService<IUnidadDeTrabajo>();
 
             await using var transaccion = await unidad.IniciarTransaccionAsync(ct);
-            await (Task)Manejar.MakeGenericMethod(evento.GetType()).Invoke(null, new object[] { sp, evento, ct })!;
+            // RegistroDeBitacora no es un evento de dominio local: solo viaja por el outbox hacia Reportería.
+            if (mensaje.Tipo != "RegistroDeBitacora")
+            {
+                var evento = sp.GetRequiredService<SerializadorDeEventos>().Deserializar(mensaje.Tipo, mensaje.Contenido);
+                await (Task)Manejar.MakeGenericMethod(evento.GetType()).Invoke(null, new object[] { sp, evento, ct })!;
+            }
             await sp.GetRequiredService<IPublicadorDeIntegracion>().Publicar(mensaje, ct);
 
             mensaje.ProcesadoEn = sp.GetRequiredService<IReloj>().Ahora;

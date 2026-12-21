@@ -1,6 +1,7 @@
 using Ascenso.Comunicaciones.Application.Abstracciones;
 using Ascenso.Comunicaciones.Application.Consultas;
 using Ascenso.Comunicaciones.Application.Notificaciones;
+using Ascenso.Comunicaciones.Infrastructure.Autorizacion;
 using Ascenso.Comunicaciones.Infrastructure.Consultas;
 using Ascenso.Comunicaciones.Application.Recordatorios;
 using Ascenso.Comunicaciones.Infrastructure.Contexto;
@@ -8,12 +9,14 @@ using Ascenso.Comunicaciones.Infrastructure.Mensajeria;
 using Ascenso.Comunicaciones.Infrastructure.Notificaciones;
 using Ascenso.Comunicaciones.Infrastructure.Persistencia;
 using Ascenso.Comunicaciones.Infrastructure.Recordatorios;
+using Ascenso.Comunicaciones.Infrastructure.Seguridad;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Comunicaciones.Infrastructure;
 
@@ -43,6 +46,8 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
+        AgregarAutorizacion(services, configuracion);
         AgregarNotificaciones(services, configuracion);
         AgregarRecordatorios(services);
         AgregarConsultas(services);
@@ -50,6 +55,38 @@ public static class DependencyInjection
 
         return services;
     }
+
+    /// <summary>
+    /// Permisos, alcance y conflictos desde el servicio de autorización del Área 7 (HU-76 / HU-77). El modo
+    /// simulado solo se permite en Development (Program.cs lo rechaza fuera de ese entorno).
+    /// </summary>
+    private static void AgregarAutorizacion(IServiceCollection services, IConfiguration configuracion)
+    {
+        if (configuracion.GetValue<bool>(AutorizacionSimulada.ClaveUsar))
+        {
+            services.AddSingleton<AutorizacionSimulada>();
+            services.AddSingleton<IAutorizacion>(sp => sp.GetRequiredService<AutorizacionSimulada>());
+        }
+        else if (UrlDeAutorizacion(configuracion) is { } url)
+        {
+            services.AddHttpClient<IAutorizacion, AutorizacionHttp>(http =>
+                {
+                    http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                    ClaveClientIdAdministracion, ClaveClientSecretAdministracion,
+                    sp.GetRequiredService<IHostEnvironment>()));
+        }
+        else
+        {
+            services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
+        }
+    }
+
+    private const string ClaveClientIdAdministracion = "COMUNICACIONES_ADMINISTRACION_CLIENT_ID";
+    private const string ClaveClientSecretAdministracion = "COMUNICACIONES_ADMINISTRACION_CLIENT_SECRET";
 
     /// <summary>Notificaciones de hitos (HU-62): repositorio, lectura, directorio, canales y envío en segundo plano.</summary>
     private static void AgregarNotificaciones(IServiceCollection services, IConfiguration configuracion)
@@ -68,10 +105,41 @@ public static class DependencyInjection
             services.AddSingleton<ICanalDeEnvio, CanalDeCorreoSmtp>();
 
         if (configuracion.GetValue<bool>(DirectorioDeDestinatariosSimulado.ClaveUsar))
+        {
             services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosSimulado>();
+        }
+        else if (UrlDeAdministracion(configuracion) is { } url)
+        {
+            services.AddHttpClient(DirectorioDeDestinatariosHttp.NombreCliente, http =>
+                {
+                    http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                    ClaveClientIdAdministracion, ClaveClientSecretAdministracion,
+                    sp.GetRequiredService<IHostEnvironment>()));
+            services.AddSingleton<IDirectorioDeDestinatarios>(sp => new DirectorioDeDestinatariosHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(DirectorioDeDestinatariosHttp.NombreCliente),
+                sp.GetRequiredService<IReloj>(), configuracion,
+                sp.GetRequiredService<ILogger<DirectorioDeDestinatariosHttp>>()));
+        }
         else
+        {
             services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosNoDisponible>();
+        }
     }
+
+    private static string? UrlDeAdministracion(IConfiguration configuracion) =>
+        PrimeraUrl(configuracion[DirectorioDeDestinatariosHttp.ClaveUrl],
+            configuracion[DirectorioDeDestinatariosHttp.ClaveUrlRespaldo]);
+
+    private static string? UrlDeAutorizacion(IConfiguration configuracion) =>
+        PrimeraUrl(configuracion[AutorizacionHttp.ClaveUrl],
+            configuracion[AutorizacionHttp.ClaveUrlRespaldo]);
+
+    private static string? PrimeraUrl(params string?[] urls) =>
+        urls.FirstOrDefault(url => !string.IsNullOrWhiteSpace(url))?.Trim();
 
     /// <summary>Recordatorios antes del vencimiento (HU-63): plazos, política por programa y proceso diario.</summary>
     private static void AgregarRecordatorios(IServiceCollection services)

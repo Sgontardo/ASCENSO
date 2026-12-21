@@ -22,11 +22,11 @@ internal sealed class AvisosDeConsultas :
     private readonly AccesoAConsultas _acceso;
 
     public AvisosDeConsultas(IConsultasRepository consultas, INotificacionesRepository notificaciones, IDirectorioDeDestinatarios directorio,
-        ICanalesDelPrograma canales, IConflictosConocidos conflictos, IReloj reloj)
+        ICanalesDelPrograma canales, IConflictosConocidos conflictos, IReloj reloj, IAutorizacion autorizacion)
     {
         _consultas = consultas;
         _creador = new CreadorDeNotificaciones(notificaciones, directorio, canales, reloj);
-        _acceso = new AccesoAConsultas(directorio, conflictos);
+        _acceso = new AccesoAConsultas(directorio, conflictos, autorizacion);
     }
 
     public async Task<Result> Manejar(ConsultaAbierta evento, CancellationToken ct = default) =>
