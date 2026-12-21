@@ -14,7 +14,7 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Calendario;
 /// Ante indisponibilidad o 404 devuelve un fallo transitorio para que el outbox emisor reintente (D1).
 /// </summary>
 public sealed class ConsultaDePeriodosHttp(IHttpClientFactory httpClientFactory, IConfiguration configuracion)
-    : IConsultaDePeriodos, Application.CicloDeVida.IPeriodoDeReactivacion
+    : Application.Conclusion.IFinDePeriodo, IConsultaDePeriodos, Application.CicloDeVida.IPeriodoDeReactivacion
 {
     public const string NombreHttpClient = "CalendarioAcademico";
     public const string ClaveUrl = "AREA7_CALENDARIO_URL";
@@ -85,5 +85,20 @@ public sealed class ConsultaDePeriodosHttp(IHttpClientFactory httpClientFactory,
         }
     }
 
-    private sealed record RespuestaPeriodoCalendario(Guid? Id, string? Codigo);
+    public async Task<DateOnly?> Obtener(Guid periodoId, CancellationToken ct)
+    {
+        var url = configuracion[ClaveUrl]?.Trim().TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        if (!url.EndsWith("/api/calendario", StringComparison.OrdinalIgnoreCase)) url += "/api/calendario";
+        try
+        {
+            var dto = await httpClientFactory.CreateClient(NombreHttpClient)
+                .GetFromJsonAsync<RespuestaPeriodoCalendario>($"{url}/periodos/{periodoId}", Json, ct);
+            return dto?.Id == periodoId && dto.FechaFin > DateOnly.MinValue ? dto.FechaFin : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+            ex is TaskCanceledException && !ct.IsCancellationRequested) { return null; }
+    }
+
+    private sealed record RespuestaPeriodoCalendario(Guid? Id, string? Codigo, DateOnly? FechaFin = null);
 }

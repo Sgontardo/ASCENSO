@@ -29,7 +29,7 @@ Todos los microservicios implementados (`Evaluacion`, `Programas`, `Desembolsos`
 | `FechaDeRevisionModificada` | `Beca` (comando local de HU-46) | Desembolsos recibe la fecha actualizada. La política de alertas queda en D11. Datos: `becaId`, `suspensionId`, `programaId`, `nuevaFecha`, `versionDeEstado`, `instante` | Asinc. |
 | `BecaReactivada` | `Beca` (comando local de HU-47) | Área 4 reanuda los desembolsos detenidos y resuelve la revisión; Gestión de la Beca actualiza historial (`Activa`); notifica. Datos: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoVigente`, `periodoAcademicoId`, `versionDeEstado`, `instante` | Asinc. |
 | `BecaRevocada` | `Beca` | Área 4 cancela pendientes y resuelve la revisión; Área 3 libera presupuesto y cupo; Área 2 propone al siguiente de la lista de espera; notifica a becario, finanzas y Dirección. Datos: `becaId`, `becarioId`, `personaId`, `programaId`, `causa`, `motivo`, `versionDeEstado`, `instante` | Asinc. |
-| `BecaConcluida` | `Beca` | Área 4 cancela pendientes; Programas libera presupuesto y cupo (D12); Gestión de la Beca actualiza historial; notifica. Datos: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `instante` | Asinc. |
+| `BecaConcluida` | `Beca` | Área 4 cancela pendientes; Programas libera presupuesto y cupo (D12); Gestión de la Beca actualiza historial; notifica. Datos: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `versionFinancieraAnterior`, `instante` | Asinc. |
 | `PausaSolicitada` / `SolicitudDePausaRetirada` | `Beca` | Notifica al coordinador (urgente si el inicio es en menos de 3 días). Incluye `becaId`, `solicitudId`, `becarioId`, `personaId`, `programaId` | Asinc. |
 | `PausaAprobada` / `PausaRechazada` | `Beca` | `AplicarPausa` en la fecha de inicio → `BecaSuspendida` de tipo pausa | Sinc. |
 
@@ -85,3 +85,7 @@ El contrato público de los eventos trasladados se coteja con el traductor y con
 - Los eventos llevan **ids y datos mínimos**, nunca entidades.
 - Todo evento se registra en la bitácora con `ContextoDeDecision` (RN-03); es la fuente de la línea de tiempo (HU-61).
 - Los consumidores son idempotentes (ver [12](12-consistencia-y-concurrencia.md)).
+
+### HU-58 · Contratos de salida
+
+`RenovacionNoSolicitada` identifica becaId, becarioId, personaId, programaId, periodoAcademicoId, periodo e instante. `SolicitudTardiaAutorizada` contiene becaId, plazo, justificacion e instante. Los tres eventos de HU-58 generan RegistroDeBitacora con registroId igual a eventoId. En BecaConcluida la causa viaja como texto y versionFinancieraAnterior identifica el predecesor financiero efectivo. Los avisos operativos de Cierre, Gracia y Suspendida se detallan en [las decisiones de HU-58](15-decisiones-y-supuestos.md).

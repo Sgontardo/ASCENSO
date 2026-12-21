@@ -79,6 +79,16 @@ public sealed class TraductorDeEventosDeOutbox
                 e.VersionDeEstado,
                 e.Instante
             }),
+            BecaConcluida e => (nameof(BecaConcluida), e.BecaId.ToString(), (object)new
+            {
+                e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId,
+                causa = e.Causa.ToString(), motivo = e.Decision.Justificacion, e.VersionDeEstado,
+                e.VersionFinancieraAnterior, e.Instante
+            }),
+            RenovacionNoSolicitada e => (nameof(RenovacionNoSolicitada), e.BecaId.ToString(), (object)new
+            { e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.Periodo, e.PeriodoAcademicoId, e.Instante }),
+            SolicitudTardiaAutorizada e => (nameof(SolicitudTardiaAutorizada), e.BecaId.ToString(),
+                (object)new { e.BecaId, e.Plazo, e.Decision.Justificacion, e.Instante }),
             BecaRevocada e => (nameof(BecaRevocada), e.BecaId.ToString(), (object)new
             {
                 e.BecaId, e.SuspensionId, e.BecarioId, e.PersonaId, e.ProgramaId, e.PeriodoAcademicoId,
@@ -268,6 +278,10 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'ProyeccionAcademicaCertificada' THEN {reporteria is not null} AND intentos < 10
                             WHEN 'RenovacionAprobada' THEN {comunicaciones is not null}
                             WHEN 'RenovacionRechazada' THEN {comunicaciones is not null}
+                            WHEN 'BecaConcluida' THEN {hayDestinosGenerales || hayDestinoProgramas || comunicaciones != null}
+                            WHEN 'RenovacionNoSolicitada' THEN {comunicaciones is not null}
+                            WHEN 'SolicitudTardiaAutorizada' THEN {comunicaciones is not null}
+                            WHEN 'AvisoDeConclusion' THEN {comunicaciones is not null}
                             WHEN 'RenovacionSolicitada' THEN {comunicaciones is not null}
                             WHEN 'ReservaDePresupuestoRechazada' THEN {comunicaciones is not null}
                             WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
@@ -276,7 +290,7 @@ public sealed class DespachadorDeOutbox(
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
@@ -304,7 +318,7 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Tipo is "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
+                if (mensaje.Tipo is "RenovacionNoSolicitada" or "SolicitudTardiaAutorizada" or "AvisoDeConclusion" or "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
                 {
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre, ct);
                     envio.EnsureSuccessStatusCode();
@@ -376,7 +390,9 @@ public sealed class DespachadorDeOutbox(
                     if (destinoProgramas is not null && EventosDeHistorial.Contains(mensaje.Tipo))
                         await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
 
-                    foreach (var destino in destinos)
+                    var receptores = mensaje.Tipo == "BecaConcluida" && comunicaciones != null
+                        ? destinos.Append(comunicaciones).Distinct() : destinos;
+                    foreach (var destino in receptores)
                     {
                         using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino);
                         var entrega = sobre;
@@ -529,6 +545,12 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        var zona = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas") };
+        recurringJobs.AddOrUpdate<ProcesoDeConclusion>("gestion-becas-cierre-ventanas",
+            p => p.Ejecutar(false, CancellationToken.None), configuracion["ConclusionDeBecas:CronCierre"] ?? "5 0 * * *", zona);
+        recurringJobs.AddOrUpdate<ProcesoDeConclusion>("gestion-becas-fin-periodo",
+            p => p.Ejecutar(true, CancellationToken.None), configuracion["ConclusionDeBecas:CronFin"] ?? "30 0 * * *", zona);
+
         const string alertas = "gestion-becas-alertar-reportes-no-entregados";
         var opciones = configuracion.GetSection("GESTION_BECAS_ALERTAS_REPORTE");
         if (bool.TryParse(opciones["HABILITADO"], out var habilitado) && habilitado)

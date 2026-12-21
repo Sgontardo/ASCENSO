@@ -86,6 +86,30 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.ToTable("consecuencias_propuestas", (string)null);
                 });
 
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.AvanceDeConclusion", b =>
+                {
+                    b.Property<Guid>("BecaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beca_id");
+
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periodo_id");
+
+                    b.Property<string>("Proceso")
+                        .HasColumnType("text")
+                        .HasColumnName("proceso");
+
+                    b.Property<DateOnly>("Dia")
+                        .HasColumnType("date")
+                        .HasColumnName("dia");
+
+                    b.HasKey("BecaId", "PeriodoId", "Proceso", "Dia")
+                        .HasName("pk_avance_de_conclusion");
+
+                    b.ToTable("avance_de_conclusion", (string)null);
+                });
+
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.AvisoFila", b =>
                 {
                     b.Property<Guid>("Id")
@@ -178,6 +202,10 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid>("BecarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("becario_id");
+
+                    b.Property<string>("CierreDeRenovacion")
+                        .HasColumnType("text")
+                        .HasColumnName("cierre_de_renovacion");
 
                     b.Property<bool>("CompromisoAprobado")
                         .HasColumnType("boolean")
@@ -874,6 +902,16 @@ namespace Ascenso.GestionDeBecas.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_consecuencias_propuestas_seguimiento_fila_seguimiento_id");
+                });
+
+            modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.AvanceDeConclusion", b =>
+                {
+                    b.HasOne("Ascenso.GestionDeBecas.Infrastructure.Persistencia.BecaFila", null)
+                        .WithMany()
+                        .HasForeignKey("BecaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_avance_de_conclusion_becas_beca_id");
                 });
 
             modelBuilder.Entity("Ascenso.GestionDeBecas.Infrastructure.Persistencia.AvisoFila", b =>

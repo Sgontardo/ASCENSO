@@ -115,6 +115,7 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
         existente.CompromisoAprobado = beca.CompromisoAprobado;
         existente.Estado = beca.Estado.ToString();
         existente.PeriodosCubiertos = beca.PeriodosCubiertos;
+        existente.CierreDeRenovacion = beca.Cierre == null ? null : System.Text.Json.JsonSerializer.Serialize(beca.Cierre);
         existente.VersionFinanciera = beca.VersionFinanciera;
         if (beca.SuspensionVigente is { } suspension)
         {
@@ -167,13 +168,20 @@ public sealed class BecaRepository(GestionDeBecasDbContext db) : IBecaRepository
             Enum.Parse<EstadoDeRenovacion>(r.Estado), Enum.Parse<ResultadoDeReserva>(r.ResultadoDeReserva), r.CoordinadorId)
             { LiberacionPendiente = r.OperacionDeLiberacionId != null && r.LiberadaEn == null, Decision = r.Decision == null ? null : System.Text.Json.JsonSerializer.Deserialize<DecisionDeRenovacion>(r.Decision) });
         return Beca.Reconstituir(datos, estado, f.VersionDeEstado, f.PeriodosCubiertos, f.CompromisoAprobado,
-            renovaciones, f.VersionFinanciera, suspension);
+            renovaciones, f.VersionFinanciera, suspension, f.CierreDeRenovacion == null ? null :
+                System.Text.Json.JsonSerializer.Deserialize<CierreDeRenovacion>(f.CierreDeRenovacion));
     }
 }
 
 /// <summary>Consultas de lectura sin seguimiento ni bloqueo sobre <c>becas</c> (design.md §6).</summary>
 public sealed class BecasQueries(GestionDeBecasDbContext db, IReloj reloj, TimeZoneInfo zona) : IBecasQueries
 {
+    public Task<List<Guid>> CandidatasAsync(bool fin, Guid? despues, CancellationToken ct) =>
+        db.Becas.AsNoTracking().Where(b => (b.Estado == "Activa" || b.Estado == "Renovada" ||
+            (fin && b.Estado == "Suspendida")) && (fin || b.CierreDeRenovacion == null))
+            .Where(b => despues == null || b.Id.CompareTo(despues.Value) > 0)
+            .OrderBy(b => b.Id).Select(b => b.Id).Take(100).ToListAsync(ct);
+
     public Task<Application.Seguimiento.CandidatoDeReporte[]> Vencidas(DateOnly dia, Guid despues, int lote, CancellationToken ct) =>
         (from s in db.Set<SeguimientoFila>().AsNoTracking()
          join b in db.Becas on s.BecaId equals b.Id
@@ -201,7 +209,7 @@ public sealed class BecasQueries(GestionDeBecasDbContext db, IReloj reloj, TimeZ
         if (beca == null || beca.PersonaId != titular) return null;
         var origen = await ContextosDeRenovacion.LeerAsync(db, beca, false, zona, ct);
         var datos = origen?.Item1;
-        var ventana = origen?.Item2;
+        var ventana = origen == null ? null : beca.VentanaEfectiva(origen.Value.Item2);
         var ahora = reloj.Ahora;
         var duplicada = dto.Solicitudes.Any(r => r.PeriodoAcademicoId == datos?.PeriodoSiguienteId);
         return dto with

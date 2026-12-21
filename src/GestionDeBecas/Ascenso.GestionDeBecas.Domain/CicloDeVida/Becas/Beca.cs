@@ -20,7 +20,7 @@ public sealed record DatosDeOtorgamiento(
 /// <summary>
 /// Raíz de agregado del ciclo de vida de la beca (docs/ddd/area-5/06-agregado-beca.md).
 /// </summary>
-public sealed class Beca : RaizDeAgregado
+public sealed partial class Beca : RaizDeAgregado
 {
     private readonly List<Renovacion> _renovaciones = [];
 
@@ -269,6 +269,7 @@ public sealed class Beca : RaizDeAgregado
     public Result<Renovacion> SolicitarRenovacion(Guid renovacionId, VentanaDeRenovacion ventana, Dinero? monto,
         ContextoDeDecision decision, Guid? coordinadorId = null)
     {
+        ventana = VentanaEfectiva(ventana);
         var motivo = ElegibilidadDeRenovacion.Motivo(Estado, DuracionEnPeriodos - PeriodosCubiertos, ventana, decision.Instante);
         if (motivo != null) return Error.Conflicto(motivo);
         if (ventana.ProgramaId != ProgramaId || !ventana.EstaAbiertaEn(decision.Instante)
@@ -310,6 +311,7 @@ public sealed class Beca : RaizDeAgregado
 
         renovacion.Decidir(EstadoDeRenovacion.Aprobada, decision, dictamen, decision.Justificacion);
         Estado = EstadoBeca.Renovada;
+        Cierre = null;
         PeriodoActual = renovacion.Periodo;
         PeriodoAcademicoId = renovacion.PeriodoAcademicoId;
         MontoAprobadoDelPeriodo = renovacion.Monto.Value;
@@ -351,6 +353,7 @@ public sealed class Beca : RaizDeAgregado
 
     public Result Reactivar(VerificacionDeMatricula evidencia, ContextoDeDecision decision)
     {
+        if (Estado == EstadoBeca.Concluida) return Error.Conflicto("La beca está Concluida. Debe postular de nuevo.");
         if (Estado != EstadoBeca.Suspendida || SuspensionVigente is not { } suspension)
             return BecaErrors.TransicionNoPermitida(Estado, EstadoBeca.Activa);
         if (VersionFinanciera is not long anterior) return BecaErrors.BaseFinancieraAmbigua;
@@ -382,7 +385,7 @@ public sealed class Beca : RaizDeAgregado
         bool compromisoAprobado,
         IEnumerable<Renovacion>? renovaciones = null,
         long? versionFinanciera = null,
-        Suspension? suspension = null)
+        Suspension? suspension = null, CierreDeRenovacion? cierre = null)
     {
         ArgumentNullException.ThrowIfNull(datos);
 
@@ -406,6 +409,7 @@ public sealed class Beca : RaizDeAgregado
             VersionFinanciera = versionFinanciera,
             SuspensionVigente = suspension
         };
+        beca.Cierre = cierre;
         if (renovaciones is not null)
             beca._renovaciones.AddRange(renovaciones);
         return beca;

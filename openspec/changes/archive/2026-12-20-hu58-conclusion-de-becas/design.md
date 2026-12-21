@@ -28,28 +28,30 @@ Si `IConfiguracionDelPrograma` define excepción, el Coordinador puede ejecutar 
 Política de `Application` (decisión 7 del DDD), parametrizable (5 días por defecto). Gestión de la Beca consulta un puerto `IConsultaDeDesembolsosPendientes` (Área 4). Si hay programados, avisa al Administrador financiero y difiere la conclusión hasta vencer el plazo; si el puerto no está disponible, **falla cerrado** (no concluye esa beca en esta corrida y se reintenta en la siguiente ejecución, protegiendo el estado final irreversible `Concluida`). El adaptador real queda por acordar con el Área 4.
 
 ### 5. API
-| Método y ruta (prefijo objetivo `/api/becas`, sujeto a D13) | Caso de uso | Autorización |
+| Método y ruta | Caso de uso | Autorización |
 |---|---|---|
-| `POST /becas/{id}/solicitud-tardia` `{ plazo, justificacion }` | `AutorizarSolicitudTardia` | `Coordinador` + 2FA |
+| `POST /api/seguimiento/becas/{becaId}/solicitud-tardia` `{ plazo, justificacion }` | `AutorizarSolicitudTardia` | `Coordinador` + 2FA |
 
 Los procesos no tienen endpoint (Hangfire).
 
 ### 6. Eventos
 - `RenovacionNoSolicitada`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodoAcademicoId`, `periodo`, `instante`.
-- `BecaConcluida`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `instante`. Desembolsos cancela los pendientes. Programas debe liberar presupuesto y cupo conforme a D12. Validar esa liberación antes de la conmutación.
+- `BecaConcluida`: `becaId`, `becarioId`, `personaId`, `programaId`, `periodo`, `periodoAcademicoId`, `causa`, `motivo`, `versionDeEstado`, `versionFinancieraAnterior`, `instante`. Desembolsos cancela los pendientes. Programas debe liberar presupuesto y cupo conforme a D12. Validar esa liberación antes de la conmutación.
 - `SolicitudTardiaAutorizada`: `becaId`, `plazo`, `justificacion`, `instante`.
 
 ## Risks / Trade-offs
 
-- [El fin de periodo depende del calendario del Área 7] → se obtiene por consulta o evento; si no existe, no se ejecuta.
+- [El fin de periodo depende del calendario del Área 7] → se obtiene por consulta HTTP; si no existe, no se ejecuta.
 - [La gracia retrasa `BecaConcluida`] → solo cuando hay desembolsos programados.
 
 ## Migration Plan
 
 Migración con la marca "sin solicitud", la excepción y la tabla de avance de procesos. Rollback: revertirla.
 
-## Open Questions
+## Resoluciones y dependencias
 
-- Fuente de la fecha de fin del periodo (evento o consulta al Área 7).
-- Consulta del Área 4 por desembolsos programados.
-- Estructura de la excepción en la configuración del programa (Área 3).
+El último día de GET /api/calendario/periodos/{id} es inclusivo en la zona de la fundación. Se reevalúan periodos vencidos en ambas corridas diarias. El avance distingue proceso, beca, periodo y día. Se revalida bajo bloqueo antes de confirmar el cambio, la bitácora y el outbox.
+
+D5 requiere el booleano `excepcionAConclusionAutomatica` y el Coordinador asignado. La autorización rige hasta el instante de plazo inclusive. Al vencer sin solicitud se recupera la elegibilidad sin repetir la notificación. D14 queda cerrado ante indisponibilidad incluso tras la gracia. Se cuentan cinco días calendario configurables desde la primera detección positiva y una confirmación de cero programados permite concluir antes. El contrato de Desembolsos requiere la versión financiera anterior real.
+
+Ver [decisiones del Área 5](../../../docs/ddd/area-5/15-decisiones-y-supuestos.md) para D5, D12, D14 y el catálogo pendiente de 6A.

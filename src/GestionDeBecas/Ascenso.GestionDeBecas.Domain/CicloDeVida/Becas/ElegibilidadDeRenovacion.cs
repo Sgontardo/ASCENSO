@@ -4,6 +4,7 @@ public static class ElegibilidadDeRenovacion
 {
     public static string? Motivo(EstadoBeca estado, int restantes, VentanaDeRenovacion? ventana, DateTimeOffset ahora)
     {
+        if (estado == EstadoBeca.Concluida) return "La beca está Concluida. Debe postular de nuevo.";
         if (estado == EstadoBeca.Suspendida) return "Primero debe resolverse la suspensión de la beca.";
         if (estado is not (EstadoBeca.Activa or EstadoBeca.Renovada))
             return $"La beca en estado {estado} no admite renovaciones.";
