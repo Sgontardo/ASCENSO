@@ -89,3 +89,9 @@ public sealed record AntelacionesDelComite
 
 /// <summary>Lo que toca recordar al comité ahora: la antelación en horas y si es la de urgencia.</summary>
 public sealed record RecordatorioDelComite(int Horas, bool Urgente, int Pendientes);
+
+/// <summary>Asignaciones de un evaluador pendientes de aviso, agrupadas por el lote que las originó (HU-64 CA-64.1).</summary>
+public sealed record LoteDeAvisoPendiente(Guid? LoteId, List<Guid> Evaluaciones, DateTimeOffset UltimaAsignacionEn);
+
+/// <summary>Aviso listo para un lote cerrado: su lote (o null si es el respaldo por ventana) y cuántas asignaciones agrupa.</summary>
+public sealed record AvisoDeLoteListo(Guid? LoteId, int Cantidad);

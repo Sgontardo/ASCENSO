@@ -59,6 +59,23 @@ public class CatalogoDePlazosTests
 
     [Fact]
     public void UnEventoQueNoTocaPlazos_NoSeConoce() => Catalogo.Conoce("DesembolsoPagado").Should().BeFalse();
+
+    [Fact]
+    public void HU_64_EvaluadorAsignado_LeeLoteIdOpcional()
+    {
+        var lote = Guid.NewGuid();
+        object Evento(Guid? loteId) => new
+        {
+            evaluacionId = new { valor = Guid.NewGuid() }, programaId = new { valor = Guid.NewGuid() },
+            cicloId = new { valor = Guid.NewGuid() }, postulacionId = new { valor = Guid.NewGuid() },
+            evaluadorId = new { valor = Guid.NewGuid() }, fechaLimite = DateTimeOffset.UtcNow, loteId
+        };
+
+        Catalogo.Traducir("EvaluadorAsignado", Json(Evento(lote))).Should().ContainSingle()
+            .Which.LoteId.Should().Be(lote);
+        Catalogo.Traducir("EvaluadorAsignado", Json(Evento(null))).Should().ContainSingle()
+            .Which.LoteId.Should().BeNull();
+    }
 }
 
 public class ManejadoresDeRecordatoriosTests
@@ -253,11 +270,12 @@ public class ComiteTests
             notificaciones, directorio, canales, horario, Substitute.For<IUsuarioActual>(), _reloj, Substitute.For<IAutorizacion>());
     }
 
-    private Task Asignar(Guid evaluador, Guid evaluacion, Guid postulacion) => _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(),
+    private Task Asignar(Guid evaluador, Guid evaluacion, Guid postulacion, Guid? loteId = null) => _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(),
         "EvaluadorAsignado", JsonSerializer.SerializeToElement(new
         {
             evaluacionId = new { valor = evaluacion }, programaId = new { valor = Programa }, cicloId = new { valor = Ciclo },
-            postulacionId = new { valor = postulacion }, evaluadorId = new { valor = evaluador }, fechaLimite = Ahora.AddDays(5)
+            postulacionId = new { valor = postulacion }, evaluadorId = new { valor = evaluador }, fechaLimite = Ahora.AddDays(5),
+            loteId
         })), default);
 
     [Fact]
@@ -308,5 +326,54 @@ public class ComiteTests
         await Asignar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
         (await _manejadores.Handle(new RecordarPlazo(_plazos.Single().Id.Valor), default)).Valor.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task HU_64_DosLotesDistintos_GeneranAvisosSeparadosConClavesDeterministicas()
+    {
+        var marta = Guid.NewGuid();
+        var loteA = Guid.NewGuid();
+        var loteB = Guid.NewGuid();
+        await Asignar(marta, Guid.NewGuid(), Guid.NewGuid(), loteA);
+        await Asignar(marta, Guid.NewGuid(), Guid.NewGuid(), loteA);
+        await Asignar(marta, Guid.NewGuid(), Guid.NewGuid(), loteB);
+        var plazo = _plazos.Should().ContainSingle().Subject;
+
+        _reloj.Ahora.Returns(Ahora.AddMinutes(2));
+        (await _manejadores.Handle(new AvisarAsignacionesAlComite(plazo.Id.Valor), default)).Valor.Should().BeTrue();
+
+        _notificaciones.Should().HaveCount(2)
+            .And.OnlyContain(n => n.Tipo == ContenidoDeRecordatorios.TipoAvisoDeAsignaciones);
+        var claveA = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{plazo.Id.Valor:N}|lote|{loteA:N}|1")).AsSpan(0, 16));
+        var claveB = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{plazo.Id.Valor:N}|lote|{loteB:N}|2")).AsSpan(0, 16));
+        _notificaciones.Select(n => n.EventoOrigen.Id).Should().BeEquivalentTo(new[] { claveA, claveB });
+        _notificaciones.Single(n => n.EventoOrigen.Id == claveA).Contenido.QueOcurrio.Should().Contain("2 postulaciones");
+        _notificaciones.Single(n => n.EventoOrigen.Id == claveB).Contenido.QueOcurrio.Should().Contain("1 postulación");
+        plazo.AsignacionesSinAvisar.Should().Be(0);
+        plazo.AvisosEnviados.Should().Be(2);
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>()
+            .Select(e => (e.Cantidad, e.LoteId)).Should().BeEquivalentTo(new (int, Guid?)[]
+            {
+                (2, loteA), (1, loteB)
+            });
+    }
+
+    [Fact]
+    public async Task HU_64_SinLoteId_UsaLaClaveDeterministicaDeAvisoDeVentana()
+    {
+        var marta = Guid.NewGuid();
+        await Asignar(marta, Guid.NewGuid(), Guid.NewGuid());
+        var plazo = _plazos.Should().ContainSingle().Subject;
+
+        _reloj.Ahora.Returns(Ahora.AddMinutes(2));
+        (await _manejadores.Handle(new AvisarAsignacionesAlComite(plazo.Id.Valor), default)).Valor.Should().BeTrue();
+
+        var clave = new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{plazo.Id.Valor:N}|aviso|1")).AsSpan(0, 16));
+        _notificaciones.Should().ContainSingle().Which.EventoOrigen.Id.Should().Be(clave);
+        plazo.EventosPendientes.OfType<AsignacionesAvisadasAlComite>()
+            .Should().ContainSingle(e => e.Cantidad == 1 && e.LoteId == null);
     }
 }

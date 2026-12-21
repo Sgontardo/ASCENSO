@@ -18,7 +18,8 @@ public enum OperacionSobrePlazo
 
 public sealed record AccionSobrePlazo(OperacionSobrePlazo Operacion, TipoDePlazo Tipo, Guid ReferenciaId,
     TipoDeDestinatario TipoDeResponsable = TipoDeDestinatario.Postulante, Guid ResponsableId = default,
-    Guid ProgramaId = default, DateTimeOffset FechaLimite = default, Guid EvaluacionId = default, bool Avisar = false);
+    Guid ProgramaId = default, DateTimeOffset FechaLimite = default, Guid EvaluacionId = default, bool Avisar = false,
+    Guid? LoteId = null);
 
 /// <summary>
 /// Capa anticorrupción de la HU-63: qué evento real de otra área abre, cumple o anula cada plazo
@@ -76,7 +77,8 @@ public sealed class CatalogoDePlazos
         {
             new AccionSobrePlazo(OperacionSobrePlazo.AgregarEvaluacion, TipoDePlazo.RevisionDelComite,
                 ReferenciaDelComite(e.Id("cicloId"), e.Id("evaluadorId")), TipoDeDestinatario.Interno, e.Id("evaluadorId"),
-                e.Id("programaId"), e.Fecha("fechaLimite"), e.Id("evaluacionId"), Avisar: true)
+                e.Id("programaId"), e.Fecha("fechaLimite"), e.Id("evaluacionId"), Avisar: true,
+                LoteId: e.IdOpcional("loteId"))
         });
         Agregar("EvaluacionAdicionalSolicitada", e => new[]
         {
