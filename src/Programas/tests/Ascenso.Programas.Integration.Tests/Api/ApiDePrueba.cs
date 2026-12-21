@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Ascenso.Programas.Infrastructure.Adapters;
 using Ascenso.Programas.Integration.Tests.Apoyo;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -26,6 +27,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     /// <summary>Emisor con el que el navegador obtiene el token (URL pública de Keycloak en Docker Compose).</summary>
     public const string EmisorPublico = "http://localhost:8080/realms/ascenso";
     public const string Audiencia = "programas-api";
+    public const string ClienteAuditoria = "reporteria-auditoria";
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
     private readonly BaseDeDatosFixture _bd;
@@ -53,6 +55,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("PROGRAMAS_KEYCLOAK_ISSUER", _emisorPublico ?? string.Empty);
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("PROGRAMAS_CLAVE_CIFRADO", BaseDeDatosFixture.ClaveDeCifrado);
+        builder.UseSetting("PROGRAMAS_AUDITORIA_CLIENT_ID", ClienteAuditoria);
         builder.UseSetting("Almacen:CarpetaLocal", Path.Combine(Path.GetTempPath(), "ascenso-pruebas-documentos"));
         builder.ConfigureTestServices(services =>
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opciones =>
@@ -92,8 +95,28 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     }
 
     /// <summary>Cliente HTTP autenticado con un JWT del tipo de usuario dado.</summary>
-    public HttpClient Cliente(string tipoDeUsuario, bool con2FA = true, Guid? usuarioId = null)
-        => ConToken(Token(tipoDeUsuario, con2FA, usuarioId));
+    public HttpClient Cliente(string tipoDeUsuario, bool con2FA = true, Guid? usuarioId = null, string? cliente = null)
+        => ConToken(Token(tipoDeUsuario, con2FA, usuarioId, cliente: cliente));
+
+    /// <summary>Configura un override de autorización simulada (Development) para el usuario indicado.</summary>
+    public void ConfigurarAutorizacion(
+        Guid usuarioId,
+        IEnumerable<string> permisos,
+        string alcance = "Todos",
+        IEnumerable<Guid>? programas = null,
+        bool activo = true,
+        string tipo = "PersonalInterno") =>
+        Services.GetRequiredService<AutorizacionSimulada>()
+            .Configurar(usuarioId, permisos, alcance, programas, activo, tipo);
+
+    public void RevocarPermiso(Guid usuarioId, string permiso) =>
+        Services.GetRequiredService<AutorizacionSimulada>().Revocar(usuarioId, permiso);
+
+    public void DesactivarUsuario(Guid usuarioId) =>
+        Services.GetRequiredService<AutorizacionSimulada>().Desactivar(usuarioId);
+
+    public void RestablecerAutorizacion(Guid usuarioId) =>
+        Services.GetRequiredService<AutorizacionSimulada>().Restablecer(usuarioId);
 
     public HttpClient ConToken(string token)
     {
@@ -135,7 +158,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     public static string RifNuevo() => "J-" + Random.Shared.Next(10_000_000, 100_000_000) + "-" + Random.Shared.Next(0, 10);
 
     public static object DatosDeUniversidad(
-        string? rif = null, object[]? carreras = null, string inicio = "2026-01-01", string fin = "2028-12-31") => new
+        string? rif = null, object[]? carreras = null, string inicio = "2026-01-01", string fin = "2028-12-31",
+        object? integracion = null) => new
     {
         Nombre = "Universidad de prueba " + Guid.NewGuid().ToString()[..6],
         Identificacion = rif ?? RifNuevo(),
@@ -146,7 +170,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             new { Nombre = "Derecho", PeriodoAcademicoId = Guid.NewGuid(), Costo = 1_200m }
         },
         Contacto = new { Nombre = "María Gómez", Cargo = "Coordinadora de becas", Correo = "becas@universidad.edu.ve", Telefono = "0212-4074444" },
-        DatosBancarios = new { Banco = "Banco Mercantil", TipoDeCuenta = 1, NumeroDeCuenta = "01050123450000001234", Titular = "Universidad" }
+        DatosBancarios = new { Banco = "Banco Mercantil", TipoDeCuenta = 1, NumeroDeCuenta = "01050123450000001234", Titular = "Universidad" },
+        Integracion = integracion
     };
 
     /// <summary>Formulario multipart: el campo "datos" en JSON y el PDF del convenio en "documento".</summary>
@@ -163,10 +188,11 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     }
 
     /// <summary>Registra por la API una universidad con convenio Vigente y dos carreras; devuelve sus ids.</summary>
-    public async Task<UniversidadDePrueba> RegistrarUniversidadAsync(object[]? datosDeCarreras = null)
+    public async Task<UniversidadDePrueba> RegistrarUniversidadAsync(object[]? datosDeCarreras = null, object? integracion = null)
     {
         var rif = RifNuevo();
-        var respuesta = await Cliente("Direccion").PostAsync("/api/programas/universidades", Multipart(DatosDeUniversidad(rif, datosDeCarreras)));
+        var respuesta = await Cliente("Direccion").PostAsync("/api/programas/universidades",
+            Multipart(DatosDeUniversidad(rif, datosDeCarreras, integracion: integracion)));
         respuesta.EnsureSuccessStatusCode();
         var u = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         var carreras = u.GetProperty("carreras").EnumerateArray()
@@ -181,13 +207,14 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     /// aprueba) con el presupuesto y el cupo dados.
     /// </summary>
     public async Task<ProgramaDePrueba> RegistrarProgramaVigenteAsync(decimal presupuesto = 5_000m, int cupo = 1, object? cobertura = null,
-        bool permiteAcumulacion = false, UniversidadDePrueba? universidadElegible = null, bool exigeCompromiso = false)
+        bool permiteAcumulacion = false, UniversidadDePrueba? universidadElegible = null, bool exigeCompromiso = false,
+        Guid? periodoInicioId = null)
     {
         var coordinador = Guid.NewGuid();
         var registro = await Cliente("Direccion").PostAsJsonAsync("/api/programas", new
         {
             Nombre = "Beca Vigente " + Guid.NewGuid().ToString()[..8],
-            PeriodoInicioId = Guid.NewGuid(),
+            PeriodoInicioId = periodoInicioId ?? Guid.NewGuid(),
             Cobertura = cobertura ?? new { Tipo = 1 },
             Cupo = cupo,
             DuracionPeriodos = 4,

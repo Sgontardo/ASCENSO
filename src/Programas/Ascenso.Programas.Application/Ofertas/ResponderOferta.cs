@@ -89,8 +89,10 @@ public sealed class AceptarOfertaHandler : IRequestHandler<AceptarOfertaCommand,
         var nuevo = becario is null;
         if (becario is null)
         {
+            var nombre = await _seleccionadas.ObtenerNombreAsync(oferta.PostulacionId, ct);
             var habilitado = Becario.Habilitar(oferta.PostulanteId, _actual.UsuarioId,
-                await _seleccionadas.IdentificacionAsync(oferta.PostulacionId, ct) ?? string.Empty, oferta.Id, _reloj.Ahora);
+                await _seleccionadas.IdentificacionAsync(oferta.PostulacionId, ct) ?? string.Empty, oferta.Id,
+                _reloj.Ahora, nombre);
             if (habilitado.EsFallo) return Fallo(habilitado.Error);
             becario = habilitado.Valor;
         }

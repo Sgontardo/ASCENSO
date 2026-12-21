@@ -203,6 +203,8 @@ public sealed class DocumentoDelCompromisoHandler : IRequestHandler<DocumentoDel
 public sealed record HabilitaDesembolsosDto(Guid BecaId, bool HabilitaDesembolsos, string? EstadoDelCompromiso);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Integracion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RevisarCompromisos, PermisosDeProgramas.VerConsolidadoInstitucional,
+    PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record HabilitaDesembolsosQuery(Guid BecaId) : IRequest<Result<HabilitaDesembolsosDto>>;
 
 public sealed class HabilitaDesembolsosHandler : IRequestHandler<HabilitaDesembolsosQuery, Result<HabilitaDesembolsosDto>>

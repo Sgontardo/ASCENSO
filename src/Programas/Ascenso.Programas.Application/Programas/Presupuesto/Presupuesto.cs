@@ -1,6 +1,7 @@
 using Ascenso.Programas.Application.Abstractions;
 using Ascenso.Programas.Application.Autorizacion;
 using Ascenso.Programas.Application.Events;
+using Ascenso.Programas.Application.Periodos;
 using Ascenso.Programas.Domain.Ofertas.Events;
 using Ascenso.Programas.Domain.Programas;
 using Ascenso.Programas.Domain.Programas.Events;
@@ -25,7 +26,10 @@ public sealed record PresupuestoDeProgramaDto(
     decimal Disponible,
     int Cupo,
     int CupoDisponible,
-    DateTimeOffset CalculadoEn)
+    DateTimeOffset CalculadoEn,
+    string? Periodo = null,
+    string Moneda = "USD",
+    decimal? LiberadoPorRevocacion = null)
 {
     /// <summary>FA-2: se resalta el programa "sin presupuesto disponible".</summary>
     public bool SinPresupuestoDisponible => Disponible <= 0;
@@ -55,11 +59,20 @@ public interface IVistaDePresupuesto
     Task<PresupuestoDeProgramaDto?> ObtenerAsync(Guid programaId, CancellationToken ct = default);
 
     Task<IReadOnlyList<AporteDeDonanteDto>> AportesPorDonanteAsync(Guid programaId, CancellationToken ct = default);
+
+    /// <summary>Detalle filtrado por periodo académico (Área 4 §2); null si el programa no existe.</summary>
+    Task<DetalleDelPresupuestoDto?> DetallePorPeriodoAsync(Guid programaId, Guid periodoAcademicoId, string periodo,
+        DateTimeOffset ahora, CancellationToken ct = default);
 }
 
 // ── Lista (pasos 1–2, CA-32.5, FA-1, FA-2) ─────────────────────────────────────
 
-[RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador)]
+[RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador,
+    TiposDeUsuario.Integracion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarProgramas, PermisosDeProgramas.AprobarProgramas,
+    PermisosDeProgramas.RegistrarDonantesYAportes, PermisosDeProgramas.ConfigurarProgramas,
+    PermisosDeProgramas.EmitirOfertas, PermisosDeProgramas.VerConsolidadoInstitucional,
+    PermisosDeProgramas.ConsultarBitacora)]
 public sealed record PresupuestoDeProgramasQuery : IRequest<Result<IReadOnlyList<PresupuestoDeProgramaDto>>>;
 
 public sealed class PresupuestoDeProgramasHandler : IRequestHandler<PresupuestoDeProgramasQuery, Result<IReadOnlyList<PresupuestoDeProgramaDto>>>
@@ -82,21 +95,64 @@ public sealed class PresupuestoDeProgramasHandler : IRequestHandler<PresupuestoD
 
 // ── Detalle (pasos 3–4, FA-3) ──────────────────────────────────────────────────
 
-[RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador)]
-public sealed record DetalleDelPresupuestoQuery(Guid ProgramaId) : IRequest<Result<DetalleDelPresupuestoDto>>, IOperacionDelPrograma;
+[RequiereTipoDeUsuario(TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Coordinador,
+    TiposDeUsuario.Integracion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarProgramas, PermisosDeProgramas.AprobarProgramas,
+    PermisosDeProgramas.RegistrarDonantesYAportes, PermisosDeProgramas.ConfigurarProgramas,
+    PermisosDeProgramas.EmitirOfertas, PermisosDeProgramas.VerConsolidadoInstitucional,
+    PermisosDeProgramas.ConsultarBitacora)]
+public sealed record DetalleDelPresupuestoQuery(Guid ProgramaId, string? Periodo = null)
+    : IRequest<Result<DetalleDelPresupuestoDto>>, IOperacionDelPrograma;
 
 public sealed class DetalleDelPresupuestoHandler : IRequestHandler<DetalleDelPresupuestoQuery, Result<DetalleDelPresupuestoDto>>
 {
     private readonly IVistaDePresupuesto _vista;
+    private readonly IResolutorDePeriodoPorCodigo? _resolutor;
+    private readonly IReloj? _reloj;
 
-    public DetalleDelPresupuestoHandler(IVistaDePresupuesto vista) => _vista = vista;
+    public DetalleDelPresupuestoHandler(IVistaDePresupuesto vista, IResolutorDePeriodoPorCodigo? resolutor = null,
+        IReloj? reloj = null)
+    {
+        _vista = vista;
+        _resolutor = resolutor;
+        _reloj = reloj;
+    }
 
     public async Task<Result<DetalleDelPresupuestoDto>> Handle(DetalleDelPresupuestoQuery query, CancellationToken ct)
     {
-        var cifras = await _vista.ObtenerAsync(query.ProgramaId, ct);
-        if (cifras is null) return Result.Failure<DetalleDelPresupuestoDto>(ProgramaErrors.NoEncontrado);
+        if (query.Periodo is null)
+        {
+            var cifras = await _vista.ObtenerAsync(query.ProgramaId, ct);
+            if (cifras is null) return Result.Failure<DetalleDelPresupuestoDto>(ProgramaErrors.NoEncontrado);
 
-        return Result.Success(new DetalleDelPresupuestoDto(cifras, await _vista.AportesPorDonanteAsync(query.ProgramaId, ct)));
+            return Result.Success(new DetalleDelPresupuestoDto(cifras,
+                await _vista.AportesPorDonanteAsync(query.ProgramaId, ct)));
+        }
+
+        if (string.IsNullOrWhiteSpace(query.Periodo) || !PeriodoErrors.FormatoRegex().IsMatch(query.Periodo))
+            return Result.Failure<DetalleDelPresupuestoDto>(PeriodoErrors.FormatoInvalido);
+
+        if (_resolutor is null)
+            return Result.Failure<DetalleDelPresupuestoDto>(PeriodoErrors.NoDisponible);
+
+        Guid? periodoId;
+        try
+        {
+            periodoId = await _resolutor.ResolverAsync(query.Periodo, ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return Result.Failure<DetalleDelPresupuestoDto>(PeriodoErrors.NoDisponible);
+        }
+
+        if (periodoId is null)
+            return Result.Failure<DetalleDelPresupuestoDto>(PeriodoErrors.NoEncontrado);
+
+        var detalle = await _vista.DetallePorPeriodoAsync(query.ProgramaId, periodoId.Value, query.Periodo,
+            _reloj?.Ahora ?? DateTimeOffset.UtcNow, ct);
+        return detalle is null
+            ? Result.Failure<DetalleDelPresupuestoDto>(ProgramaErrors.NoEncontrado)
+            : Result.Success(detalle);
     }
 }
 

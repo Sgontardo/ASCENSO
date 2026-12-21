@@ -82,6 +82,8 @@ public sealed record BecaVigenteDto(bool TieneBecaVigente, bool DeCoberturaCompl
 public sealed record HistorialDeBecasDto(IReadOnlyList<ElementoDelHistorialDto> Elementos, BecaVigenteDto? BecaVigente);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion, TiposDeUsuario.AdministradorFinanciero)]
+[RequierePermiso(PermisosDeProgramas.ConsultarBitacora, PermisosDeProgramas.VerConsolidadoInstitucional,
+    PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record HistorialDeBecasQuery(string? Identificacion, Guid? ProgramaId, Guid? PeriodoAcademicoId) : IRequest<Result<HistorialDeBecasDto>>;
 
 public sealed class HistorialDeBecasValidator : AbstractValidator<HistorialDeBecasQuery>

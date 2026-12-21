@@ -12,6 +12,7 @@ namespace Ascenso.Programas.Application.Programas.Configurar;
 /// HU-27 pasos 7–9 (CA-27.1): el Coordinador responsable envía la configuración a aprobación.
 /// </summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record EnviarConfiguracionAAprobacionCommand(Guid ProgramaId)
     : IRequest<Result>, ICommand, IOperacionDelPrograma;
 

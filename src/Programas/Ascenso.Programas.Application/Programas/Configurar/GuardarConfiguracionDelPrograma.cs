@@ -14,6 +14,7 @@ namespace Ascenso.Programas.Application.Programas.Configurar;
 /// Solo se valida el formato y la elegibilidad; la completitud se exige al enviar.
 /// </summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record GuardarConfiguracionDelProgramaCommand(
     Guid ProgramaId,
     IReadOnlyList<UniversidadElegibleDto> Universidades,

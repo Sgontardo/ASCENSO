@@ -28,6 +28,9 @@ public interface IOfertaRepository
 
     /// <summary>HU-36: ofertas que siguen Emitidas con la fecha límite anterior a <paramref name="ahora"/>.</summary>
     Task<IReadOnlyList<Guid>> ObtenerIdsEmitidasVencidasAsync(DateTimeOffset ahora, CancellationToken ct = default);
+
+    /// <summary>Documentos de auditoría (Tarea 5.3): oferta aceptada que originó la beca, o null si no existe.</summary>
+    Task<OfertaDeBeca?> ObtenerPorBecaAsync(Guid becaId, CancellationToken ct = default);
 }
 
 /// <summary>HU-34: postulación seleccionada en un ranking emitido o propuesta desde la lista de espera (bandeja).</summary>
@@ -57,6 +60,9 @@ public interface IPostulacionesSeleccionadasReader
 
     /// <summary>HU-35: identificación del postulante de la postulación, aunque ya se haya atendido; null si no se conoce.</summary>
     Task<string?> IdentificacionAsync(Guid postulacionId, CancellationToken ct = default);
+
+    /// <summary>HU-68: nombre del postulante de la postulación, aunque ya se haya atendido; null si no se conoce.</summary>
+    Task<string?> ObtenerNombreAsync(Guid postulacionId, CancellationToken ct = default);
 }
 
 /// <summary>Becas vigentes del postulante en todos los programas (RN-01, RF-01).</summary>
@@ -107,6 +113,7 @@ public sealed record EmisionDeOfertaDto(
 /// del bloqueo del programa (design decisión 3; HU-33 decisión 4).
 /// </summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.EmitirOfertas, PermisosDeProgramas.AprobarProgramas)]
 public sealed record EmitirOfertaCommand(Guid ProgramaId, Guid PostulacionId) : IRequest<Result<EmisionDeOfertaDto>>, ICommand;
 
 public sealed class EmitirOfertaHandler : IRequestHandler<EmitirOfertaCommand, Result<EmisionDeOfertaDto>>
@@ -266,6 +273,7 @@ public static class TextosDeLaCarta
 // ── Bandeja de postulaciones seleccionadas (paso 1) ────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.EmitirOfertas, PermisosDeProgramas.AprobarProgramas)]
 public sealed record PostulacionesSeleccionadasQuery(Guid ProgramaId)
     : IRequest<Result<IReadOnlyList<PostulacionSeleccionada>>>, IOperacionDelPrograma;
 

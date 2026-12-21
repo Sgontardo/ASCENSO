@@ -38,6 +38,10 @@ builder.Services.AddMediatR(cfg =>
 // ── FluentValidation ────────────────────────────────────────────────────────
 builder.Services.AddValidatorsFromAssemblyContaining<RegistrarProgramaValidator>();
 
+if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing")
+    && builder.Configuration.GetValue<bool>("Autorizacion:UsarSimulado"))
+    throw new InvalidOperationException("Autorizacion:UsarSimulado solo puede usarse en Development/Testing.");
+
 // ── Infraestructura y Persistencia ──────────────────────────────────────────
 builder.Services.AddInfrastructure(builder.Configuration);
 

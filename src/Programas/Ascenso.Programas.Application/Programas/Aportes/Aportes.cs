@@ -42,6 +42,7 @@ public interface IAportesReader
 public sealed record AporteNuevoDto(Guid AporteId, Guid ProgramaId, decimal PresupuestoTotal);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record RegistrarAporteCommand(
     Guid ProgramaId,
     Guid DonanteId,
@@ -118,6 +119,7 @@ public sealed class RegistrarAporteValidator : AbstractValidator<RegistrarAporte
 public sealed record AjusteRegistradoDto(Guid AjusteId, Guid ProgramaId, decimal PresupuestoTotal);
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record RegistrarAjusteDeAporteCommand(Guid ProgramaId, Guid AporteId, decimal Monto, string? Justificacion)
     : IRequest<Result<AjusteRegistradoDto>>, ICommand, IOperacionDelPrograma;
 
@@ -171,6 +173,7 @@ public sealed class RegistrarAjusteDeAporteValidator : AbstractValidator<Registr
 // ── Consulta (CA-29.3) ──────────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record ObtenerAportesQuery(Guid? DonanteId, Guid? ProgramaId, Guid? PeriodoAcademicoId)
     : IRequest<Result<IReadOnlyList<AporteConAjustesDto>>>;
 

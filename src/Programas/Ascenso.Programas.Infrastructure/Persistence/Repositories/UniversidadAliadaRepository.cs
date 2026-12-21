@@ -55,6 +55,9 @@ public sealed class UniversidadAliadaRepository : IUniversidadAliadaRepository
             .Select(c => c.UniversidadId)
             .Distinct()
             .ToListAsync(ct);
+
+    public Task<Convenio?> ObtenerConvenioPorIdAsync(Guid convenioId, CancellationToken ct = default)
+        => _context.Convenios.AsNoTracking().FirstOrDefaultAsync(c => c.Id == convenioId, ct);
 }
 
 /// <summary>

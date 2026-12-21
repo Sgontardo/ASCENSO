@@ -15,6 +15,9 @@ public interface IProgramaRepository
     /// HU-28: programas en Pendiente de aprobación, del envío más antiguo al más reciente (bandeja de la Dirección).
     /// </summary>
     Task<IReadOnlyList<ProgramaDeBeca>> ObtenerPendientesDeAprobacionAsync(CancellationToken ct = default);
+
+    /// <summary>Aperturas académicas (§2.2): programas Vigentes con su configuración cargada.</summary>
+    Task<IReadOnlyList<ProgramaDeBeca>> ObtenerVigentesConConfiguracionAsync(CancellationToken ct = default);
 }
 
 public interface IProgramaDeBecaRepository : IProgramaRepository

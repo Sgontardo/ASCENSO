@@ -114,4 +114,29 @@ public class TraductorDeEventosDeIntegracionTests
 
         Contenido(mensaje).GetProperty("cuentaEnmascarada").GetString().Should().Be("****9876");
     }
+
+    [Fact]
+    public void HU68_BecarioHabilitado_IncluyeNombreSinDatosSensibles()
+    {
+        var becarioId = Guid.NewGuid();
+        var mensaje = _traductor.Traducir(
+            new Ascenso.Programas.Domain.Becarios.BecarioHabilitado(becarioId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Ahora,
+                "María Fernanda Rojas"), Actor, "Postulante")!;
+
+        var contenido = Contenido(mensaje);
+        contenido.GetProperty("becarioId").GetGuid().Should().Be(becarioId);
+        contenido.GetProperty("nombre").GetString().Should().Be("María Fernanda Rojas");
+        mensaje.Contenido.Should().NotContain("identificacion").And.NotContain("@").And.NotContain("V-12345678");
+        mensaje.Contenido.Should().NotContain("ingreso").And.NotContain("composicion");
+    }
+
+    [Fact]
+    public void HU68_BecarioHabilitado_SinNombreOmiteElCampo()
+    {
+        var mensaje = _traductor.Traducir(
+            new Ascenso.Programas.Domain.Becarios.BecarioHabilitado(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Ahora),
+            Actor, "Postulante")!;
+
+        Contenido(mensaje).TryGetProperty("nombre", out _).Should().BeFalse();
+    }
 }

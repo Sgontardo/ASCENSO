@@ -8,7 +8,7 @@ namespace Ascenso.Programas.Infrastructure.Adapters;
 /// Resuelve en Calendario (Área 7) el identificador del periodo académico de un desembolso. Devuelve <c>null</c> si el
 /// código no existe (fallo permanente, va a conciliación); cualquier otro fallo se propaga para que el emisor reintente.
 /// </summary>
-internal sealed class PeriodosParaDesembolsosHttp(HttpClient http, IConfiguration configuracion)
+public sealed class PeriodosParaDesembolsosHttp(HttpClient http, IConfiguration configuracion)
 {
     public async Task<Guid?> ObtenerIdAsync(string codigo, CancellationToken ct)
     {

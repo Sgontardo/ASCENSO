@@ -82,6 +82,7 @@ public sealed class TraductorDeEventosDeIntegracion
         [typeof(OfertaExpirada)] = e => e is OfertaExpirada x
             ? new { x.OfertaId, x.ProgramaId, x.CicloId, x.PostulacionId, x.PostulanteId, x.FechaLimiteDeRespuesta, x.MontoLiberado } : null!,
         [typeof(BecarioHabilitado)] = e => e is BecarioHabilitado b ? new { b.BecarioId, b.PostulanteId, b.UsuarioId, b.OfertaId } : null!,
+        // El nombre de HU-68 se agrega de forma condicional en Traducir para no emitir un campo nulo.
         [typeof(CompromisoRequerido)] = e => e is CompromisoRequerido c
             ? new { c.CompromisoId, c.BecaId, c.BecarioId, c.OfertaId, c.ProgramaId, c.CoordinadorId, c.FechaLimiteDeEntrega } : null!,
         // HU-37 · entrega del compromiso
@@ -128,6 +129,8 @@ public sealed class TraductorDeEventosDeIntegracion
 
         // El contenido propio del evento más el actor, en un solo objeto JSON.
         var datos = JsonSerializer.SerializeToNode(contenidoDe(evento), Json)!.AsObject();
+        if (evento is BecarioHabilitado { Nombre: { } nombre } && !string.IsNullOrWhiteSpace(nombre))
+            datos["nombre"] = nombre.Trim();
         datos["actorId"] = actorId;
         datos["actorRol"] = actorRol;
 

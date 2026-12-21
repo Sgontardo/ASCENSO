@@ -71,6 +71,7 @@ public sealed record PuedePublicarCiclosDto(Guid ProgramaId, EstadoPrograma Esta
 
 /// <summary>Bandeja "Programas pendientes de aprobación", del envío más antiguo al más reciente.</summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.AprobarProgramas)]
 public sealed record ObtenerProgramasPendientesDeAprobacionQuery : IRequest<Result<IReadOnlyList<ProgramaPendienteDto>>>;
 
 public sealed class ObtenerProgramasPendientesDeAprobacionHandler
@@ -100,6 +101,7 @@ public sealed class ObtenerProgramasPendientesDeAprobacionHandler
 // ── Resumen de revisión ────────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.AprobarProgramas)]
 public sealed record ObtenerResumenDeRevisionQuery(Guid ProgramaId)
     : IRequest<Result<ResumenDeRevisionDto>>, IOperacionDelPrograma;
 
@@ -121,6 +123,7 @@ public sealed class ObtenerResumenDeRevisionHandler : IRequestHandler<ObtenerRes
 // ── CA-28.4 / FA-3: ¿puede publicar ciclos? (lo consulta la HU-03 del Área 1) ──────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.EmitirOfertas, PermisosDeProgramas.AprobarProgramas)]
 public sealed record ConsultarSiPuedePublicarCiclosQuery(Guid ProgramaId)
     : IRequest<Result<PuedePublicarCiclosDto>>, IOperacionDelPrograma;
 

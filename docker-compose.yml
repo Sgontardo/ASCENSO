@@ -145,6 +145,8 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ascenso}
       KEYCLOAK_AUDIENCIA: programas-api     # cliente del servicio en el realm (Área 7)
       AREA7_CALENDARIO_URL: http://administracion:8080
+      AREA7_AUTORIZACION_URL: http://administracion:8080
+      AREA7_ADMINISTRACION_URL: http://administracion:8080
       # Emisor de los tokens de las pantallas (el navegador entra por localhost); los servicios usan keycloak:8080.
       PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}
@@ -152,7 +154,7 @@ services:
       Hangfire__Habilitado: "true"
     volumes: [programas-documentos:/tmp/ascenso-programas-documentos]
     ports: ["${PROGRAMAS_PORT:-5003}:8080"]   # PROGRAMAS_PORT en .env si el 5003 está ocupado en tu máquina
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
 
   desembolsos:

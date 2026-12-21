@@ -73,6 +73,14 @@ public class ProgramaRepository : IProgramaDeBecaRepository
                  EF.Property<string>(p, "NombreNormalizado") == nombreNormalizado,
             ct);
     }
+
+    public async Task<IReadOnlyList<ProgramaDeBeca>> ObtenerVigentesConConfiguracionAsync(CancellationToken ct = default)
+    {
+        var vigentes = await Completos.AsNoTracking()
+            .Where(p => p.Estado == EstadoPrograma.Vigente)
+            .ToListAsync(ct);
+        return vigentes.Where(p => p.Configuracion is not null).ToList();
+    }
 }
 
 /// <summary>

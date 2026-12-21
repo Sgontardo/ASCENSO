@@ -35,9 +35,10 @@ public class PresupuestoDeProgramasController : ControllerBase
     [ProducesResponseType(typeof(DetalleDelPresupuestoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<DetalleDelPresupuestoDto>> Detalle(Guid id, CancellationToken ct)
+    public async Task<ActionResult<DetalleDelPresupuestoDto>> Detalle(Guid id, [FromQuery] string? periodo,
+        CancellationToken ct)
     {
-        var resultado = await _sender.Send(new DetalleDelPresupuestoQuery(id), ct);
+        var resultado = await _sender.Send(new DetalleDelPresupuestoQuery(id, periodo), ct);
         return resultado.EsFallo ? resultado.ToProblemDetails() : Ok(resultado.Valor);
     }
 }

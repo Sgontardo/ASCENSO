@@ -16,6 +16,7 @@ namespace Ascenso.Programas.Application.Programas.Revisar;
 /// El cuerpo no incluye el estado destino: lo decide el agregado.
 /// </summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.AprobarProgramas)]
 public sealed record AprobarProgramaCommand(Guid ProgramaId, int VersionRevisada, string? Comentario)
     : IRequest<Result>, ICommand, IOperacionDelPrograma;
 
@@ -68,6 +69,7 @@ public sealed class AprobarProgramaValidator : AbstractValidator<AprobarPrograma
 
 /// <summary>HU-28 FA-1: la Dirección devuelve el programa con observaciones obligatorias.</summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.AprobarProgramas)]
 public sealed record DevolverProgramaCommand(Guid ProgramaId, int VersionRevisada, string? Observaciones)
     : IRequest<Result>, ICommand, IOperacionDelPrograma;
 

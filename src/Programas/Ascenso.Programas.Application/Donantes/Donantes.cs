@@ -50,6 +50,7 @@ internal static class MapeoDeContacto
 // ── Registrar (CA-29.1, FA-1) ───────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record RegistrarDonanteCommand(string Nombre, TipoDeDonante Tipo, string Identificacion, ContactoDto Contacto)
     : IRequest<Result<DonanteDetalleDto>>, ICommand;
 
@@ -118,6 +119,7 @@ internal sealed class ContactoValidator : AbstractValidator<ContactoDto>
 // ── Actualizar contacto (FA-6) ──────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record ActualizarContactoDelDonanteCommand(Guid DonanteId, ContactoDto Contacto) : IRequest<Result>, ICommand;
 
 public sealed class ActualizarContactoDelDonanteHandler : IRequestHandler<ActualizarContactoDelDonanteCommand, Result>
@@ -164,6 +166,7 @@ public sealed class ActualizarContactoDelDonanteValidator : AbstractValidator<Ac
 // ── Desactivar (FA-5) ───────────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record DesactivarDonanteCommand(Guid DonanteId) : IRequest<Result>, ICommand;
 
 public sealed class DesactivarDonanteHandler : IRequestHandler<DesactivarDonanteCommand, Result>
@@ -197,6 +200,7 @@ public sealed class DesactivarDonanteHandler : IRequestHandler<DesactivarDonante
 // ── Consultas ───────────────────────────────────────────────────────────────────
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record BuscarDonantesQuery(string? Texto) : IRequest<Result<IReadOnlyList<DonanteResumenDto>>>;
 
 public sealed class BuscarDonantesHandler : IRequestHandler<BuscarDonantesQuery, Result<IReadOnlyList<DonanteResumenDto>>>
@@ -215,6 +219,7 @@ public sealed class BuscarDonantesHandler : IRequestHandler<BuscarDonantesQuery,
 }
 
 [RequiereTipoDeUsuario(TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Direccion)]
+[RequierePermiso(PermisosDeProgramas.RegistrarDonantesYAportes)]
 public sealed record ObtenerDonanteQuery(Guid DonanteId) : IRequest<Result<DonanteDetalleDto>>;
 
 public sealed class ObtenerDonanteHandler : IRequestHandler<ObtenerDonanteQuery, Result<DonanteDetalleDto>>

@@ -8,6 +8,7 @@ namespace Ascenso.Programas.Application.Programas.Configurar;
 
 /// <summary>Consulta (CQRS): configuración actual del programa, su estado y sus faltantes.</summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record ObtenerConfiguracionQuery(Guid ProgramaId)
     : IRequest<Result<ConfiguracionDelProgramaDto>>, IOperacionDelPrograma;
 
@@ -28,6 +29,7 @@ public sealed class ObtenerConfiguracionHandler : IRequestHandler<ObtenerConfigu
 
 /// <summary>Consulta (CQRS): universidades con convenio Vigente y sus carreras, para asociar al programa (CA-27.2, CA-27.3).</summary>
 [RequiereTipoDeUsuario(TiposDeUsuario.Coordinador)]
+[RequierePermiso(PermisosDeProgramas.ConfigurarProgramas)]
 public sealed record ObtenerUniversidadesElegiblesQuery(Guid ProgramaId)
     : IRequest<Result<IReadOnlyList<UniversidadConConvenioVigente>>>, IOperacionDelPrograma;
 

@@ -4,7 +4,6 @@ namespace Ascenso.Programas.Api.Seguridad;
 
 /// <summary>
 /// Nombres de los claims y roles del JWT de Keycloak que usa este servicio, en un solo lugar (copiado del Área 2).
-/// Pendiente de confirmar con el Área 7 (design, Open Questions): si cambian, solo cambia este archivo.
 /// </summary>
 public static class ClaimsDeAscenso
 {
@@ -23,9 +22,16 @@ public static class ClaimsDeAscenso
     /// <summary>Rol de servicio a servicio para entregar eventos de integración (design decisión 8).</summary>
     public const string RolIntegracion = TiposDeUsuario.Integracion;
 
+    /// <summary>Rol de servicio interno entre microservicios (§5.1).</summary>
+    public const string RolServicioInterno = TiposDeUsuario.ServicioInterno;
+
+    /// <summary>Rol de realm de los tipos internos personalizados (HU-76, D-A7-08).</summary>
+    public const string RolPersonalInterno = TiposDeUsuario.PersonalInterno;
+
     /// <summary>Tipos de usuario del Área 3; deben existir como roles del realm "ascenso".</summary>
     public static readonly IReadOnlyList<string> TiposDeUsuarioDelArea =
-        [TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador, TiposDeUsuario.AdministradorFinanciero, TiposDeUsuario.Integracion,
+        [TiposDeUsuario.Direccion, TiposDeUsuario.Coordinador, TiposDeUsuario.AdministradorFinanciero,
+         TiposDeUsuario.PersonalInterno, TiposDeUsuario.Integracion, TiposDeUsuario.ServicioInterno,
          TiposDeUsuario.Postulante, TiposDeUsuario.Becario];
 
     public const string PoliticaDireccion = "RequiereDireccion2FA";
@@ -42,4 +48,8 @@ public static class ClaimsDeAscenso
     public const string PoliticaHistorial = "HistorialDeBecas2FA";
     public const string PoliticaBeneficiosParaPostular = "BeneficiosParaPostular";
     public const string PoliticaDesembolsos = "HabilitaDesembolsos";
+    /// <summary>Servicio a servicio interno (§5.3): roles Integracion o ServicioInterno.</summary>
+    public const string PoliticaServicioInterno = "ServicioInterno";
+    /// <summary>Documentos de auditoría (§7.1): rol Integracion y, si está configurado, azp autorizado.</summary>
+    public const string PoliticaAuditoriaInterna = "AuditoriaInterna";
 }

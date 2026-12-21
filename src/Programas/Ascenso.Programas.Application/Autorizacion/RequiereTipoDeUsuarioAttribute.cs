@@ -8,8 +8,12 @@ public static class TiposDeUsuario
     public const string Direccion = "Direccion";
     public const string Coordinador = "Coordinador";
     public const string AdministradorFinanciero = "AdministradorFinanciero";
+    /// <summary>Tipo interno personalizado (rol de realm PersonalInterno, HU-76, D-A7-08): opera por permiso y alcance.</summary>
+    public const string PersonalInterno = "PersonalInterno";
     /// <summary>Cuenta de servicio de otra área (client credentials): sin persona, sin 2FA (design HU-30, decisión 7).</summary>
     public const string Integracion = "Integracion";
+    /// <summary>Cuenta de servicio interno entre microservicios (audiencia propia, sin 2FA).</summary>
+    public const string ServicioInterno = "ServicioInterno";
 
     /// <summary>HU-35: el postulante responde su oferta (solo sesión iniciada; la HU no exige segundo factor).</summary>
     public const string Postulante = "Postulante";

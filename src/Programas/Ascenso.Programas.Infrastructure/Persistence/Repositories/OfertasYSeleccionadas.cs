@@ -37,6 +37,9 @@ public sealed class OfertaRepository : IOfertaRepository
             .OrderBy(o => o.FechaLimiteDeRespuesta)
             .Select(o => o.Id)
             .ToListAsync(ct);
+
+    public Task<OfertaDeBeca?> ObtenerPorBecaAsync(Guid becaId, CancellationToken ct = default)
+        => _context.Ofertas.AsNoTracking().FirstOrDefaultAsync(o => o.BecaId == becaId, ct);
 }
 
 /// <summary>
@@ -90,6 +93,19 @@ public sealed class PostulacionesSeleccionadasReader : IPostulacionesSeleccionad
     public async Task<string?> IdentificacionAsync(Guid postulacionId, CancellationToken ct = default)
         => await _context.PostulacionesSeleccionadas.AsNoTracking()
             .Where(p => p.PostulacionId == postulacionId).Select(p => p.Identificacion).FirstOrDefaultAsync(ct);
+
+    public async Task<string?> ObtenerNombreAsync(Guid postulacionId, CancellationToken ct = default)
+    {
+        var fila = await _context.PostulacionesSeleccionadas.AsNoTracking()
+            .Where(p => p.PostulacionId == postulacionId)
+            .Select(p => new { p.NombreDelPostulante, p.Identificacion })
+            .FirstOrDefaultAsync(ct);
+        if (fila is null || string.IsNullOrWhiteSpace(fila.NombreDelPostulante)) return null;
+        // El modelo de lectura usa la identificación como respaldo cuando no conoce el nombre; no se filtra como nombre.
+        return string.Equals(fila.NombreDelPostulante, fila.Identificacion, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : fila.NombreDelPostulante.Trim();
+    }
 
     public async Task RetirarDeLaBandejaAsync(Guid postulacionId, CancellationToken ct = default)
     {
