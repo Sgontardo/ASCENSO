@@ -65,13 +65,14 @@ internal sealed class CasosDeConsultas :
     private readonly IPoliticasDeComunicacionRepository _politicas;
     private readonly IHorarioDeLaFundacion _horario;
     private readonly AccesoAConsultas _acceso;
+    private readonly IAutorizacion _autorizacion;
     private readonly IUsuarioActual _usuario;
     private readonly IReloj _reloj;
 
     public CasosDeConsultas(IConsultasRepository consultas, IExpedientesConocidos expedientes, IConflictosConocidos conflictos,
         IAdjuntosDeConsultas adjuntos, IPoliticaDeAdjuntos politicaDeAdjuntos, ILecturaDeConsultas lectura, IEmisorDeConsultas emisor,
         IPoliticasDeComunicacionRepository politicas, IHorarioDeLaFundacion horario, IDirectorioDeDestinatarios directorio,
-        IUsuarioActual usuario, IReloj reloj)
+        IUsuarioActual usuario, IReloj reloj, IAutorizacion autorizacion)
     {
         _consultas = consultas;
         _expedientes = expedientes;
@@ -84,7 +85,8 @@ internal sealed class CasosDeConsultas :
         _horario = horario;
         _usuario = usuario;
         _reloj = reloj;
-        _acceso = new AccesoAConsultas(directorio, conflictos);
+        _autorizacion = autorizacion;
+        _acceso = new AccesoAConsultas(directorio, conflictos, autorizacion);
     }
 
     public async Task<Result<ConsultaDto>> Handle(AbrirConsulta comando, CancellationToken ct)
@@ -171,8 +173,10 @@ internal sealed class CasosDeConsultas :
     {
         if (await _consultas.ObtenerAsync(consulta.ConsultaId, ct) is not { } encontrada) return ConsultasErrors.NoEncontrada;
         if (encontrada.SolicitanteId == _usuario.Id) return Dto(encontrada);
+        // Un postulante o becario que pide una consulta ajena recibe 404 sin consultar autorización (FA-2).
+        if (_usuario.Rol is "Postulante" or "Becario" or "BecarioA") return ConsultasErrors.NoEncontrada;
         var rol = await _acceso.RolParaAtenderAsync(encontrada.ProgramaId, encontrada.PersonaId, encontrada.DerivadaA, _usuario.Id, _usuario.Rol, ct);
-        return rol.EsFallo ? NoEncontradaSiNoEsPersonal(rol.Error) : Dto(encontrada);
+        return rol.EsFallo ? rol.Error : Dto(encontrada);
     }
 
     public async Task<Result<IReadOnlyList<ResumenDeConsultaDto>>> Handle(MisConsultas consulta, CancellationToken ct) =>
@@ -189,10 +193,16 @@ internal sealed class CasosDeConsultas :
             estado = elegido;
         }
 
-        var esFinanciero = _usuario.Rol == Consulta.RolAdministradorFinanciero;
+        var contexto = await _autorizacion.ObtenerAsync(_usuario.Id, _usuario.Rol, ct);
+        if (contexto.EsFallo) return contexto.Error;
+        var acceso = contexto.Valor;
+        if (!acceso.Tiene(PermisosDeComunicaciones.ResponderConsultas)) return Error.AccesoDenegado;
+
+        var esFinanciero = acceso.Tipo == Consulta.RolAdministradorFinanciero;
         var comoAlterno = (await _conflictos.PersonasComoAlternoAsync(_usuario.Id, ct)).ToHashSet();
-        if (!esFinanciero && _usuario.Rol != AccesoAConsultas.RolCoordinador && comoAlterno.Count == 0) return Error.AccesoDenegado;
+        if (acceso.PostulantesComoAlterno is { } alternosRemotos) comoAlterno.UnionWith(alternosRemotos);
         var excluidas = (await _conflictos.PersonasConConflictoAsync(_usuario.Id, ct)).ToHashSet();
+        if (acceso.PersonasConConflicto is { } conflictosRemotos) excluidas.UnionWith(conflictosRemotos);
 
         var visibles = new List<ResumenDeConsulta>();
         foreach (var fila in await _lectura.CandidatasDeBandejaAsync(estado, consulta.ProgramaId, ct))
@@ -200,8 +210,7 @@ internal sealed class CasosDeConsultas :
             var ve = esFinanciero
                 ? fila.DerivadaA == Consulta.RolAdministradorFinanciero
                 : comoAlterno.Contains(fila.PersonaId)
-                  || (_usuario.Rol == AccesoAConsultas.RolCoordinador && !excluidas.Contains(fila.PersonaId)
-                      && await EsCoordinador(fila.ProgramaId, ct));
+                  || (!excluidas.Contains(fila.PersonaId) && acceso.CubrePrograma(fila.ProgramaId));
             if (ve) visibles.Add(fila);
         }
 
@@ -246,18 +255,6 @@ internal sealed class CasosDeConsultas :
         var rol = await _acceso.RolParaAtenderAsync(consulta.ProgramaId, consulta.PersonaId, consulta.DerivadaA, _usuario.Id, _usuario.Rol, ct);
         return rol.EsFallo ? rol.Error : (consulta, rol.Valor);
     }
-
-    private async Task<bool> EsCoordinador(Guid programaId, CancellationToken ct)
-    {
-        var coordinadores = await _acceso.CoordinadoresAsync(programaId, ct);
-        return coordinadores.EsExito && coordinadores.Valor.Contains(_usuario.Id);
-    }
-
-    /// <summary>Un postulante que pide una consulta ajena recibe 404; el personal fuera de su alcance, 403 (FA-2).</summary>
-    private Error NoEncontradaSiNoEsPersonal(Error error) =>
-        error == Error.AccesoDenegado && _usuario.Rol is not (AccesoAConsultas.RolCoordinador or Consulta.RolAdministradorFinanciero)
-            ? ConsultasErrors.NoEncontrada
-            : error;
 
     private async Task<int> LimiteAsync(Guid programaId, CancellationToken ct) =>
         (await _politicas.ObtenerAsync(programaId, ct))?.DiasSinRespuesta ?? PoliticaDeComunicacion.DiasSinRespuestaPorDefecto;

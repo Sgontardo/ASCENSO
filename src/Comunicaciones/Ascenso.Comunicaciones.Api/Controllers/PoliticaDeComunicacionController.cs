@@ -13,7 +13,7 @@ namespace Ascenso.Comunicaciones.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/comunicaciones/programas/{programaId:guid}/politica-de-comunicacion")]
-[Authorize(Roles = ClaimsDeAscenso.RolCoordinador + "," + ClaimsDeAscenso.RolDireccion)]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaPersonal)]
 [Produces("application/json")]
 public sealed class PoliticaDeComunicacionController : ControllerBase
 {

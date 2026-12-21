@@ -66,11 +66,12 @@ internal sealed class ManejadoresDeRecordatorios :
     private readonly IHorarioDeLaFundacion _horario;
     private readonly IUsuarioActual _usuario;
     private readonly IReloj _reloj;
+    private readonly IAutorizacion _autorizacion;
 
     public ManejadoresDeRecordatorios(CatalogoDePlazos catalogo, IPlazosRepository plazos,
         IPoliticasDeComunicacionRepository politicas, INotificacionesRepository notificaciones,
         IDirectorioDeDestinatarios directorio, ICanalesDelPrograma canalesDelPrograma, IHorarioDeLaFundacion horario,
-        IUsuarioActual usuario, IReloj reloj)
+        IUsuarioActual usuario, IReloj reloj, IAutorizacion autorizacion)
     {
         _catalogo = catalogo;
         _plazos = plazos;
@@ -79,6 +80,7 @@ internal sealed class ManejadoresDeRecordatorios :
         _horario = horario;
         _usuario = usuario;
         _reloj = reloj;
+        _autorizacion = autorizacion;
         _creador = new CreadorDeNotificaciones(notificaciones, directorio, canalesDelPrograma, reloj);
     }
 
@@ -284,18 +286,16 @@ internal sealed class ManejadoresDeRecordatorios :
         return cambio.EsFallo ? cambio.Error : Dto(politica, _horario.Hoy);
     }
 
-    /// <summary>La Dirección siempre; un Coordinador solo si es el responsable de ese programa.</summary>
+    /// <summary>Configurar la política exige el permiso del catálogo y alcance sobre el programa (HU-76 / HU-77).</summary>
     private async Task<Result> PuedeConfigurar(Guid programaId, CancellationToken ct)
     {
-        if (_usuario.Rol == RolDireccion)
-            return Result.Exito();
-        if (_usuario.Rol != RolCoordinador)
-            return Error.AccesoDenegado;
-
-        var coordinadores = await _directorio.ResolverAsync(DestinatarioSolicitado.CoordinadorDe(programaId), ct);
-        if (coordinadores.EsFallo)
-            return coordinadores.Error;
-        return coordinadores.Valor.Any(c => c.CuentaId == _usuario.Id) ? Result.Exito() : Error.AccesoDenegado;
+        var contexto = await _autorizacion.ObtenerAsync(_usuario.Id, _usuario.Rol, ct);
+        if (contexto.EsFallo)
+            return contexto.Error;
+        return contexto.Valor.Tiene(PermisosDeComunicaciones.ConfigurarComunicacionesDelPrograma)
+               && contexto.Valor.CubrePrograma(programaId)
+            ? Result.Exito()
+            : Error.AccesoDenegado;
     }
 
     internal static PoliticaDeComunicacionDto Dto(PoliticaDeComunicacion politica, DateOnly hoy) => new(

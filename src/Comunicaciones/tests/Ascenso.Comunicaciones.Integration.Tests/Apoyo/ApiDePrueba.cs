@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Ascenso.Comunicaciones.Application.Notificaciones;
 using Ascenso.Comunicaciones.Domain.Comun;
 using Ascenso.Comunicaciones.Domain.Notificaciones;
+using Ascenso.Comunicaciones.Infrastructure.Autorizacion;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -49,7 +50,11 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string CadenaDeConexion => _contenedor.GetConnectionString();
 
-    public Task InitializeAsync() => _contenedor.StartAsync();
+    public async Task InitializeAsync()
+    {
+        await _contenedor.StartAsync();
+        Services.GetRequiredService<AutorizacionSimulada>().Asignar(CoordinadorDelPrograma, ProgramaConCoordinador);
+    }
 
     public new async Task DisposeAsync()
     {
@@ -68,6 +73,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("Notificaciones:MaximoDeIntentos", "1");
         builder.UseSetting("DirectorioDeDestinatarios:UsarSimulado", "true");
+        builder.UseSetting("Autorizacion:UsarSimulado", "true");
         builder.UseSetting("DirectorioSimulado:Contactos:0:Id", PostulanteConCorreo.ToString());
         builder.UseSetting("DirectorioSimulado:Contactos:0:Nombre", "Postulante de prueba");
         builder.UseSetting("DirectorioSimulado:Contactos:0:Correo", "postulante@prueba.test");

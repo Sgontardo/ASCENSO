@@ -232,10 +232,12 @@ services:
       # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
       COMUNICACIONES_KEYCLOAK_ISSUER: ${COMUNICACIONES_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       AREA7_AUTORIZACION_URL: http://administracion:8080
+      COMUNICACIONES_ADMINISTRACION_URL: http://administracion:8080
+      COMUNICACIONES_ADMINISTRACION_CLIENT_ID: ${COMUNICACIONES_ADMINISTRACION_CLIENT_ID:-comunicaciones-administracion}
       EVENTOS_DESTINOS: "http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${COMUNICACIONES_PORT:-5006}:8080"]
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
 
   reporteria:             # Área 6 · :5008 · /api/reporteria (Reportería e Indicadores + Auditoría y Cumplimiento)

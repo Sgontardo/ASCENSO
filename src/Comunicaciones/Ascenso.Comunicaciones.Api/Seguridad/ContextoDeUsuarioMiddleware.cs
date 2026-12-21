@@ -15,7 +15,7 @@ public sealed class ContextoDeUsuarioMiddleware
     private static readonly string[] RolesConocidos =
     {
         ClaimsDeAscenso.RolDireccion, ClaimsDeAscenso.RolCoordinador, ClaimsDeAscenso.RolAdministradorFinanciero,
-        ClaimsDeAscenso.RolMiembroDelComite
+        ClaimsDeAscenso.RolMiembroDelComite, ClaimsDeAscenso.RolPersonalInterno
     };
 
     private readonly RequestDelegate _siguiente;

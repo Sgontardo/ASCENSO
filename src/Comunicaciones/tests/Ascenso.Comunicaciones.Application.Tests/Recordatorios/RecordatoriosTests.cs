@@ -71,6 +71,7 @@ public class ManejadoresDeRecordatoriosTests
     private readonly IPoliticasDeComunicacionRepository _politicas = Substitute.For<IPoliticasDeComunicacionRepository>();
     private readonly IDirectorioDeDestinatarios _directorio = Substitute.For<IDirectorioDeDestinatarios>();
     private readonly IUsuarioActual _usuario = Substitute.For<IUsuarioActual>();
+    private readonly IAutorizacion _autorizacion = Substitute.For<IAutorizacion>();
     private readonly ManejadoresDeRecordatorios _manejadores;
 
     public ManejadoresDeRecordatoriosTests()
@@ -97,8 +98,16 @@ public class ManejadoresDeRecordatoriosTests
         var reloj = Substitute.For<IReloj>();
         reloj.Ahora.Returns(Ahora);
 
+        _politicas.ObtenerAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PoliticaDeComunicacion?>(null));
+        _autorizacion.ObtenerAsync(Arg.Any<UsuarioId>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ci => Task.FromResult(Result.Exito(ci.ArgAt<string>(1) == "Direccion"
+                ? new ContextoDeAcceso(true, "Direccion",
+                    new HashSet<string> { PermisosDeComunicaciones.ConfigurarComunicacionesDelPrograma }, true, Array.Empty<Guid>())
+                : ContextoDeAcceso.SinAcceso)));
+
         _manejadores = new ManejadoresDeRecordatorios(new CatalogoDePlazos(), plazos, _politicas, notificaciones, _directorio,
-            canales, horario, _usuario, reloj);
+            canales, horario, _usuario, reloj, _autorizacion);
     }
 
     private static JsonElement Oferta(Guid oferta, DateTimeOffset limite) => JsonSerializer.SerializeToElement(new
@@ -198,6 +207,9 @@ public class ManejadoresDeRecordatoriosTests
             {
                 new DestinatarioResuelto(new UsuarioId(coordinador), TipoDeDestinatario.Interno, "Coordinador", null)
             }));
+        _autorizacion.ObtenerAsync(new UsuarioId(coordinador), "Coordinador", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Exito(new ContextoDeAcceso(true, "Coordinador",
+                new HashSet<string> { PermisosDeComunicaciones.ConfigurarComunicacionesDelPrograma }, false, new[] { Programa }))));
 
         (await _manejadores.Handle(new CambiarAntelacionesDelPrograma(Programa, new[] { 3 }), default)).EsExito.Should().BeTrue();
     }
@@ -238,7 +250,7 @@ public class ComiteTests
         horario.ALaHoraLocal(Arg.Any<DateTimeOffset>()).Returns(c => c.Arg<DateTimeOffset>());
         _reloj.Ahora.Returns(Ahora);
         _manejadores = new ManejadoresDeRecordatorios(new CatalogoDePlazos(), plazos, Substitute.For<IPoliticasDeComunicacionRepository>(),
-            notificaciones, directorio, canales, horario, Substitute.For<IUsuarioActual>(), _reloj);
+            notificaciones, directorio, canales, horario, Substitute.For<IUsuarioActual>(), _reloj, Substitute.For<IAutorizacion>());
     }
 
     private Task Asignar(Guid evaluador, Guid evaluacion, Guid postulacion) => _manejadores.Handle(new AplicarEventoDePlazos(Guid.NewGuid(),
