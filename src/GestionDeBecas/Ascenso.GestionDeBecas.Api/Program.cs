@@ -5,6 +5,7 @@ using Ascenso.GestionDeBecas.Application;
 using Ascenso.GestionDeBecas.Infrastructure;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +15,19 @@ builder.Services.AddGestionDeBecasInfrastructure(builder.Configuration);
 builder.Services.AddSeguridadKeycloak(builder.Environment);
 builder.Services.AgregarLimitesOtp(builder.Configuration);
 ConfiguracionDeSeguridad.ValidarConfiguracionDeIdentidad(builder.Configuration, builder.Environment);
+if (!builder.Environment.IsDevelopment())
+{
+    foreach (var clave in new[] { "AREA7_AUTORIZACION_URL", "AREA7_CONFLICTOS_URL", "AREA7_CALENDARIO_URL", "AREA3_PROGRAMAS_URL" })
+    {
+        var valor = builder.Configuration[clave];
+        if (!Uri.TryCreate(valor, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0)
+            throw new InvalidOperationException($"Falta {clave} o no es una URL http(s) válida sin credenciales.");
+    }
+
+    if (string.IsNullOrWhiteSpace(builder.Configuration["FIREBASE_STORAGE_BUCKET"]) ||
+        !File.Exists(builder.Configuration["FIREBASE_CREDENTIALS_PATH"]))
+        throw new InvalidOperationException("Configure FIREBASE_STORAGE_BUCKET y monte FIREBASE_CREDENTIALS_PATH fuera de Development.");
+}
 if (builder.Configuration.GetValue<bool>("IDENTIDAD_SIMULADO"))
 {
     builder.Services.AddSingleton<Ascenso.GestionDeBecas.Infrastructure.Seguridad.AlmacenDeOtpSimulado>();
@@ -22,6 +36,8 @@ if (builder.Configuration.GetValue<bool>("IDENTIDAD_SIMULADO"))
 }
 
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks()
+    .AddCheck<VerificacionDeBaseDeDatos>("postgresql");
 builder.Services.AddExceptionHandler<ManejadorDeExcepciones>();
 
 builder.Services
@@ -90,6 +106,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
+app.MapHealthChecks("/health");
 app.MapGet("/salud", () => Results.Ok(new
 {
     estado = "Saludable",
@@ -102,3 +119,22 @@ app.Run();
 
 /// <summary>Punto de entrada expuesto para WebApplicationFactory en las pruebas de integración.</summary>
 public partial class Program;
+
+file sealed class VerificacionDeBaseDeDatos(IServiceScopeFactory scopes) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+            return await db.Database.CanConnectAsync(ct)
+                ? HealthCheckResult.Healthy("PostgreSQL disponible.")
+                : HealthCheckResult.Unhealthy("No se pudo conectar a PostgreSQL.");
+        }
+        catch (Exception ex)
+        {
+            return HealthCheckResult.Unhealthy("Error al verificar PostgreSQL.", ex);
+        }
+    }
+}

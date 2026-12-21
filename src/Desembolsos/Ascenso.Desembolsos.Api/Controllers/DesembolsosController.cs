@@ -22,19 +22,23 @@ public sealed class DesembolsosController : ControllerBase
 
     public DesembolsosController(ISender sender) => _sender = sender;
 
-    /// <summary>Lista los desembolsos en estado Programado, con filtro opcional por fecha programada y programa.</summary>
+    /// <summary>Lista los desembolsos en estado Programado, con filtro opcional por fecha programada, programa, beca y periodo.</summary>
     [HttpGet("programados")]
     [Authorize(Policy = ClaimsDeAscenso.PoliticaFinanzasOIntegracion)]
     [ProducesResponseType(typeof(IReadOnlyList<DesembolsoProgramadoDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Programados(
-        [FromQuery] DateOnly? fecha, [FromQuery] Guid? programa, CancellationToken ct)
+        [FromQuery] DateOnly? fecha,
+        [FromQuery] Guid? programa,
+        [FromQuery] Guid? becaId,
+        [FromQuery] string? periodo,
+        CancellationToken ct)
     {
         if (!ModelState.IsValid)
             return ResultadoHttp.Problema(Error.Validacion("Los filtros de consulta no son válidos."));
 
-        return (await _sender.Send(new ObtenerDesembolsosProgramados(fecha, programa), ct)).ARespuesta();
+        return (await _sender.Send(new ObtenerDesembolsosProgramados(fecha, programa, becaId, periodo), ct)).ARespuesta();
     }
 
     /// <summary>Valida los datos del pago y envía un código de verificación de un solo uso ligado a su huella (HU-43, paso 1).</summary>

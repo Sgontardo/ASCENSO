@@ -15,7 +15,10 @@ internal sealed class ContextoDePersonalHttp(HttpClient cliente, IConfiguration 
             raiz.Scheme is not ("http" or "https")) return fallo;
         try
         {
-            var url = $"{raiz.ToString().TrimEnd('/')}/internos/autorizacion/contexto/{usuario}?roles={Uri.EscapeDataString(rol)}";
+            var roles = rol.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (roles.Length == 0) return Error.AccesoDenegado;
+            var query = string.Join("&", roles.Select(r => $"roles={Uri.EscapeDataString(r)}"));
+            var url = $"{raiz.ToString().TrimEnd('/')}/internos/autorizacion/contexto/{usuario}?{query}";
             using var respuesta = await cliente.GetAsync(url, ct);
             if (respuesta.StatusCode == System.Net.HttpStatusCode.Forbidden) return Error.AccesoDenegado;
             if (!respuesta.IsSuccessStatusCode) return fallo;

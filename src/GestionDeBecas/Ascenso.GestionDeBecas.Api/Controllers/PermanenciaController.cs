@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Authorize(Policy = "Becario")]
 [Route("api/seguimiento/mi-beca/permanencia")]
 public sealed class PermanenciaController(ISender sender) : ControllerBase

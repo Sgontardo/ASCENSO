@@ -10,7 +10,9 @@ namespace Ascenso.Desembolsos.Application.Desembolsos;
 /// </summary>
 public sealed record ObtenerDesembolsosProgramados(
     DateOnly? Fecha = null,
-    Guid? ProgramaId = null) : IConsulta<IReadOnlyList<DesembolsoProgramadoDto>>;
+    Guid? ProgramaId = null,
+    Guid? BecaId = null,
+    string? Periodo = null) : IConsulta<IReadOnlyList<DesembolsoProgramadoDto>>;
 
 public sealed class ObtenerDesembolsosProgramadosHandler
     : IRequestHandler<ObtenerDesembolsosProgramados, Result<IReadOnlyList<DesembolsoProgramadoDto>>>
@@ -36,8 +38,21 @@ public sealed class ObtenerDesembolsosProgramadosHandler
 
         if (consulta.ProgramaId == Guid.Empty)
             return Error.Validacion("El identificador del programa no es válido.");
+        if (consulta.BecaId == Guid.Empty)
+            return Error.Validacion("El identificador de la beca no es válido.");
 
-        var programados = await _queries.ObtenerProgramadosAsync(consulta.Fecha, consulta.ProgramaId, ct);
+        PeriodoAcademico? periodo = null;
+        if (!string.IsNullOrWhiteSpace(consulta.Periodo))
+        {
+            var creado = PeriodoAcademico.Crear(consulta.Periodo);
+            if (creado.EsFallo)
+                return creado.Error;
+            periodo = creado.Valor;
+        }
+
+        var programados = consulta.BecaId is null && periodo is null
+            ? await _queries.ObtenerProgramadosAsync(consulta.Fecha, consulta.ProgramaId, ct)
+            : await _queries.ObtenerProgramadosAsync(consulta.Fecha, consulta.ProgramaId, consulta.BecaId, periodo, ct);
         return Result.Exito(programados);
     }
 }

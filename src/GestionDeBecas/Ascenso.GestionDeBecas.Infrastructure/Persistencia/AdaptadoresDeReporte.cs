@@ -72,13 +72,48 @@ internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration
     }
 }
 
-internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDeArchivos> log) : IAlmacenDeArchivos, Application.Pausas.ILectorDeJustificante
+internal sealed class ClienteFirebaseAlmacen(IConfiguration config) : IDisposable
+{
+    private readonly object puerta = new();
+    private StorageClient? cliente;
+
+    public StorageClient Obtener()
+    {
+        lock (puerta)
+        {
+            if (cliente is not null) return cliente;
+            var ruta = config["FIREBASE_CREDENTIALS_PATH"];
+            if (string.IsNullOrWhiteSpace(ruta) || !File.Exists(ruta))
+                throw new IOException("Credenciales de Firebase no configuradas o inaccesibles.");
+            cliente = StorageClient.Create(GoogleCredential.FromFile(ruta));
+            return cliente;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (puerta)
+        {
+            cliente?.Dispose();
+            cliente = null;
+        }
+    }
+}
+
+internal sealed class AlmacenDeArchivos(
+    IConfiguration config,
+    ILogger<AlmacenDeArchivos> log,
+    ClienteFirebaseAlmacen? firebase = null) : IAlmacenDeArchivos, Application.Pausas.ILectorDeJustificante
 {
     readonly List<string> cargas = [];
     readonly string? bucket = config["FIREBASE_STORAGE_BUCKET"];
     readonly string carpeta = string.IsNullOrWhiteSpace(config["GESTION_BECAS_REPORTES_CARPETA_LOCAL"])
         ? Path.Combine(AppContext.BaseDirectory, "reportes-locales") : config["GESTION_BECAS_REPORTES_CARPETA_LOCAL"]!;
-    StorageClient? cliente;
+
+    private StorageClient ObtenerClienteFirebase() =>
+        firebase is not null
+            ? firebase.Obtener()
+            : StorageClient.Create(GoogleCredential.FromFile(config["FIREBASE_CREDENTIALS_PATH"]));
 
     public async Task<Result<Constancia>> Leer(string ruta, CancellationToken ct)
     {
@@ -99,8 +134,7 @@ internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDe
             }
             else
             {
-                cliente ??= StorageClient.Create(GoogleCredential.FromFile(config["FIREBASE_CREDENTIALS_PATH"]));
-                await cliente.DownloadObjectAsync(bucket, ruta, contenido, cancellationToken: ct);
+                await ObtenerClienteFirebase().DownloadObjectAsync(bucket, ruta, contenido, cancellationToken: ct);
             }
             return new Constancia("justificante", "justificante" + extension, mime, contenido.ToArray());
         }
@@ -122,10 +156,9 @@ internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDe
             }
             else
             {
-                cliente ??= StorageClient.Create(GoogleCredential.FromFile(config["FIREBASE_CREDENTIALS_PATH"]));
                 using var stream = new MemoryStream(archivo.Bytes);
                 cargas.Add(ruta);
-                await cliente.UploadObjectAsync(bucket, ruta, archivo.Mime, stream, cancellationToken: ct);
+                await ObtenerClienteFirebase().UploadObjectAsync(bucket, ruta, archivo.Mime, stream, cancellationToken: ct);
             }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested) { throw new IOException("No se pudo guardar la constancia.", ex); }
@@ -136,7 +169,7 @@ internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDe
         {
             try
             {
-                if (cliente != null) await cliente.DeleteObjectAsync(bucket, ruta);
+                if (!string.IsNullOrWhiteSpace(bucket)) await ObtenerClienteFirebase().DeleteObjectAsync(bucket, ruta);
                 else File.Delete(Path.Combine(carpeta, ruta));
             }
             catch (Exception ex) { log.LogWarning(ex, "No se pudo compensar una constancia."); }

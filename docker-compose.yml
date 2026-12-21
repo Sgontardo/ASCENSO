@@ -196,7 +196,10 @@ services:
       AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}
       GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL: http://desembolsos:8080/internos/eventos
       GESTION_BECAS_DESEMBOLSOS_CLIENT_ID: gestion-becas-desembolsos
+      DESEMBOLSOS_URL: http://desembolsos:8080
+      GESTION_BECAS_PROGRAMAS_EVENTOS_URL: ${GESTION_BECAS_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       GESTION_BECAS_REPORTERIA_EVENTOS_URL: ${GESTION_BECAS_REPORTERIA_EVENTOS_URL:-http://reporteria:8080/internos/eventos}
+      GESTION_BECAS_REPORTES_CARPETA_LOCAL: /app/reportes-locales
       AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       GestionDeBecas__AplicarMigracionesAlIniciar: "true"   # solo desarrollo local
@@ -210,8 +213,10 @@ services:
       IDENTIDAD_URL: http://administracion:8080
       IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
+      AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}
       AREA7_CALENDARIO_URL: http://administracion:8080   # resolución de periodoAcademicoId → código AAAA-N (D1)
       Hangfire__Habilitado: "true"
+    volumes: [gestion-becas-reportes:/app/reportes-locales]
     ports: ["${GESTION_BECAS_PORT:-5005}:8080"]
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
@@ -333,3 +338,4 @@ volumes:
   postgres-datos:
   programas-documentos:
   desembolsos-claves:
+  gestion-becas-reportes:

@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Authorize(Policy = "Becario")]
 [Route("api/seguimiento/mi-beca/reportes")]
 public sealed class ReportesAcademicosController(ISender sender) : ControllerBase

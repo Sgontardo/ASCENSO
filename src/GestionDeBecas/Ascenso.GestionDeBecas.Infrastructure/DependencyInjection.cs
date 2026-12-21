@@ -45,14 +45,15 @@ public static class DependencyInjection
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient<Application.Pausas.IAccesoAPausas, AccesoAPausasHttp>(http =>
         {
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.Pausas.IConsultasDePausa, ConsultasDePausa>();
+        services.AddSingleton<ClienteFirebaseAlmacen>();
         services.AddScoped<Application.Pausas.ILectorDeJustificante, AlmacenDeArchivos>();
         services.AddScoped<Application.Pausas.ProcesarInicioDePausas>();
         services.AddScoped<Mensajeria.ProcesoDeInicioDePausas>();
@@ -64,7 +65,7 @@ public static class DependencyInjection
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.Seguimiento.IConsecuencias, Consecuencias>();
         services.TryAddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton(_ => TimeZoneInfo.FindSystemTimeZoneById(
@@ -74,20 +75,20 @@ public static class DependencyInjection
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient<IAutorizacionDeRevocacion, AutorizacionDeRevocacionHttp>(http =>
         {
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient<IServicioOtp, Seguridad.ServicioOtpIdentidad>(http =>
         {
             if (Uri.TryCreate(configuracion["IDENTIDAD_URL"], UriKind.Absolute, out var url)
                 && url.Scheme is "http" or "https" && url.UserInfo.Length == 0)
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IBecaRepository, BecaRepository>();
         services.AddScoped<Application.Seguimiento.IAlertasDeReporte, AlertasDeReporte>();
         services.AddScoped<Application.Seguimiento.INotificador, NotificadorDeAlertasDeReporte>();
@@ -109,7 +110,9 @@ public static class DependencyInjection
         services.AddSingleton(new Application.Pausas.PoliticaDeUrgenciaDePausa(
             configuracion.GetValue("Pausas:DiasDeAntelacionUrgente", 3)));
         services.AddScoped<Application.Conclusion.IFinDePeriodo, ConsultaDePeriodosHttp>();
-        services.AddScoped<Application.Conclusion.IConsultaDeDesembolsosPendientes, Mensajeria.ConsultaFinancieraIndisponible>();
+        services.AddHttpClient<Application.Conclusion.IConsultaDeDesembolsosPendientes, Mensajeria.ConsultaDeDesembolsosPendientesHttp>(http =>
+            http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.Conclusion.IAvanceDeConclusion, AvanceDeConclusionRepository>();
         services.AddScoped<Application.Conclusion.ProcesarConclusion>();
         services.AddScoped<Mensajeria.ProcesoDeConclusion>();
@@ -119,18 +122,21 @@ public static class DependencyInjection
         services.AddScoped<IRegistroDeEventosProcesados, RegistroDeEventosProcesados>();
         services.AddScoped<Application.Seguimiento.ISeguimientos, Seguimientos>();
         services.AddScoped<Application.Seguimiento.IAlmacenDeArchivos, AlmacenDeArchivos>();
-        services.AddHttpClient<Application.Seguimiento.IConfiguracionDelPrograma, ConfiguracionAcademicaHttp>(c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.AddHttpClient<Application.Seguimiento.IConfiguracionDelPrograma, ConfiguracionAcademicaHttp>(c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<UnidadDeTrabajo>();
         services.AddScoped<IUnidadDeTrabajo>(sp => sp.GetRequiredService<UnidadDeTrabajo>());
 
         services.AddSingleton<TraductorDeEventosDeOutbox>();
         services.AddScoped<DespachadorDeOutbox>();
-        services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient);
+        services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas, http => http.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         services.AddScoped<IConsultaDePeriodos, ConsultaDePeriodosHttp>();
-        services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5));
+        services.AddHttpClient(ConsultaDePeriodosHttp.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<EmisionDeEnsayo>();
         services.AddScoped<Application.Seguimiento.IIdentificacionAcademica>(sp => sp.GetRequiredService<EmisionDeEnsayo>());
         services.AddScoped<ConsultasDeOtorgamiento>();

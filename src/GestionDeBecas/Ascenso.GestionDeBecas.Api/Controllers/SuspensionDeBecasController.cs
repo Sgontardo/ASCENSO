@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/seguimiento/becas")]
 [Authorize(Policy = "SuspenderBeca")]
 public sealed class SuspensionDeBecasController(ISender sender) : ControllerBase

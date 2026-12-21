@@ -49,8 +49,12 @@ public sealed class CalendarioDeDesembolsosQueries
         return tipos.Count == 1 && tipos[0] == TipoDeDestinatario.UniversidadAliada.ToString();
     }
 
+    public Task<IReadOnlyList<DesembolsoProgramadoDto>> ObtenerProgramadosAsync(
+        DateOnly? fecha, Guid? programaId, CancellationToken ct) =>
+        ObtenerProgramadosAsync(fecha, programaId, null, null, ct);
+
     public async Task<IReadOnlyList<DesembolsoProgramadoDto>> ObtenerProgramadosAsync(
-        DateOnly? fecha, Guid? programaId, CancellationToken ct)
+        DateOnly? fecha, Guid? programaId, Guid? becaId, PeriodoAcademico? periodo, CancellationToken ct)
     {
         var programado = EstadoDesembolso.Programado.ToString();
         var consulta =
@@ -64,6 +68,8 @@ public sealed class CalendarioDeDesembolsosQueries
                 d.DesembolsoId,
                 c.BecaId,
                 c.BecarioId,
+                c.PeriodoAnio,
+                c.PeriodoNumero,
                 ProgramaId = b != null ? (Guid?)b.ProgramaId : null,
                 d.Monto,
                 c.Moneda,
@@ -76,6 +82,10 @@ public sealed class CalendarioDeDesembolsosQueries
             consulta = consulta.Where(x => x.FechaProgramada == fechaFiltro);
         if (programaId is { } programaFiltro)
             consulta = consulta.Where(x => x.ProgramaId == programaFiltro);
+        if (becaId is { } becaFiltro)
+            consulta = consulta.Where(x => x.BecaId == becaFiltro);
+        if (periodo is { } periodoFiltro)
+            consulta = consulta.Where(x => x.PeriodoAnio == periodoFiltro.Anio && x.PeriodoNumero == periodoFiltro.Numero);
 
         return await consulta
             .OrderBy(x => x.FechaProgramada)

@@ -23,6 +23,9 @@ RUN dotnet publish Ascenso.GestionDeBecas.Api/Ascenso.GestionDeBecas.Api.csproj 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 
+RUN mkdir -p /app/reportes-locales \
+    && chown -R $APP_UID:$APP_UID /app/reportes-locales
+
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 

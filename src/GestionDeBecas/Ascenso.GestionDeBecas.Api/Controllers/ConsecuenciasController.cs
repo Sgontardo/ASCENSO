@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/seguimiento/becas")]
 [Authorize(Policy = "DecidirConsecuencia")]
 public sealed class ConsecuenciasController(ISender sender) : ControllerBase
