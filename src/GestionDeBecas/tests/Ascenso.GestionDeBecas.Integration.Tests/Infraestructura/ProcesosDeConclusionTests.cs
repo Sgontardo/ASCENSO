@@ -34,8 +34,10 @@ public class ProcesosDeConclusionTests(PostgresFixture postgres)
         }
     }
 
-    [Fact]
-    public async Task Suspendida_alerta_una_vez_y_no_consulta_pagos()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Suspendida_alerta_una_vez_y_no_consulta_pagos(bool pausa)
     {
         var calendario = Substitute.For<IFinDePeriodo>();
         calendario.Obtener(default, default).ReturnsForAnyArgs((DateOnly?)new DateOnly(2025,1,1));
@@ -58,7 +60,8 @@ public class ProcesosDeConclusionTests(PostgresFixture postgres)
             await unidad.IniciarTransaccionAsync();
             var b = (await repo.ObtenerPorIdConBloqueoAsync(new BecaId(id)))!;
             var decision = ContextoDeDecision.Crear(Guid.NewGuid(), "Coordinador", DateTimeOffset.UtcNow, "Revisión").Valor;
-            Assert.True(b.Suspender(TipoDeSuspension.PorIncumplimientoORevision, "Revisión", "Resolver", null, true, decision).EsExito);
+            Assert.True(b.Suspender(pausa ? TipoDeSuspension.PausaSolicitada : TipoDeSuspension.PorIncumplimientoORevision,
+                "Revisión", "Resolver", pausa ? DateOnly.FromDateTime(decision.Instante.Date).AddDays(3) : null, !pausa, decision).EsExito);
             await repo.GuardarAsync(b);
             await unidad.ConfirmarAsync();
         }

@@ -96,6 +96,7 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
         {
             b.ToTable("solicitudes_de_pausa", t =>
             {
+                t.HasCheckConstraint("ck_pausa_aplicacion", "(aplicada_en IS NULL OR no_aplicable_en IS NULL) AND (aplicada_en IS NULL) = (suspension_id IS NULL) AND (no_aplicable_en IS NULL) = (causa_no_aplicacion IS NULL)");
                 t.HasCheckConstraint("ck_pausa_fechas", "fin > inicio AND duracion_maxima_aplicada_en_dias >= fin - inicio + 1");
                 t.HasCheckConstraint("ck_pausa_estado", "estado IN ('Pendiente','Aprobada','Rechazada','Retirada')");
                 t.HasCheckConstraint("ck_pausa_retiro", "(estado = 'Retirada') = (retirada_en IS NOT NULL) AND (retirada_en IS NULL) = (retirada_por IS NULL)");
@@ -103,6 +104,7 @@ public sealed class GestionDeBecasDbContext(DbContextOptions<GestionDeBecasDbCon
             b.HasKey(p => p.Id);
             b.Property(p => p.Estado).HasConversion<string>();
             b.HasOne<BecaFila>().WithMany().HasForeignKey(p => p.BecaId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(p => new { p.Inicio, p.Id }).HasFilter("estado = 'Aprobada' AND aplicada_en IS NULL AND no_aplicable_en IS NULL");
             b.HasIndex(p => new { p.BecaId, p.SolicitadaEn });
             b.HasIndex(p => p.BecaId).IsUnique().HasFilter("estado = 'Pendiente'");
         });

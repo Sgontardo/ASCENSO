@@ -68,6 +68,13 @@ public static class ConfiguracionDeSeguridad
                         ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),
                         out var id)
                     && id != Guid.Empty))
+            .AddPolicy("EvaluarPausas", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
+                .RequireAssertion(ctx =>
+                    TieneSegundoFactor(ctx.User)
+                    && Guid.TryParse(
+                        ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                        out var id)
+                    && id != Guid.Empty))
             .AddPolicy("AutorizarSolicitudTardia", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
                 .RequireAssertion(ctx => TieneSegundoFactor(ctx.User)
                     && Guid.TryParse(ctx.User.FindFirstValue("sub") ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),

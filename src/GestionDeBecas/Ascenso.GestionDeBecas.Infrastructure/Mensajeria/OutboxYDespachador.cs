@@ -79,6 +79,22 @@ public sealed class TraductorDeEventosDeOutbox
                 e.VersionDeEstado,
                 e.Instante
             }),
+            PausaAprobada e => (nameof(PausaAprobada), e.SolicitudId.ToString(), (object)new
+            {
+                e.SolicitudId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.CoordinadorId,
+                e.Inicio, e.Fin, e.Instante, motivo = Domain.CicloDeVida.Becas.Beca.MotivoOperativo,
+                accionEsperada = Domain.CicloDeVida.Becas.Beca.Regreso
+            }),
+            PausaRechazada e => (nameof(PausaRechazada), e.SolicitudId.ToString(), (object)new
+            {
+                e.SolicitudId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.CoordinadorId,
+                e.Inicio, e.Fin, e.Instante, e.Motivo
+            }),
+            PausaNoAplicada e => (nameof(PausaNoAplicada), e.SolicitudId.ToString(), (object)new
+            {
+                e.SolicitudId, e.BecaId, e.ProgramaId, e.CoordinadorId, e.Inicio, e.Fin, e.Instante,
+                e.Causa, avisarCoordinador = true
+            }),
             PausaSolicitada e => (nameof(PausaSolicitada), e.SolicitudId.ToString(), (object)new
             {
                 e.SolicitudId, e.BecaId, e.BecarioId, e.PersonaId, e.ProgramaId, e.CoordinadorId,
@@ -288,6 +304,9 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'RenovacionAprobada' THEN {comunicaciones is not null}
                             WHEN 'RenovacionRechazada' THEN {comunicaciones is not null}
                             WHEN 'BecaConcluida' THEN {hayDestinosGenerales || hayDestinoProgramas || comunicaciones != null}
+                            WHEN 'PausaAprobada' THEN {comunicaciones is not null}
+                            WHEN 'PausaRechazada' THEN {comunicaciones is not null}
+                            WHEN 'PausaNoAplicada' THEN {comunicaciones is not null}
                             WHEN 'PausaSolicitada' THEN {comunicaciones is not null}
                             WHEN 'SolicitudDePausaRetirada' THEN {comunicaciones is not null}
                             WHEN 'RenovacionNoSolicitada' THEN {comunicaciones is not null}
@@ -301,7 +320,7 @@ public sealed class DespachadorDeOutbox(
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','PausaSolicitada','SolicitudDePausaRetirada','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','PausaAprobada','PausaRechazada','PausaNoAplicada','PausaSolicitada','SolicitudDePausaRetirada','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
                 """)
             .ToListAsync(ct);
 
@@ -329,7 +348,7 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Correlacion,
                     doc.RootElement.Clone());
 
-                if (mensaje.Tipo is "PausaSolicitada" or "SolicitudDePausaRetirada" or "RenovacionNoSolicitada" or "SolicitudTardiaAutorizada" or "AvisoDeConclusion" or "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
+                if (mensaje.Tipo is "PausaAprobada" or "PausaRechazada" or "PausaNoAplicada" or "PausaSolicitada" or "SolicitudDePausaRetirada" or "RenovacionNoSolicitada" or "SolicitudTardiaAutorizada" or "AvisoDeConclusion" or "RenovacionSolicitada" or "ReservaDePresupuestoRechazada" or "RenovacionAprobada" or "RenovacionRechazada")
                 {
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, sobre, ct);
                     envio.EnsureSuccessStatusCode();
@@ -557,6 +576,8 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
     public Task StartAsync(CancellationToken cancellationToken)
     {
         var zona = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas") };
+        recurringJobs.AddOrUpdate<ProcesoDeInicioDePausas>("gestion-becas-inicio-pausas",
+            p => p.Ejecutar(CancellationToken.None), "1 0 * * *", zona);
         recurringJobs.AddOrUpdate<ProcesoDeConclusion>("gestion-becas-cierre-ventanas",
             p => p.Ejecutar(false, CancellationToken.None), configuracion["ConclusionDeBecas:CronCierre"] ?? "5 0 * * *", zona);
         recurringJobs.AddOrUpdate<ProcesoDeConclusion>("gestion-becas-fin-periodo",

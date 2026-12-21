@@ -6,4 +6,7 @@ public sealed record SolicitudDePausa(Guid Id, Guid BecaId, Guid PeriodoAcademic
     DateOnly Inicio, DateOnly Fin, string Justificante, int DuracionMaximaAplicadaEnDias,
     Guid CoordinadorId, bool Urgente, Guid SolicitadaPor, DateTimeOffset SolicitadaEn,
     EstadoSolicitudDePausa Estado = EstadoSolicitudDePausa.Pendiente,
-    Guid? RetiradaPor = null, DateTimeOffset? RetiradaEn = null);
+    Guid? RetiradaPor = null, DateTimeOffset? RetiradaEn = null,
+    Guid? DecididaPor = null, DateTimeOffset? DecididaEn = null, string? MotivoRechazo = null,
+    DateTimeOffset? AplicadaEn = null, Guid? SuspensionId = null, DateTimeOffset? NoAplicableEn = null,
+    string? CausaNoAplicacion = null, DateTimeOffset? ReactivadaEn = null);

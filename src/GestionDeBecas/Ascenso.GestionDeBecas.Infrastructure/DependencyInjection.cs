@@ -46,6 +46,16 @@ public static class DependencyInjection
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
         });
+        services.AddHttpClient<Application.Pausas.IAccesoAPausas, AccesoAPausasHttp>(http =>
+        {
+            if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
+                http.BaseAddress = url;
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddScoped<Application.Pausas.IConsultasDePausa, ConsultasDePausa>();
+        services.AddScoped<Application.Pausas.ILectorDeJustificante, AlmacenDeArchivos>();
+        services.AddScoped<Application.Pausas.ProcesarInicioDePausas>();
+        services.AddScoped<Mensajeria.ProcesoDeInicioDePausas>();
         services.AddScoped<ILecturaRenovaciones, LecturaRenovaciones>();
         services.AddScoped<Renovaciones.RecuperarLiberacionesDeRenovacion>();
         services.AddScoped<ILiberarRenovacion>(sp => sp.GetRequiredService<Renovaciones.RecuperarLiberacionesDeRenovacion>());

@@ -7,6 +7,26 @@ using Xunit;
 public class AlertarReportesNoEntregadosTests
 {
     [Theory]
+    [InlineData(1, false)]
+    [InlineData(0, true)]
+    public async Task Una_pausa_historica_cuenta_hasta_la_reactivacion(int dias, bool alerta)
+    {
+        var calendario = Substitute.For<IIntervaloAcademico>();
+        var repo = Substitute.For<IAlertasDeReporte>();
+        var reloj = Substitute.For<IReloj>();
+        var programas = Substitute.For<IConfiguracionDelPrograma>();
+        var c = new CandidatoDeReporte(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null);
+        reloj.Ahora.Returns(new DateTimeOffset(2026, 7, 5, 12, 0, 0, TimeSpan.Zero));
+        calendario.Obtener(c.PeriodoId, default).Returns(new IntervaloAcademico(new(2026,6,1), new(2026,6,30)));
+        repo.Historicas(c.BecaId, default).Returns(new[] { new PausaHistorica(new(2026,6,1,0,0,0,TimeSpan.Zero),
+            new(2026,6,30), new DateTimeOffset(2026,6,30,0,0,0,TimeSpan.Zero).AddDays(dias)) });
+        programas.Obtener(c.ProgramaId, c.UniversidadId, default).Returns(
+            Ascenso.GestionDeBecas.Domain.Comun.Result.Exito(new ConfiguracionAcademica(0,20,[],Guid.NewGuid())));
+        await new AlertarReportesNoEntregados(calendario, programas, repo, reloj, TimeZoneInfo.Utc, new()).Procesar(c, default);
+        await repo.ReceivedWithAnyArgs(alerta ? 1 : 0).Registrar(default!, default, default, default, default, default);
+    }
+
+    [Theory]
     [InlineData("PausaSolicitada", 1, 30, false)]
     [InlineData("PausaSolicitada", 2, 30, true)]
     [InlineData("PausaSolicitada", 1, 29, true)]

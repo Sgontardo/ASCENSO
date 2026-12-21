@@ -72,13 +72,40 @@ internal sealed class ConfiguracionAcademicaHttp(HttpClient http, IConfiguration
     }
 }
 
-internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDeArchivos> log) : IAlmacenDeArchivos
+internal sealed class AlmacenDeArchivos(IConfiguration config, ILogger<AlmacenDeArchivos> log) : IAlmacenDeArchivos, Application.Pausas.ILectorDeJustificante
 {
     readonly List<string> cargas = [];
     readonly string? bucket = config["FIREBASE_STORAGE_BUCKET"];
     readonly string carpeta = string.IsNullOrWhiteSpace(config["GESTION_BECAS_REPORTES_CARPETA_LOCAL"])
         ? Path.Combine(AppContext.BaseDirectory, "reportes-locales") : config["GESTION_BECAS_REPORTES_CARPETA_LOCAL"]!;
     StorageClient? cliente;
+
+    public async Task<Result<Constancia>> Leer(string ruta, CancellationToken ct)
+    {
+        var error = new Error("Seguimiento.Dependencia", "No se pudo recuperar el justificante.");
+        var extension = Path.GetExtension(ruta);
+        var mime = extension switch { ".pdf" => "application/pdf", ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg", _ => null };
+        if (mime == null || !ruta.StartsWith("becas/", StringComparison.Ordinal) ||
+            ruta.Contains("..") || ruta.Contains('\\')) return error;
+        try
+        {
+            using var contenido = new MemoryStream();
+            if (string.IsNullOrWhiteSpace(bucket))
+            {
+                if (config["ASPNETCORE_ENVIRONMENT"] != "Development") return error;
+                await using var archivo = File.OpenRead(Path.Combine(carpeta, ruta));
+                await archivo.CopyToAsync(contenido, ct);
+            }
+            else
+            {
+                cliente ??= StorageClient.Create(GoogleCredential.FromFile(config["FIREBASE_CREDENTIALS_PATH"]));
+                await cliente.DownloadObjectAsync(bucket, ruta, contenido, cancellationToken: ct);
+            }
+            return new Constancia("justificante", "justificante" + extension, mime, contenido.ToArray());
+        }
+        catch (Exception) when (!ct.IsCancellationRequested) { return error; }
+    }
     public async Task Subir(string ruta, Constancia archivo, CancellationToken ct)
     {
         try
