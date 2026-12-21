@@ -16,11 +16,16 @@ public static class CadenaDeConexion
         if (!string.IsNullOrWhiteSpace(explicita))
             return explicita;
 
-        var host = Valor(configuracion["POSTGRES_HOST"], "localhost");
+        var host = configuracion["POSTGRES_HOST"]?.Trim();
+        var user = configuracion["POSTGRES_USER"]?.Trim();
+        var pass = configuracion["POSTGRES_PASSWORD"];
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrEmpty(pass))
+            throw new InvalidOperationException(
+                "Falta la configuración de PostgreSQL: defina POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, " +
+                "POSTGRES_USER y POSTGRES_PASSWORD (ver .env.example) o ConnectionStrings:GestionDeBecas.");
+
         var portTexto = Valor(configuracion["POSTGRES_PORT"], "5432");
         var db = Valor(configuracion["POSTGRES_DB"], "ascenso_seguimiento");
-        var user = Valor(configuracion["POSTGRES_USER"], "postgres");
-        var pass = configuracion["POSTGRES_PASSWORD"] ?? "postgres";
 
         var builder = new NpgsqlConnectionStringBuilder
         {

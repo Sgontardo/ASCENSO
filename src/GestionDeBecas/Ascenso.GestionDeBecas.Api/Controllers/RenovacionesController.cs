@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/seguimiento/becas/{becaId:guid}/renovaciones")]
 public sealed class RenovacionesController(ISender sender) : ControllerBase
 {

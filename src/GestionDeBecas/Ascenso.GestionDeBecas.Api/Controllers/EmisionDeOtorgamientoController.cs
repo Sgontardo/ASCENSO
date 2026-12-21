@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Authorize(Roles = "Coordinador,Direccion")]
 [Route("api/seguimiento/programas/{programaId:guid}/ofertas")]
 public sealed class EmisionDeOtorgamientoController(IServiceScopeFactory scopes, IConfiguration configuracion) : ControllerBase

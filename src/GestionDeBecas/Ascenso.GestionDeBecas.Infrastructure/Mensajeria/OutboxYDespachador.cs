@@ -272,9 +272,7 @@ public sealed class DespachadorDeOutbox(
         if (!hayDestinoAcademico && !hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion && destinoAdministracion is null)
             return 0;
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-
-        var pendientes = await db.OutboxMensajes
+        var candidatos = await db.OutboxMensajes
             .FromSqlInterpolated(
                 $"""
                 SELECT * FROM outbox_mensajes
@@ -320,21 +318,35 @@ public sealed class DespachadorDeOutbox(
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
-                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','PausaAprobada','PausaRechazada','PausaNoAplicada','PausaSolicitada','SolicitudDePausaRetirada','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote} FOR UPDATE SKIP LOCKED
+                ORDER BY CASE WHEN tipo IN ('ReporteAcademicoRecibido','ReporteAcademicoTardio','RegistroDeBitacora','BecaReactivada','BecaRevocada','BecaConcluida','AvisoDeConclusion','PausaAprobada','PausaRechazada','PausaNoAplicada','PausaSolicitada','SolicitudDePausaRetirada','RenovacionNoSolicitada','SolicitudTardiaAutorizada','RenovacionSolicitada','RenovacionAprobada','RenovacionRechazada','ReservaDePresupuestoRechazada') THEN intentos ELSE 0 END, creado_en LIMIT {TamanoDeLote}
                 """)
+            .AsNoTracking()
+            .Select(m => m.Id)
             .ToListAsync(ct);
 
-        if (pendientes.Count == 0)
-        {
-            await tx.CommitAsync(ct);
+        if (candidatos.Count == 0)
             return 0;
-        }
 
         using var cliente = httpClientFactory.CreateClient(NombreHttpClient);
         var entregados = 0;
 
-        foreach (var mensaje in pendientes)
+        foreach (var mensajeId in candidatos)
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var mensaje = (await db.OutboxMensajes
+                .FromSqlInterpolated(
+                    $"""
+                    SELECT * FROM outbox_mensajes
+                    WHERE id = {mensajeId} AND procesado_en IS NULL
+                    FOR UPDATE SKIP LOCKED
+                    """)
+                .ToListAsync(ct)).SingleOrDefault();
+            if (mensaje is null)
+            {
+                await tx.CommitAsync(ct);
+                continue;
+            }
+
             mensaje.Intentos++;
 
             try
@@ -362,6 +374,8 @@ public sealed class DespachadorDeOutbox(
                         mensaje.ProcesadoEn = reloj.Ahora;
                         mensaje.UltimoError = null;
                         mensaje.Intentos--;
+                        await db.SaveChangesAsync(ct);
+                        await tx.CommitAsync(ct);
                         continue;
                     }
                     using var envio = await cliente.PostAsJsonAsync(comunicaciones!, vigente, ct);
@@ -436,6 +450,8 @@ public sealed class DespachadorDeOutbox(
                         }
                         solicitud.Content = JsonContent.Create(entrega, options: Json);
                         using var respuesta = await cliente.SendAsync(solicitud, ct);
+                        if (respuesta.StatusCode == System.Net.HttpStatusCode.Unauthorized && solicitud.Headers.Authorization is not null)
+                            CredencialesDeServicio.Invalidar(configuracion, "GESTION_BECAS_DESEMBOLSOS", solicitud.Headers.Authorization.Parameter);
                         if (!respuesta.IsSuccessStatusCode)
                             throw new HttpRequestException(
                                 $"Destino '{destino}' devolvió {(int)respuesta.StatusCode} ({respuesta.StatusCode}).");
@@ -456,10 +472,11 @@ public sealed class DespachadorDeOutbox(
                     mensaje.Tipo,
                     mensaje.Intentos);
             }
+
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return entregados;
     }
 
@@ -511,38 +528,19 @@ public sealed class DespachadorDeOutbox(
 
     private async Task EntregarConJwtAsync(Uri destino, string prefijo, SobreDeEvento sobre, CancellationToken ct)
     {
-        var keycloak = configuracion["KEYCLOAK_URL"];
-        var realm = configuracion["KEYCLOAK_REALM"];
-        var clienteId = configuracion[$"{prefijo}_CLIENT_ID"];
-        var secreto = configuracion[$"{prefijo}_CLIENT_SECRET"];
-        if (new[] { keycloak, realm, clienteId, secreto }.Any(string.IsNullOrWhiteSpace))
-            throw new HttpRequestException($"Falta la configuración de Keycloak o las credenciales de {prefijo}.");
-
         using var cliente = httpClientFactory.CreateClient(NombreHttpClientProgramas);
-        using var credenciales = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "client_credentials",
-            ["client_id"] = clienteId!,
-            ["client_secret"] = secreto!
-        });
-        using var respuestaToken = await cliente.PostAsync(
-            $"{keycloak!.Trim().TrimEnd('/')}/realms/{Uri.EscapeDataString(realm!)}/protocol/openid-connect/token", credenciales, ct);
-        respuestaToken.EnsureSuccessStatusCode();
-        var token = await respuestaToken.Content.ReadFromJsonAsync<TokenDeServicio>(ct);
-        if (string.IsNullOrWhiteSpace(token?.AccessToken))
-            throw new HttpRequestException($"Keycloak no devolvió el token para entregar {sobre.Tipo}.");
+        var token = await CredencialesDeServicio.ObtenerAsync(cliente, configuracion, prefijo, ct);
 
         using var solicitud = new HttpRequestMessage(HttpMethod.Post, destino)
         {
             Content = JsonContent.Create(sobre, options: Json)
         };
-        solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        solicitud.Headers.Authorization = token;
         using var respuesta = await cliente.SendAsync(solicitud, ct);
+        if (respuesta.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            CredencialesDeServicio.Invalidar(configuracion, prefijo, token.Parameter);
         respuesta.EnsureSuccessStatusCode();
     }
-
-    private sealed record TokenDeServicio(
-        [property: JsonPropertyName("access_token")] string AccessToken);
     public static IReadOnlyList<Uri> ResolverDestinos(IConfiguration configuracion)
     {
         var crudo = configuracion["EVENTOS_DESTINOS"] ?? configuracion["GestionDeBecas:EventosDestinos"];

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Ascenso.GestionDeBecas.Api.Controllers;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/seguimiento/becas/{becaId:guid}/revocar")]
 [Authorize(Policy = "RevocarBeca")]
 public sealed class RevocacionDeBecasController(ISender sender) : ControllerBase

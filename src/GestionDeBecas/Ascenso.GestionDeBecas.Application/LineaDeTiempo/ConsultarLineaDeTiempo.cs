@@ -76,7 +76,7 @@ public sealed class ConsultarLineaDeTiempo(IFuenteDeLineaDeTiempo fuente, IRepor
         var lectura = await Resolver(q.Usuario, q.BecaId, ct);
         if (lectura.EsFallo) return lectura.Error;
         var (beca, nivel) = lectura.Valor;
-        var periodo = q.Periodo?.Trim();
+        var periodo = string.IsNullOrWhiteSpace(q.Periodo) ? null : q.Periodo.Trim();
         if (periodo != null && PeriodoAcademico.Crear(periodo).EsFallo) return Error.Validacion("Periodo inválido.");
         var propios = await fuente.Hitos(beca, ct);
         var externa = await reporteria.Leer(beca.Id, ct);

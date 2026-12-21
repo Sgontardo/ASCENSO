@@ -55,6 +55,10 @@ public interface IDesembolsosProgramadosQueries
 {
     Task<IReadOnlyList<DesembolsoProgramadoDto>> ObtenerProgramadosAsync(
         DateOnly? fecha, Guid? programaId, CancellationToken ct);
+
+    Task<IReadOnlyList<DesembolsoProgramadoDto>> ObtenerProgramadosAsync(
+        DateOnly? fecha, Guid? programaId, Guid? becaId, PeriodoAcademico? periodo, CancellationToken ct) =>
+        ObtenerProgramadosAsync(fecha, programaId, ct);
 }
 
 /// <summary>

@@ -18,6 +18,7 @@ namespace Ascenso.GestionDeBecas.Api.Controllers;
 [ApiController]
 [Route("internos/eventos")]
 [Authorize(Policy = PoliticasDeAutorizacion.Integracion)]
+[ApiExplorerSettings(IgnoreApi = true)]
 public sealed class EventosInternosController(ISender sender, IConfiguration configuracion) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -38,13 +39,15 @@ public sealed class EventosInternosController(ISender sender, IConfiguration con
             if (configuracion["GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID"] is not { Length: > 0 } cliente
                 || !User.HasClaim("azp", cliente)) return Forbid();
             var ventana = DeserializarContenido<Application.Renovaciones.RegistrarVentanaDeRenovacion>(sobre.Contenido);
-            if (ventana == null) return BadRequest();
+            if (ventana == null)
+                return ResultadoHttp.De(Result.Fallo(Error.Validacion("El contenido de VentanaDeRenovacionAbierta no es válido.")));
             return ResultadoHttp.De(await sender.Send(ventana with { EventoId = sobre.EventoId }, ct));
         }
         if (string.Equals(tipoNormalizado, "PeriodoDeReporteAbierto", StringComparison.OrdinalIgnoreCase))
         {
             var apertura = DeserializarContenido<Application.Seguimiento.ProcesarPeriodoDeReporteAbierto>(sobre.Contenido);
-            if (apertura == null) return BadRequest();
+            if (apertura == null)
+                return ResultadoHttp.De(Result.Fallo(Error.Validacion("El contenido de PeriodoDeReporteAbierto no es válido.")));
             return ResultadoHttp.De(await sender.Send(apertura with { EventoId = sobre.EventoId }, ct));
         }
 
