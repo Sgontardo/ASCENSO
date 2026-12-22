@@ -310,6 +310,141 @@ public sealed class CatalogoDeNotificaciones
                 "Revise la disponibilidad presupuestaria con la Dirección", null,
                 $"/becas/{e.Id("becaId")}/renovacion")
         });
+        Agregar("ConsecuenciaDescartada", "Consecuencia descartada", e =>
+        {
+            if (e.Tiene("avisarBecario") && !e.Booleano("avisarBecario")) return [];
+            var becaId = e.Id("becaId");
+            return
+            [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    $"Se descartó la consecuencia '{e.Texto("original")}' para su beca del periodo {e.Texto("periodo")}.",
+                    null, null, $"/becas/{becaId}/seguimiento")
+            ];
+        });
+        Agregar("RenovacionRechazada", "Renovación de beca rechazada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se rechazó su solicitud de renovación de la beca para el periodo {e.Texto("periodo")}. " +
+                $"Motivo: {e.Texto("motivo")}.",
+                null, null, $"/becas/{e.Id("becaId")}/renovacion")
+        });
+        Agregar("RenovacionNoSolicitada", "Renovación no solicitada", e =>
+        {
+            var becaId = e.Id("becaId");
+            var periodo = e.Texto("periodo");
+            var enlace = $"/becas/{becaId}/renovacion";
+            return
+            [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    $"No se solicitó la renovación de su beca para el periodo {periodo}.",
+                    "Comuníquese con la Fundación si desea renovar", null, enlace),
+                Para(e, ResponsableDeBeca(e),
+                    $"El becario no solicitó la renovación de su beca para el periodo {periodo}.",
+                    "Revise el caso de la renovación", null, enlace)
+            ];
+        });
+        Agregar("SolicitudTardiaAutorizada", "Solicitud tardía de renovación autorizada", e =>
+        {
+            var becaId = e.Id("becaId");
+            var destinatario = e.IdOpcional("becarioId") is { } becarioId
+                ? DestinatarioSolicitado.Becario(becarioId)
+                : DestinatarioSolicitado.TitularDeBeca(becaId);
+            return
+            [
+                Para(e, destinatario, "Se autorizó su solicitud tardía de renovación de beca.",
+                    "Presente su solicitud de renovación", e.FechaOpcional("plazo"), $"/becas/{becaId}/renovacion")
+            ];
+        });
+        Agregar("AvisoDeConclusion", "Aviso de conclusión de beca", e =>
+        {
+            var becaId = e.Id("becaId");
+            var aviso = e.Texto("aviso");
+            var rol = e.TextoOpcional("rol");
+            var vence = e.FechaOpcional("vence");
+            var financiero = string.Equals(rol, "AdministradorFinanciero", StringComparison.OrdinalIgnoreCase);
+            var destinatario = financiero
+                ? DestinatarioSolicitado.ConRol("AdministradorFinanciero")
+                : ResponsableDeBeca(e);
+            var texto = $"Aviso de conclusión de la beca {becaId}: {aviso}." +
+                (vence is { } v ? $" Vence el {v.ToOffset(TimeSpan.FromHours(-4)):dd/MM/yyyy}." : string.Empty);
+            return
+            [
+                Para(e, destinatario, texto,
+                    financiero ? "Revise los pagos programados de la beca" : "Revise la conclusión de la beca",
+                    vence, financiero ? "/desembolsos" : $"/becas/{becaId}")
+            ];
+        });
+        Agregar("BecaConcluida", "Beca concluida", e =>
+        {
+            var becaId = e.Id("becaId");
+            var periodo = e.Texto("periodo");
+            var causa = e.Texto("causa");
+            return
+            [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    $"Su beca del periodo {periodo} concluyó. Causa: {causa}.", null, null, $"/becas/{becaId}"),
+                Para(e, DestinatarioSolicitado.ConRol("Direccion"),
+                    $"La beca {becaId} concluyó en el periodo {periodo}. Causa: {causa}.", null, null, $"/becas/{becaId}"),
+                Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                    $"La beca {becaId} concluyó en el periodo {periodo}. Causa: {causa}. No autorice nuevos pagos.", null, null, "/desembolsos")
+            ];
+        });
+        Agregar("PausaSolicitada", "Solicitud de pausa", e =>
+        {
+            var becaId = e.Id("becaId");
+            var inicio = e.FechaTexto("inicio");
+            var fin = e.FechaTexto("fin");
+            var urgente = e.Booleano("urgente") ? " urgente" : string.Empty;
+            var enlace = $"/becas/{becaId}/pausas";
+            return
+            [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    $"Se solicitó una pausa{urgente} de su beca del {inicio} al {fin}.", null, null, enlace),
+                Para(e, ResponsableDeBeca(e),
+                    $"Un becario solicitó una pausa{urgente} de su beca del {inicio} al {fin}.",
+                    "Revise la solicitud de pausa", null, enlace)
+            ];
+        });
+        Agregar("SolicitudDePausaRetirada", "Solicitud de pausa retirada", e =>
+        {
+            var becaId = e.Id("becaId");
+            var enlace = $"/becas/{becaId}/pausas";
+            return
+            [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    "Se retiró su solicitud de pausa.", null, null, enlace),
+                Para(e, ResponsableDeBeca(e),
+                    "El becario retiró su solicitud de pausa.", null, null, enlace)
+            ];
+        });
+        Agregar("PausaAprobada", "Pausa aprobada", e =>
+        {
+            var becaId = e.Id("becaId");
+            var inicio = e.FechaTexto("inicio");
+            var fin = e.FechaTexto("fin");
+            var accion = e.TextoOpcional("accionEsperada");
+            return
+            [
+                Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                    $"Se aprobó su pausa de la beca del {inicio} al {fin}.", accion, null, $"/becas/{becaId}/pausas"),
+                Para(e, DestinatarioSolicitado.ConRol("AdministradorFinanciero"),
+                    $"Se aprobó la pausa de la beca {becaId} del {inicio} al {fin}.",
+                    "Revise los desembolsos programados", null, "/desembolsos")
+            ];
+        });
+        Agregar("PausaRechazada", "Pausa rechazada", e => new[]
+        {
+            Para(e, DestinatarioSolicitado.Becario(e.Id("becarioId")),
+                $"Se rechazó su solicitud de pausa. Motivo: {e.Texto("motivo")}.",
+                null, null, $"/becas/{e.Id("becaId")}/pausas")
+        });
+        Agregar("PausaNoAplicada", "Pausa no aplicada", e => new[]
+        {
+            Para(e, ResponsableDeBeca(e),
+                $"No se pudo aplicar la pausa de la beca {e.Id("becaId")} del {e.FechaTexto("inicio")} al {e.FechaTexto("fin")}. " +
+                $"Causa: {e.Texto("causa")}.",
+                "Revise la solicitud de pausa", null, $"/becas/{e.Id("becaId")}/pausas")
+        });
 
         // ── Área 6 · Reportería ─────────────────────────────────────────────────────────────────────────────────
         // HU-67: confirmación al becario de lo que decidió sobre su presentación al donante (CA-67.2).
@@ -701,8 +836,15 @@ public sealed class CatalogoDeNotificaciones
 
         public bool Booleano(string campo) => Campo(campo) is { ValueKind: JsonValueKind.True };
 
-        public DateTimeOffset? FechaOpcional(string campo) =>
-            Campo(campo) is { ValueKind: JsonValueKind.String } valor && valor.TryGetDateTimeOffset(out var fecha) ? fecha.ToUniversalTime() : null;
+        public DateTimeOffset? FechaOpcional(string campo)
+        {
+            if (Campo(campo) is not { ValueKind: JsonValueKind.String } valor) return null;
+            var texto = valor.GetString()!.Trim();
+            if (texto.Length == 10 && DateOnly.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var soloDia))
+                return new DateTimeOffset(soloDia.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            return valor.TryGetDateTimeOffset(out var fecha) ? fecha.ToUniversalTime() : null;
+        }
 
         public string FechaTexto(string campo)
         {

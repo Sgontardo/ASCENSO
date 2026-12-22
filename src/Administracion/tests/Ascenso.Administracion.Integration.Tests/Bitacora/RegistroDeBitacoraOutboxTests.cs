@@ -64,7 +64,7 @@ public sealed class RegistroDeBitacoraOutboxTests : IClassFixture<ApiDePrueba>
     public async Task LaEmisionDeOtpEncolaSuRegistroDeBitacoraSinElCodigoEnClaro()
     {
         var actor = Guid.NewGuid();
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
         var respuesta = await cliente.PostAsJsonAsync("api/identidad/otp/emitir",
             new { actorId = actor, operacion = "ConfirmarDesembolso", huella = "huella-bitacora" });
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());

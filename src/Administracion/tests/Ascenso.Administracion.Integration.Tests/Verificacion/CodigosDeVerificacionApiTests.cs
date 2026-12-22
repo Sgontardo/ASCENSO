@@ -23,7 +23,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     public async Task EmitirYValidar_ElCodigoSirveUnaSolaVez()
     {
         var actor = Guid.NewGuid();
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
 
         var emision = await cliente.PostAsJsonAsync("api/identidad/otp/emitir", new { actorId = actor, operacion = Operacion, huella = "h1" });
         emision.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -49,7 +49,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     public async Task UnIntentoFallidoQuedaGuardadoYAlTerceroSeBloquea()
     {
         var actor = Guid.NewGuid();
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
         await cliente.PostAsJsonAsync("api/identidad/otp/emitir", new { actorId = actor, operacion = Operacion, huella = "h2" });
         var codigo = _api.Codigos.UltimoPara($"{actor}@ascenso.local");
         var incorrecto = codigo == "000000" ? "000001" : "000000";
@@ -67,7 +67,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     public async Task ElCodigoNoSirveParaOtraHuellaYUnoNuevoReemplazaAlAnterior()
     {
         var actor = Guid.NewGuid();
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
         await cliente.PostAsJsonAsync("api/identidad/otp/emitir", new { actorId = actor, operacion = Operacion, huella = "h3" });
         var primero = _api.Codigos.UltimoPara($"{actor}@ascenso.local");
 
@@ -84,7 +84,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     public async Task DemasiadasSolicitudesSeguidasResponden429YDatosIncompletos400()
     {
         var actor = Guid.NewGuid();
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
         for (var i = 0; i < 5; i++)
             (await cliente.PostAsJsonAsync("api/identidad/otp/emitir", new { actorId = actor, operacion = Operacion, huella = $"h{i}" }))
                 .StatusCode.Should().Be(HttpStatusCode.OK);

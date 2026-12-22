@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Ascenso.Reporteria.Application.Bitacora;
 using Ascenso.Reporteria.Domain.Bitacora;
 using Ascenso.Reporteria.Domain.Comun;
@@ -52,6 +53,60 @@ internal sealed class LecturaDeBitacora : ILecturaDeBitacora
 
     public Task<RegistroDeBitacora?> ObtenerAsync(Guid id, CancellationToken ct = default) =>
         _db.RegistrosDeBitacora.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct);
+}
+
+/// <summary>
+/// Lectura del contrato D8 (HU-61): registros de bitácora de una beca por entidad o por la propiedad JSON
+/// <c>becaId</c>. El filtro SQL es amplio y la validación exacta en memoria evita falsos positivos de ILike.
+/// </summary>
+internal sealed class LecturaDeLineaDeTiempoDeBeca : ILecturaDeLineaDeTiempoDeBeca
+{
+    private readonly ReporteriaDbContext _db;
+
+    public LecturaDeLineaDeTiempoDeBeca(ReporteriaDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<RegistroDeBitacora>> DeBecaAsync(Guid becaId, CancellationToken ct = default)
+    {
+        var becaIdTexto = becaId.ToString();
+        var candidatos = await _db.RegistrosDeBitacora.AsNoTracking()
+            .Where(r => r.EntidadId == becaIdTexto || EF.Functions.ILike(r.Datos, $"%{becaIdTexto}%"))
+            .OrderBy(r => r.OcurridoEn).ThenBy(r => r.Secuencia)
+            .ToListAsync(ct);
+        return candidatos
+            .Where(r => CoincideConBeca(r, becaId, becaIdTexto))
+            .OrderBy(r => r.OcurridoEn).ThenBy(r => r.Secuencia)
+            .ToList();
+    }
+
+    private static bool CoincideConBeca(RegistroDeBitacora registro, Guid becaId, string becaIdTexto)
+    {
+        if (string.Equals(registro.EntidadId, becaIdTexto, StringComparison.OrdinalIgnoreCase))
+            return true;
+        try
+        {
+            using var documento = JsonDocument.Parse(registro.Datos);
+            if (documento.RootElement.ValueKind != JsonValueKind.Object) return false;
+            foreach (var propiedad in documento.RootElement.EnumerateObject())
+                if (string.Equals(propiedad.Name, "becaId", StringComparison.OrdinalIgnoreCase))
+                    return Identificador(propiedad.Value) == becaId;
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static Guid? Identificador(JsonElement valor)
+    {
+        if (valor.ValueKind == JsonValueKind.Object)
+        {
+            if (valor.TryGetProperty("valor", out var porValor)) valor = porValor;
+            else if (valor.TryGetProperty("value", out var porValue)) valor = porValue;
+            else return null;
+        }
+        return valor.ValueKind == JsonValueKind.String && valor.TryGetGuid(out var id) && id != Guid.Empty ? id : null;
+    }
 }
 
 /// <summary>CSV y PDF de texto sin dependencias.</summary>

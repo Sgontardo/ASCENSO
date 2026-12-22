@@ -85,6 +85,15 @@ $script:VariablesDeSecreto = @{
     'administracion-calendario'     = 'ADMINISTRACION_CALENDARIO_CLIENT_SECRET'
     'desembolsos-identidad'         = 'DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET'
     'gestion-becas-identidad'       = 'GESTION_BECAS_IDENTIDAD_CLIENT_SECRET'
+    'gestion-becas-configuracion-academica' = 'GESTION_BECAS_CONFIGURACION_ACADEMICA_CLIENT_SECRET'
+    'gestion-becas-presupuesto'     = 'GESTION_BECAS_PRESUPUESTO_CLIENT_SECRET'
+    'gestion-becas-d8'              = 'GESTION_BECAS_D8_CLIENT_SECRET'
+    'postulaciones-administracion'  = 'POSTULACIONES_ADMINISTRACION_CLIENT_SECRET'
+    'evaluacion-administracion'     = 'EVALUACION_ADMINISTRACION_CLIENT_SECRET'
+    'programas-administracion'      = 'PROGRAMAS_ADMINISTRACION_CLIENT_SECRET'
+    'programas-comunicaciones'      = 'PROGRAMAS_COMUNICACIONES_CLIENT_SECRET'
+    'gestion-becas-administracion'  = 'GESTION_BECAS_ADMINISTRACION_CLIENT_SECRET'
+    'desembolsos-eventos'           = 'DESEMBOLSOS_EVENTOS_CLIENT_SECRET'
 }
 
 function Leer-Env {
@@ -544,7 +553,10 @@ try {
         'comunicaciones-administracion', 'comunicaciones-postulaciones', 'comunicaciones-programas',
         'reporteria-administracion', 'reporteria-auditoria',
         'administracion-calendario',
-        'desembolsos-identidad', 'gestion-becas-identidad'
+        'desembolsos-identidad', 'gestion-becas-identidad',
+        'gestion-becas-configuracion-academica', 'gestion-becas-presupuesto', 'gestion-becas-d8',
+        'postulaciones-administracion', 'evaluacion-administracion', 'programas-administracion',
+        'programas-comunicaciones', 'gestion-becas-administracion', 'desembolsos-eventos'
     )
     foreach ($clientId in $clientesDeServicio) {
         $accion = Asegurar-ClienteDeServicio -ClientId $clientId

@@ -1,4 +1,5 @@
 using Ascenso.Administracion.Api.Http;
+using Ascenso.Administracion.Api.Seguridad;
 using Ascenso.Administracion.Application.Verificacion;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Domain.Verificacion;
@@ -9,21 +10,25 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ascenso.Administracion.Api.Controllers;
 
 /// <summary>
-/// Código de verificación de operaciones sensibles, servicio a servicio para Desembolsos (HU-41 y HU-43), con el
-/// contrato de su <c>ServicioOtpIdentidad</c>. Los errores responden <c>{codigo, mensaje, intentosRestantes}</c>
-/// con un código estable (<c>Otp.Incorrecto</c>, <c>Otp.Vencido</c>, <c>Otp.IntentosAgotados</c>, <c>Otp.YaUsado</c>,
-/// <c>Otp.NoSolicitado</c>). Sin token, como la consulta de conflictos: estas rutas no deben publicarse en el
-/// gateway del portal, solo en la red interna.
+/// Código de verificación de operaciones sensibles, servicio a servicio para Desembolsos y Gestión de Becas (HU-41 y
+/// HU-43), con el contrato de su <c>ServicioOtpIdentidad</c>. Exige JWT M2M (<c>PoliticaServicioInterno</c>) y,
+/// si <c>ADMINISTRACION_OTP_CLIENTES_PERMITIDOS</c> está configurada, que el <c>azp</c> esté en la lista. Los errores
+/// responden <c>{codigo, mensaje, intentosRestantes}</c> con un código estable.
 /// </summary>
 [ApiController]
 [Route("api/identidad/otp")]
-[AllowAnonymous]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaServicioInterno)]
 [Produces("application/json")]
 public sealed class CodigosDeVerificacionController : ControllerBase
 {
     private readonly ISender _sender;
+    private readonly IConfiguration _configuracion;
 
-    public CodigosDeVerificacionController(ISender sender) => _sender = sender;
+    public CodigosDeVerificacionController(ISender sender, IConfiguration configuracion)
+    {
+        _sender = sender;
+        _configuracion = configuracion;
+    }
 
     /// <summary>Emite un código para la persona, la operación y la huella de los datos, y se lo envía por correo.</summary>
     [HttpPost("emitir")]
@@ -33,6 +38,7 @@ public sealed class CodigosDeVerificacionController : ControllerBase
     [ProducesResponseType(typeof(ErrorDeCodigo), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Emitir([FromBody] SolicitudDeEmision solicitud, CancellationToken ct)
     {
+        if (ClienteNoAutorizado() is { } rechazo) return rechazo;
         var resultado = await _sender.Send(
             new EmitirCodigoDeVerificacion(solicitud.ActorId, solicitud.Operacion, solicitud.Huella), ct);
         return resultado.EsExito ? Ok(resultado.Valor) : Error(resultado.Error);
@@ -45,6 +51,7 @@ public sealed class CodigosDeVerificacionController : ControllerBase
     [ProducesResponseType(typeof(ErrorDeCodigo), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Validar([FromBody] SolicitudDeValidacion solicitud, CancellationToken ct)
     {
+        if (ClienteNoAutorizado() is { } rechazo) return rechazo;
         var resultado = await _sender.Send(new ValidarCodigoDeVerificacion(
             solicitud.ActorId, solicitud.Operacion, solicitud.Huella, solicitud.Codigo), ct);
         if (resultado.EsFallo)
@@ -54,6 +61,27 @@ public sealed class CodigosDeVerificacionController : ControllerBase
         return verificacion.EsValido
             ? Ok(new CodigoValidadoDto(verificacion.ValidadoEn!.Value))
             : UnprocessableEntity(new ErrorDeCodigo(verificacion.CodigoDeError!, Mensaje(verificacion), verificacion.IntentosRestantes));
+    }
+
+    private IActionResult? ClienteNoAutorizado()
+    {
+        var permitidos = _configuracion["ADMINISTRACION_OTP_CLIENTES_PERMITIDOS"];
+        if (string.IsNullOrWhiteSpace(permitidos)) return null;
+        var azp = User.FindFirst("azp")?.Value;
+        if (permitidos.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(cliente => string.Equals(cliente, azp, StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        return new ObjectResult(new ProblemDetails
+        {
+            Status = StatusCodes.Status403Forbidden,
+            Title = "Acceso.ClienteNoAutorizado",
+            Detail = "El cliente no está autorizado para operar códigos de verificación."
+        })
+        {
+            StatusCode = StatusCodes.Status403Forbidden,
+            ContentTypes = { "application/problem+json" }
+        };
     }
 
     private static ObjectResult Error(Error error)

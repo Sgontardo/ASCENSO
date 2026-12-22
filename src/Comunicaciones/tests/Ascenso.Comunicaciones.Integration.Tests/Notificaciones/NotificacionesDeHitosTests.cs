@@ -467,6 +467,100 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
         avisoReprogramado.Contenido.Enlace.Should().Be("/becas/desembolsos");
     }
 
+    [Fact]
+    public async Task Area5_OnceEventosDelOutbox_GeneranAvisosSinDatosSensibles()
+    {
+        var eventos = new List<(SobreDePrueba Sobre, int AvisosEsperados)>
+        {
+            (Sobre("ConsecuenciaDescartada", new
+            {
+                becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), programaId = Guid.NewGuid(), periodo = "2026-2",
+                original = "LlamadoDeAtencion", elegida = "Suspension", avisarBecario = true,
+                condicionesIncumplidas = new[] { new { nombre = "Promedio", obtenido = 12.5m } }
+            }), 1),
+            (Sobre("RenovacionRechazada", new
+            {
+                renovacionId = Guid.NewGuid(), becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(),
+                programaId = Guid.NewGuid(), periodo = "2027-1", periodoAcademicoId = Guid.NewGuid(),
+                motivo = "Documentación incompleta", avisarBecario = true, instante = DateTimeOffset.UtcNow
+            }), 1),
+            (Sobre("RenovacionNoSolicitada", new
+            {
+                becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(),
+                programaId = ApiDePrueba.ProgramaConCoordinador,
+                periodo = "2027-1", periodoAcademicoId = Guid.NewGuid(), instante = DateTimeOffset.UtcNow
+            }), 2),
+            (Sobre("SolicitudTardiaAutorizada", new
+            {
+                becaId = Guid.NewGuid(), plazo = DateTimeOffset.UtcNow.AddDays(5),
+                justificacion = "Justificación interna", instante = DateTimeOffset.UtcNow
+            }), 1),
+            (Sobre("AvisoDeConclusion", new
+            {
+                aviso = "Gracia", becaId = Guid.NewGuid(), programaId = Guid.NewGuid(), periodoAcademicoId = Guid.NewGuid(),
+                coordinadorId = Guid.NewGuid(), rol = "AdministradorFinanciero", excepcionAConclusionAutomatica = false,
+                dia = "2027-01-15", vence = DateTimeOffset.UtcNow.AddDays(5), instante = DateTimeOffset.UtcNow
+            }), 2),
+            (Sobre("BecaConcluida", new
+            {
+                becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(), programaId = Guid.NewGuid(),
+                periodo = "2026-2", periodoAcademicoId = Guid.NewGuid(), causa = "DuracionCumplida",
+                motivo = "Justificación interna", versionDeEstado = 9L, versionFinancieraAnterior = 6L,
+                instante = DateTimeOffset.UtcNow
+            }), 4),
+            (Sobre("PausaSolicitada", new
+            {
+                solicitudId = Guid.NewGuid(), becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(),
+                programaId = Guid.NewGuid(), coordinadorId = Guid.NewGuid(), inicio = "2027-02-01", fin = "2027-02-10",
+                urgente = true, instante = DateTimeOffset.UtcNow
+            }), 2),
+            (Sobre("SolicitudDePausaRetirada", new
+            {
+                solicitudId = Guid.NewGuid(), becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(),
+                programaId = ApiDePrueba.ProgramaConCoordinador, coordinadorId = Guid.Empty, instante = DateTimeOffset.UtcNow
+            }), 2),
+            (Sobre("PausaAprobada", new
+            {
+                solicitudId = Guid.NewGuid(), becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(),
+                programaId = Guid.NewGuid(), coordinadorId = Guid.NewGuid(), inicio = "2027-02-01", fin = "2027-02-10",
+                instante = DateTimeOffset.UtcNow, motivo = "Pausa solicitada aprobada", accionEsperada = "presentar constancia"
+            }), 3),
+            (Sobre("PausaRechazada", new
+            {
+                solicitudId = Guid.NewGuid(), becaId = Guid.NewGuid(), becarioId = Guid.NewGuid(), personaId = Guid.NewGuid(),
+                programaId = Guid.NewGuid(), coordinadorId = Guid.NewGuid(), inicio = "2027-02-01", fin = "2027-02-10",
+                motivo = "Documento ilegible", instante = DateTimeOffset.UtcNow
+            }), 1),
+            (Sobre("PausaNoAplicada", new
+            {
+                solicitudId = Guid.NewGuid(), becaId = Guid.NewGuid(),
+                programaId = ApiDePrueba.ProgramaConCoordinador, coordinadorId = Guid.Empty,
+                inicio = "2027-02-01", fin = "2027-02-10", causa = "Plazo vencido", avisarCoordinador = true,
+                instante = DateTimeOffset.UtcNow
+            }), 1)
+        };
+        foreach (var (sobre, _) in eventos)
+            await Publicar(sobre);
+        await ProcesarBandeja();
+
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();
+        foreach (var (sobre, avisosEsperados) in eventos)
+        {
+            var avisos = await db.Notificaciones.AsNoTracking()
+                .Where(n => n.EventoOrigen.Id == sobre.eventoId && n.Tipo == sobre.tipo).ToListAsync();
+            avisos.Should().HaveCount(avisosEsperados, $"el evento {sobre.tipo} debe generar sus avisos");
+            avisos.Should().OnlyContain(n => !n.Contenido.QueOcurrio.Contains("obtenido")
+                && !n.Contenido.QueOcurrio.Contains("promedio", StringComparison.OrdinalIgnoreCase)
+                && !n.Contenido.QueOcurrio.Contains("Justificación interna")
+                && !n.Contenido.QueOcurrio.Contains("12.5"));
+        }
+        var concluida = eventos.Single(e => e.Sobre.tipo == "BecaConcluida").Sobre;
+        var avisosConcluida = await db.Notificaciones.AsNoTracking()
+            .Where(n => n.EventoOrigen.Id == concluida.eventoId && n.Tipo == "BecaConcluida").ToListAsync();
+        avisosConcluida.Should().OnlyContain(n => n.EventoOrigen.Nombre == "BecaConcluida");
+    }
+
     private static SobreDePrueba Sobre(string tipo, object contenido) =>
         new(Guid.NewGuid(), tipo, "Ascenso.Pruebas", DateTimeOffset.UtcNow, "prueba", contenido);
 
