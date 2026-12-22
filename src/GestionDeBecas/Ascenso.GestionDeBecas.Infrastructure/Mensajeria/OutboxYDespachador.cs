@@ -315,7 +315,7 @@ public sealed class DespachadorDeOutbox(
                             WHEN 'ReservaDePresupuestoRechazada' THEN {comunicaciones is not null}
                             WHEN 'RegistroDeBitacora' THEN {reporteria is not null}
                             WHEN 'ReporteAcademicoRecibido' THEN {comunicaciones is not null && reporteria is not null}
-                            WHEN 'ReporteAcademicoTardio' THEN {comunicaciones is not null}
+                            WHEN 'ReporteAcademicoTardio' THEN {comunicaciones is not null || reporteria is not null}
                             ELSE {hayDestinosGenerales} OR ({hayDestinoProgramas} AND tipo = ANY({EventosDeHistorial})) OR ({reporteria is not null} AND tipo = ANY({EventosDeHistorial}))
                         END)
                 )
@@ -438,11 +438,15 @@ public sealed class DespachadorDeOutbox(
                         await EntregarConJwtAsync(destinoProgramas, PrefijoProgramas, sobre, ct);
                     if (!auditoria)
                     {
-                        if (comunicaciones == null) throw new HttpRequestException("Falta destino de Comunicaciones.");
-                        var datos = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
-                        datos.Remove("promedio");
-                        using var envio = await cliente.PostAsJsonAsync(comunicaciones, sobre with { Contenido = JsonSerializer.SerializeToElement(datos) }, ct);
-                        envio.EnsureSuccessStatusCode();
+                        if (comunicaciones is not null)
+                        {
+                            var datos = System.Text.Json.Nodes.JsonNode.Parse(mensaje.Contenido)!.AsObject();
+                            datos.Remove("promedio");
+                            using var envio = await cliente.PostAsJsonAsync(comunicaciones, sobre with { Contenido = JsonSerializer.SerializeToElement(datos) }, ct);
+                            envio.EnsureSuccessStatusCode();
+                        }
+                        else if (!tardio)
+                            throw new HttpRequestException("Falta destino de Comunicaciones.");
                     }
                     if (!tardio)
                     {

@@ -46,7 +46,7 @@ public static class ResultadoHttp
         return error.Codigo switch
         {
             "Otp.DemasiadasSolicitudes" => (429, "Demasiadas solicitudes"),
-            "Transitorio.Autorizacion" or "Otp.ServicioNoDisponible" => (503, "Dependencia no disponible"),
+            "Transitorio.Autorizacion" or "Otp.ServicioNoDisponible" or "Periodo.NoDisponible" => (503, "Dependencia no disponible"),
             var codigo when codigo.StartsWith("Otp.", StringComparison.Ordinal) => (422, "Verificación rechazada"),
             "Seguimiento.Dependencia" => (503, "Dependencia no disponible"),
             "Seguimiento.Evaluado" => (422, "Reporte evaluado"),

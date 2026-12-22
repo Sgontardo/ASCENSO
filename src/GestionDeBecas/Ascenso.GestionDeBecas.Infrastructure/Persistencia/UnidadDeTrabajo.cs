@@ -102,6 +102,8 @@ public sealed class UnidadDeTrabajo(
             var mensaje = traductor.Traducir(evento);
             if (evento is Domain.Seguimiento.ReporteAcademicoCertificadoPorUniversidad { Contenido.Pendientes.Length: 0 })
             {
+                var contenidoProyeccion = System.Text.Json.Nodes.JsonNode.Parse(mensaje.ContenidoJson)!.AsObject();
+                contenidoProyeccion["escalaMaxima"] = 20;
                 db.OutboxMensajes.Add(new OutboxMensajeFila
                 {
                     Id = Guid.NewGuid(),
@@ -109,7 +111,7 @@ public sealed class UnidadDeTrabajo(
                     Origen = TraductorDeEventosDeOutbox.OrigenDelServicio,
                     OcurridoEn = evento.OcurridoEn.ToUniversalTime(),
                     Correlacion = mensaje.Correlacion,
-                    Contenido = mensaje.ContenidoJson,
+                    Contenido = contenidoProyeccion.ToJsonString(),
                     CreadoEn = instanteRegistro
                 });
             }
