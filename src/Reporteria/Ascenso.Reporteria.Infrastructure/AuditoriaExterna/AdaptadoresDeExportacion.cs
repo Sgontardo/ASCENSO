@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Ascenso.Reporteria.Application.Abstracciones;
 using Ascenso.Reporteria.Application.Exportaciones;
 using Ascenso.Reporteria.Domain.Comun;
@@ -299,6 +300,151 @@ internal sealed class RecuperadorDeDocumentosNoDisponible : IRecuperadorDeDocume
 
     public Task<Result<ArchivoDeDocumento>> ObtenerAsync(DocumentoDeSoporte documento, CancellationToken ct = default) =>
         Task.FromResult(Result.Fallo<ArchivoDeDocumento>(SinContrato));
+}
+
+/// <summary>
+/// Descarga HTTP real de documentos de soporte desde el área que los produjo (Tarea 5.3 / HU-72): enruta por
+/// <see cref="TiposDeDocumento"/> hacia Áreas 2, 3 y 4 con JWT M2M (<c>reporteria-auditoria</c>), sanea el nombre
+/// de <c>Content-Disposition</c>, reintenta una sola vez ante 5xx o error de red y aplica fail-soft devolviendo
+/// errores distinguibles para que el paquete los anote en <c>faltantes.csv</c>.
+/// </summary>
+internal sealed class RecuperadorDeDocumentosHttp : IRecuperadorDeDocumentos
+{
+    public const string NombreCliente = "ReporteriaAuditoriaDocumentos";
+    public const string ClaveClienteId = "REPORTERIA_AUDITORIA_CLIENT_ID";
+    public const string ClaveClienteSecreto = "REPORTERIA_AUDITORIA_CLIENT_SECRET";
+    public const string ClaveUrlEvaluacion = "AREA2_EVALUACION_URL";
+    public const string ClaveUrlProgramas = "AREA3_PROGRAMAS_URL";
+    public const string ClaveUrlDesembolsos = "AREA4_DESEMBOLSOS_URL";
+
+    private static readonly Dictionary<string, string> UrlPorTipo = new(StringComparer.Ordinal)
+    {
+        [TiposDeDocumento.Comprobante] = ClaveUrlDesembolsos,
+        [TiposDeDocumento.CartaDeOtorgamiento] = ClaveUrlProgramas,
+        [TiposDeDocumento.Convenio] = ClaveUrlProgramas,
+        [TiposDeDocumento.ActaDelComite] = ClaveUrlEvaluacion,
+        [TiposDeDocumento.CasoLimite] = ClaveUrlEvaluacion
+    };
+
+    private static readonly string[] ClavesUrl = { ClaveUrlEvaluacion, ClaveUrlProgramas, ClaveUrlDesembolsos };
+
+    public static readonly Error NoConfigurado = new("Integracion.DocumentoNoConfigurado",
+        "No hay una URL configurada para el tipo de documento.");
+    public static readonly Error NoEncontrado = new("Integracion.DocumentoNoEncontrado",
+        "El documento no se encontró en el servicio de archivos.");
+    public static readonly Error NoAutorizado = new("Integracion.DocumentoNoAutorizado",
+        "El servicio de archivos rechazó la descarga del documento.");
+    public static readonly Error NoDisponible = new("Integracion.DocumentoNoDisponible",
+        "El documento no está disponible temporalmente.");
+
+    private readonly HttpClient _http;
+    private readonly IConfiguration _configuracion;
+    private readonly ILogger<RecuperadorDeDocumentosHttp> _logger;
+
+    public RecuperadorDeDocumentosHttp(HttpClient http, IConfiguration configuracion, ILogger<RecuperadorDeDocumentosHttp> logger)
+    {
+        _http = http;
+        _configuracion = configuracion;
+        _logger = logger;
+    }
+
+    public static bool TieneAlgunaUrlValida(IConfiguration configuracion) =>
+        ClavesUrl.Any(clave => UrlValida(configuracion[clave]) is not null);
+
+    public async Task<Result<ArchivoDeDocumento>> ObtenerAsync(DocumentoDeSoporte documento, CancellationToken ct = default)
+    {
+        var claveUrl = UrlPorTipo.GetValueOrDefault(documento.Tipo);
+        var baseUrl = claveUrl is null ? null : UrlValida(_configuracion[claveUrl]);
+        if (baseUrl is null)
+        {
+            _logger.LogWarning("No hay URL configurada para descargar documentos de tipo {Tipo}.", documento.Tipo);
+            return Result.Fallo<ArchivoDeDocumento>(NoConfigurado);
+        }
+
+        var destino = $"{baseUrl.TrimEnd('/')}/internos/auditoria/documentos/{documento.ReferenciaId:D}";
+        var intentos = 0;
+        while (true)
+        {
+            intentos++;
+            try
+            {
+                using var respuesta = await _http.GetAsync(destino, ct);
+                if (respuesta.StatusCode == HttpStatusCode.NotFound)
+                    return Result.Fallo<ArchivoDeDocumento>(NoEncontrado);
+                if (respuesta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    return Result.Fallo<ArchivoDeDocumento>(NoAutorizado);
+                if ((int)respuesta.StatusCode >= 500)
+                {
+                    if (intentos < 2)
+                    {
+                        _logger.LogWarning("El área de origen respondió {Estado} al descargar {Referencia}; se reintenta una vez.",
+                            (int)respuesta.StatusCode, documento.ReferenciaId);
+                        continue;
+                    }
+                    _logger.LogError("El área de origen respondió {Estado} al descargar {Referencia}.",
+                        (int)respuesta.StatusCode, documento.ReferenciaId);
+                    return Result.Fallo<ArchivoDeDocumento>(NoDisponible);
+                }
+                if (!respuesta.IsSuccessStatusCode)
+                    return Result.Fallo<ArchivoDeDocumento>(NoDisponible);
+
+                var contenido = await respuesta.Content.ReadAsByteArrayAsync(ct);
+                if (contenido.Length == 0)
+                    return Result.Fallo<ArchivoDeDocumento>(NoDisponible);
+                return Result.Exito(new ArchivoDeDocumento(NombreDeArchivo(respuesta, documento), contenido));
+            }
+            catch (HttpRequestException ex) when (!ct.IsCancellationRequested)
+            {
+                if (intentos < 2)
+                {
+                    _logger.LogWarning(ex, "Error de red al descargar {Referencia}; se reintenta una vez.", documento.ReferenciaId);
+                    continue;
+                }
+                _logger.LogError(ex, "No se pudo descargar el documento {Referencia}.", documento.ReferenciaId);
+                return Result.Fallo<ArchivoDeDocumento>(NoDisponible);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested &&
+                ex is TaskCanceledException or IOException or NotSupportedException or JsonException)
+            {
+                _logger.LogError(ex, "No se pudo descargar el documento {Referencia}.", documento.ReferenciaId);
+                return Result.Fallo<ArchivoDeDocumento>(NoDisponible);
+            }
+        }
+    }
+
+    private static string NombreDeArchivo(HttpResponseMessage respuesta, DocumentoDeSoporte documento)
+    {
+        var disposicion = respuesta.Content.Headers.ContentDisposition;
+        var nombre = disposicion?.FileNameStar ?? disposicion?.FileName;
+        if (!string.IsNullOrWhiteSpace(nombre))
+        {
+            nombre = nombre.Trim().Trim('"').Replace('\\', '/');
+            nombre = Path.GetFileName(nombre);
+        }
+        if (string.IsNullOrWhiteSpace(nombre))
+            nombre = $"{documento.Tipo}{ExtensionDe(respuesta.Content.Headers.ContentType?.MediaType)}";
+        return nombre;
+    }
+
+    private static string ExtensionDe(string? mediaType) => mediaType?.ToLowerInvariant() switch
+    {
+        "application/pdf" => ".pdf",
+        "image/jpeg" => ".jpg",
+        "image/png" => ".png",
+        "text/plain" => ".txt",
+        "text/csv" => ".csv",
+        "application/zip" => ".zip",
+        _ => ".pdf"
+    };
+
+    private static string? UrlValida(string? url)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https")
+            || uri.UserInfo.Length != 0)
+            return null;
+        return uri.AbsoluteUri;
+    }
 }
 
 /// <summary>Solo Development y pruebas: un texto por documento; los marcados como perdidos fallan (FA-2).</summary>

@@ -87,26 +87,31 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles y amr.</summary>
-    public static string Token(IEnumerable<string> roles, bool conSegundoFactor = true, Guid? sujeto = null) =>
-        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    public static string Token(IEnumerable<string> roles, bool conSegundoFactor = true, Guid? sujeto = null,
+        string? azp = null, string? audiencia = null)
+    {
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = (sujeto ?? Guid.NewGuid()).ToString(),
+            ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
+            ["amr"] = conSegundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" }
+        };
+        if (azp is not null) claims["azp"] = azp;
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Emisor,
-            Audience = Audiencia,
+            Audience = audiencia ?? Audiencia,
             Expires = DateTime.UtcNow.AddMinutes(10),
             SigningCredentials = new SigningCredentials(Clave, SecurityAlgorithms.HmacSha256),
-            Claims = new Dictionary<string, object>
-            {
-                ["sub"] = (sujeto ?? Guid.NewGuid()).ToString(),
-                ["realm_access"] = new Dictionary<string, object> { ["roles"] = roles.ToArray() },
-                ["amr"] = conSegundoFactor ? new[] { "pwd", "otp" } : new[] { "pwd" }
-            }
+            Claims = claims
         });
+    }
 
-    public HttpClient ClienteDe(string rol, bool conSegundoFactor = true, Guid? sujeto = null)
+    public HttpClient ClienteDe(string rol, bool conSegundoFactor = true, Guid? sujeto = null, string? azp = null)
     {
         var cliente = CreateClient();
         cliente.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, conSegundoFactor, sujeto));
+            new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, conSegundoFactor, sujeto, azp));
         return cliente;
     }
 }

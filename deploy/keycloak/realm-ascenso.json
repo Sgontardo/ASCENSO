@@ -1029,6 +1029,297 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "gestion-becas-configuracion-academica",
+      "name": "Gestión de Becas: cuenta de servicio de configuración académica hacia Programas",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia programas-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "programas-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "gestion-becas-presupuesto",
+      "name": "Gestión de Becas: cuenta de servicio de presupuesto hacia Programas",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia programas-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "programas-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "gestion-becas-d8",
+      "name": "Gestión de Becas: cuenta de servicio del contrato D8 hacia Reportería",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia reporteria-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "reporteria-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "postulaciones-administracion",
+      "name": "Postulaciones: cuenta de servicio hacia Administración",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia administracion-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "administracion-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "evaluacion-administracion",
+      "name": "Evaluación: cuenta de servicio hacia Administración",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia administracion-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "administracion-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "programas-administracion",
+      "name": "Programas: cuenta de servicio hacia Administración",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia administracion-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "administracion-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "programas-comunicaciones",
+      "name": "Programas: cuenta de servicio hacia Comunicaciones",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia comunicaciones-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "comunicaciones-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "gestion-becas-administracion",
+      "name": "Gestión de Becas: cuenta de servicio de eventos hacia Administración",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia administracion-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "administracion-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "desembolsos-eventos",
+      "name": "Desembolsos: cuenta de servicio de eventos hacia Comunicaciones y Reportería",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "roles",
+        "basic"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia comunicaciones-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "comunicaciones-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audiencia reporteria-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "reporteria-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "smtpServer": {
@@ -1190,6 +1481,60 @@
       "username": "service-account-gestion-becas-identidad",
       "enabled": true,
       "serviceAccountClientId": "gestion-becas-identidad",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-gestion-becas-configuracion-academica",
+      "enabled": true,
+      "serviceAccountClientId": "gestion-becas-configuracion-academica",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-gestion-becas-presupuesto",
+      "enabled": true,
+      "serviceAccountClientId": "gestion-becas-presupuesto",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-gestion-becas-d8",
+      "enabled": true,
+      "serviceAccountClientId": "gestion-becas-d8",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-postulaciones-administracion",
+      "enabled": true,
+      "serviceAccountClientId": "postulaciones-administracion",
+      "realmRoles": ["ServicioInterno"]
+    },
+    {
+      "username": "service-account-evaluacion-administracion",
+      "enabled": true,
+      "serviceAccountClientId": "evaluacion-administracion",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-programas-administracion",
+      "enabled": true,
+      "serviceAccountClientId": "programas-administracion",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-programas-comunicaciones",
+      "enabled": true,
+      "serviceAccountClientId": "programas-comunicaciones",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-gestion-becas-administracion",
+      "enabled": true,
+      "serviceAccountClientId": "gestion-becas-administracion",
+      "realmRoles": ["Integracion"]
+    },
+    {
+      "username": "service-account-desembolsos-eventos",
+      "enabled": true,
+      "serviceAccountClientId": "desembolsos-eventos",
       "realmRoles": ["Integracion"]
     }
   ],

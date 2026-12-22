@@ -1,0 +1,44 @@
+## 1. Pruebas TDD (fase roja primero)
+
+> Estándar obligatorio: `xUnit + NSubstitute + FluentAssertions` (+ Testcontainers en integración), **cero `Moq`**, y nombres de métodos de prueba nuevos en formato de 3 segmentos `Metodo_Escenario_ResultadoEsperado`.
+
+- [x] 1.1 **Administración (`ConsultaDeUsoDePeriodoHttpTests`):** crear pruebas de integración con handler HTTP falso cubriendo: las 3 áreas responden `enUso: false` (permite eliminar), al menos un área responde `enUso: true` (`422 Calendario.PeriodoEnUso`), una responde `401`/`403`/`404`/`503`/timeout/JSON inválido (`503 Integracion.UsoDePeriodoNoVerificable` fail-closed), envío de `Authorization: Bearer` e invalidación ante `401`, y ausencia de credenciales fuera de `Development` (fail-closed).
+- [x] 1.2 **Administración (`CodigosDeVerificacionApiTests`):** agregar pruebas de seguridad M2M para `/api/identidad/otp/emitir` y `/api/identidad/otp/validar` (`401` sin JWT o audiencia incorrecta, `403` rol humano o `azp` fuera de `ADMINISTRACION_OTP_CLIENTES_PERMITIDOS`, `200` con `Integracion` sin 2FA y `azp` permitido) y actualizar las llamadas existentes de la clase para usar `ClienteDe("Integracion", conSegundoFactor: false)`.
+- [x] 1.3 **Administración (`RealmKeycloakTests`):** ampliar las aserciones del catálogo M2M para cubrir los 9 clientes nuevos (`gestion-becas-configuracion-academica`, `gestion-becas-presupuesto`, `gestion-becas-d8`, `postulaciones-administracion`, `evaluacion-administracion`, `programas-administracion`, `programas-comunicaciones`, `gestion-becas-administracion`, `desembolsos-eventos`) verificando scopes, audiencias, cuentas de servicio, roles exactos y ausencia de la propiedad `secret`.
+- [x] 1.4 **Reportería (`RecuperadorDeDocumentosHttpTests` y `AutorizacionHttpM2MTests`):** crear pruebas cubriendo el enrutamiento de los 5 `TiposDeDocumento` hacia Áreas 2, 3 y 4 con JWT M2M, extracción/saneamiento de `Content-Disposition`, reintento único en `5xx`, política *fail-soft* hacia `faltantes.csv` ante `404`/`401`/`403`/`5xx`/timeout/URL ausente, y envío/invalidación de token M2M en `AutorizacionHttp`.
+- [x] 1.5 **Reportería (`LineaDeTiempoInternaApiTests`):** crear pruebas de integración con PostgreSQL Testcontainers para `GET /internos/becas/{becaId}/linea-de-tiempo` cubriendo: `200` con registros ordenados por `OcurridoEn` y `Secuencia` (por `EntidadId` y por `becaId` en `Datos`, sin falsos positivos ni `datos`/`justificacion`/`actorNombre`), `200` lista vacía, `400` con `Guid.Empty`, `401` sin JWT y `403` con rol humano o `azp` distinto de `REPORTERIA_D8_CLIENT_ID`.
+- [x] 1.6 **Comunicaciones (`DirectorioDeDestinatariosHttpTests`):** ampliar las pruebas para `Postulante`, `Becario` (con mapeo desde `ExpedienteConocido` y respaldo en `CuentaDeBecario`), `TitularDeBeca` (desde `ExpedienteConocido` / `BecaVigenteParaPlazos`), `CoordinadorDelPrograma` (Área 3 `/responsables`), caché separada por `(Clase, Id)`, `404` vacío sin cachear, errores HTTP/timeout devolviendo `NoDisponible` sin cachear, y `Rol` sin llamada HTTP.
+- [x] 1.7 **Comunicaciones (`CatalogoDeNotificacionesTests` e integración Área 5):** agregar pruebas para los 11 eventos faltantes (`ConsecuenciaDescartada`, `RenovacionRechazada`, `RenovacionNoSolicitada`, `SolicitudTardiaAutorizada` con y sin `becarioId`, `AvisoDeConclusion` para `Coordinador` y `AdministradorFinanciero`, `BecaConcluida`, `PausaSolicitada`, `SolicitudDePausaRetirada`, `PausaAprobada`, `PausaRechazada`, `PausaNoAplicada`) usando los payloads exactos de `TraductorDeEventosDeOutbox` y `AvanceDeConclusion`, verificando que no se filtren `promedio`, `obtenido` ni `justificacion` interna al becario.
+- [x] 1.8 Confirmar fase roja ejecutando `dotnet test` sobre las pruebas nuevas antes de implementar código de producción.
+
+## 2. Implementación Administración (Tarea 6.3 + OTP M2M)
+
+- [x] 2.1 Crear `src/Administracion/Ascenso.Administracion.Infrastructure/Seguridad/AutenticacionDeServicio.cs` (`ProveedorDeTokenDeServicio` y `ManejadorTokenDeServicio` con `AllowAutoRedirect = false`) y registrar `AgregarProveedorDeTokenDeServicio` en `DependencyInjection.cs`.
+- [x] 2.2 Implementar `ConsultaDeUsoDePeriodoHttp` en `AdaptadoresDelCalendario.cs` y registrarlo en `DependencyInjection.cs` cuando `UsoDePeriodo:UsarSimulado` sea `false` y las 3 URLs (`AREA1_POSTULACIONES_URL`, `AREA3_PROGRAMAS_URL`, `AREA5_GESTION_BECAS_URL`) sean válidas; conservar `ConsultaDeUsoDePeriodoNoDisponible` si falta alguna.
+- [x] 2.3 Proteger `CodigosDeVerificacionController` con `[Authorize(Policy = ClaimsDeAscenso.PoliticaServicioInterno)]` y validación opcional de `azp` vía `ADMINISTRACION_OTP_CLIENTES_PERMITIDOS`, conservando `[AllowAnonymous]` en `/internos/autorizacion/*`, `/internos/usuarios/*`, `GET /api/conflictos-de-interes` y `POST /internos/eventos` hasta el change `15b`.
+
+## 3. Implementación Reportería (Tarea 5.3 + M2M `AutorizacionHttp` + D8 HU-61)
+
+- [x] 3.1 Crear `src/Reporteria/Ascenso.Reporteria.Infrastructure/Seguridad/AutenticacionDeServicio.cs`, registrar `AgregarProveedorDeTokenDeServicio` y adjuntar `ManejadorTokenDeServicio` (`REPORTERIA_ADMINISTRACION_*`) a `AutorizacionHttp` en `DependencyInjection.cs`.
+- [x] 3.2 Implementar `RecuperadorDeDocumentosHttp` en `AdaptadoresDeExportacion.cs` (enrutamiento por `TiposDeDocumento`, JWT `REPORTERIA_AUDITORIA_*`, reintento único en `5xx`/red, *fail-soft*) y registrarlo en `DependencyInjection.cs` cuando exista al menos una URL entre `AREA2_EVALUACION_URL`, `AREA3_PROGRAMAS_URL` y `AREA4_DESEMBOLSOS_URL`.
+- [x] 3.3 Implementar `ILecturaDeLineaDeTiempoDeBeca`, `ConsultarLineaDeTiempoDeBeca`, su lectura en `ConsultaDeBitacora.cs` y `LineaDeTiempoInternaController` (`GET /internos/becas/{becaId}/linea-de-tiempo` con `PoliticaServicioInterno`, `REPORTERIA_D8_CLIENT_ID` opcional y cero campos sensibles).
+
+## 4. Implementación Comunicaciones (Tarea 2.2 + 11 eventos Área 5)
+
+- [x] 4.1 Añadir `ClaseDeDestinatario.TitularDeBeca` en `PuertosDeNotificaciones.cs`, soportarlo en `DirectorioDeDestinatariosSimulado`, y completar `DirectorioDeDestinatariosHttp` (manteniendo parámetros opcionales compatibles con pruebas existentes) para `Postulante`, `Becario`, `TitularDeBeca` y `CoordinadorDelPrograma` con caché `(Clase, Id)`.
+- [x] 4.2 Registrar los clientes HTTP `PostulacionesContactos` y `ProgramasContactos` con `ManejadorTokenDeServicio` en `src/Comunicaciones/Ascenso.Comunicaciones.Infrastructure/DependencyInjection.cs`.
+- [x] 4.3 Añadir las 11 plantillas faltantes del Área 5 en `CatalogoDeNotificaciones.cs` respetando RD-25 y manteniendo `BecaConcluida` fuera de `EsAvisoDeFinOConciliacion` para conservar `hechoId = comando.EventoId`.
+
+## 5. Keycloak, `aprovisionar-demo.ps1`, `docker-compose.yml` y `.env.example`
+
+- [x] 5.1 Añadir los 9 clientes M2M faltantes (sin propiedad `secret`) y sus cuentas `service-account-<clientId>` en `deploy/keycloak/realm-ascenso.json`.
+- [x] 5.2 Registrar los 9 clientes nuevos en `$script:VariablesDeSecreto` y `$clientesDeServicio` de `deploy/keycloak/aprovisionar-demo.ps1` preservando idempotencia y sin imprimir secretos.
+- [x] 5.3 Actualizar `docker-compose.yml` en `administracion`, `reporteria`, `comunicaciones` y `gestion-de-becas` con las URLs y `client_id` definidos en `design.md` §4, y agregar vacías `ADMINISTRACION_OTP_CLIENTES_PERMITIDOS=` y `REPORTERIA_D8_CLIENT_ID=` en `.env.example`.
+
+## 6. Verificación integral, registro en bitácora, sincronización y archivado OpenSpec
+
+- [x] 6.1 Verificar que el registro en bitácora de eliminación de periodo (`PeriodoAcademicoEliminado`), emisión/validación de OTP (sin código ni huella) y exportación de auditoría se mantiene intacto.
+- [x] 6.2 Ejecutar `dotnet test` completo en `src/Administracion/Ascenso.Administracion.sln`, `src/Reporteria/Ascenso.Reporteria.sln` y `src/Comunicaciones/Ascenso.Comunicaciones.sln` (todo en verde, cero fallos).
+- [x] 6.3 Validar sintaxis PowerShell de `deploy/keycloak/aprovisionar-demo.ps1`, ejecutar `docker compose config --quiet`, confirmar cero secretos añadidos, cero referencias nuevas a `Moq`, cero migraciones EF Core y cero cambios fuera de `src/Administracion`, `src/Reporteria`, `src/Comunicaciones`, `deploy/keycloak/`, `docker-compose.yml`, `.env.example` y `openspec/`.
+- [x] 6.4 Sincronizar los 5 delta specs en `openspec/specs/{calendario-academico,identidad-y-acceso,exportacion-para-auditoria,bitacora-de-auditoria,notificaciones}/spec.md` conservando `## Purpose` y sin encabezados `## ADDED Requirements`.
+- [x] 6.5 Validar `openspec validate area6-7-cierre-integraciones-reales-y-otp --strict`, marcar todos los checkboxes de `tasks.md` en `[x]`, mover la carpeta a `openspec/changes/archive/2026-12-22-area6-7-cierre-integraciones-reales-y-otp/` y ejecutar `openspec validate --specs` (sin ejecutar `git commit` ni `git push`).

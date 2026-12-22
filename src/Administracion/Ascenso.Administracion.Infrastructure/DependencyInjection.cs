@@ -12,6 +12,7 @@ using Ascenso.Administracion.Infrastructure.Cuentas;
 using Ascenso.Administracion.Infrastructure.Contexto;
 using Ascenso.Administracion.Infrastructure.Mensajeria;
 using Ascenso.Administracion.Infrastructure.Persistencia;
+using Ascenso.Administracion.Infrastructure.Seguridad;
 using Ascenso.Administracion.Infrastructure.Usuarios;
 using Ascenso.Administracion.Infrastructure.Verificacion;
 using Hangfire.PostgreSql;
@@ -20,6 +21,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Administracion.Infrastructure;
 
@@ -49,6 +51,7 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         AgregarCalendario(services, configuracion);
         AgregarConflictos(services, configuracion);
         AgregarVerificacion(services, configuracion);
@@ -70,6 +73,21 @@ public static class DependencyInjection
 
         if (configuracion.GetValue<bool>(ConsultaDeUsoDePeriodoSimulada.ClaveUsar))
             services.AddSingleton<IConsultaDeUsoDePeriodo, ConsultaDeUsoDePeriodoSimulada>();
+        else if (ConsultaDeUsoDePeriodoHttp.TieneUrlsValidas(configuracion))
+        {
+            services.AddHttpClient(ConsultaDeUsoDePeriodoHttp.NombreCliente, http =>
+                {
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                    ConsultaDeUsoDePeriodoHttp.ClaveClienteId, ConsultaDeUsoDePeriodoHttp.ClaveClienteSecreto,
+                    sp.GetRequiredService<IHostEnvironment>()));
+            services.AddSingleton<IConsultaDeUsoDePeriodo>(sp => new ConsultaDeUsoDePeriodoHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(ConsultaDeUsoDePeriodoHttp.NombreCliente),
+                configuracion, sp.GetRequiredService<ILogger<ConsultaDeUsoDePeriodoHttp>>()));
+        }
         else
             services.AddSingleton<IConsultaDeUsoDePeriodo, ConsultaDeUsoDePeriodoNoDisponible>();
     }

@@ -25,7 +25,29 @@ public sealed class RealmKeycloakTests
         ("reporteria-auditoria", new[] { "Integracion" }, new[] { "evaluacion-api", "programas-api", "desembolsos-api" }),
         ("administracion-calendario", new[] { "Integracion", "ServicioInterno" }, new[] { "postulaciones-api", "programas-api", "gestion-becas-api" }),
         ("desembolsos-identidad", new[] { "Integracion" }, new[] { "administracion-api" }),
-        ("gestion-becas-identidad", new[] { "Integracion" }, new[] { "administracion-api" })
+        ("gestion-becas-identidad", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("gestion-becas-configuracion-academica", new[] { "Integracion" }, new[] { "programas-api" }),
+        ("gestion-becas-presupuesto", new[] { "Integracion" }, new[] { "programas-api" }),
+        ("gestion-becas-d8", new[] { "Integracion" }, new[] { "reporteria-api" }),
+        ("postulaciones-administracion", new[] { "ServicioInterno" }, new[] { "administracion-api" }),
+        ("evaluacion-administracion", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("programas-administracion", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("programas-comunicaciones", new[] { "Integracion" }, new[] { "comunicaciones-api" }),
+        ("gestion-becas-administracion", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("desembolsos-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api" })
+    };
+
+    private static readonly (string ClienteId, string[] Roles, string[] Audiencias)[] ClientesM2MNuevos =
+    {
+        ("gestion-becas-configuracion-academica", new[] { "Integracion" }, new[] { "programas-api" }),
+        ("gestion-becas-presupuesto", new[] { "Integracion" }, new[] { "programas-api" }),
+        ("gestion-becas-d8", new[] { "Integracion" }, new[] { "reporteria-api" }),
+        ("postulaciones-administracion", new[] { "ServicioInterno" }, new[] { "administracion-api" }),
+        ("evaluacion-administracion", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("programas-administracion", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("programas-comunicaciones", new[] { "Integracion" }, new[] { "comunicaciones-api" }),
+        ("gestion-becas-administracion", new[] { "Integracion" }, new[] { "administracion-api" }),
+        ("desembolsos-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api" })
     };
 
     [Fact]
@@ -62,6 +84,20 @@ public sealed class RealmKeycloakTests
             VerificarClienteM2M(cliente, clienteId, audiencias);
             VerificarCuentaDeServicio(raiz, clienteId, roles);
         }
+    }
+
+    [Fact]
+    public void CatalogoM2M_ClientesNuevosArea5YAdministracion_CumplenScopesAudienciasRolesYSinSecretos()
+    {
+        var raiz = LeerRealm();
+
+        foreach (var (clienteId, roles, audiencias) in ClientesM2MNuevos)
+        {
+            var cliente = ObtenerCliente(raiz, clienteId);
+            VerificarClienteM2M(cliente, clienteId, audiencias);
+            VerificarCuentaDeServicio(raiz, clienteId, roles);
+        }
+        RevisarSinSecretos(raiz, "realm");
     }
 
     [Fact]

@@ -56,6 +56,12 @@ public interface ILecturaDeBitacora
     Task<RegistroDeBitacora?> ObtenerAsync(Guid id, CancellationToken ct = default);
 }
 
+/// <summary>Lectura del contrato D8 (HU-61): registros consolidados de una beca, sin datos sensibles.</summary>
+public interface ILecturaDeLineaDeTiempoDeBeca
+{
+    Task<IReadOnlyList<RegistroDeBitacora>> DeBecaAsync(Guid becaId, CancellationToken ct = default);
+}
+
 /// <summary>Arma los archivos de la exportación (CSV con separador ";" y PDF de texto).</summary>
 public interface IExportadorDeBitacora
 {

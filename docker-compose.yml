@@ -206,6 +206,11 @@ services:
       DESEMBOLSOS_URL: http://desembolsos:8080
       GESTION_BECAS_PROGRAMAS_EVENTOS_URL: ${GESTION_BECAS_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       GESTION_BECAS_REPORTERIA_EVENTOS_URL: ${GESTION_BECAS_REPORTERIA_EVENTOS_URL:-http://reporteria:8080/internos/eventos}
+      GESTION_BECAS_D8_URL: http://reporteria:8080
+      GESTION_BECAS_D8_CLIENT_ID: ${GESTION_BECAS_D8_CLIENT_ID:-gestion-becas-d8}
+      GESTION_BECAS_CONFIGURACION_ACADEMICA_CLIENT_ID: ${GESTION_BECAS_CONFIGURACION_ACADEMICA_CLIENT_ID:-gestion-becas-configuracion-academica}
+      GESTION_BECAS_PRESUPUESTO_CLIENT_ID: ${GESTION_BECAS_PRESUPUESTO_CLIENT_ID:-gestion-becas-presupuesto}
+      GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID: ${GESTION_BECAS_RENOVACIONES_FUENTE_CLIENT_ID:-programas-gestion-becas}
       GESTION_BECAS_REPORTES_CARPETA_LOCAL: /app/reportes-locales
       AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
@@ -246,6 +251,10 @@ services:
       AREA7_AUTORIZACION_URL: http://administracion:8080
       COMUNICACIONES_ADMINISTRACION_URL: http://administracion:8080
       COMUNICACIONES_ADMINISTRACION_CLIENT_ID: ${COMUNICACIONES_ADMINISTRACION_CLIENT_ID:-comunicaciones-administracion}
+      COMUNICACIONES_POSTULACIONES_URL: http://postulacion:8080
+      COMUNICACIONES_PROGRAMAS_URL: http://programas:8080
+      COMUNICACIONES_POSTULACIONES_CLIENT_ID: ${COMUNICACIONES_POSTULACIONES_CLIENT_ID:-comunicaciones-postulaciones}
+      COMUNICACIONES_PROGRAMAS_CLIENT_ID: ${COMUNICACIONES_PROGRAMAS_CLIENT_ID:-comunicaciones-programas}
       EVENTOS_DESTINOS: "http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${COMUNICACIONES_PORT:-5006}:8080"]
@@ -270,11 +279,16 @@ services:
       AREA7_AUTORIZACION_URL: http://administracion:8080   # alcance de la consulta de la bitácora (HU-71)
       AREA7_CALENDARIO_URL: http://administracion:8080     # fechas del periodo de la exportación para auditoría (HU-72)
       AREA3_PROGRAMAS_URL: http://programas:8080           # contacto del donante del reporte de impacto (HU-68)
+      AREA2_EVALUACION_URL: http://evaluacion:8080
+      AREA4_DESEMBOLSOS_URL: http://desembolsos:8080
+      REPORTERIA_ADMINISTRACION_CLIENT_ID: ${REPORTERIA_ADMINISTRACION_CLIENT_ID:-reporteria-administracion}
+      REPORTERIA_AUDITORIA_CLIENT_ID: ${REPORTERIA_AUDITORIA_CLIENT_ID:-reporteria-auditoria}
+      REPORTERIA_D8_CLIENT_ID: ${REPORTERIA_D8_CLIENT_ID:-gestion-becas-d8}
       REPORTERIA_URL_PUBLICA: ${REPORTERIA_URL_PUBLICA:-http://localhost:5008}   # enlace de descarga que recibe el donante
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${REPORTERIA_PORT:-5008}:8080"]
-    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
+    depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started }, administracion: { condition: service_started } }
     restart: unless-stopped
 
   administracion:         # Área 7 · :5007 · /api/calendario, /api/identidad (Identidad y Acceso + Calendario Académico)
@@ -292,6 +306,10 @@ services:
       KEYCLOAK_AUDIENCIA: administracion-api
       # El portal obtiene el token con el emisor público del realm; el contenedor consulta Keycloak por la red interna.
       ADMINISTRACION_KEYCLOAK_ISSUER: ${ADMINISTRACION_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
+      AREA1_POSTULACIONES_URL: http://postulacion:8080
+      AREA3_PROGRAMAS_URL: http://programas:8080
+      AREA5_GESTION_BECAS_URL: http://gestion-de-becas:8080
+      ADMINISTRACION_CALENDARIO_CLIENT_ID: ${ADMINISTRACION_CALENDARIO_CLIENT_ID:-administracion-calendario}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;http://evaluacion:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${ADMINISTRACION_PORT:-5007}:8080"]

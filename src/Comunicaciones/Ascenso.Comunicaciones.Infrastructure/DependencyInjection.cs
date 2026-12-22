@@ -115,26 +115,54 @@ public static class DependencyInjection
         {
             services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosSimulado>();
         }
-        else if (UrlDeAdministracion(configuracion) is { } url)
-        {
-            services.AddHttpClient(DirectorioDeDestinatariosHttp.NombreCliente, http =>
-                {
-                    http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
-                    http.Timeout = TimeSpan.FromSeconds(5);
-                })
-                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
-                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
-                    ClaveClientIdAdministracion, ClaveClientSecretAdministracion,
-                    sp.GetRequiredService<IHostEnvironment>()));
-            services.AddSingleton<IDirectorioDeDestinatarios>(sp => new DirectorioDeDestinatariosHttp(
-                sp.GetRequiredService<IHttpClientFactory>().CreateClient(DirectorioDeDestinatariosHttp.NombreCliente),
-                sp.GetRequiredService<IReloj>(), configuracion,
-                sp.GetRequiredService<ILogger<DirectorioDeDestinatariosHttp>>()));
-        }
         else
         {
-            services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosNoDisponible>();
+            var urlAdministracion = UrlDeAdministracion(configuracion);
+            var urlPostulaciones = PrimeraUrl(configuracion["COMUNICACIONES_POSTULACIONES_URL"],
+                configuracion["AREA1_POSTULACIONES_URL"]);
+            var urlProgramas = PrimeraUrl(configuracion["COMUNICACIONES_PROGRAMAS_URL"],
+                configuracion["AREA3_PROGRAMAS_URL"]);
+            if (urlAdministracion is null && urlPostulaciones is null && urlProgramas is null)
+            {
+                services.AddSingleton<IDirectorioDeDestinatarios, DirectorioDeDestinatariosNoDisponible>();
+                return;
+            }
+            if (urlAdministracion is not null)
+                RegistrarClienteDeContacto(services, configuracion, DirectorioDeDestinatariosHttp.NombreCliente,
+                    urlAdministracion, ClaveClientIdAdministracion, ClaveClientSecretAdministracion);
+            if (urlPostulaciones is not null)
+                RegistrarClienteDeContacto(services, configuracion, DirectorioDeDestinatariosHttp.NombreClientePostulaciones,
+                    urlPostulaciones, "COMUNICACIONES_POSTULACIONES_CLIENT_ID", "COMUNICACIONES_POSTULACIONES_CLIENT_SECRET");
+            if (urlProgramas is not null)
+                RegistrarClienteDeContacto(services, configuracion, DirectorioDeDestinatariosHttp.NombreClienteProgramas,
+                    urlProgramas, "COMUNICACIONES_PROGRAMAS_CLIENT_ID", "COMUNICACIONES_PROGRAMAS_CLIENT_SECRET");
+
+            services.AddSingleton<IDirectorioDeDestinatarios>(sp =>
+            {
+                var fabrica = sp.GetRequiredService<IHttpClientFactory>();
+                return new DirectorioDeDestinatariosHttp(
+                    fabrica.CreateClient(DirectorioDeDestinatariosHttp.NombreCliente),
+                    sp.GetRequiredService<IReloj>(), configuracion,
+                    sp.GetRequiredService<ILogger<DirectorioDeDestinatariosHttp>>(),
+                    urlPostulaciones is null ? null : fabrica.CreateClient(DirectorioDeDestinatariosHttp.NombreClientePostulaciones),
+                    urlProgramas is null ? null : fabrica.CreateClient(DirectorioDeDestinatariosHttp.NombreClienteProgramas),
+                    sp.GetRequiredService<IServiceScopeFactory>());
+            });
         }
+    }
+
+    private static void RegistrarClienteDeContacto(IServiceCollection services, IConfiguration configuracion,
+        string nombre, string url, string claveClientId, string claveClientSecret)
+    {
+        services.AddHttpClient(nombre, http =>
+            {
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                http.Timeout = TimeSpan.FromSeconds(5);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                claveClientId, claveClientSecret, sp.GetRequiredService<IHostEnvironment>()));
     }
 
     private static string? UrlDeAdministracion(IConfiguration configuracion) =>

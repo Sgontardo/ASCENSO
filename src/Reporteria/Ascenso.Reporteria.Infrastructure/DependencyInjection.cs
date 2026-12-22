@@ -16,12 +16,14 @@ using Ascenso.Reporteria.Application.Institucional;
 using Ascenso.Reporteria.Infrastructure.Institucional;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Ascenso.Reporteria.Infrastructure.Persistencia;
+using Ascenso.Reporteria.Infrastructure.Seguridad;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Ascenso.Reporteria.Infrastructure;
 
@@ -52,6 +54,7 @@ public static class DependencyInjection
         services.AddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton<SerializadorDeEventos>();
 
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         AgregarAlmacenDeArchivos(services, configuracion);
         AgregarAutorizacion(services, configuracion);
         AgregarBitacora(services);
@@ -89,13 +92,23 @@ public static class DependencyInjection
         }
         else if (configuracion[AutorizacionHttp.ClaveUrl] is { Length: > 0 } url)
             services.AddHttpClient<IAutorizacion, AutorizacionHttp>(http =>
-            {
-                http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
-                http.Timeout = TimeSpan.FromSeconds(5);
-            });
+                {
+                    http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+                    http.Timeout = TimeSpan.FromSeconds(5);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                    ClaveClientIdAdministracion, ClaveClientSecretAdministracion,
+                    sp.GetRequiredService<IHostEnvironment>()));
         else
             services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
     }
+
+    private const string ClaveClientIdAdministracion = "REPORTERIA_ADMINISTRACION_CLIENT_ID";
+    private const string ClaveClientSecretAdministracion = "REPORTERIA_ADMINISTRACION_CLIENT_SECRET";
+    private const string ClaveClientIdAuditoria = "REPORTERIA_AUDITORIA_CLIENT_ID";
+    private const string ClaveClientSecretAuditoria = "REPORTERIA_AUDITORIA_CLIENT_SECRET";
 
     /// <summary>Bitácora de auditoría consolidada (HU-70): cadena sellada, consolidación y verificación diaria.</summary>
     private static void AgregarBitacora(IServiceCollection services)
@@ -109,6 +122,7 @@ public static class DependencyInjection
 
         // Consulta y exportación (HU-71).
         services.AddScoped<ILecturaDeBitacora, LecturaDeBitacora>();
+        services.AddScoped<ILecturaDeLineaDeTiempoDeBeca, LecturaDeLineaDeTiempoDeBeca>();
         services.AddSingleton<IExportadorDeBitacora, ExportadorDeBitacora>();
     }
 
@@ -141,6 +155,18 @@ public static class DependencyInjection
         {
             services.AddSingleton<RecuperadorDeDocumentosSimulado>();
             services.AddSingleton<IRecuperadorDeDocumentos>(sp => sp.GetRequiredService<RecuperadorDeDocumentosSimulado>());
+        }
+        else if (RecuperadorDeDocumentosHttp.TieneAlgunaUrlValida(configuracion))
+        {
+            services.AddHttpClient(RecuperadorDeDocumentosHttp.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(10))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                    ClaveClientIdAuditoria, ClaveClientSecretAuditoria,
+                    sp.GetRequiredService<IHostEnvironment>()));
+            services.AddSingleton<IRecuperadorDeDocumentos>(sp => new RecuperadorDeDocumentosHttp(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(RecuperadorDeDocumentosHttp.NombreCliente),
+                configuracion, sp.GetRequiredService<ILogger<RecuperadorDeDocumentosHttp>>()));
         }
         else
             services.AddSingleton<IRecuperadorDeDocumentos, RecuperadorDeDocumentosNoDisponible>();

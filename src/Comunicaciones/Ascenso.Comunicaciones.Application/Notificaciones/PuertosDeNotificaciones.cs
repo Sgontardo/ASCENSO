@@ -21,6 +21,9 @@ public enum ClaseDeDestinatario
     /// <summary>Becario, por su BecarioId.</summary>
     Becario,
 
+    /// <summary>Titular de una beca, por su BecaId (se resuelve con las proyecciones locales).</summary>
+    TitularDeBeca,
+
     /// <summary>Usuario interno, por su UsuarioId (sub de Keycloak).</summary>
     Usuario,
 
@@ -42,6 +45,7 @@ public sealed record DestinatarioSolicitado(
 {
     public static DestinatarioSolicitado Postulante(Guid id) => new(ClaseDeDestinatario.Postulante, id);
     public static DestinatarioSolicitado Becario(Guid id) => new(ClaseDeDestinatario.Becario, id);
+    public static DestinatarioSolicitado TitularDeBeca(Guid becaId) => new(ClaseDeDestinatario.TitularDeBeca, becaId);
     public static DestinatarioSolicitado Usuario(Guid id) => new(ClaseDeDestinatario.Usuario, id);
     public static DestinatarioSolicitado ConRol(string rol) => new(ClaseDeDestinatario.Rol, Rol: rol);
     public static DestinatarioSolicitado CoordinadorDe(Guid programaId) => new(ClaseDeDestinatario.CoordinadorDelPrograma, programaId);
