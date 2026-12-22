@@ -23,7 +23,7 @@ public sealed class BaseDelServicioTests : IClassFixture<ApiDePrueba>
     [Fact]
     public async Task LaBandejaDeEventosDescartaLosDuplicados()
     {
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDeServicio();
         var sobre = new { eventoId = Guid.NewGuid(), tipo = "EventoDePrueba", origen = "Ascenso.Pruebas",
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba", contenido = new { valor = 1 } };
 
@@ -45,7 +45,7 @@ public sealed class BaseDelServicioTests : IClassFixture<ApiDePrueba>
         var sobre = new { eventoId = Guid.NewGuid(), tipo = "EventoDePrueba", origen = "Ascenso.Pruebas", ocurridoEn = ocurrido,
             correlacion = "prueba", contenido = new { valor = 1 } };
 
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         await using var alcance = _api.Services.CreateAsyncScope();
         (await alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>().EventosRecibidos

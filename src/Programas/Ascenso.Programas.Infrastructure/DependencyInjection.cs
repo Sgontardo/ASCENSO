@@ -216,7 +216,12 @@ public static class DependencyInjection
         var destinos = PublicadorDeIntegracionHttp.DestinosDesde(configuracion[PublicadorDeIntegracionHttp.ClaveDestinos])
             .Where(d => d != destinoBecas && d != destinoEvaluacion && d != destinoAdministracion && d != destinoComunicaciones).ToArray();
         var destinoBitacora = PublicadorDeIntegracionHttp.DestinoBitacoraDesde(configuracion);
-        services.AddHttpClient(nameof(PublicadorDeIntegracionHttp));
+        services.AddHttpClient(ManejadorTokenDeEventos.NombreClienteToken, http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new ManejadorTokenDeEventos(
+                sp.GetRequiredService<IHttpClientFactory>(), configuracion));
         services.AddHttpClient(PublicadorDeEventosAutenticados.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient(PublicadorDeResultadosDePostulacion.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))

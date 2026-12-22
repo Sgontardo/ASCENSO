@@ -111,7 +111,7 @@ public sealed class ConsultasSinRespuestaConFeriadosTests : IClassFixture<ApiDeP
             ocurridoEn = ApiDePruebaConFeriados.Ahora, actor = cuenta, programaId = ApiDePrueba.ProgramaConCoordinador,
             personaId = cuenta, datos = new { postulacionId = postulacion }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 
         var postulante = _api.ClienteDe("Postulante", sujeto: cuenta);

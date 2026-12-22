@@ -129,11 +129,11 @@ public class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
     protected virtual void ConfigurarServiciosDePrueba(IServiceCollection services) { }
 
     /// <summary>JWT con la forma de Keycloak: sub, realm_access.roles y amr.</summary>
-    public static string Token(IEnumerable<string> roles, bool conSegundoFactor = true, Guid? sujeto = null) =>
+    public static string Token(IEnumerable<string> roles, bool conSegundoFactor = true, Guid? sujeto = null, string? audiencia = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Emisor,
-            Audience = Audiencia,
+            Audience = audiencia ?? Audiencia,
             Expires = DateTime.UtcNow.AddMinutes(10),
             SigningCredentials = new SigningCredentials(Clave, SecurityAlgorithms.HmacSha256),
             Claims = new Dictionary<string, object>
@@ -149,6 +149,15 @@ public class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         var cliente = CreateClient();
         cliente.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, conSegundoFactor, sujeto));
+        return cliente;
+    }
+
+    /// <summary>Cliente con JWT M2M de cuenta de servicio (rol Integracion, sin amr=otp).</summary>
+    public HttpClient ClienteDeServicio()
+    {
+        var cliente = CreateClient();
+        cliente.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(new[] { "Integracion" }, conSegundoFactor: false));
         return cliente;
     }
 }

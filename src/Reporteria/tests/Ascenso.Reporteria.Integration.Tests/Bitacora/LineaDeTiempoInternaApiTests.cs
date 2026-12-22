@@ -171,7 +171,7 @@ public sealed class LineaDeTiempoInternaApiTests : IClassFixture<ApiDePrueba>
 
     private async Task PublicarRegistro(Guid eventoId, object contenido)
     {
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos",
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos",
             BitacoraDeAuditoriaTests.Sobre(eventoId, contenido));
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         while (await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes() > 0) { }

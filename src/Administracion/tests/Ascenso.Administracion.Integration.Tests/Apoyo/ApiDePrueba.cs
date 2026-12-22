@@ -114,6 +114,15 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
             new AuthenticationHeaderValue("Bearer", Token(new[] { rol }, conSegundoFactor, sujeto, azp));
         return cliente;
     }
+
+    /// <summary>Cliente con JWT M2M de cuenta de servicio (rol Integracion, sin amr=otp).</summary>
+    public HttpClient ClienteDeServicio()
+    {
+        var cliente = CreateClient();
+        cliente.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(new[] { "Integracion" }, conSegundoFactor: false));
+        return cliente;
+    }
 }
 
 /// <summary>Envío de códigos de prueba: en lugar de un correo, lo deja a mano de la prueba.</summary>

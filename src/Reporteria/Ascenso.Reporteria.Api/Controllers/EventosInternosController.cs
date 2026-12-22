@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Ascenso.Reporteria.Api.Seguridad;
 using Ascenso.Reporteria.Infrastructure.Mensajeria;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ namespace Ascenso.Reporteria.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("internos/eventos")]
-[AllowAnonymous]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaServicioInterno)]
 [ApiExplorerSettings(IgnoreApi = true)]
 [Produces("application/json")]
 public sealed class EventosInternosController : ControllerBase

@@ -146,7 +146,7 @@ public sealed class CuentasApiTests : IClassFixture<ApiDePrueba>
             eventoId = Guid.NewGuid(), tipo = "BecarioHabilitado", origen = "Ascenso.Programas", ocurridoEn = DateTimeOffset.UtcNow,
             correlacion = "prueba-hu73", contenido = new { becarioId, usuarioId = creada.Id }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 
         var enKeycloak = Proveedor.Cuenta(new(creada.Id))!;

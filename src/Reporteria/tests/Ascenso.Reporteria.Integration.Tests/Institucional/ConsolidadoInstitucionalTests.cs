@@ -247,7 +247,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     /// <summary>El sobre que publica Postulaciones: <c>nombre</c> y <c>datos</c> en vez de <c>tipo</c> y <c>contenido</c>.</summary>
     private async Task PublicarPostulacion(string nombre, object datos, DateTimeOffset? cuando = null)
     {
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", new
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", new
         {
             eventoId = Guid.NewGuid(), nombre, version = 1, origen = "Ascenso.Postulaciones", ocurridoEn = cuando ?? EnElPeriodo,
             actor = "prueba", personaId = Guid.NewGuid(), datos
@@ -258,7 +258,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     private async Task Publicar(string tipo, object contenido, DateTimeOffset cuando)
     {
         var sobre = new SobreDePrueba(Guid.NewGuid(), tipo, "Ascenso.Programas", cuando, "prueba", contenido);
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).EnsureSuccessStatusCode();
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).EnsureSuccessStatusCode();
     }
 
     private async Task Procesar()

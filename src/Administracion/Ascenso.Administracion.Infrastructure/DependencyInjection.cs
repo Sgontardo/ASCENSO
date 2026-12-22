@@ -194,10 +194,15 @@ public static class DependencyInjection
             services.AddScoped<IPublicadorDeIntegracion, PublicadorDeIntegracionEnLog>();
         else
         {
-            services.AddHttpClient();
+            services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), http => http.Timeout = TimeSpan.FromSeconds(15))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+                    "ADMINISTRACION_EVENTOS_CLIENT_ID", "ADMINISTRACION_EVENTOS_CLIENT_SECRET",
+                    sp.GetRequiredService<IHostEnvironment>()));
             services.AddScoped<IPublicadorDeIntegracion>(proveedor =>
                 new PublicadorDeIntegracionHttp(
-                    proveedor.GetRequiredService<IHttpClientFactory>().CreateClient(), destinos));
+                    proveedor.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos));
         }
 
         if (!configuracion.GetValue<bool>(ClaveHangfireHabilitado))

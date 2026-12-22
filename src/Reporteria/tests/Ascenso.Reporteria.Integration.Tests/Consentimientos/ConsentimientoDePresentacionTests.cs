@@ -139,7 +139,7 @@ public sealed class ConsentimientoDePresentacionTests : IClassFixture<ApiDePrueb
     private async Task Publicar(string tipo, string origen, object contenido)
     {
         var sobre = new SobreDePrueba(Guid.NewGuid(), tipo, origen, DateTimeOffset.UtcNow, "prueba", contenido);
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre);
         respuesta.IsSuccessStatusCode.Should().BeTrue(await respuesta.Content.ReadAsStringAsync());
     }
 

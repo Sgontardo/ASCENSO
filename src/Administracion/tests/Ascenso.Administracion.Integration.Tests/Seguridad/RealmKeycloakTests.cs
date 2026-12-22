@@ -100,6 +100,31 @@ public sealed class RealmKeycloakTests
         RevisarSinSecretos(raiz, "realm");
     }
 
+    private static readonly (string ClienteId, string[] Roles, string[] Audiencias)[] ClientesEventosNuevos =
+    {
+        ("postulaciones-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api", "administracion-api" }),
+        ("evaluacion-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api" }),
+        ("programas-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api" }),
+        ("gestion-becas-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api" }),
+        ("comunicaciones-eventos", new[] { "Integracion" }, new[] { "reporteria-api" }),
+        ("reporteria-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api" }),
+        ("administracion-eventos", new[] { "Integracion" }, new[] { "comunicaciones-api", "reporteria-api", "evaluacion-api" })
+    };
+
+    [Fact]
+    public void ClientesEventos_CumplenContratoM2MSinSecretos()
+    {
+        var raiz = LeerRealm();
+
+        foreach (var (clienteId, roles, audiencias) in ClientesEventosNuevos)
+        {
+            var cliente = ObtenerCliente(raiz, clienteId);
+            VerificarClienteM2M(cliente, clienteId, audiencias);
+            VerificarCuentaDeServicio(raiz, clienteId, roles);
+        }
+        RevisarSinSecretos(raiz, "realm");
+    }
+
     [Fact]
     public void AscensoWeb_TieneLosCuatroMappersDeAtributosEsperados()
     {

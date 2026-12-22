@@ -230,7 +230,7 @@ public sealed class ComiteTests : IClassFixture<ApiDePrueba>
     }
 
     private async Task Publicar(string tipo, object contenido) =>
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", new
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", new
         {
             eventoId = Guid.NewGuid(), tipo, origen = "Ascenso.Evaluacion", ocurridoEn = DateTimeOffset.UtcNow,
             correlacion = "prueba", contenido

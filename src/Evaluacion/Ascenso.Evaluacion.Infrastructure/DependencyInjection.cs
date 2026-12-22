@@ -282,8 +282,13 @@ public static class DependencyInjection
                 $"Falta la variable de entorno {ClaveConflictosDelCoordinador} con la URL de conflictos del Coordinador del Área 7 " +
                 $"(ver .env.example). Solo en desarrollo puede usarse {ConflictosDelCoordinadorSimulado.ClaveUsar}=true.");
 
-        services.AddHttpClient<IConflictosDelCoordinador, ConflictosDelCoordinadorHttp>(http =>
-            http.BaseAddress = new Uri(url.TrimEnd('/') + "/"));
+        var clienteConflictos = services.AddHttpClient<IConflictosDelCoordinador, ConflictosDelCoordinadorHttp>(http =>
+                http.BaseAddress = new Uri(url.TrimEnd('/') + "/"))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        if (AutenticacionDeServicio.TieneCredenciales(configuracion, AutenticacionDeServicio.PrefijoServicioAdministracion))
+            clienteConflictos.AddHttpMessageHandler(sp => new AutenticacionDeServicioHandler(
+                sp.GetRequiredService<IHttpClientFactory>(), configuracion,
+                AutenticacionDeServicio.PrefijoServicioAdministracion, "Administracion"));
     }
 
     private static void AgregarMensajeria(IServiceCollection services, IConfiguration configuracion, string cadena)
@@ -310,13 +315,21 @@ public static class DependencyInjection
             services.AddHttpClient(PublicadorDeEventosAutenticados.Cliente, http => http.Timeout = TimeSpan.FromSeconds(10))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
+        var clientePublicador = services.AddHttpClient(nameof(PublicadorDeIntegracionHttp),
+                http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        if (AutenticacionDeServicio.TieneCredenciales(configuracion, AutenticacionDeServicio.PrefijoServicioEventos))
+            clientePublicador.AddHttpMessageHandler(sp => new AutenticacionDeServicioHandler(
+                sp.GetRequiredService<IHttpClientFactory>(), configuracion,
+                AutenticacionDeServicio.PrefijoServicioEventos, "Eventos"));
+
         services.AddScoped<IPublicadorDeIntegracion>(proveedor =>
         {
             var clientes = proveedor.GetRequiredService<IHttpClientFactory>();
             IPublicadorDeIntegracion publicador = destinos.Count == 0 && destinoBitacora is null
                 ? new PublicadorDeIntegracionEnLog(proveedor.GetRequiredService<ILogger<PublicadorDeIntegracionEnLog>>())
                 : new PublicadorDeIntegracionHttp(
-                    clientes.CreateClient(), destinos, proveedor.GetRequiredService<IServiceScopeFactory>(),
+                    clientes.CreateClient(nameof(PublicadorDeIntegracionHttp)), destinos, proveedor.GetRequiredService<IServiceScopeFactory>(),
                     destinoBitacora);
             return destinoProgramas is null
                 ? publicador

@@ -267,13 +267,13 @@ public sealed class ConsultasTests : IClassFixture<ApiDePrueba>
             ocurridoEn = DateTimeOffset.UtcNow, actor = cuenta, programaId = ApiDePrueba.ProgramaConCoordinador, personaId = cuenta,
             datos = new { postulacionId = postulacion }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await ProcesarBandeja();
         return (cuenta, postulacion);
     }
 
     private async Task PublicarDelArea2(string tipo, object contenido) =>
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", new
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", new
         {
             eventoId = Guid.NewGuid(), tipo, origen = "Ascenso.Administracion", ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba", contenido
         })).StatusCode.Should().Be(HttpStatusCode.OK);

@@ -1,4 +1,5 @@
 using Ascenso.Administracion.Api.Http;
+using Ascenso.Administracion.Api.Seguridad;
 using Ascenso.Administracion.Application.Autorizacion;
 using Ascenso.Administracion.Domain.Autorizacion;
 using MediatR;
@@ -20,7 +21,7 @@ namespace Ascenso.Administracion.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("internos/autorizacion")]
-[AllowAnonymous]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaServicioInterno)]
 [ApiExplorerSettings(IgnoreApi = true)]
 [Produces("application/json")]
 public sealed class AutorizacionController : ControllerBase

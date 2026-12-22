@@ -136,7 +136,7 @@ public sealed class CuentasConKeycloakTests
             eventoId = Guid.NewGuid(), tipo = "BecarioHabilitado", origen = "Ascenso.Programas", ocurridoEn = DateTimeOffset.UtcNow,
             correlacion = "prueba-hu73", contenido = new { becarioId, usuarioId = creada.Id }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 
         var (estado, cuerpo) = await _api.IniciarSesion(correo, Contrasena);
@@ -151,7 +151,7 @@ public sealed class CuentasConKeycloakTests
             eventoId = Guid.NewGuid(), tipo = "BecarioHabilitado", origen = "Ascenso.Programas", ocurridoEn = DateTimeOffset.UtcNow,
             correlacion = "prueba-hu73-reintento", contenido = new { becarioId, usuarioId = creada.Id }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", reintento)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", reintento)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 
         var (estado2, cuerpo2) = await _api.IniciarSesion(correo, Contrasena);

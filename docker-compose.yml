@@ -101,6 +101,8 @@ services:
       AREA3_PROGRAMAS_URL: http://programas:8080/api/programas
       AREA7_CALENDARIO_URL: http://administracion:8080
       AREA7_AUTORIZACION_URL: http://administracion:8080
+      POSTULACIONES_ADMINISTRACION_CLIENT_ID: ${POSTULACIONES_ADMINISTRACION_CLIENT_ID:-postulaciones-administracion}
+      POSTULACIONES_EVENTOS_CLIENT_ID: ${POSTULACIONES_EVENTOS_CLIENT_ID:-postulaciones-eventos}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;http://administracion:8080/internos/eventos;${EVENTOS_DESTINOS:-};${POSTULACIONES_EVENTOS_DESTINO_URL:-}"
       Hangfire__Habilitado: "true"
     ports: ["${POSTULACIONES_PORT:-5001}:8080"]
@@ -125,6 +127,8 @@ services:
       AREA3_PROGRAMAS_URL: ${AREA3_PROGRAMAS_URL:-http://programas:8080/api}   # condiciones de otorgamiento (HU-20)
       AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}   # conflictos del Coordinador (HU-22)
       AREA7_AUTORIZACION_URL: http://administracion:8080   # autorización dinámica D-A7-08 (HU-76/HU-77)
+      EVALUACION_ADMINISTRACION_CLIENT_ID: ${EVALUACION_ADMINISTRACION_CLIENT_ID:-evaluacion-administracion}
+      EVALUACION_EVENTOS_CLIENT_ID: ${EVALUACION_EVENTOS_CLIENT_ID:-evaluacion-eventos}
       EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-};${EVALUACION_EVENTOS_DESTINO_URL:-}"
       Hangfire__Habilitado: "true"          # despacho del outbox sobre la misma base del servicio
@@ -147,6 +151,8 @@ services:
       AREA7_CALENDARIO_URL: http://administracion:8080
       AREA7_AUTORIZACION_URL: http://administracion:8080
       AREA7_ADMINISTRACION_URL: http://administracion:8080
+      PROGRAMAS_ADMINISTRACION_CLIENT_ID: ${PROGRAMAS_ADMINISTRACION_CLIENT_ID:-programas-administracion}
+      PROGRAMAS_EVENTOS_CLIENT_ID: ${PROGRAMAS_EVENTOS_CLIENT_ID:-programas-eventos}
       # Emisor de los tokens de las pantallas (el navegador entra por localhost); los servicios usan keycloak:8080.
       PROGRAMAS_KEYCLOAK_ISSUER: ${PROGRAMAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       PROGRAMAS_GESTION_BECAS_EVENTOS_URL: ${PROGRAMAS_GESTION_BECAS_EVENTOS_URL:-http://gestion-de-becas:8080/internos/eventos}
@@ -179,6 +185,7 @@ services:
       DESEMBOLSOS_PROGRAMAS_CLIENT_ID: ${DESEMBOLSOS_PROGRAMAS_CLIENT_ID:-desembolsos-programas}
       DESEMBOLSOS_SEGUIMIENTO_CLIENT_ID: ${DESEMBOLSOS_SEGUIMIENTO_CLIENT_ID:-desembolsos-seguimiento}
       DESEMBOLSOS_IDENTIDAD_CLIENT_ID: ${DESEMBOLSOS_IDENTIDAD_CLIENT_ID:-desembolsos-identidad}
+      DESEMBOLSOS_EVENTOS_CLIENT_ID: ${DESEMBOLSOS_EVENTOS_CLIENT_ID:-desembolsos-eventos}
       DESEMBOLSOS_CLAVES_RUTA: /app/claves
       DESEMBOLSOS_PROGRAMAS_EVENTOS_URL: ${DESEMBOLSOS_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       DESEMBOLSOS_PRESUPUESTO_SIMULADO: ${DESEMBOLSOS_PRESUPUESTO_SIMULADO:-false}
@@ -225,6 +232,7 @@ services:
       IDENTIDAD_URL: http://administracion:8080
       IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
       GESTION_BECAS_IDENTIDAD_CLIENT_ID: ${GESTION_BECAS_IDENTIDAD_CLIENT_ID:-gestion-becas-identidad}
+      GESTION_BECAS_EVENTOS_CLIENT_ID: ${GESTION_BECAS_EVENTOS_CLIENT_ID:-gestion-becas-eventos}
       AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
       AREA7_CALENDARIO_URL: http://administracion:8080   # resolución de periodoAcademicoId → código AAAA-N (D1)
       Hangfire__Habilitado: "true"
@@ -255,6 +263,7 @@ services:
       COMUNICACIONES_PROGRAMAS_URL: http://programas:8080
       COMUNICACIONES_POSTULACIONES_CLIENT_ID: ${COMUNICACIONES_POSTULACIONES_CLIENT_ID:-comunicaciones-postulaciones}
       COMUNICACIONES_PROGRAMAS_CLIENT_ID: ${COMUNICACIONES_PROGRAMAS_CLIENT_ID:-comunicaciones-programas}
+      COMUNICACIONES_EVENTOS_CLIENT_ID: ${COMUNICACIONES_EVENTOS_CLIENT_ID:-comunicaciones-eventos}
       EVENTOS_DESTINOS: "http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${COMUNICACIONES_PORT:-5006}:8080"]
@@ -284,6 +293,7 @@ services:
       REPORTERIA_ADMINISTRACION_CLIENT_ID: ${REPORTERIA_ADMINISTRACION_CLIENT_ID:-reporteria-administracion}
       REPORTERIA_AUDITORIA_CLIENT_ID: ${REPORTERIA_AUDITORIA_CLIENT_ID:-reporteria-auditoria}
       REPORTERIA_D8_CLIENT_ID: ${REPORTERIA_D8_CLIENT_ID:-gestion-becas-d8}
+      REPORTERIA_EVENTOS_CLIENT_ID: ${REPORTERIA_EVENTOS_CLIENT_ID:-reporteria-eventos}
       REPORTERIA_URL_PUBLICA: ${REPORTERIA_URL_PUBLICA:-http://localhost:5008}   # enlace de descarga que recibe el donante
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
@@ -310,6 +320,7 @@ services:
       AREA3_PROGRAMAS_URL: http://programas:8080
       AREA5_GESTION_BECAS_URL: http://gestion-de-becas:8080
       ADMINISTRACION_CALENDARIO_CLIENT_ID: ${ADMINISTRACION_CALENDARIO_CLIENT_ID:-administracion-calendario}
+      ADMINISTRACION_EVENTOS_CLIENT_ID: ${ADMINISTRACION_EVENTOS_CLIENT_ID:-administracion-eventos}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;http://evaluacion:8080/internos/eventos;${EVENTOS_DESTINOS:-}"
       Hangfire__Habilitado: "true"
     ports: ["${ADMINISTRACION_PORT:-5007}:8080"]

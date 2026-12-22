@@ -78,7 +78,7 @@ public sealed class UsuariosApiTests : IClassFixture<ApiDePrueba>
             new { tipo = TipoDeUsuario.Coordinador, alcance = TipoDeAlcance.Programas, programas = new[] { b } }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var permisos = await _api.CreateClient().GetFromJsonAsync<PermisosDelUsuarioDto>($"internos/usuarios/{coordinador.Id}/permisos", ApiJson.Opciones);
+        var permisos = await _api.ClienteDeServicio().GetFromJsonAsync<PermisosDelUsuarioDto>($"internos/usuarios/{coordinador.Id}/permisos", ApiJson.Opciones);
         permisos!.Programas.Should().Equal(b);
         permisos.Permisos.Should().Contain(Permisos.VerificarPostulaciones);
         (await Outbox(nameof(PermisosDeUsuarioCambiados), coordinador.Id)).Should().Be(1);
@@ -96,7 +96,7 @@ public sealed class UsuariosApiTests : IClassFixture<ApiDePrueba>
         cuenta.Habilitada.Should().BeFalse();
         cuenta.SesionesCerradas.Should().Be(1);
         (await Outbox(nameof(UsuarioDesactivado), evaluador.Id, "fin de contrato")).Should().Be(1);
-        var permisos = await _api.CreateClient().GetFromJsonAsync<PermisosDelUsuarioDto>($"internos/usuarios/{evaluador.Id}/permisos", ApiJson.Opciones);
+        var permisos = await _api.ClienteDeServicio().GetFromJsonAsync<PermisosDelUsuarioDto>($"internos/usuarios/{evaluador.Id}/permisos", ApiJson.Opciones);
         permisos!.Activo.Should().BeFalse();
         permisos.Permisos.Should().BeEmpty();
 
@@ -175,7 +175,7 @@ public sealed class UsuariosApiTests : IClassFixture<ApiDePrueba>
             await db.SaveChangesAsync();
         }
 
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDeServicio();
         var contactoInterno = await cliente.GetFromJsonAsync<ContactoDelUsuarioDto>($"internos/usuarios/{interno.Id}/contacto", ApiJson.Opciones);
         contactoInterno.Should().Be(new ContactoDelUsuarioDto(interno.Id, "Persona de prueba", "interno-contacto@fundacion.test", true, TipoDeUsuario.Coordinador));
 

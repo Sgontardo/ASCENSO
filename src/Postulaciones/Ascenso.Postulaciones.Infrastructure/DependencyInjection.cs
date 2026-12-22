@@ -49,7 +49,10 @@ public static class DependencyInjection
         services.AddScoped<IBusquedaDePostulantes, BusquedaDePostulantes>();
         services.AddScoped<IConsultaUsoDePeriodo, ConsultaUsoDePeriodo>();
         services.AddHttpClient<Ascenso.Postulaciones.Application.Postulantes.Consultas.INombreDeCuentaPort, NombreDeCuentaHttp>(
-            c => c.Timeout = TimeSpan.FromSeconds(5));
+                c => c.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new AutenticacionDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), configuration, "ADMINISTRACION", opcional: true));
         services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         services.AddScoped<VerificadorDeDobleBeneficio>();
         services.AddScoped<IRegistroDeBitacora, RegistroDeBitacoraEf>();
@@ -221,7 +224,9 @@ public static class DependencyInjection
         else
         {
             services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), http => http.Timeout = TimeSpan.FromSeconds(15))
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new AutenticacionDeServicio(
+                    sp.GetRequiredService<IHttpClientFactory>(), configuration, "EVENTOS", opcional: true));
             services.AddScoped<IPublicadorDeIntegracion>(sp => new PublicadorDeIntegracionHttp(
                 sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(PublicadorDeIntegracionHttp)),
                 destinos,

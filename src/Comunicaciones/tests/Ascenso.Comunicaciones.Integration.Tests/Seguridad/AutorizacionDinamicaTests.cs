@@ -204,7 +204,7 @@ public sealed class AutorizacionDinamicaTests : IClassFixture<ApiDePrueba>
             ocurridoEn = DateTimeOffset.UtcNow, actor = cuenta, programaId = programa, personaId = cuenta,
             datos = new { postulacionId = postulacion }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 
         var postulante = _api.ClienteDe("Postulante", sujeto: cuenta);

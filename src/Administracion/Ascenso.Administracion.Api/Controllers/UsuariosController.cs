@@ -101,7 +101,7 @@ public sealed class UsuariosController : ControllerBase
 /// </summary>
 [ApiController]
 [Route("internos/usuarios")]
-[AllowAnonymous]
+[Authorize(Policy = ClaimsDeAscenso.PoliticaServicioInterno)]
 [ApiExplorerSettings(IgnoreApi = true)]
 [Produces("application/json")]
 public sealed class UsuariosInternosController : ControllerBase

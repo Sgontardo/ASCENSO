@@ -45,13 +45,17 @@ public static class DependencyInjection
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient<Application.Pausas.IAccesoAPausas, AccesoAPausasHttp>(http =>
         {
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<Application.Pausas.IConsultasDePausa, ConsultasDePausa>();
         services.AddSingleton<ClienteFirebaseAlmacen>();
         services.AddScoped<Application.Pausas.ILectorDeJustificante, AlmacenDeArchivos>();
@@ -65,7 +69,9 @@ public static class DependencyInjection
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<Application.Seguimiento.IConsecuencias, Consecuencias>();
         services.TryAddSingleton<IReloj, RelojDelSistema>();
         services.AddSingleton(_ => TimeZoneInfo.FindSystemTimeZoneById(
@@ -75,13 +81,17 @@ public static class DependencyInjection
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient<IAutorizacionDeRevocacion, AutorizacionDeRevocacionHttp>(http =>
         {
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<Application.Periodos.IConsultaUsoDePeriodo, ConsultaUsoDePeriodo>();
         services.AddHttpClient<IServicioOtp, Seguridad.ServicioOtpIdentidad>(http =>
         {
@@ -111,7 +121,9 @@ public static class DependencyInjection
         services.AddScoped<IBecasQueries, BecasQueries>();
         services.AddScoped<Application.LineaDeTiempo.IFuenteDeLineaDeTiempo, FuenteLocalDeLineaDeTiempo>();
         services.AddHttpClient<Application.LineaDeTiempo.IContextoDePersonal, Mensajeria.ContextoDePersonalHttp>(http => http.Timeout = TimeSpan.FromSeconds(5))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient<Application.LineaDeTiempo.IReporteriaDeBecas, Mensajeria.ReporteriaDeBecasHttp>(http => http.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<Application.Pausas.IPausasDelTitular, PausasDelTitular>();
@@ -138,7 +150,9 @@ public static class DependencyInjection
         services.AddSingleton<TraductorDeEventosDeOutbox>();
         services.AddScoped<DespachadorDeOutbox>();
         services.AddHttpClient(DespachadorDeOutbox.NombreHttpClient, http => http.Timeout = TimeSpan.FromSeconds(15))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>(), "GESTION_BECAS_EVENTOS"));
         services.AddHttpClient(DespachadorDeOutbox.NombreHttpClientProgramas, http => http.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 

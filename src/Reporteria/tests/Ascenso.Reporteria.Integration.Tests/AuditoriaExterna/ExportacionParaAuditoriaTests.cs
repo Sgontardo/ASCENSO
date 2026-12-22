@@ -381,7 +381,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     private async Task Publicar(string tipo, string origen, object contenido, DateTimeOffset? cuando = null)
     {
         var sobre = new SobreDePrueba(Guid.NewGuid(), tipo, origen, cuando ?? DateTimeOffset.UtcNow, "prueba", contenido);
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre);
         respuesta.IsSuccessStatusCode.Should().BeTrue(await respuesta.Content.ReadAsStringAsync());
     }
 
