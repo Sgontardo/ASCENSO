@@ -174,7 +174,7 @@ public sealed class TiposDeUsuarioApiTests : IClassFixture<ApiDePrueba>
     }
 
     private async Task<IReadOnlyCollection<string>> Permisos_(Guid usuarioId) =>
-        (await _api.CreateClient().GetFromJsonAsync<PermisosDelUsuarioDto>($"internos/usuarios/{usuarioId}/permisos", ApiJson.Opciones))!.Permisos;
+        (await _api.ClienteDeServicio().GetFromJsonAsync<PermisosDelUsuarioDto>($"internos/usuarios/{usuarioId}/permisos", ApiJson.Opciones))!.Permisos;
 
     private static async Task DebeSer(HttpResponseMessage respuesta, HttpStatusCode estado, string codigo)
     {

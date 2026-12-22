@@ -147,7 +147,7 @@ public sealed class ConsultaDeBitacoraTests : IClassFixture<ApiDePrueba>
         (string, string)? estados = null, string? justificacion = null, Guid? persona = null, Guid? programa = null)
     {
         var registroId = Guid.NewGuid();
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", BitacoraDeAuditoriaTests.Sobre(registroId, new
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", BitacoraDeAuditoriaTests.Sobre(registroId, new
         {
             registroId,
             accion,

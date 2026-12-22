@@ -39,7 +39,7 @@ public sealed class BitacoraDeAuditoriaTests : IClassFixture<ApiDePrueba>
             datos = new { numeroDeCuenta = "01020000111234564821", ingresoFamiliar = 500 }
         });
 
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDeServicio();
         await cliente.PostAsJsonAsync("internos/eventos", sobre);
         await cliente.PostAsJsonAsync("internos/eventos", sobre with { eventoId = Guid.NewGuid() }); // reenvío con otro sobre
         await Procesar();
@@ -57,7 +57,7 @@ public sealed class BitacoraDeAuditoriaTests : IClassFixture<ApiDePrueba>
     {
         var eventoId = Guid.NewGuid();
         var datos = JsonSerializer.Serialize(new { ofertaId = Guid.NewGuid(), proceso = "ExpiracionDeOfertas" });
-        await _api.CreateClient().PostAsJsonAsync("internos/eventos", Sobre(eventoId, new
+        await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", Sobre(eventoId, new
         {
             eventoId, evento = "OfertaExpirada", agregado = "Oferta",
             actorId = Guid.Parse("00000000-0000-0000-0000-00000000a5c0"), actorRol = "Sistema", datos

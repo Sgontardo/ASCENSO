@@ -23,7 +23,7 @@ public sealed class BaseDelServicioTests : IClassFixture<ApiDePrueba>
     [Fact]
     public async Task LaBandejaDeEventosDescartaLosDuplicados()
     {
-        var cliente = _api.CreateClient();
+        var cliente = _api.ClienteDeServicio();
         var sobre = new { eventoId = Guid.NewGuid(), tipo = "EventoDePrueba", origen = "Ascenso.Pruebas",
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba", contenido = new { valor = 1 } };
 

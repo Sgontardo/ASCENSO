@@ -27,7 +27,7 @@ public sealed class ConflictosDeInteresController : ControllerBase
     /// cliente aún no envía token; solo responde un sí o un no sobre dos identificadores.
     /// </summary>
     [HttpGet]
-    [AllowAnonymous]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaServicioInterno)]
     [ProducesResponseType(typeof(TieneConflictoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Consultar([FromQuery] Guid declaranteId, [FromQuery] Guid postulanteId, CancellationToken ct) =>

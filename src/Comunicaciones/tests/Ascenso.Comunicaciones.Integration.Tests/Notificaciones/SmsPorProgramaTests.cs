@@ -93,7 +93,7 @@ public sealed class SmsPorProgramaTests : IClassFixture<ApiDePrueba>
         new(Guid.NewGuid(), tipo, "Ascenso.Pruebas", DateTimeOffset.UtcNow, "prueba", contenido);
 
     private async Task Publicar(SobreDePrueba sobre) =>
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
 
     private Task ProcesarBandeja() =>
         _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();

@@ -39,6 +39,7 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
     private readonly IContainer _correo;
     private readonly IContainer _keycloak;
     private string _secretoAdministracion = string.Empty;
+    private string _secretoServicio = string.Empty;
 
     public KeycloakDePrueba()
     {
@@ -78,6 +79,9 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
         var clientes = await http.GetFromJsonAsync<JsonElement>($"{admin}/clients?clientId=administracion-admin");
         var id = clientes[0].GetProperty("id").GetString();
         _secretoAdministracion = (await http.GetFromJsonAsync<JsonElement>($"{admin}/clients/{id}/client-secret")).GetProperty("value").GetString()!;
+        var clientesServicio = await http.GetFromJsonAsync<JsonElement>($"{admin}/clients?clientId=gestion-becas-identidad");
+        var idServicio = clientesServicio[0].GetProperty("id").GetString();
+        _secretoServicio = (await http.GetFromJsonAsync<JsonElement>($"{admin}/clients/{idServicio}/client-secret")).GetProperty("value").GetString()!;
         // Cliente de pruebas con concesión directa, el claim amr y la audiencia de Administración (como ascenso-web).
         (await http.PostAsJsonAsync($"{admin}/clients", new
         {
@@ -107,6 +111,24 @@ public sealed class KeycloakDePrueba : WebApplicationFactory<Program>, IAsyncLif
             clientId = ClienteDelNavegador, publicClient = true, standardFlowEnabled = true, directAccessGrantsEnabled = false,
             redirectUris = new[] { "http://localhost/*" }
         })).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Cliente con JWT M2M real (client_credentials de gestion-becas-identidad, rol Integracion, sin OTP).</summary>
+    public async Task<HttpClient> ClienteDeServicio()
+    {
+        using var http = new HttpClient();
+        using var respuesta = await http.PostAsync($"{UrlDeKeycloak}/realms/ascenso/protocol/openid-connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "client_credentials",
+                ["client_id"] = "gestion-becas-identidad",
+                ["client_secret"] = _secretoServicio
+            }));
+        respuesta.EnsureSuccessStatusCode();
+        var token = (await respuesta.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString()!;
+        var cliente = CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return cliente;
     }
 
     /// <summary>

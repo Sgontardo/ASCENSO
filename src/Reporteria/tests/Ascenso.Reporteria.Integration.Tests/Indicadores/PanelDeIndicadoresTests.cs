@@ -185,7 +185,7 @@ public sealed class PanelDeIndicadoresTests : IClassFixture<ApiDePrueba>
 
     private async Task PublicarPostulacion(string nombre, object datos, DateTimeOffset? cuando = null)
     {
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", new
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", new
         {
             eventoId = Guid.NewGuid(), nombre, version = 1, origen = "Ascenso.Postulaciones", ocurridoEn = cuando ?? EnElPeriodo,
             actor = "prueba", datos
@@ -196,7 +196,7 @@ public sealed class PanelDeIndicadoresTests : IClassFixture<ApiDePrueba>
     private async Task Publicar(string tipo, object contenido, DateTimeOffset? cuando = null)
     {
         var sobre = new SobreDePrueba(Guid.NewGuid(), tipo, "Ascenso.Programas", cuando ?? EnElPeriodo, "prueba", contenido);
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre);
         respuesta.IsSuccessStatusCode.Should().BeTrue(await respuesta.Content.ReadAsStringAsync());
     }
 

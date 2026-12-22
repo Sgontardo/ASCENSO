@@ -29,7 +29,7 @@ public sealed class ConflictosApiTests : IClassFixture<ApiDePrueba>
         new { postulanteId = postulante, causa = "Parentesco", explicacion, confirmado };
 
     private async Task<bool> TieneConflicto(Guid declarante, Guid postulante) =>
-        (await _api.CreateClient().GetFromJsonAsync<TieneConflictoDto>(
+        (await _api.ClienteDeServicio().GetFromJsonAsync<TieneConflictoDto>(
             $"api/conflictos-de-interes?declaranteId={declarante}&postulanteId={postulante}", ApiJson.Opciones))!.TieneConflicto;
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class ConflictosApiTests : IClassFixture<ApiDePrueba>
             }
         };
 
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await TieneConflicto(evaluador, postulante)).Should().BeFalse(); // todavía en la bandeja
 
         var procesador = _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>();
@@ -147,8 +147,8 @@ public sealed class ConflictosApiTests : IClassFixture<ApiDePrueba>
         (await TieneConflicto(evaluador, postulante)).Should().BeTrue();
 
         // Reentrega del mismo evento: la bandeja lo descarta; un evento nuevo con la misma pareja no duplica.
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", new { eventoId = Guid.NewGuid(), sobre.tipo, sobre.origen,
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", new { eventoId = Guid.NewGuid(), sobre.tipo, sobre.origen,
             sobre.ocurridoEn, sobre.correlacion, sobre.contenido })).StatusCode.Should().Be(HttpStatusCode.OK);
         await procesador.ProcesarPendientes();
 

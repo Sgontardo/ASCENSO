@@ -94,7 +94,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
                 coordinadorId = alCoordinador ? (Guid?)ApiDePrueba.PostulanteConCorreo : null
             }
         };
-        using var emisor = _api.CreateClient();
+        using var emisor = _api.ClienteDeServicio();
         (await emisor.PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await emisor.PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await ProcesarBandeja();
@@ -565,7 +565,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
         new(Guid.NewGuid(), tipo, "Ascenso.Pruebas", DateTimeOffset.UtcNow, "prueba", contenido);
 
     private async Task Publicar(SobreDePrueba sobre) =>
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
 
     private Task ProcesarBandeja() => _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
 

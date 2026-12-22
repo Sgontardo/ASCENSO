@@ -205,7 +205,7 @@ public sealed class DesactivacionDeEvaluadorTests : IClassFixture<ApiDePrueba>
         await Publicar(Guid.NewGuid(), tipo, "Ascenso.Pruebas", contenido);
 
     private async Task Publicar(Guid eventoId, string tipo, string origen, object contenido) =>
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", new
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", new
         {
             eventoId, tipo, origen, ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba", contenido
         })).StatusCode.Should().Be(HttpStatusCode.OK);

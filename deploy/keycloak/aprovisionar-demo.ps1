@@ -94,6 +94,13 @@ $script:VariablesDeSecreto = @{
     'programas-comunicaciones'      = 'PROGRAMAS_COMUNICACIONES_CLIENT_SECRET'
     'gestion-becas-administracion'  = 'GESTION_BECAS_ADMINISTRACION_CLIENT_SECRET'
     'desembolsos-eventos'           = 'DESEMBOLSOS_EVENTOS_CLIENT_SECRET'
+    'postulaciones-eventos'         = 'POSTULACIONES_EVENTOS_CLIENT_SECRET'
+    'evaluacion-eventos'            = 'EVALUACION_EVENTOS_CLIENT_SECRET'
+    'programas-eventos'             = 'PROGRAMAS_EVENTOS_CLIENT_SECRET'
+    'gestion-becas-eventos'         = 'GESTION_BECAS_EVENTOS_CLIENT_SECRET'
+    'comunicaciones-eventos'        = 'COMUNICACIONES_EVENTOS_CLIENT_SECRET'
+    'reporteria-eventos'            = 'REPORTERIA_EVENTOS_CLIENT_SECRET'
+    'administracion-eventos'        = 'ADMINISTRACION_EVENTOS_CLIENT_SECRET'
 }
 
 function Leer-Env {
@@ -556,7 +563,9 @@ try {
         'desembolsos-identidad', 'gestion-becas-identidad',
         'gestion-becas-configuracion-academica', 'gestion-becas-presupuesto', 'gestion-becas-d8',
         'postulaciones-administracion', 'evaluacion-administracion', 'programas-administracion',
-        'programas-comunicaciones', 'gestion-becas-administracion', 'desembolsos-eventos'
+        'programas-comunicaciones', 'gestion-becas-administracion', 'desembolsos-eventos',
+        'postulaciones-eventos', 'evaluacion-eventos', 'programas-eventos', 'gestion-becas-eventos',
+        'comunicaciones-eventos', 'reporteria-eventos', 'administracion-eventos'
     )
     foreach ($clientId in $clientesDeServicio) {
         $accion = Asegurar-ClienteDeServicio -ClientId $clientId

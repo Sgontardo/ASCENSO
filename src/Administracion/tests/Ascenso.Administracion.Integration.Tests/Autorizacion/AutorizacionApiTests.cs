@@ -23,7 +23,7 @@ public sealed class AutorizacionApiTests : IClassFixture<ApiDePrueba>
     public AutorizacionApiTests(ApiDePrueba api) => _api = api;
 
     private HttpClient Direccion => _api.ClienteDe("Direccion");
-    private HttpClient Interno => _api.CreateClient();
+    private HttpClient Interno => _api.ClienteDeServicio();
 
     [Fact]
     public async Task CA_77_2_Y_CA_76_1_ElPermisoDelTipoDecideLaOperacionDesdeLaSiguiente()

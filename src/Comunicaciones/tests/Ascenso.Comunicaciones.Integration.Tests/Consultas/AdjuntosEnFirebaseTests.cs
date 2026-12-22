@@ -184,7 +184,7 @@ public sealed class AdjuntosEnFirebaseTests : IClassFixture<ApiDePrueba>
             ocurridoEn = DateTimeOffset.UtcNow, actor = cuenta, programaId = ApiDePrueba.ProgramaConCoordinador, personaId = cuenta,
             datos = new { postulacionId = postulacion }
         };
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await _api.Services.GetRequiredService<ProcesadorDeEventosRecibidos>().ProcesarPendientes();
         return (cuenta, postulacion);
     }

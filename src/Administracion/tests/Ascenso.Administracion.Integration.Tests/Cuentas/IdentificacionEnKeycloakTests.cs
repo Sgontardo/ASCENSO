@@ -39,7 +39,7 @@ public sealed class IdentificacionEnKeycloakTests
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba-identificacion-comun",
             contenido = new { cuentaId, personaId = Guid.NewGuid(), identificacion = "V-12345678" }
         };
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         await Procesar();
 
@@ -78,7 +78,7 @@ public sealed class IdentificacionEnKeycloakTests
                 ["OcurridoEn"] = DateTimeOffset.UtcNow
             }
         };
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         await Procesar();
 
@@ -104,7 +104,7 @@ public sealed class IdentificacionEnKeycloakTests
                 ["CamposCambiados"] = new[] { "Identificacion" }
             }
         };
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         await Procesar();
 
@@ -122,7 +122,7 @@ public sealed class IdentificacionEnKeycloakTests
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba-identificacion-compuesta",
             contenido = new { cuentaId, personaId = Guid.NewGuid(), tipoIdentificacion = "V", numeroIdentificacion = "55555555" }
         };
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         await Procesar();
 
@@ -141,7 +141,7 @@ public sealed class IdentificacionEnKeycloakTests
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba-identificacion-idempotencia",
             contenido = new { cuentaId, personaId = Guid.NewGuid(), identificacion = "V-12345678" }
         };
-        var cliente = _api.CreateClient();
+        var cliente = await _api.ClienteDeServicio();
         (await cliente.PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         await Procesar();
         (await _api.AtributosDeUsuario(cuentaId))["identificacion"].Should().Equal("V-12345678");
@@ -173,7 +173,7 @@ public sealed class IdentificacionEnKeycloakTests
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba-identificacion-historico",
             contenido = new { cuentaId, postulanteId = Guid.NewGuid(), camposCambiados = new[] { "telefono" } }
         };
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         await Procesar();
 
@@ -195,7 +195,7 @@ public sealed class IdentificacionEnKeycloakTests
             ocurridoEn = DateTimeOffset.UtcNow, correlacion = "prueba-identificacion-reintento",
             contenido = new { cuentaId = cuentaInexistente, personaId = Guid.NewGuid(), identificacion = "V-12345678" }
         };
-        var respuesta = await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre);
+        var respuesta = await (await _api.ClienteDeServicio()).PostAsJsonAsync("internos/eventos", sobre);
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         await Procesar();
 

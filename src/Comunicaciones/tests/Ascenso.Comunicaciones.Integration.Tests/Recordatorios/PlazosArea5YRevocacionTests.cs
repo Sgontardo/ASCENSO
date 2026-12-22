@@ -296,7 +296,7 @@ public sealed class PlazosArea5YRevocacionTests : IClassFixture<ApiDePrueba>
     private async Task<SobreDePrueba> Publicar(string tipo, object contenido)
     {
         var sobre = new SobreDePrueba(Guid.NewGuid(), tipo, "Ascenso.Pruebas", DateTimeOffset.UtcNow, "prueba", contenido);
-        (await _api.CreateClient().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/eventos", sobre)).StatusCode.Should().Be(HttpStatusCode.OK);
         return sobre;
     }
 
