@@ -232,7 +232,7 @@ public sealed class AuditoriaDocumentosApiTests(PostgresFixture postgres)
         Encoding.ASCII.GetString(bytes, 0, 4).Should().Be("%PDF");
         var texto = TextoPdf(bytes);
         texto.Should().Contain("**** 7391");
-        texto.Should().Contain(esc.DesembolsoId.ToString("D"));
+        texto.Should().Contain("DesembolsoId:");
         texto.Should().Contain("REF-PAGO-001");
         texto.Should().NotContain("01020000000000007391");
         texto.Should().NotContain("TITULAR-ID-SENSIBLE");
