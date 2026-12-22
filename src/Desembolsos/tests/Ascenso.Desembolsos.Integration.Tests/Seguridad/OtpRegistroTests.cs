@@ -83,4 +83,18 @@ public class OtpRegistroTests
 
         accion.Should().Throw<InvalidOperationException>().WithMessage("*IDENTIDAD_URL*");
     }
+
+    [Fact]
+    public void Resolver_ConCredencialesM2M_ResuelveProveedorDeTokenDeServicio()
+    {
+        var sp = Construir(Config(
+            ("IDENTIDAD_URL", "http://identidad.test"),
+            ("KEYCLOAK_URL", "http://keycloak.test"),
+            ("KEYCLOAK_REALM", "ascenso"),
+            ("DESEMBOLSOS_IDENTIDAD_CLIENT_ID", "desembolsos-identidad"),
+            ("DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET", "secreto-de-prueba")), esDesarrollo: true);
+
+        sp.GetRequiredService<ProveedorDeTokenDeServicio>().Should().NotBeNull();
+        Resolver(sp).Should().BeOfType<ServicioOtpIdentidad>();
+    }
 }

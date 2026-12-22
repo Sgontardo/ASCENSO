@@ -5,6 +5,7 @@ using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Domain.DatosDePago;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
 using Ascenso.Desembolsos.Infrastructure.Persistencia;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -105,6 +106,7 @@ public class SerializadorYPublicadorTests
         var manejador = new ProgramasFalso();
         var servicios = new ServiceCollection().AddLogging().AgregarMensajeria(configuracion, "sin-base");
         servicios.AddHttpClient("EventosDeDesembolsosParaProgramas").ConfigurePrimaryHttpMessageHandler(() => manejador);
+        servicios.AddHttpClient(ProveedorDeTokenDeServicio.NombreCliente).ConfigurePrimaryHttpMessageHandler(() => manejador);
         using var proveedor = servicios.BuildServiceProvider();
         using var alcance = proveedor.CreateScope();
         var publicador = alcance.ServiceProvider.GetRequiredService<IPublicadorDeIntegracion>();
@@ -171,6 +173,7 @@ public class SerializadorYPublicadorTests
         var otros = new ProgramasFalso(HttpStatusCode.OK, exigeToken: false);
         var servicios = new ServiceCollection().AddLogging().AgregarMensajeria(configuracion, "sin-base");
         servicios.AddHttpClient("EventosDeDesembolsosParaProgramas").ConfigurePrimaryHttpMessageHandler(() => programas);
+        servicios.AddHttpClient(ProveedorDeTokenDeServicio.NombreCliente).ConfigurePrimaryHttpMessageHandler(() => programas);
         servicios.AddHttpClient(nameof(PublicadorDeIntegracionHttp)).ConfigurePrimaryHttpMessageHandler(() => otros);
         var proveedor = servicios.BuildServiceProvider();
         return (proveedor.CreateScope().ServiceProvider.GetRequiredService<IPublicadorDeIntegracion>(), programas, otros, proveedor);

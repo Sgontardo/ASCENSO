@@ -55,8 +55,13 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
     private static readonly SymmetricSecurityKey Clave = new(RandomNumberGenerator.GetBytes(32));
 
     private readonly PostgresFixture _pg;
+    private readonly IReadOnlyDictionary<string, string?> _configuracionExtra;
 
-    public ApiDePrueba(PostgresFixture pg) => _pg = pg;
+    public ApiDePrueba(PostgresFixture pg, IReadOnlyDictionary<string, string?>? configuracionExtra = null)
+    {
+        _pg = pg;
+        _configuracionExtra = configuracionExtra ?? new Dictionary<string, string?>();
+    }
 
     public bool LimitarOtp { get; init; }
 
@@ -85,6 +90,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         builder.UseSetting("Hangfire:Habilitado", "false");
         builder.UseSetting("SEGUIMIENTO_SIMULADO", "true");
         builder.UseSetting("AREA7_CALENDARIO_SIMULADO", "true");
+        foreach (var (clave, valor) in _configuracionExtra)
+            builder.UseSetting(clave, valor);
 
         builder.ConfigureTestServices(services =>
         {
@@ -107,7 +114,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
 
     public static string Token(
         UsuarioId sujeto, IEnumerable<string> roles, BecarioId? becarioId,
-        string? identificacion = "V-12345678", bool segundoFactor = true)
+        string? identificacion = "V-12345678", bool segundoFactor = true, string? azp = null)
     {
         var claims = new Dictionary<string, object>
         {
@@ -117,6 +124,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         };
         if (becarioId is { } b) claims["becarioId"] = b.Valor.ToString();
         if (identificacion is not null) claims["identificacion"] = identificacion;
+        if (azp is not null) claims["azp"] = azp;
 
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

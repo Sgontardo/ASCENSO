@@ -2,6 +2,7 @@ using Hangfire;
 using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Infrastructure.Integracion;
 using Ascenso.Desembolsos.Infrastructure.Revisiones;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Hangfire.PostgreSql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,7 @@ public static class MensajeriaExtensions
         services.AddTransient<TrabajoAlertarRevisionesDeSuspension>();
         services.AddScoped<INotificadorDeIncidenciasAlBecario, NotificadorDeIncidenciasEnLog>();
         services.AddScoped<IManejadorDeOutbox, ManejadorOutboxDeIncidenciaDePago>();
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
 
         var destinosConfigurados = PublicadorDeIntegracionHttp.DestinosDesde(
             configuracion[PublicadorDeIntegracionHttp.ClaveDestinos],
@@ -34,7 +36,12 @@ public static class MensajeriaExtensions
             .ToArray();
         if (destinos.Length > 0)
             services.AddHttpClient(nameof(PublicadorDeIntegracionHttp), c => c.Timeout = TimeSpan.FromSeconds(15))
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(),
+                    configuracion,
+                    "DESEMBOLSOS_EVENTOS_CLIENT_ID",
+                    "DESEMBOLSOS_EVENTOS_CLIENT_SECRET"));
         if (destinoProgramas is not null)
             services.AddHttpClient(PublicadorParaProgramas.NombreCliente, http => http.Timeout = TimeSpan.FromSeconds(15))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

@@ -3,6 +3,7 @@ using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Application.Revisiones;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Domain.Revisiones;
+using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,8 +77,14 @@ internal static class RevisionesExtensions
         services.AddSingleton(ajustes.Politica);
         services.AddScoped<AlertarRevisionesDeSuspensionService>();
         services.AddSingleton<IEjecutarAvisoDeRevision, EjecutarAvisoDeRevision>();
+        services.AgregarProveedorDeTokenDeServicio(config);
         services.AddHttpClient<IAlcanceDeAlertasDeRevision, AlcanceDeAlertasHttp>(http => http.Timeout = TimeSpan.FromSeconds(5))
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(),
+                    config,
+                    "DESEMBOLSOS_IDENTIDAD_CLIENT_ID",
+                    "DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET"));
         services.RemoveAll<IRequestHandler<RegistrarAvisoDeRevisionVencida, Result>>();
         services.AddScoped<IRequestHandler<RegistrarAvisoDeRevisionVencida, Result>>(sp => new RegistrarAvisoDeRevisionVencidaHandler(
             sp.GetRequiredService<IRevisionDeSuspensionRepository>(), sp.GetRequiredService<IBecasParaPagosRepository>(),

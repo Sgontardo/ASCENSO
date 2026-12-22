@@ -48,6 +48,7 @@ public static class ConfiguracionDeSeguridad
 
         services.AddHttpContextAccessor();
         services.AddScoped<Application.Abstracciones.IUsuarioActual, UsuarioActual>();
+        var clienteAuditoria = configuracion["DESEMBOLSOS_AUDITORIA_CLIENT_ID"]?.Trim();
 
         services.AddAuthorization(autorizacion =>
         {
@@ -67,6 +68,13 @@ public static class ConfiguracionDeSeguridad
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaIntegracion, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion));
+
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaAuditoriaInterna, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolIntegracion)
+                .RequireAssertion(contexto => string.IsNullOrWhiteSpace(clienteAuditoria)
+                    || contexto.User.Claims.Any(c => c.Type == ClaimsDeAscenso.ClienteAutorizado
+                        && string.Equals(c.Value, clienteAuditoria, StringComparison.Ordinal))));
 
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaFinanzasOIntegracion, politica => politica
                 .RequireAuthenticatedUser()
