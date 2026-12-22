@@ -4,6 +4,8 @@ using Ascenso.Desembolsos.Application.Abstracciones;
 using Ascenso.Desembolsos.Domain.Comun;
 using Ascenso.Desembolsos.Infrastructure.Seguridad;
 using Ascenso.Desembolsos.Integration.Tests.Apoyo;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ascenso.Desembolsos.Integration.Tests.Seguridad;
@@ -98,5 +100,154 @@ public class ServicioOtpIdentidadTests
         resultado.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             servicio.EmitirAsync(Guid.NewGuid(), "Op", "H", new CancellationToken(true)));
+    }
+
+    private sealed class ManejadorRegistro : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+
+        public ManejadorRegistro(Func<HttpRequestMessage, HttpResponseMessage> responder) => _responder = responder;
+
+        public List<string> Rutas { get; } = new();
+        public List<string?> Autorizaciones { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Rutas.Add(request.RequestUri!.AbsolutePath);
+            Autorizaciones.Add(request.Headers.Authorization?.ToString());
+            return Task.FromResult(_responder(request));
+        }
+    }
+
+    private static HttpResponseMessage Json(HttpStatusCode estado, object cuerpo) =>
+        new(estado) { Content = JsonContent.Create(cuerpo) };
+
+    private static (ServiceProvider Proveedor, ManejadorRegistro Identidad, ManejadorRegistro Keycloak) CrearProveedorM2M(
+        Func<HttpRequestMessage, HttpResponseMessage> identidad,
+        Func<HttpRequestMessage, HttpResponseMessage>? keycloak = null,
+        bool conCredenciales = true)
+    {
+        var datos = new Dictionary<string, string?>
+        {
+            ["IDENTIDAD_URL"] = "http://identidad.test",
+            ["KEYCLOAK_URL"] = "http://keycloak.test",
+            ["KEYCLOAK_REALM"] = "ascenso"
+        };
+        if (conCredenciales)
+        {
+            datos["DESEMBOLSOS_IDENTIDAD_CLIENT_ID"] = "desembolsos-identidad";
+            datos["DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET"] = "secreto-de-prueba";
+        }
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(datos).Build();
+        var identidadFalso = new ManejadorRegistro(identidad);
+        var keycloakFalso = new ManejadorRegistro(keycloak ?? (_ => Json(HttpStatusCode.OK,
+            new { access_token = "token-m2m", expires_in = 300 })));
+
+        var servicios = new ServiceCollection();
+        servicios.AddSingleton<IConfiguration>(config);
+        servicios.AddLogging();
+        servicios.AgregarServicioOtp(config, esDesarrollo: true);
+        servicios.AddHttpClient<IServicioOtp, ServicioOtpIdentidad>()
+            .ConfigurePrimaryHttpMessageHandler(() => identidadFalso);
+        servicios.AddHttpClient(ProveedorDeTokenDeServicio.NombreCliente)
+            .ConfigurePrimaryHttpMessageHandler(() => keycloakFalso);
+        return (servicios.BuildServiceProvider(), identidadFalso, keycloakFalso);
+    }
+
+    [Fact]
+    public async Task EmitirYValidar_ConCredencialesM2M_EnviaBearerSinReintentos()
+    {
+        var vence = ApoyoDePersistencia.Ahora.AddMinutes(5);
+        var (proveedor, identidad, keycloak) = CrearProveedorM2M(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("/emitir")
+                ? Json(HttpStatusCode.OK, new { venceEn = vence })
+                : Json(HttpStatusCode.OK, new { validadoEn = ApoyoDePersistencia.Ahora }));
+        using var _ = proveedor;
+        using var alcance = proveedor.CreateScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<IServicioOtp>();
+        var actor = Guid.NewGuid();
+
+        var emision = await servicio.EmitirAsync(actor, "Op", "H", default);
+        var validacion = await servicio.ValidarAsync(actor, "Op", "H", "123456", default);
+
+        emision.EsExito.Should().BeTrue();
+        validacion.EsExito.Should().BeTrue();
+        identidad.Rutas.Should().HaveCount(2);
+        identidad.Autorizaciones.Should().OnlyContain(a => a == "Bearer token-m2m");
+        keycloak.Rutas.Should().ContainSingle();
+        keycloak.Rutas[0].Should().EndWith("/protocol/openid-connect/token");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task EmitirYValidar_Ante401O403_DevuelveServicioNoDisponible(HttpStatusCode estado)
+    {
+        var (proveedor, identidad, _) = CrearProveedorM2M(_ => new HttpResponseMessage(estado));
+        using var _ = proveedor;
+        using var alcance = proveedor.CreateScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<IServicioOtp>();
+        var actor = Guid.NewGuid();
+
+        var emision = await servicio.EmitirAsync(actor, "Op", "H", default);
+        var validacion = await servicio.ValidarAsync(actor, "Op", "H", "123456", default);
+
+        emision.EsFallo.Should().BeTrue();
+        emision.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
+        emision.Error.Codigo.Should().NotBe("Otp.Incorrecto");
+        validacion.EsFallo.Should().BeTrue();
+        validacion.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
+        validacion.Error.Codigo.Should().NotBe("Otp.Incorrecto");
+        identidad.Rutas.Should().HaveCount(2);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    public async Task EmitirYValidar_CuandoKeycloakFalla_DevuelveServicioNoDisponible(HttpStatusCode estadoKeycloak)
+    {
+        var (proveedor, identidad, keycloak) = CrearProveedorM2M(
+            _ => new HttpResponseMessage(HttpStatusCode.OK),
+            _ => new HttpResponseMessage(estadoKeycloak));
+        using var _ = proveedor;
+        using var alcance = proveedor.CreateScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<IServicioOtp>();
+        var actor = Guid.NewGuid();
+
+        var emision = await servicio.EmitirAsync(actor, "Op", "H", default);
+        var validacion = await servicio.ValidarAsync(actor, "Op", "H", "123456", default);
+
+        emision.EsFallo.Should().BeTrue();
+        emision.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
+        emision.Error.Codigo.Should().NotBe("Otp.Incorrecto");
+        validacion.EsFallo.Should().BeTrue();
+        validacion.Error.Codigo.Should().Be(OtpErrors.CodigoServicioNoDisponible);
+        validacion.Error.Codigo.Should().NotBe("Otp.Incorrecto");
+        identidad.Rutas.Should().BeEmpty();
+        keycloak.Rutas.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task EmitirYValidar_SinCredencialesM2M_EnviaSinCabecera()
+    {
+        var vence = ApoyoDePersistencia.Ahora.AddMinutes(5);
+        var (proveedor, identidad, keycloak) = CrearProveedorM2M(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("/emitir")
+                ? Json(HttpStatusCode.OK, new { venceEn = vence })
+                : Json(HttpStatusCode.OK, new { validadoEn = ApoyoDePersistencia.Ahora }),
+            conCredenciales: false);
+        using var _ = proveedor;
+        using var alcance = proveedor.CreateScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<IServicioOtp>();
+        var actor = Guid.NewGuid();
+
+        var emision = await servicio.EmitirAsync(actor, "Op", "H", default);
+        var validacion = await servicio.ValidarAsync(actor, "Op", "H", "123456", default);
+
+        emision.EsExito.Should().BeTrue();
+        validacion.EsExito.Should().BeTrue();
+        identidad.Autorizaciones.Should().OnlyContain(a => a == null);
+        keycloak.Rutas.Should().BeEmpty();
     }
 }

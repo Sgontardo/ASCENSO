@@ -1,6 +1,8 @@
 using System.Security.Cryptography.X509Certificates;
 using Ascenso.Desembolsos.Application.Abstracciones;
+using Ascenso.Desembolsos.Application.Auditoria;
 using Ascenso.Desembolsos.Application.Revisiones;
+using Ascenso.Desembolsos.Infrastructure.Auditoria;
 using Ascenso.Desembolsos.Infrastructure.Calendario;
 using Ascenso.Desembolsos.Infrastructure.Eventos;
 using Ascenso.Desembolsos.Infrastructure.Mensajeria;
@@ -64,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<IDesembolsosPorResolverQueries>(
             sp => sp.GetRequiredService<CalendarioDeDesembolsosQueries>());
         services.AddScoped<IMisDesembolsosQueries, MisDesembolsosQueries>();
+        services.AddSingleton<GeneradorComprobanteAuditoriaPdf>();
+        services.AddScoped<IComprobanteDeAuditoriaQueries, ComprobanteDeAuditoriaQueries>();
         services.AddScoped<IConciliacionDePagosRepository, ConciliacionDePagosRepository>();
         services.AddScoped<IBecasParaPagosRepository, BecasParaPagosRepository>();
         services.AddScoped<IEventosProcesados, EventosProcesadosRepository>();
@@ -98,7 +102,12 @@ public static class DependencyInjection
             services.AddSingleton<IAlcanceDeProgramas>(new AlcanceSimulado(asignacion));
         else
             services.AddHttpClient<IAlcanceDeProgramas, AlcanceDeProgramasHttp>(c => c.Timeout = TimeSpan.FromSeconds(10))
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(),
+                    configuracion,
+                    "DESEMBOLSOS_IDENTIDAD_CLIENT_ID",
+                    "DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET"));
         if (esDesarrollo && configuracion.LeerBooleano("DESEMBOLSOS_PRESUPUESTO_SIMULADO"))
             services.AddSingleton<IPresupuestoProgramaPort, PresupuestoProgramaSimulado>();
         else

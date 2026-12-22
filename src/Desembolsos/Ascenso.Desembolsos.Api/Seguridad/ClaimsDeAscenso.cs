@@ -7,6 +7,7 @@ namespace Ascenso.Desembolsos.Api.Seguridad;
 public static class ClaimsDeAscenso
 {
     public const string Sujeto = "sub";
+    public const string ClienteAutorizado = "azp";
     public const string Reportes = "ReportesFinancieros";
     public const string RolesDelRealm = "realm_access";
     public const string BecarioId = "becarioId";
@@ -21,5 +22,6 @@ public static class ClaimsDeAscenso
     public const string PoliticaBecario = "Becario";
     public const string PoliticaAdministradorFinanciero = "AdministradorFinanciero";
     public const string PoliticaIntegracion = "Integracion";
+    public const string PoliticaAuditoriaInterna = "AuditoriaInterna";
     public const string PoliticaFinanzasOIntegracion = "AdministradorFinancieroOIntegracion";
 }

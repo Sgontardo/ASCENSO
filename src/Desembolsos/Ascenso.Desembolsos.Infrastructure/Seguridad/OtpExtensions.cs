@@ -38,11 +38,17 @@ public static class OtpExtensions
             || (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
             throw new InvalidOperationException($"{ClaveUrl} no es una URL http(s) válida.");
 
+        services.AgregarProveedorDeTokenDeServicio(configuracion);
         services.AddHttpClient<IServicioOtp, ServicioOtpIdentidad>(http =>
         {
             http.BaseAddress = baseUri;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+        .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
+            sp.GetRequiredService<ProveedorDeTokenDeServicio>(),
+            configuracion,
+            "DESEMBOLSOS_IDENTIDAD_CLIENT_ID",
+            "DESEMBOLSOS_IDENTIDAD_CLIENT_SECRET"));
         return services;
     }
 
