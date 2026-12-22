@@ -82,13 +82,21 @@ public static class DependencyInjection
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<Application.Periodos.IConsultaUsoDePeriodo, ConsultaUsoDePeriodo>();
         services.AddHttpClient<IServicioOtp, Seguridad.ServicioOtpIdentidad>(http =>
         {
             if (Uri.TryCreate(configuracion["IDENTIDAD_URL"], UriKind.Absolute, out var url)
                 && url.Scheme is "http" or "https" && url.UserInfo.Length == 0)
                 http.BaseAddress = url;
             http.Timeout = TimeSpan.FromSeconds(5);
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        })
+            .AddHttpMessageHandler(sp => new Seguridad.ManejadorDeTokenDeServicio(
+                sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetRequiredService<IConfiguration>()))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient(Seguridad.ManejadorDeTokenDeServicio.NombreClienteToken,
+                http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IBecaRepository, BecaRepository>();
         services.AddScoped<Application.Seguimiento.IAlertasDeReporte, AlertasDeReporte>();
         services.AddScoped<Application.Seguimiento.INotificador, NotificadorDeAlertasDeReporte>();

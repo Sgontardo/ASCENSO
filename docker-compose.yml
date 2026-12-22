@@ -219,6 +219,7 @@ services:
       GESTION_BECAS_KEYCLOAK_ISSUER: ${GESTION_BECAS_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       IDENTIDAD_URL: http://administracion:8080
       IDENTIDAD_SIMULADO: ${IDENTIDAD_SIMULADO:-false}
+      GESTION_BECAS_IDENTIDAD_CLIENT_ID: ${GESTION_BECAS_IDENTIDAD_CLIENT_ID:-gestion-becas-identidad}
       AREA7_AUTORIZACION_URL: ${AREA7_AUTORIZACION_URL:-http://administracion:8080}
       AREA7_CALENDARIO_URL: http://administracion:8080   # resolución de periodoAcademicoId → código AAAA-N (D1)
       Hangfire__Habilitado: "true"

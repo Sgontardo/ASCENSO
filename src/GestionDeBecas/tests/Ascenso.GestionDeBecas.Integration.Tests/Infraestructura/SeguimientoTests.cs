@@ -1,6 +1,9 @@
 using Ascenso.GestionDeBecas.Application.Seguimiento;
 using Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 using Ascenso.GestionDeBecas.Application.Abstracciones;
+using Ascenso.GestionDeBecas.Domain.Comun;
+using Ascenso.GestionDeBecas.Domain.Seguimiento;
+using Ascenso.GestionDeBecas.Infrastructure.Mensajeria;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -8,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 [Collection(ColeccionPostgres.Nombre)]
 public class SeguimientoTests(PostgresFixture postgres)
@@ -105,9 +109,9 @@ public class SeguimientoTests(PostgresFixture postgres)
         }
     }
     [Theory]
-    [InlineData(true, false, "ReporteAcademicoTardio")]
-    [InlineData(false, true, "RegistroDeBitacora")]
-    public async Task Solo_toma_mensajes_con_todos_sus_destinos(bool comunicaciones, bool reporteria, string listo)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Solo_toma_mensajes_con_todos_sus_destinos(bool comunicaciones, bool reporteria)
     {
         var destino = new Destino { Intentos = 1 };
         await using var bd = await postgres.CrearBaseMigradaAsync(s =>
@@ -130,11 +134,14 @@ public class SeguimientoTests(PostgresFixture postgres)
             });
         await db.SaveChangesAsync();
         var d = scope.ServiceProvider.GetRequiredService<Infrastructure.Mensajeria.DespachadorDeOutbox>();
-        Assert.Equal(1, await d.DespacharPendientesAsync());
+        var esperados = reporteria
+            ? new[] { "RegistroDeBitacora", "ReporteAcademicoTardio" }
+            : new[] { "ReporteAcademicoTardio" };
+        Assert.Equal(esperados.Length, await d.DespacharPendientesAsync());
         Assert.Equal(0, await d.DespacharPendientesAsync());
         var filas = await db.OutboxMensajes.AsNoTracking().ToListAsync();
-        Assert.Equal(listo, Assert.Single(filas.Where(x => x.ProcesadoEn != null)).Tipo);
-        Assert.All(filas.Where(x => x.Tipo != listo), x => Assert.Equal(0, x.Intentos));
+        Assert.Equal(esperados, filas.Where(x => x.ProcesadoEn != null).Select(x => x.Tipo).OrderBy(x => x).ToArray());
+        Assert.All(filas.Where(x => x.ProcesadoEn == null), x => Assert.Equal(0, x.Intentos));
         Assert.Equal(comunicaciones ? 2 : 1, destino.Intentos);
     }
 
@@ -200,6 +207,105 @@ public class SeguimientoTests(PostgresFixture postgres)
         Assert.Contains("ReporteAcademicoTardio", Assert.Single(destino.Historial.Distinct()));
         Assert.Equal(3, destino.Intentos);
     }
+    [Fact]
+    public async Task Despachador_ReporteAcademicoTardioSinComunicaciones_EntregaAReporteria()
+    {
+        var receptor = new ReceptorOutbox();
+        await using var bd = await postgres.CrearBaseMigradaAsync(
+            s => s.AddHttpClient("OutboxEventos").ConfigurePrimaryHttpMessageHandler(() => receptor),
+            new Dictionary<string, string?>
+            {
+                ["GESTION_BECAS_REPORTERIA_EVENTOS_URL"] = "https://reporteria/internos/eventos"
+            });
+        await using var scope = bd.CrearScope();
+        var db = scope.ServiceProvider.GetRequiredService<GestionDeBecasDbContext>();
+        var id = Guid.NewGuid();
+        db.OutboxMensajes.Add(new OutboxMensajeFila
+        {
+            Id = id,
+            Tipo = "ReporteAcademicoTardio",
+            Origen = "Ascenso.GestionDeBecas",
+            CreadoEn = DateTimeOffset.UtcNow,
+            OcurridoEn = DateTimeOffset.UtcNow,
+            Contenido = """{"becaId":"33333333-3333-3333-3333-333333333333","entregaTardia":true,"promedio":14.5,"escalaMaxima":20}"""
+        });
+        await db.SaveChangesAsync();
+        var despachador = scope.ServiceProvider.GetRequiredService<DespachadorDeOutbox>();
+
+        Assert.Equal(1, await despachador.DespacharPendientesAsync());
+
+        var enviado = Assert.Single(receptor.Enviados);
+        enviado.Ruta.Host.Should().Be("reporteria");
+        using var doc = JsonDocument.Parse(enviado.Cuerpo);
+        doc.RootElement.GetProperty("tipo").GetString().Should().Be("ReporteAcademicoTardio");
+        var contenido = doc.RootElement.GetProperty("contenido");
+        contenido.GetProperty("promedio").GetDecimal().Should().Be(14.5m);
+        contenido.GetProperty("escalaMaxima").GetDecimal().Should().Be(20m);
+        (await db.OutboxMensajes.AsNoTracking().SingleAsync(x => x.Id == id)).ProcesadoEn.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Despachador_ProyeccionAcademicaCertificada_EntregaReporteConEscalaMaxima()
+    {
+        var receptor = new ReceptorOutbox();
+        await using var bd = await postgres.CrearBaseMigradaAsync(
+            s => s.AddHttpClient("OutboxEventos").ConfigurePrimaryHttpMessageHandler(() => receptor),
+            new Dictionary<string, string?>
+            {
+                ["GESTION_BECAS_REPORTERIA_EVENTOS_URL"] = "https://reporteria/internos/eventos"
+            });
+        await using var scope = bd.CrearScope();
+        var sp = scope.ServiceProvider;
+        var db = sp.GetRequiredService<GestionDeBecasDbContext>();
+        var ahora = DateTimeOffset.UtcNow;
+        var decision = ContextoDeDecision.Crear(Guid.NewGuid(), "Universidad", ahora, "Certificación académica").Valor;
+        var seguimiento = SeguimientoAcademico.Abrir(Guid.NewGuid(), Guid.NewGuid(), "2026-2",
+            DateOnly.FromDateTime(ahora.Date)).Valor;
+        var certificado = new Certificado(1,
+            new DatosAcademicos(8.4m, 4, 0, "Inscrito", new Dictionary<string, string>()), 10, "referencia-de-prueba");
+        var registro = seguimiento.RecibirReporteCertificado(
+            new EstatusAcademicoNormalizado(certificado),
+            new ConfiguracionAcademica(0, 10, [], Guid.NewGuid()),
+            decision, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        registro.EsExito.Should().BeTrue();
+        db.RegistrarAgregado(seguimiento);
+        var unidad = sp.GetRequiredService<IUnidadDeTrabajo>();
+        await unidad.IniciarTransaccionAsync();
+        await unidad.ConfirmarAsync();
+
+        var proyeccion = await db.OutboxMensajes.AsNoTracking()
+            .SingleAsync(m => m.Tipo == "ProyeccionAcademicaCertificada");
+        using (var previo = JsonDocument.Parse(proyeccion.Contenido))
+        {
+            previo.RootElement.GetProperty("promedio").GetDecimal().Should().Be(16.8m);
+            previo.RootElement.GetProperty("escalaMaxima").GetDecimal().Should().Be(20m);
+        }
+
+        var despachador = sp.GetRequiredService<DespachadorDeOutbox>();
+        await despachador.DespacharPendientesAsync();
+        var recibidos = receptor.Enviados.Select(x =>
+        {
+            using var doc = JsonDocument.Parse(x.Cuerpo);
+            return doc.RootElement.Clone();
+        }).Where(x => x.GetProperty("tipo").GetString() == "ReporteAcademicoRecibido").ToArray();
+        var recibido = Assert.Single(recibidos);
+        var contenido = recibido.GetProperty("contenido");
+        contenido.GetProperty("promedio").GetDecimal().Should().Be(16.8m);
+        contenido.GetProperty("escalaMaxima").GetDecimal().Should().Be(20m);
+    }
+
+    private sealed class ReceptorOutbox : HttpMessageHandler
+    {
+        public List<(Uri Ruta, string Cuerpo)> Enviados { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var cuerpo = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+            Enviados.Add((request.RequestUri!, cuerpo));
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
     sealed class Simulado : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
