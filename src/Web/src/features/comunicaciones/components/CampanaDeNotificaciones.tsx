@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { EVENTO_NOTIFICACION_NUEVA } from "../configuracion";
-import { useEventoEnVivo, useFuenteDeComunicaciones } from "../useComunicaciones";
+import {
+  useEventoEnVivo,
+  useFuenteDeComunicaciones,
+} from "../useComunicaciones";
 
 /**
  * Campana del topbar (HU-62): muestra las notificaciones no leídas y suma en vivo las que llegan por
@@ -28,7 +31,8 @@ export function CampanaDeNotificaciones() {
   const alLlegar = useCallback(() => setNoLeidas((n) => n + 1), []);
   useEventoEnVivo("notificaciones", EVENTO_NOTIFICACION_NUEVA, alLlegar);
 
-  const etiqueta = noLeidas > 0 ? `Notificaciones, ${noLeidas} sin leer` : "Notificaciones";
+  const etiqueta =
+    noLeidas > 0 ? `Notificaciones, ${noLeidas} sin leer` : "Notificaciones";
   return (
     <Link
       href="/comunicaciones/notificaciones"

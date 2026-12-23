@@ -8,9 +8,20 @@ async function Hilo({ params }: { params: Promise<{ id: string }> }) {
   return <HiloDeConsulta key={id} consultaId={id} vista="personal" />;
 }
 
-export default function PaginaDeConsultaDeLaBandeja({ params }: { params: Promise<{ id: string }> }) {
+export default function PaginaDeConsultaDeLaBandeja({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   return (
-    <GuardiaDeRuta rolesPermitidos={["Coordinador", "Direccion", "AdministradorFinanciero", "MiembroDelComite"]}>
+    <GuardiaDeRuta
+      rolesPermitidos={[
+        "Coordinador",
+        "Direccion",
+        "AdministradorFinanciero",
+        "MiembroDelComite",
+      ]}
+    >
       <Suspense fallback={<p role="status">Cargando consulta…</p>}>
         <Hilo params={params} />
       </Suspense>

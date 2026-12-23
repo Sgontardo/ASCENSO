@@ -52,7 +52,12 @@ export function PoliticaDeComunicacion() {
       {programas.tipo === "error" && (
         <Alerta tono="peligro">{mensajeDeError(programas.error)}</Alerta>
       )}
-      {programas.tipo === "listo" && (
+      {programas.tipo === "listo" && programas.datos.length === 0 && (
+        <Alerta tono="info">
+          Todavía no hay programas registrados para configurar.
+        </Alerta>
+      )}
+      {programas.tipo === "listo" && programas.datos.length > 0 && (
         <div className="max-w-md">
           <Campo
             id="politica-programa"

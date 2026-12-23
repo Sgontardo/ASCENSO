@@ -2,7 +2,13 @@ import { ErrorDeApi } from "@/shared/api/errores";
 import type { UsuarioSesion } from "@/shared/auth/tipos";
 
 import type { FuenteDeComunicaciones } from "./fuenteDeComunicaciones";
-import type { Consulta, MensajeDeConsulta, Notificacion, PoliticaDeComunicacion, ResumenDeConsulta } from "./tipos";
+import type {
+  Consulta,
+  MensajeDeConsulta,
+  Notificacion,
+  PoliticaDeComunicacion,
+  ResumenDeConsulta,
+} from "./tipos";
 
 const PROGRAMA = "4b7e2c10-9d3a-4e51-8f60-00000000a0a1";
 
@@ -10,7 +16,11 @@ function hace(horas: number): string {
   return new Date(Date.now() - horas * 3_600_000).toISOString();
 }
 
-function mensaje(texto: string, deLaFundacion: boolean, horas: number): MensajeDeConsulta {
+function mensaje(
+  texto: string,
+  deLaFundacion: boolean,
+  horas: number,
+): MensajeDeConsulta {
   return {
     id: crypto.randomUUID(),
     autor: deLaFundacion ? "Coordinador" : "Solicitante",
@@ -34,14 +44,17 @@ function resumen(c: Consulta): ResumenDeConsulta {
     derivadaA: c.derivadaA,
     ultimoMensaje: ultimo?.texto ?? "",
     ultimoMensajeEn: ultimo?.enviadoEn ?? c.creadaEn,
-    esperandoDesde: c.estado === "Abierta" ? (ultimo?.enviadoEn ?? c.creadaEn) : null,
+    esperandoDesde:
+      c.estado === "Abierta" ? (ultimo?.enviadoEn ?? c.creadaEn) : null,
     diasHabilesSinRespuesta: c.estado === "Abierta" ? 3 : null,
     resaltada: c.estado === "Abierta",
   };
 }
 
 /** Datos de demostración en memoria para el modo de sesión simulada (sin JWT válido para la API). */
-export function fuenteSimuladaDeComunicaciones(usuario: UsuarioSesion | null): FuenteDeComunicaciones {
+export function fuenteSimuladaDeComunicaciones(
+  usuario: UsuarioSesion | null,
+): FuenteDeComunicaciones {
   const nombre = usuario?.nombre ?? "Usuario";
   const notificaciones: Notificacion[] = [
     {
@@ -82,27 +95,48 @@ export function fuenteSimuladaDeComunicaciones(usuario: UsuarioSesion | null): F
       cerradaEn: null,
       admiteMensajes: true,
       aviso: null,
-      mensajes: [mensaje("¿Qué formato debe tener la cédula escaneada?", false, 80)],
+      mensajes: [
+        mensaje("¿Qué formato debe tener la cédula escaneada?", false, 80),
+      ],
     },
   ];
   const expedientes = [
-    { tipo: "Postulacion" as const, id: consultas[0].expedienteId, etiqueta: "Postulación 2026-0001 · Beca de Excelencia" },
+    {
+      tipo: "Postulacion" as const,
+      id: consultas[0].expedienteId,
+      etiqueta: "Postulación 2026-0001 · Beca de Excelencia",
+    },
   ];
 
   const buscar = (id: string) => {
     const consulta = consultas.find((c) => c.id === id);
-    if (!consulta) throw new ErrorDeApi(404, "Consulta.NoEncontrado", "La consulta no existe o no tiene acceso a ella.");
+    if (!consulta)
+      throw new ErrorDeApi(
+        404,
+        "Consulta.NoEncontrado",
+        "La consulta no existe o no tiene acceso a ella.",
+      );
     return consulta;
   };
 
   const PROGRAMAS = [
-    { id: "a0000000-0000-4000-8000-0000000000a1", nombre: "Beca de Excelencia" },
-    { id: "a0000000-0000-4000-8000-0000000000a2", nombre: "Ingeniería para el país" },
+    {
+      id: "a0000000-0000-4000-8000-0000000000a1",
+      nombre: "Beca de Excelencia",
+    },
+    {
+      id: "a0000000-0000-4000-8000-0000000000a2",
+      nombre: "Ingeniería para el país",
+    },
   ];
   const politicas = new Map<string, PoliticaDeComunicacion>();
   const politicaDe = (programaId: string): PoliticaDeComunicacion => {
     if (!PROGRAMAS.some((p) => p.id === programaId))
-      throw new ErrorDeApi(403, "Autorizacion.AccesoDenegado", "No tiene permiso para configurar este programa.");
+      throw new ErrorDeApi(
+        403,
+        "Autorizacion.AccesoDenegado",
+        "No tiene permiso para configurar este programa.",
+      );
     if (!politicas.has(programaId))
       politicas.set(programaId, {
         programaId,
@@ -133,7 +167,11 @@ export function fuenteSimuladaDeComunicaciones(usuario: UsuarioSesion | null): F
     },
     async marcarLeida(id) {
       const n = notificaciones.find((x) => x.id === id);
-      if (n) Object.assign(n, { estado: "Leida", leidaEn: new Date().toISOString() });
+      if (n)
+        Object.assign(n, {
+          estado: "Leida",
+          leidaEn: new Date().toISOString(),
+        });
     },
     misConsultas: async () => consultas.map(resumen),
     misExpedientes: async () => expedientes,
@@ -165,12 +203,17 @@ export function fuenteSimuladaDeComunicaciones(usuario: UsuarioSesion | null): F
     obtenerConsulta: async (id) => structuredClone(buscar(id)),
     async cerrar(id) {
       const consulta = buscar(id);
-      Object.assign(consulta, { estado: "Cerrada", admiteMensajes: false, cerradaEn: new Date().toISOString() });
+      Object.assign(consulta, {
+        estado: "Cerrada",
+        admiteMensajes: false,
+        cerradaEn: new Date().toISOString(),
+      });
       return structuredClone(consulta);
     },
     urlDelAdjunto: () => "#",
     descargarAdjunto: async () => new Blob(),
-    bandeja: async (estado) => consultas.filter((c) => !estado || c.estado === estado).map(resumen),
+    bandeja: async (estado) =>
+      consultas.filter((c) => !estado || c.estado === estado).map(resumen),
     async responder(id, s) {
       const consulta = buscar(id);
       const nuevo = mensaje(s.texto.trim(), true, 0);

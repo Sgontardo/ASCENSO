@@ -32,20 +32,36 @@ describe("Política de comunicación (HU-63, HU-64, HU-66)", () => {
 
   it("errorDeLaLista_ValoresInvalidos_ExplicaLaRegla", () => {
     expect(errorDeLaLista([], 90, "días")).toBe("Indique entre 1 y 5 valores.");
-    expect(errorDeLaLista([1, 2, 3, 4, 5, 6], 90, "días")).toBe("Indique entre 1 y 5 valores.");
-    expect(errorDeLaLista([91], 90, "días")).toBe("Cada valor debe estar entre 1 y 90 días.");
+    expect(errorDeLaLista([1, 2, 3, 4, 5, 6], 90, "días")).toBe(
+      "Indique entre 1 y 5 valores.",
+    );
+    expect(errorDeLaLista([91], 90, "días")).toBe(
+      "Cada valor debe estar entre 1 y 90 días.",
+    );
     expect(errorDeLaLista([3, 3], 90, "días")).toBe("No repita valores.");
     expect(errorDeLaLista([7, 3, 1], 90, "días")).toBeUndefined();
   });
 
   it("cambiarAntelaciones_Dias_UsaPutSobreLaPoliticaDelPrograma", async () => {
-    const envio = vi.fn(async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
-    const fuente = fuenteHttpDeComunicaciones({ token: "jwt", baseUrl: "http://com", fetch: envio as unknown as typeof fetch });
+    const envio = vi.fn(
+      async () =>
+        new Response("{}", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    const fuente = fuenteHttpDeComunicaciones({
+      token: "jwt",
+      baseUrl: "http://com",
+      fetch: envio as unknown as typeof fetch,
+    });
 
     await fuente.cambiarAntelaciones(PROGRAMA, [10, 2]);
 
     const [url, init] = envio.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(`http://com/api/comunicaciones/programas/${PROGRAMA}/politica-de-comunicacion/antelaciones`);
+    expect(url).toBe(
+      `http://com/api/comunicaciones/programas/${PROGRAMA}/politica-de-comunicacion/antelaciones`,
+    );
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body as string)).toEqual({ dias: [10, 2] });
   });
@@ -53,7 +69,11 @@ describe("Política de comunicación (HU-63, HU-64, HU-66)", () => {
   it("Politica_PrimerPrograma_MuestraLosValoresVigentes", async () => {
     montar(fuenteSimuladaDeComunicaciones(null));
 
-    expect(await screen.findByText("Hoy se recuerda 7, 3, 1 días antes del vencimiento.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Hoy se recuerda 7, 3, 1 días antes del vencimiento.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Horas de antelación")).toHaveValue("72, 24");
     expect(screen.getByLabelText("Días hábiles")).toHaveValue("2");
   });
@@ -66,7 +86,9 @@ describe("Política de comunicación (HU-63, HU-64, HU-66)", () => {
 
     await userEvent.clear(campo);
     await userEvent.type(campo, "10, 2");
-    await userEvent.click(screen.getByRole("button", { name: "Guardar antelación" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Guardar antelación" }),
+    );
 
     expect(cambiar).toHaveBeenCalledWith(PROGRAMA, [10, 2]);
     expect(await screen.findByText(/Rigen desde mañana/)).toBeInTheDocument();
@@ -81,10 +103,14 @@ describe("Política de comunicación (HU-63, HU-64, HU-66)", () => {
 
     await userEvent.clear(campo);
     await userEvent.type(campo, "800");
-    await userEvent.click(screen.getByRole("button", { name: "Guardar horas" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Guardar horas" }),
+    );
 
     expect(cambiar).not.toHaveBeenCalled();
-    expect(screen.getByText("Cada valor debe estar entre 1 y 720 horas.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Cada valor debe estar entre 1 y 720 horas."),
+    ).toBeInTheDocument();
   });
 
   it("Politica_DiasSinRespuesta_SeGuardan", async () => {
@@ -98,15 +124,38 @@ describe("Política de comunicación (HU-63, HU-64, HU-66)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Guardar días" }));
 
     await waitFor(() => expect(cambiar).toHaveBeenCalledWith(PROGRAMA, 5));
-    expect(await screen.findByText("Guardamos los días hábiles sin respuesta de las consultas.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Guardamos los días hábiles sin respuesta de las consultas.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("Politica_ProgramaQueNoCubre_InformaQueNoTienePermiso", async () => {
     const fuente = fuenteSimuladaDeComunicaciones(null);
-    vi.spyOn(fuente, "politica").mockRejectedValue(new ErrorDeApi(403, "Autorizacion.AccesoDenegado", "Prohibido"));
+    vi.spyOn(fuente, "politica").mockRejectedValue(
+      new ErrorDeApi(403, "Autorizacion.AccesoDenegado", "Prohibido"),
+    );
     montar(fuente);
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Guardar antelación" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Guardar antelación" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Politica_SinProgramas_InformaQueNoHayNadaQueConfigurar", async () => {
+    const fuente = fuenteSimuladaDeComunicaciones(null);
+    vi.spyOn(fuente, "programas").mockResolvedValue([]);
+    const politica = vi.spyOn(fuente, "politica");
+    montar(fuente);
+
+    expect(
+      await screen.findByText(
+        "Todavía no hay programas registrados para configurar.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Programa")).not.toBeInTheDocument();
+    expect(politica).not.toHaveBeenCalled();
   });
 });

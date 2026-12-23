@@ -1,6 +1,7 @@
 /** Contratos del servicio de Comunicaciones (Área 6) tal como los expone su API. */
 
-export type EstadoDeNotificacion = "Pendiente" | "Enviada" | "Leida" | "Fallida" | string;
+export type EstadoDeNotificacion =
+  "Pendiente" | "Enviada" | "Leida" | "Fallida" | string;
 
 export interface Notificacion {
   id: string;

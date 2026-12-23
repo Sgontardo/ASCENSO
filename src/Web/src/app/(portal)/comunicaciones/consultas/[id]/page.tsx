@@ -8,7 +8,11 @@ async function Hilo({ params }: { params: Promise<{ id: string }> }) {
   return <HiloDeConsulta key={id} consultaId={id} vista="solicitante" />;
 }
 
-export default function PaginaDeMiConsulta({ params }: { params: Promise<{ id: string }> }) {
+export default function PaginaDeMiConsulta({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   return (
     <GuardiaDeRuta rolesPermitidos={["Postulante", "Becario"]}>
       <Suspense fallback={<p role="status">Cargando consulta…</p>}>

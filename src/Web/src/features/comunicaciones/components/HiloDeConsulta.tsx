@@ -7,9 +7,19 @@ import { formatearFechaYHora } from "@/shared/utils/formato";
 
 import { EVENTO_CONSULTA_ACTUALIZADA } from "../configuracion";
 import { nuevoIdCliente } from "../fuenteDeComunicaciones";
-import { ETIQUETA_DE_ESTADO, TONO_DE_ESTADO, errorDelAdjunto, errorDelMensaje, mensajeDeError } from "../reglas";
+import {
+  ETIQUETA_DE_ESTADO,
+  TONO_DE_ESTADO,
+  errorDelAdjunto,
+  errorDelMensaje,
+  mensajeDeError,
+} from "../reglas";
 import type { CambioDeConsulta, MensajeDeConsulta } from "../tipos";
-import { useCarga, useEventoEnVivo, useFuenteDeComunicaciones } from "../useComunicaciones";
+import {
+  useCarga,
+  useEventoEnVivo,
+  useFuenteDeComunicaciones,
+} from "../useComunicaciones";
 
 export type VistaDelHilo = "solicitante" | "personal";
 
@@ -17,9 +27,18 @@ export type VistaDelHilo = "solicitante" | "personal";
  * Hilo de una consulta (HU-65 y HU-66). El solicitante escribe y cierra; el personal responde, deriva al
  * Administrador Financiero y cierra. Los cambios de otra persona llegan en vivo por `/hubs/consultas`.
  */
-export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vista: VistaDelHilo }) {
+export function HiloDeConsulta({
+  consultaId,
+  vista,
+}: {
+  consultaId: string;
+  vista: VistaDelHilo;
+}) {
   const fuente = useFuenteDeComunicaciones();
-  const [estado, recargar] = useCarga(() => fuente.obtenerConsulta(consultaId), [fuente, consultaId]);
+  const [estado, recargar] = useCarga(
+    () => fuente.obtenerConsulta(consultaId),
+    [fuente, consultaId],
+  );
   const [texto, setTexto] = useState("");
   const [adjunto, setAdjunto] = useState<File | null>(null);
   const [errorDelTexto, setErrorDelTexto] = useState<string | undefined>();
@@ -32,7 +51,11 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
   useEventoEnVivo(
     "consultas",
     EVENTO_CONSULTA_ACTUALIZADA,
-    useCallback((cambio: CambioDeConsulta) => cambio?.consultaId === consultaId && recargar(), [consultaId, recargar]),
+    useCallback(
+      (cambio: CambioDeConsulta) =>
+        cambio?.consultaId === consultaId && recargar(),
+      [consultaId, recargar],
+    ),
   );
 
   async function ejecutar(accion: () => Promise<unknown>, exito: string) {
@@ -89,7 +112,10 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
     }
   }
 
-  if (estado.tipo === "cargando") return <p className="text-cuerpo text-neutro-texto-2">Cargando consulta…</p>;
+  if (estado.tipo === "cargando")
+    return (
+      <p className="text-cuerpo text-neutro-texto-2">Cargando consulta…</p>
+    );
   if (estado.tipo === "error")
     return (
       <Alerta tono="peligro" titulo="No pudimos abrir la consulta">
@@ -106,7 +132,11 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
         <Insignia tono={TONO_DE_ESTADO[consulta.estado] ?? "neutro"}>
           {ETIQUETA_DE_ESTADO[consulta.estado] ?? consulta.estado}
         </Insignia>
-        {consulta.derivadaA && <Insignia tono="alerta">Derivada a Administración Financiera</Insignia>}
+        {consulta.derivadaA && (
+          <Insignia tono="alerta">
+            Derivada a Administración Financiera
+          </Insignia>
+        )}
       </header>
 
       {consulta.aviso && <Alerta tono="alerta">{consulta.aviso}</Alerta>}
@@ -120,11 +150,22 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
             className={`max-w-[85%] rounded-xl border p-3 ${m.deLaFundacion ? "self-start border-marca-verde bg-marca-verde-50" : "self-end border-neutro-borde bg-neutro-superficie"}`}
           >
             <p className="text-pequeno text-neutro-texto-3">
-              {m.deLaFundacion ? "Fundación" : vista === "personal" ? "Solicitante" : "Tú"} · {formatearFechaYHora(m.enviadoEn)}
+              {m.deLaFundacion
+                ? "Fundación"
+                : vista === "personal"
+                  ? "Solicitante"
+                  : "Tú"}{" "}
+              · {formatearFechaYHora(m.enviadoEn)}
             </p>
-            <p className="whitespace-pre-wrap text-cuerpo text-neutro-tinta">{m.texto}</p>
+            <p className="whitespace-pre-wrap text-cuerpo text-neutro-tinta">
+              {m.texto}
+            </p>
             {m.adjunto && (
-              <Boton variante="fantasma" tamano="sm" onClick={() => descargar(m)}>
+              <Boton
+                variante="fantasma"
+                tamano="sm"
+                onClick={() => descargar(m)}
+              >
                 📎 {m.adjunto.nombre}
               </Boton>
             )}
@@ -133,7 +174,9 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
       </ol>
 
       {cerrada ? (
-        <Alerta tono="info">Esta consulta está cerrada y ya no admite mensajes.</Alerta>
+        <Alerta tono="info">
+          Esta consulta está cerrada y ya no admite mensajes.
+        </Alerta>
       ) : (
         consulta.admiteMensajes && (
           <form onSubmit={enviar} noValidate className="flex flex-col gap-2">
@@ -163,7 +206,12 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
                   type="button"
                   variante="secundario"
                   disabled={ocupado}
-                  onClick={() => ejecutar(() => fuente.derivarAlFinanciero(consultaId), "Consulta derivada a Administración Financiera.")}
+                  onClick={() =>
+                    ejecutar(
+                      () => fuente.derivarAlFinanciero(consultaId),
+                      "Consulta derivada a Administración Financiera.",
+                    )
+                  }
                 >
                   Derivar a Administración Financiera
                 </Boton>
@@ -172,7 +220,9 @@ export function HiloDeConsulta({ consultaId, vista }: { consultaId: string; vist
                 type="button"
                 variante="fantasma"
                 disabled={ocupado}
-                onClick={() => ejecutar(() => fuente.cerrar(consultaId), "Consulta cerrada.")}
+                onClick={() =>
+                  ejecutar(() => fuente.cerrar(consultaId), "Consulta cerrada.")
+                }
               >
                 Cerrar consulta
               </Boton>
