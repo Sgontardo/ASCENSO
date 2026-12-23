@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Json;
-using Ascenso.Postulaciones.Application.Documentos;
 using Ascenso.Postulaciones.Infrastructure.Contexto;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
@@ -21,8 +20,6 @@ public static class PoliticasDeAutorizacion
     public const string CoordinadorDelPrograma = "CoordinadorDelPrograma";
     public const string ServicioInterno = "ServicioInterno";
     public const string ExpedientesDeEvaluacion = "ExpedientesDeEvaluacion";
-    public const string ListarDocumentos = "ListarDocumentos";
-    public const string ObtenerEnlaceDeDocumento = "ObtenerEnlaceDeDocumento";
     public const string LecturaDeCiclos = "LecturaDeCiclos";
     public const string ReprocesarCierre = "ReprocesarCierre";
     public const string PersonalConSegundoFactor = "PersonalConSegundoFactor";
@@ -65,10 +62,15 @@ public static class ConfiguracionDeSeguridad
         services.AddAuthorizationBuilder()
             .AddPolicy(PoliticasDeAutorizacion.Postulante, p => p
                 .RequireAuthenticatedUser()
-                .RequireAssertion(ctx => EsPostulanteVerificado(ctx.User)))
+                .RequireRole("Postulante")
+                .RequireAssertion(ctx => string.Equals(
+                    ctx.User.FindFirst(ClaimsDeAscenso.EmailVerified)?.Value,
+                    "true",
+                    StringComparison.OrdinalIgnoreCase)))
             .AddPolicy(PoliticasDeAutorizacion.CoordinadorDelPrograma, p => p
                 .RequireAuthenticatedUser()
-                .RequireAssertion(ctx => EsCoordinadorConSegundoFactor(ctx.User)))
+                .RequireRole("Coordinador de programa", "Coordinador")
+                .RequireAssertion(ctx => ctx.User.HasClaim(c => c.Type == ClaimsDeAscenso.Amr && c.Value == "otp")))
             .AddPolicy(PoliticasDeAutorizacion.PersonalConSegundoFactor, p => p
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx => EsPersonalConSegundoFactor(ctx.User)))
@@ -88,41 +90,14 @@ public static class ConfiguracionDeSeguridad
                     && ctx.User.HasClaim("azp", cliente)))
             .AddPolicy(PoliticasDeAutorizacion.ExpedientesDeEvaluacion, p => p
                 .RequireAuthenticatedUser()
-                .RequireAssertion(ctx => EsClienteDeEvaluacion(ctx.User, configuration)))
-            .AddPolicy(PoliticasDeAutorizacion.ListarDocumentos, p => p
-                .RequireAuthenticatedUser()
-                .RequireAssertion(ctx => PuedeListarDocumentos(ctx.User)))
-            .AddPolicy(PoliticasDeAutorizacion.ObtenerEnlaceDeDocumento, p => p
-                .RequireAuthenticatedUser()
-                .RequireAssertion(ctx => PuedeListarDocumentos(ctx.User)
-                    || EsClienteDeEvaluacion(ctx.User, configuration)))
+                .RequireRole("ServicioInterno")
+                .RequireAssertion(ctx => configuration["POSTULACIONES_EVALUACION_CLIENT_ID"] is { Length: > 0 } cliente
+                    && ctx.User.HasClaim("azp", cliente)))
             .AddPolicy(PoliticasDeAutorizacion.ServicioInterno, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole("ServicioInterno"));
 
         return services;
-    }
-
-    internal static AccesoDocumental ObtenerAccesoDocumental(ClaimsPrincipal usuario, string? cuentaId,
-        IConfiguration configuracion, bool admiteEvaluacion) =>
-        new(cuentaId ?? "", EsPostulanteVerificado(usuario), EsCoordinadorConSegundoFactor(usuario),
-            admiteEvaluacion && EsClienteDeEvaluacion(usuario, configuracion));
-
-    private static bool PuedeListarDocumentos(ClaimsPrincipal usuario) =>
-        EsPostulanteVerificado(usuario) || EsCoordinadorConSegundoFactor(usuario);
-
-    private static bool EsPostulanteVerificado(ClaimsPrincipal usuario) =>
-        usuario.IsInRole("Postulante")
-        && string.Equals(usuario.FindFirstValue(ClaimsDeAscenso.EmailVerified), "true", StringComparison.OrdinalIgnoreCase);
-
-    private static bool EsCoordinadorConSegundoFactor(ClaimsPrincipal usuario) =>
-        (usuario.IsInRole("Coordinador de programa") || usuario.IsInRole("Coordinador"))
-        && usuario.HasClaim(c => c.Type == ClaimsDeAscenso.Amr && c.Value == "otp");
-
-    private static bool EsClienteDeEvaluacion(ClaimsPrincipal usuario, IConfiguration configuracion)
-    {
-        var cliente = configuracion["POSTULACIONES_EVALUACION_CLIENT_ID"];
-        return !string.IsNullOrWhiteSpace(cliente) && usuario.IsInRole("ServicioInterno") && usuario.HasClaim("azp", cliente);
     }
 
     private static bool TieneSegundoFactor(ClaimsPrincipal usuario) =>

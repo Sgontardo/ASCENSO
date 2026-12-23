@@ -13,15 +13,12 @@ namespace Ascenso.Postulaciones.Api.Controllers;
 [ApiController]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DocumentosController(ISender sender, LimitesDeArchivos limites,
-    IContextoDeUsuario usuario, IConfiguration configuracion) : ControllerBase
+    IContextoDeUsuario usuario, IAuthorizationService autorizacion, IConfiguration configuracion) : ControllerBase
 {
     [HttpGet("postulaciones/{id:guid}/documentos")]
-    [Authorize(Policy = PoliticasDeAutorizacion.ListarDocumentos)]
-    public async Task<IActionResult> Listar(Guid id, CancellationToken ct)
-    {
-        var acceso = ConfiguracionDeSeguridad.ObtenerAccesoDocumental(User, usuario.CuentaId, configuracion, admiteEvaluacion: false);
-        return ResultadoHttp.AActionResult(await sender.Send(new ListarDocumentosQuery(id, acceso), ct));
-    }
+    [Authorize]
+    public async Task<IActionResult> Listar(Guid id, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new ListarDocumentosQuery(id, await ObtenerAccesoAsync(permiteEvaluacion: false)), ct));
 
     [HttpPost("postulaciones/{id:guid}/documentos/{tipo}")]
     [Authorize(Policy = PoliticasDeAutorizacion.Postulante)]
@@ -81,10 +78,19 @@ public sealed class DocumentosController(ISender sender, LimitesDeArchivos limit
     }
 
     [HttpGet("postulaciones/{id:guid}/documentos/{tipo}/versiones/{numero:int:min(1)}/enlace")]
-    [Authorize(Policy = PoliticasDeAutorizacion.ObtenerEnlaceDeDocumento)]
-    public async Task<IActionResult> Enlace(Guid id, string tipo, int numero, CancellationToken ct)
+    [Authorize]
+    public async Task<IActionResult> Enlace(Guid id, string tipo, int numero, CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(new ObtenerEnlaceQuery(id, tipo, numero,
+            await ObtenerAccesoAsync(permiteEvaluacion: true)), ct));
+
+    private async Task<AccesoDocumental> ObtenerAccesoAsync(bool permiteEvaluacion)
     {
-        var acceso = ConfiguracionDeSeguridad.ObtenerAccesoDocumental(User, usuario.CuentaId, configuracion, admiteEvaluacion: true);
-        return ResultadoHttp.AActionResult(await sender.Send(new ObtenerEnlaceQuery(id, tipo, numero, acceso), ct));
+        var postulante = (await autorizacion.AuthorizeAsync(User, PoliticasDeAutorizacion.Postulante)).Succeeded;
+        var coordinador = (await autorizacion.AuthorizeAsync(User, PoliticasDeAutorizacion.CoordinadorDelPrograma)).Succeeded;
+        var clienteDeEvaluacion = configuracion["POSTULACIONES_EVALUACION_CLIENT_ID"];
+        var evaluacion = permiteEvaluacion && !string.IsNullOrWhiteSpace(clienteDeEvaluacion)
+            && User.HasClaim("azp", clienteDeEvaluacion)
+            && (await autorizacion.AuthorizeAsync(User, PoliticasDeAutorizacion.ServicioInterno)).Succeeded;
+        return new AccesoDocumental(usuario.CuentaId ?? "", postulante, coordinador, evaluacion);
     }
 }
