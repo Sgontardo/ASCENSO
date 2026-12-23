@@ -352,6 +352,8 @@ services:
         DESEMBOLSOS_API_URL: http://desembolsos:8080
         GESTION_BECAS_API_URL: http://gestion-de-becas:8080
         NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION: ${NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION:-false}
+        NEXT_PUBLIC_COMUNICACIONES_API_URL: ${NEXT_PUBLIC_COMUNICACIONES_API_URL:-http://localhost:${COMUNICACIONES_PORT:-5006}}
+        NEXT_PUBLIC_REPORTERIA_API_URL: ${NEXT_PUBLIC_REPORTERIA_API_URL:-http://localhost:${REPORTERIA_PORT:-5008}}
     container_name: ascenso-web
     environment:
       PORT: "3000"

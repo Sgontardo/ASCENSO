@@ -128,6 +128,27 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Direccion", "Auditor"],
   },
   {
+    clave: "notificaciones",
+    etiqueta: "Notificaciones",
+    ruta: "/comunicaciones/notificaciones",
+    area: "comunicaciones",
+    roles: ["Postulante", "Becario", "Coordinador", "Direccion", "AdministradorFinanciero"],
+  },
+  {
+    clave: "mis-consultas",
+    etiqueta: "Mis consultas",
+    ruta: "/comunicaciones/consultas",
+    area: "comunicaciones",
+    roles: ["Postulante", "Becario"],
+  },
+  {
+    clave: "bandeja-de-consultas",
+    etiqueta: "Bandeja de consultas",
+    ruta: "/comunicaciones/bandeja",
+    area: "comunicaciones",
+    roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
+  },
+  {
     clave: "identidad",
     etiqueta: "Identidad",
     ruta: "/identidad",
