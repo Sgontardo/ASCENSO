@@ -1,10 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ascenso.Administracion.Application.Usuarios;
+using Ascenso.Administracion.Domain.Autorizacion;
 using Ascenso.Administracion.Domain.Calendario;
+using Ascenso.Administracion.Domain.Usuarios;
 using Ascenso.Administracion.Domain.Verificacion;
 using Ascenso.Administracion.Infrastructure.Persistencia;
 using Ascenso.Administracion.Integration.Tests.Apoyo;
+using Ascenso.Administracion.Integration.Tests.Usuarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -83,5 +87,55 @@ public sealed class RegistroDeBitacoraOutboxTests : IClassFixture<ApiDePrueba>
                 .Where(b => b.Evento == nameof(CodigoDeVerificacionEmitido)).ToListAsync())
             .Where(b => b.Datos.Contains(actor.ToString())).ToList();
         eventosOtp.Should().ContainSingle().Which.Datos.Should().NotContain(codigo);
+    }
+
+    [Fact]
+    public async Task Outbox_AccesoDenegadoQueInformaOtroServicio_TieneComoActorALaPersonaConSuNombreYRol()
+    {
+        var alta = await _api.ClienteDe("Direccion").PostAsJsonAsync("api/identidad/usuarios",
+            new AltaDeUsuarioSolicitudPrueba("Ana Finanzas", $"ana.{Guid.NewGuid():N}@ascenso.test",
+                TipoDeUsuario.AdministradorFinanciero, TipoDeAlcance.Todos, Array.Empty<Guid>(), false, null));
+        alta.StatusCode.Should().Be(HttpStatusCode.OK, await alta.Content.ReadAsStringAsync());
+        var persona = (await alta.Content.ReadFromJsonAsync<UsuarioDto>(ApiJson.Opciones))!.Id;
+
+        (await _api.ClienteDeServicio().PostAsJsonAsync("internos/autorizacion/accesos-denegados", new
+        {
+            usuarioId = persona, operacion = "BuscarEnBitacora", motivo = "SinPermiso", servicio = "Reporteria"
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var raiz = await RegistroDe(nameof(AccesoDenegado), persona);
+        raiz.GetProperty("actorId").GetGuid().Should().Be(persona, "el acceso lo intentó la persona, no el servicio que lo informa");
+        raiz.GetProperty("actorRol").GetString().Should().Be(TipoDeUsuario.AdministradorFinanciero);
+        raiz.GetProperty("actorNombre").GetString().Should().Be("Ana Finanzas");
+    }
+
+    [Fact]
+    public async Task Outbox_OperacionDeUnaPersonaRegistrada_IncluyeSuNombre()
+    {
+        var direccion = _api.ClienteDe("Direccion");
+        var alta = await direccion.PostAsJsonAsync("api/identidad/usuarios",
+            new AltaDeUsuarioSolicitudPrueba("Diana Dirección", $"diana.{Guid.NewGuid():N}@ascenso.test",
+                TipoDeUsuario.Direccion, TipoDeAlcance.Todos, Array.Empty<Guid>(), false, null));
+        alta.StatusCode.Should().Be(HttpStatusCode.OK, await alta.Content.ReadAsStringAsync());
+        var diana = (await alta.Content.ReadFromJsonAsync<UsuarioDto>(ApiJson.Opciones))!.Id;
+
+        var respuesta = await _api.ClienteDe("Direccion", sujeto: diana).PostAsJsonAsync("api/identidad/tipos-de-usuario",
+            new { nombre = $"Tipo de Diana {Guid.NewGuid():N}", permisos = new[] { "ConsultarBitacora" } });
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
+
+        var raiz = await RegistroDe(nameof(TipoDeUsuarioCreado), diana);
+        raiz.GetProperty("actorNombre").GetString().Should().Be("Diana Dirección");
+        raiz.GetProperty("actorRol").GetString().Should().Be("Direccion");
+    }
+
+    private async Task<JsonElement> RegistroDe(string evento, Guid actor)
+    {
+        await using var alcance = _api.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<AdministracionDbContext>();
+        var mensaje = (await db.Outbox.AsNoTracking().Where(o => o.Tipo == "RegistroDeBitacora").ToListAsync())
+            .Select(o => JsonDocument.Parse(o.Contenido).RootElement)
+            .Should().ContainSingle(r => r.GetProperty("evento").GetString() == evento
+                                         && r.GetProperty("actorId").GetGuid() == actor).Subject;
+        return mensaje;
     }
 }

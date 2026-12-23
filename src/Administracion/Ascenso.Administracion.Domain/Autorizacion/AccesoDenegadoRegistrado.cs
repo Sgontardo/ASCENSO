@@ -61,7 +61,7 @@ public sealed class AccesoDenegadoRegistrado : RaizDeAgregado
 /// <summary>Bitácora: alguien intentó una operación o un dato sin permiso. El motivo nunca sale hacia el usuario.</summary>
 public sealed record AccesoDenegado(
     AccesoDenegadoId AccesoId, UsuarioId UsuarioId, string Operacion, MotivoDeDenegacion Motivo, string Servicio,
-    Guid? ProgramaId, Guid? RecursoId, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn);
+    Guid? ProgramaId, Guid? RecursoId, DateTimeOffset OcurridoEn) : EventoDeDominio(OcurridoEn), IHechoDeLaPersona;
 
 /// <summary>10 accesos denegados de un usuario en 10 minutos: Comunicaciones avisa a la Dirección (CA-77.5).</summary>
 public sealed record AccesosDenegadosRepetidos(UsuarioId UsuarioId, int Cantidad, int VentanaEnMinutos, DateTimeOffset OcurridoEn)

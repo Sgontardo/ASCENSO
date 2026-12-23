@@ -159,6 +159,15 @@ describe("Consolidado institucional (HU-69)", () => {
 });
 
 describe("Bitácora (HU-71)", () => {
+  it("Bitacora_AlAbrir_MuestraLosRegistrosSinPulsarBuscar", async () => {
+    const fuente = fuenteSimuladaDeReporteria();
+    const buscar = vi.spyOn(fuente, "buscarEnLaBitacora");
+    montar(<BitacoraDeAuditoria />, fuente);
+
+    expect(await screen.findByText(/\d+ registros/)).toBeInTheDocument();
+    expect(buscar).toHaveBeenCalledWith(expect.objectContaining({ accion: "" }), 1, 50);
+  });
+
   it("Bitacora_BuscarPorAccion_MuestraLosRegistrosSinAccionesDeAlteracion", async () => {
     const fuente = fuenteSimuladaDeReporteria();
     const buscar = vi.spyOn(fuente, "buscarEnLaBitacora");
@@ -188,11 +197,12 @@ describe("Bitácora (HU-71)", () => {
     const buscar = vi.spyOn(fuente, "buscarEnLaBitacora");
     montar(<BitacoraDeAuditoria />, fuente);
 
+    await waitFor(() => expect(buscar).toHaveBeenCalledTimes(1));
     await userEvent.type(screen.getByLabelText("Desde"), "2026-12-20");
     await userEvent.type(screen.getByLabelText("Hasta"), "2026-12-01");
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
 
-    expect(buscar).not.toHaveBeenCalled();
+    expect(buscar).toHaveBeenCalledTimes(1);
     expect(screen.getByText("La fecha final debe ser igual o posterior a la inicial.")).toBeInTheDocument();
   });
 

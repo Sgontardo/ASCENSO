@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Alerta, Boton, Campo, Modal } from "@/shared/ui";
 import { Tabla, type ColumnaTabla } from "@/shared/ui/Tabla";
@@ -44,6 +44,24 @@ export function BitacoraDeAuditoria() {
     }
   }
 
+  // HU-71: al abrir la pantalla se muestran los registros que le corresponden, sin tener que pulsar Buscar.
+  useEffect(() => {
+    let vigente = true;
+    fuente
+      .buscarEnLaBitacora(VACIOS, 1, TAMANO_DE_PAGINA_DE_BITACORA)
+      .then((primera) => {
+        if (!vigente) return;
+        setPagina(primera);
+        setAplicados(VACIOS);
+      })
+      .catch((e: unknown) => {
+        if (vigente) setError(mensajeDeError(e));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fuente]);
+
   function buscar(evento: FormEvent) {
     evento.preventDefault();
     if (filtros.desde && filtros.hasta && filtros.hasta < filtros.desde) {
@@ -74,7 +92,7 @@ export function BitacoraDeAuditoria() {
 
   const columnas: ColumnaTabla<RegistroDeBitacora>[] = [
     { clave: "fecha", encabezado: "Cuándo", render: (r) => formatearFechaYHora(r.ocurridoEn) },
-    { clave: "actor", encabezado: "Quién", render: (r) => `${r.actorNombre ?? r.actorTipo} (${r.actorRol})` },
+    { clave: "actor", encabezado: "Quién", render: (r) => `${quien(r)} (${r.actorRol})` },
     { clave: "accion", encabezado: "Acción", render: (r) => r.accion },
     { clave: "entidad", encabezado: "Entidad", render: (r) => `${r.entidadTipo} ${r.entidadId}` },
     {
@@ -167,7 +185,7 @@ export function BitacoraDeAuditoria() {
             <dt className="text-neutro-texto-2">Cuándo</dt>
             <dd>{formatearFechaYHora(detalle.ocurridoEn)}</dd>
             <dt className="text-neutro-texto-2">Quién</dt>
-            <dd>{`${detalle.actorNombre ?? detalle.actorTipo} (${detalle.actorRol})`}</dd>
+            <dd>{`${quien(detalle)} (${detalle.actorRol})`}</dd>
             <dt className="text-neutro-texto-2">Origen</dt>
             <dd>{detalle.origen}</dd>
             <dt className="text-neutro-texto-2">Acción</dt>
@@ -190,4 +208,10 @@ export function BitacoraDeAuditoria() {
       )}
     </section>
   );
+}
+
+/** El nombre del actor; si el origen no lo envió, un id corto para poder buscarlo en el filtro «Actor (id)». */
+function quien(r: RegistroDeBitacora): string {
+  if (r.actorNombre) return r.actorNombre;
+  return r.actorUsuarioId ? `Usuario ${r.actorUsuarioId.slice(0, 8)}` : r.actorTipo;
 }
