@@ -49,4 +49,21 @@ public sealed class MisPermisosApiTests : IClassFixture<ApiDePrueba>
     {
         (await _api.CreateClient().GetAsync(Ruta)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task Obtener_CuentaDeServicio_Responde403()
+    {
+        (await _api.ClienteDeServicio().GetAsync(Ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData("Postulante")]
+    [InlineData("Becario")]
+    [InlineData("PersonalInterno")]
+    public async Task Obtener_UsuarioDelPortal_Responde200(string rol)
+    {
+        var respuesta = await _api.ClienteDe(rol).GetAsync(Ruta);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
+    }
 }

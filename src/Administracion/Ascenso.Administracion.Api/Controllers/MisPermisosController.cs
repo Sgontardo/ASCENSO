@@ -1,4 +1,5 @@
 using Ascenso.Administracion.Api.Http;
+using Ascenso.Administracion.Api.Seguridad;
 using Ascenso.Administracion.Application.Autorizacion;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,7 @@ public sealed class MisPermisosController : ControllerBase
     public MisPermisosController(ISender sender) => _sender = sender;
 
     [HttpGet]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioDelPortal)]
     [ProducesResponseType(typeof(MisPermisosDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Obtener(CancellationToken ct) =>

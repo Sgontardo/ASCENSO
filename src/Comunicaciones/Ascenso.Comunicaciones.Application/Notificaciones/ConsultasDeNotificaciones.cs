@@ -23,8 +23,6 @@ internal sealed class ConsultasDeNotificaciones : IRequestHandler<ObtenerMisNoti
 
     public async Task<Result<PaginaDeNotificaciones>> Handle(ObtenerMisNotificaciones consulta, CancellationToken ct)
     {
-        if (consulta.Pagina < 1 || consulta.Tamano < 1 || consulta.Tamano > TamanoMaximo)
-            return Error.Validacion($"La página empieza en 1 y el tamaño va de 1 a {TamanoMaximo}.");
         return await _lectura.DelUsuarioAsync(_usuario.Id, consulta.Pagina, consulta.Tamano, ct);
     }
 }

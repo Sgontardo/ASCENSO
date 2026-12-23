@@ -157,8 +157,6 @@ internal sealed class CasosDeImpacto :
     {
         var acceso = await Permitido(ct);
         if (acceso.EsFallo) return acceso.Error;
-        if (comando.DonanteId == Guid.Empty) return ImpactoErrors.DonanteRequerido;
-        if (string.IsNullOrWhiteSpace(comando.Periodo)) return ImpactoErrors.PeriodoRequerido;
         var programas = (comando.Programas ?? Array.Empty<Guid>()).Distinct().ToList();
         if (programas.Count > 0)
         {
@@ -224,7 +222,6 @@ internal sealed class CasosDeImpacto :
     {
         var acceso = await Permitido(ct);
         if (acceso.EsFallo) return acceso.Error;
-        if (comando.DonanteId == Guid.Empty) return ImpactoErrors.DonanteRequerido;
         var programas = (comando.Programas ?? Array.Empty<Guid>()).Distinct().ToList();
         if (programas.Count > 0 && programas.Except(await _datos.ProgramasDelDonanteAsync(comando.DonanteId, ct)).Any())
             return ImpactoErrors.ProgramaNoFinanciado;

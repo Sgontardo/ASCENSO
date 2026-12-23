@@ -1,4 +1,5 @@
 using Ascenso.Comunicaciones.Api.Http;
+using Ascenso.Comunicaciones.Api.Seguridad;
 using Ascenso.Comunicaciones.Application.Notificaciones;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,7 @@ public sealed class NotificacionesController : ControllerBase
 
     /// <summary>Mis notificaciones: no leídas primero y luego las más recientes.</summary>
     [HttpGet]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioDelPortal)]
     [ProducesResponseType(typeof(PaginaDeNotificaciones), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Mias([FromQuery] int pagina = 1, [FromQuery] int tamano = 20, CancellationToken ct = default) =>
@@ -29,6 +31,7 @@ public sealed class NotificacionesController : ControllerBase
 
     /// <summary>Marca la notificación como leída (idempotente).</summary>
     [HttpPost("{id:guid}/leida")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioDelPortal)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> MarcarLeida(Guid id, CancellationToken ct) =>

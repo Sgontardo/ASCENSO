@@ -15,6 +15,10 @@ public static class ClaimsDeAscenso
     public const string BecarioId = "becarioId";
 
     public const string RolDireccion = "Direccion";
+    public const string RolBecario = "Becario";
+
+    /// <summary>Alias del becario que el Área 7 conserva por compatibilidad (RolesExternos de TiposDeUsuario).</summary>
+    public const string RolBecarioA = "BecarioA";
     public const string RolCoordinador = "Coordinador";
     public const string RolAdministradorFinanciero = "AdministradorFinanciero";
     public const string RolMiembroDelComite = "MiembroDelComite";
@@ -29,4 +33,10 @@ public static class ClaimsDeAscenso
 
     /// <summary>Política: llamadas servicio a servicio (rol Integracion o ServicioInterno).</summary>
     public const string PoliticaServicioInterno = "ServicioInterno";
+
+    /// <summary>
+    /// Política del becario (HU-67): solo quien tiene el rol Becario ve o decide el consentimiento de presentación.
+    /// Que la beca sea suya lo decide el caso de uso.
+    /// </summary>
+    public const string PoliticaBecario = "Becario";
 }

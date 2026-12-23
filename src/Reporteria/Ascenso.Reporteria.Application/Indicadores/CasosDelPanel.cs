@@ -88,9 +88,8 @@ internal sealed class CasosDelPanel :
 
     public async Task<Result<DetalleDeIndicadorDto>> Handle(VerDetalleDeIndicador consulta, CancellationToken ct)
     {
-        if (!Enum.TryParse<IndicadorDelPanel>(consulta.Indicador?.Replace("-", string.Empty), ignoreCase: true, out var indicador)
-            || !Enum.IsDefined(indicador))
-            return PanelErrors.IndicadorInvalido;
+        // Indicador conocido: lo validó ValidadorDelDetalleDeIndicador.
+        var indicador = Enum.Parse<IndicadorDelPanel>(consulta.Indicador!.Replace("-", string.Empty), ignoreCase: true);
         var calculo = await Calcular(consulta.Consulta, ct);
         if (calculo.EsFallo) return calculo.Error;
         var (periodo, panel) = calculo.Valor;
@@ -120,7 +119,6 @@ internal sealed class CasosDelPanel :
         var contexto = await _autorizacion.ObtenerAsync(_usuario.Id, _usuario.Rol, ct);
         if (contexto.EsFallo) return contexto.Error;
         if (!contexto.Valor.Tiene(PermisosDeReporteria.VerPanelDeIndicadores)) return Error.AccesoDenegado;
-        if (c.ProgramaId == Guid.Empty || c.UniversidadId == Guid.Empty) return PanelErrors.FiltrosInvalidos;
 
         var rango = string.IsNullOrWhiteSpace(c.Periodo)
             ? await _calendario.PeriodoActualAsync(ct)
