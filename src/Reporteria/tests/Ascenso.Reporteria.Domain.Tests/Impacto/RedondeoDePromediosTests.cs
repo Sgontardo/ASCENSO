@@ -21,7 +21,7 @@ public class RedondeoDePromediosTests
     }
 
     [Fact]
-    public void PerfilRedondeaADosDecimalesAwayFromZeroYElAgregadoUsaElValorSinRedondear()
+    public void Promedios_PerfilYAgregado_RedondeaADosDecimalesYAgregaSinRedondear()
     {
         var becas = new List<BecaParaElReporte>
         {

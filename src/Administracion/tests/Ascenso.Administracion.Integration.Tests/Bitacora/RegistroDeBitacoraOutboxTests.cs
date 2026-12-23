@@ -21,7 +21,7 @@ public sealed class RegistroDeBitacoraOutboxTests : IClassFixture<ApiDePrueba>
     public RegistroDeBitacoraOutboxTests(ApiDePrueba api) => _api = api;
 
     [Fact]
-    public async Task CadaEventoDeDominioConfirmadoEncolaUnRegistroDeBitacoraConElEventoIdDeOrigen()
+    public async Task Outbox_EventoDeDominioConfirmado_EncolaRegistroDeBitacoraConElEventoIdDeOrigen()
     {
         var direccionId = Guid.NewGuid();
         var cliente = _api.ClienteDe("Direccion", sujeto: direccionId);
@@ -61,7 +61,7 @@ public sealed class RegistroDeBitacoraOutboxTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LaEmisionDeOtpEncolaSuRegistroDeBitacoraSinElCodigoEnClaro()
+    public async Task Outbox_EmisionDeOtp_EncolaRegistroSinElCodigoEnClaro()
     {
         var actor = Guid.NewGuid();
         var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);

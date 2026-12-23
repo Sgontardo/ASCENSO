@@ -9,7 +9,7 @@ public class TipoDeUsuarioTests
     private static TipoDeUsuario Base(string codigo) => TipoDeUsuario.Base.Single(t => t.Codigo == codigo);
 
     [Fact]
-    public void LosCuatroTiposBaseEstanConSusPermisos()
+    public void TiposBase_Definidos_TienenSusPermisos()
     {
         TipoDeUsuario.Base.Select(t => t.Nombre).Should().BeEquivalentTo(
             "Coordinador de programa", "Miembro del comité evaluador", "Administrador financiero", "Dirección");
@@ -18,7 +18,7 @@ public class TipoDeUsuarioTests
     }
 
     [Fact]
-    public void CadaPermisoDeLaListaFijaLoTieneAlMenosUnTipoBase() =>
+    public void TiposBase_ListaFijaDePermisos_CadaPermisoLoTieneAlMenosUno() =>
         Permisos.Todos.Should().OnlyContain(p => TipoDeUsuario.Base.Any(t => t.Permisos.Contains(p)));
 
     [Fact]
@@ -35,18 +35,18 @@ public class TipoDeUsuarioTests
     }
 
     [Fact]
-    public void ElCodigoNoLlevaTildesNiSignos() =>
+    public void Crear_NombreConTildesOSignos_GeneraCodigoSinEllos() =>
         TipoDeUsuario.CodigoPara("Gestión de becas - apoyo").Should().Be("GestionDeBecasApoyo");
 
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
     [InlineData("¿?")]
-    public void UnTipoNecesitaNombre(string nombre) =>
+    public void Crear_SinNombre_SeRechaza(string nombre) =>
         TipoDeUsuario.Crear(nombre, new[] { Permisos.VerificarPostulaciones }, Ahora).Error.Should().Be(TiposDeUsuarioErrors.NombreRequerido);
 
     [Fact]
-    public void UnTipoNecesitaPermisosDeLaListaFija()
+    public void Crear_PermisosFueraDeLaListaFija_SeRechaza()
     {
         TipoDeUsuario.Crear("Apoyo", Array.Empty<string>(), Ahora).Error.Should().Be(TiposDeUsuarioErrors.SinPermisos);
         TipoDeUsuario.Crear("Apoyo", new[] { "BorrarTodo" }, Ahora).Error.Codigo.Should().Be("Validacion.PermisoDesconocido");
@@ -66,7 +66,7 @@ public class TipoDeUsuarioTests
     }
 
     [Fact]
-    public void RubricasYDesembolsosChocanYSeIndicanTodosLosChoques()
+    public void Crear_RubricasYDesembolsos_IndicaTodosLosChoques()
     {
         var resultado = TipoDeUsuario.Crear("Mixto", new[]
         {
@@ -132,11 +132,11 @@ public class TipoDeUsuarioTests
     }
 
     [Fact]
-    public void LosTiposBaseNoSeEliminan() =>
+    public void Eliminar_TipoBase_SeRechaza() =>
         Base(TipoDeUsuario.AdministradorFinanciero).Eliminar(0, Ahora).Error.Should().Be(TiposDeUsuarioErrors.TipoBaseNoSeElimina);
 
     [Fact]
-    public void UnTipoQueSoloEvaluaEsDeComite()
+    public void Clasificar_TipoQueSoloEvalua_EsDeComite()
     {
         TipoDeUsuario.Crear("Evaluador invitado", new[] { Permisos.EvaluarPostulaciones }, Ahora).Valor.EsDeComite.Should().BeTrue();
         Base(TipoDeUsuario.Coordinador).EsDeComite.Should().BeFalse();

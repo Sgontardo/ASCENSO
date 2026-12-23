@@ -123,7 +123,7 @@ public class NotificacionTests
     }
 
     [Fact]
-    public void OtroUsuarioNoPuedeMarcarlaLeida()
+    public void MarcarLeida_OtroUsuario_SeRechaza()
     {
         var notificacion = Nueva();
 

@@ -106,7 +106,7 @@ public class ReporteDeImpactoTests
     }
 
     [Fact]
-    public void ConUmbralTresUnaUniversidadDeCuatroApareceSola()
+    public void Generar_UmbralTresYUniversidadDeCuatro_ApareceSola()
     {
         var becas = Becas(10, "UCV", "Ingeniería").Concat(Becas(4, "ULA", "Ingeniería")).ToList();
 
@@ -126,12 +126,12 @@ public class ReporteDeImpactoTests
     }
 
     [Fact]
-    public void UnPromedioDeMenosBecariosQueElUmbralNoSeMuestra() =>
+    public void Generar_PromedioConMenosBecariosQueElUmbral_NoSeMuestra() =>
         Generar(new[] { new ProgramaParaElReporte(Guid.NewGuid(), 1000m, 0, 0, Becas(3, "UCV", "Ingeniería")) }).Valor
             .Contenido.Programas.Single().PromedioAgregado.Should().BeNull();
 
     [Fact]
-    public void LasTasasSeCalculanSobreLosBecariosDelPrograma()
+    public void Generar_Tasas_SeCalculanSobreLosBecariosDelPrograma()
     {
         var becas = Becas(10, "UCV", "Ingeniería");
         becas[0] = becas[0] with { Renovada = true };
@@ -178,7 +178,7 @@ public class ReporteDeImpactoTests
     }
 
     [Fact]
-    public void UnaProgramacionSeCancelaUnaSolaVez()
+    public void CancelarProgramacion_YaCancelada_SeRechaza()
     {
         var programacion = ProgramacionDeReporteDeImpacto.Crear(Donante, new[] { Guid.NewGuid() }, "Amiga", "a@b.org", Direccion, Corte).Valor;
 

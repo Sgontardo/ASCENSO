@@ -35,19 +35,19 @@ public class ConsentimientoDePresentacionTests
             .Error.Codigo.Should().Be("Validacion.DatoNoAutorizable");
 
     [Fact]
-    public void UnDatoQueNoExisteSeRechaza() =>
+    public void Otorgar_DatoQueNoExiste_SeRechaza() =>
         ConsentimientoDePresentacion.Otorgar(null, Beca, Becario, new[] { "Telefono" }, null, Ahora)
             .Error.Codigo.Should().Be("Validacion.DatoDesconocido");
 
     [Fact]
-    public void SinDatosNoHayConsentimiento() =>
+    public void Otorgar_SinDatos_SeRechaza() =>
         ConsentimientoDePresentacion.Otorgar(null, Beca, Becario, Array.Empty<string>(), null, Ahora)
             .Error.Should().Be(ConsentimientoErrors.SinDatos);
 
     [Theory]
     [InlineData(true, null)]
     [InlineData(false, "Un testimonio que no autorizó")]
-    public void ElTestimonioDebeCoincidirConLoAutorizado(bool autorizaTestimonio, string? testimonio)
+    public void Otorgar_TestimonioNoAutorizado_SeRechaza(bool autorizaTestimonio, string? testimonio)
     {
         var datos = autorizaTestimonio ? new[] { "Nombre", "Testimonio" } : new[] { "Nombre" };
         ConsentimientoDePresentacion.Otorgar(null, Beca, Becario, datos, testimonio, Ahora)
@@ -55,19 +55,19 @@ public class ConsentimientoDePresentacionTests
     }
 
     [Fact]
-    public void UnTestimonioDeMasDeMilCaracteresSeRechaza() =>
+    public void Otorgar_TestimonioDeMasDeMilCaracteres_SeRechaza() =>
         ConsentimientoDePresentacion.Otorgar(null, Beca, Becario, new[] { "Testimonio" }, new string('a', 1001), Ahora)
             .Error.Should().Be(ConsentimientoErrors.TestimonioLargo);
 
     [Fact]
-    public void SoloElBecarioDeLaBecaDecide() =>
+    public void Otorgar_OtraPersona_SeRechaza() =>
         ConsentimientoDePresentacion.Otorgar(null, Beca, Guid.NewGuid(), new[] { "Nombre" }, null, Ahora)
             .Error.Should().Be(ConsentimientoErrors.AccesoDenegado);
 
     [Theory]
     [InlineData("Revocada")]
     [InlineData("Concluida")]
-    public void ConLaBecaTerminadaNoSePuedeOtorgar(string estado) =>
+    public void Otorgar_BecaTerminada_SeRechaza(string estado) =>
         ConsentimientoDePresentacion.Otorgar(null, Beca with { Estado = estado }, Becario, new[] { "Nombre" }, null, Ahora)
             .Error.Should().Be(ConsentimientoErrors.BecaNoVigente);
 
@@ -86,7 +86,7 @@ public class ConsentimientoDePresentacionTests
     }
 
     [Fact]
-    public void CambiarLosDatosEsOtroOtorgamientoQueConservaElHistorial()
+    public void Otorgar_CambioDeDatos_EsOtroOtorgamientoYConservaElHistorial()
     {
         var consentimiento = Otorgado();
         ConsentimientoDePresentacion.Otorgar(consentimiento, Beca, Becario, new[] { "Promedio" }, null, Ahora.AddDays(1))
@@ -97,7 +97,7 @@ public class ConsentimientoDePresentacionTests
     }
 
     [Fact]
-    public void RetirarSinConsentimientoOtorgadoSeRechaza()
+    public void Retirar_SinConsentimientoOtorgado_SeRechaza()
     {
         var consentimiento = Otorgado();
         consentimiento.Retirar(Becario, Ahora.AddDays(1));
@@ -107,7 +107,7 @@ public class ConsentimientoDePresentacionTests
     }
 
     [Fact]
-    public void AntesDeOtorgarNoApareceEnNingunReporte() =>
+    public void Presentable_AntesDeOtorgar_NoApareceEnNingunReporte() =>
         Otorgado(Ahora).AplicaA(Ahora.AddDays(-1), new DateOnly(2026, 7, 1), null).Should().BeNull();
 
     [Fact]

@@ -10,7 +10,7 @@ public class CatalogoDeNotificacionesTests
     private static JsonElement Json(object contenido) => JsonSerializer.SerializeToElement(contenido, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     [Fact]
-    public void FinDeBecaDistingueDecisionLegalDePagosYReservaElMotivoAlBecario()
+    public void Catalogo_FinDeBeca_DistingueDecisionLegalDePagosYReservaElMotivoAlBecario()
     {
         var avisos = _catalogo.Traducir("BecaRevocada", Json(new { becaId = Guid.NewGuid(),
             becarioId = Guid.NewGuid(), motivo = "Motivo privado", causa = "Otra" }));
@@ -25,7 +25,7 @@ public class CatalogoDeNotificacionesTests
     [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 2)]
-    public void RevisionVencidaNotificaAlCoordinadorYEscalaADireccion(bool escalar, int cantidad)
+    public void Catalogo_RevisionVencida_NotificaAlCoordinadorYEscalaADireccion(bool escalar, int cantidad)
     {
         var coordinadorId = Guid.NewGuid();
         var avisos = _catalogo.Traducir("RevisionDeSuspensionVencida", Json(new
@@ -56,7 +56,7 @@ public class CatalogoDeNotificacionesTests
     [InlineData("CompletitudDelCicloResuelta", 1, "25 postulaciones")]
     [InlineData("ResultadoNoElegibleAnulado", 1, "reabrió el plazo")]
     [InlineData("PostulacionRetirada", 2, "fue retirada")]
-    public void HitosDePostulacionesConElSobreDelArea1(string tipo, int cantidad, string mensaje)
+    public void Catalogo_HitosDePostulacionesConElSobreDelArea1_GeneranSusAvisos(string tipo, int cantidad, string mensaje)
     {
         var personaId = Guid.NewGuid();
         var coordinadorId = Guid.NewGuid();
@@ -90,7 +90,7 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
-    public void UnaAnulacionQueAdmiteNoDuplicaElAvisoDeEvaluacionYUnaCargaOrdinariaNoAvisa()
+    public void Catalogo_AnulacionQueAdmiteOCargaOrdinaria_NoDuplicaNiAvisa()
     {
         _catalogo.Traducir("ResultadoNoElegibleAnulado", Json(new { destino = "Admitir" })).Should().BeEmpty();
         _catalogo.Traducir("DocumentoCargado", Json(new { coordinadorId = (Guid?)null })).Should().BeEmpty();
@@ -103,7 +103,7 @@ public class CatalogoDeNotificacionesTests
     }
 
     [Fact]
-    public void CierreDistingueSinEnviosDeCeroExpedientesEnVerificacionYElRetiroSoloAvisaSiCorresponde()
+    public void Catalogo_CierreYRetiro_DistingueSinEnviosDeCeroEnVerificacionYAvisaSoloSiCorresponde()
     {
         var programaId = Guid.NewGuid();
         var cierre = _catalogo.Traducir("CicloDePostulacionCerrado", Json(new { programaId, sinEnvios = true }))

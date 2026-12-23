@@ -20,7 +20,7 @@ public class ResponsableAlternoTests
     }
 
     [Fact]
-    public void LosConflictosDelComiteNoTienenReasignacionAqui()
+    public void Crear_ConflictoDelComite_NoGeneraReasignacion()
     {
         var conflicto = ConflictoDeInteres.ConsolidarDelComite(UsuarioId.Nuevo(), Postulante, CausaDeConflicto.Otra,
             "Motivo.", null, Ahora).Valor;
@@ -59,7 +59,7 @@ public class ResponsableAlternoTests
     }
 
     [Fact]
-    public void ElAlternoNoPuedeSerQuienDeclaro()
+    public void Asignar_AlternoEsQuienDeclaro_SeRechaza()
     {
         var declarante = UsuarioId.Nuevo();
         var reasignacion = ResponsableAlterno.PendientePara(Declarado(declarante: declarante), Ahora);
@@ -71,7 +71,7 @@ public class ResponsableAlternoTests
     [Theory]
     [InlineData(null)]
     [InlineData(RolDelPersonal.MiembroDelComite)]
-    public void ElAlternoDebeSerPersonalActivoQueDecide(RolDelPersonal? rol)
+    public void Asignar_AlternoInactivoOQueNoDecide_SeRechaza(RolDelPersonal? rol)
     {
         var reasignacion = ResponsableAlterno.PendientePara(Declarado(), Ahora);
 
@@ -79,7 +79,7 @@ public class ResponsableAlternoTests
     }
 
     [Fact]
-    public void ElAlternoNoPuedeTenerConflictoConElPostulante()
+    public void Asignar_AlternoConConflictoConElPostulante_SeRechaza()
     {
         var reasignacion = ResponsableAlterno.PendientePara(Declarado(), Ahora);
 
@@ -88,7 +88,7 @@ public class ResponsableAlternoTests
     }
 
     [Fact]
-    public void UnaReasignacionAsignadaNoSeVuelveAAsignar()
+    public void Asignar_ReasignacionYaAsignada_SeRechaza()
     {
         var reasignacion = ResponsableAlterno.PendientePara(Declarado(), Ahora);
         reasignacion.Asignar(UsuarioId.Nuevo(), RolDelPersonal.Coordinador, false, Ahora);

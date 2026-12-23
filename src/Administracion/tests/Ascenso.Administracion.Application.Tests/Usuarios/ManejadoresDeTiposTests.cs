@@ -49,7 +49,7 @@ public class ManejadoresDeTiposTests
     }
 
     [Fact]
-    public async Task LaVistaPreviaRechazaLosChoques() =>
+    public async Task VistaPrevia_PermisosQueChocan_LosRechaza() =>
         (await _consultas.Handle(new PrevisualizarCambioDePermisos(TipoDeUsuario.Coordinador,
             _coordinador.Permisos.Append(Permisos.EvaluarPostulaciones).ToList()), default))
         .Error.Codigo.Should().Be("TiposDeUsuario.PermisosIncompatibles");

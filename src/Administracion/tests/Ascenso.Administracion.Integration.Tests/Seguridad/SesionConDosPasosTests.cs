@@ -43,7 +43,7 @@ public sealed class SesionConDosPasosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LasRutasAnonimasNoCambian()
+    public async Task RutasAnonimas_SinSesion_SiguenAbiertas()
     {
         var respuesta = await _api.ClienteDe("Direccion", conSegundoFactor: false).GetAsync("api/calendario/periodos");
         respuesta.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);

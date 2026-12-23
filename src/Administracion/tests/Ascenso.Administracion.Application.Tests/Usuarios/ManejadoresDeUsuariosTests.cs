@@ -40,7 +40,7 @@ public class ManejadoresDeUsuariosTests
     }
 
     [Fact]
-    public async Task UnAltaInvalidaNoTocaKeycloak()
+    public async Task CrearUsuario_AltaInvalida_NoTocaKeycloak()
     {
         var externoFinanciero = Alta() with { Externo = true, Institucion = "UCV" };
 

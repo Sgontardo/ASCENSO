@@ -23,7 +23,7 @@ public sealed class HorarioDeLaFundacionFeriadosTests
         new(Substitute.For<IReloj>(), new ConfigurationBuilder().AddInMemoryCollection(valores).Build());
 
     [Fact]
-    public void LeeFeriadosDeVariableDeEntornoConComaYPuntoYComa()
+    public void Feriados_VariableDeEntornoConComaYPuntoYComa_LosLee()
     {
         var horario = Crear(new()
         {
@@ -37,7 +37,7 @@ public sealed class HorarioDeLaFundacionFeriadosTests
     }
 
     [Fact]
-    public void LeeFeriadosDeLaSeccionComoArreglo()
+    public void Feriados_SeccionComoArreglo_LosLee()
     {
         var horario = Crear(new()
         {
@@ -49,7 +49,7 @@ public sealed class HorarioDeLaFundacionFeriadosTests
     }
 
     [Fact]
-    public void LeeFeriadosDeLaSeccionComoTexto()
+    public void Feriados_SeccionComoTexto_LosLee()
     {
         var horario = Crear(new()
         {
@@ -101,7 +101,7 @@ public sealed class ConsultasSinRespuestaConFeriadosTests : IClassFixture<ApiDeP
     }
 
     [Fact]
-    public async Task LaBandejaYLaDeteccionExcluyenElFeriadoEntreSemana()
+    public async Task BandejaYDeteccion_FeriadoEntreSemana_LoExcluyen()
     {
         var cuenta = Guid.NewGuid();
         var postulacion = Guid.NewGuid();

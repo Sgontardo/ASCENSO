@@ -78,7 +78,7 @@ public class ConflictoDeInteresTests
     }
 
     [Fact]
-    public void ElPostulanteEsObligatorio()
+    public void Declarar_SinPostulante_SeRechaza()
     {
         var resultado = ConflictoDeInteres.Declarar(UsuarioId.Nuevo(), RolDelPersonal.Coordinador, new PersonaId(Guid.Empty),
             CausaDeConflicto.Parentesco, "Motivo.", null, Ahora);

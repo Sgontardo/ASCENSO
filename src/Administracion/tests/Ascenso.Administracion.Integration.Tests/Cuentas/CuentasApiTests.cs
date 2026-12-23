@@ -105,7 +105,7 @@ public sealed class CuentasApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LosEventosDeKeycloakSeTraducenUnaSolaVezALaBitacora()
+    public async Task EventosDeKeycloak_Repetidos_SeTraducenUnaSolaVezALaBitacora()
     {
         var creada = (await (await _api.CreateClient().PostAsJsonAsync(Ruta, Solicitud(Correo())))
             .Content.ReadFromJsonAsync<CuentaCreadaDto>(ApiJson.Opciones))!;

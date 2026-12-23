@@ -109,7 +109,7 @@ public sealed class ConflictosApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SoloElPersonalQueDecideDeclara()
+    public async Task Declarar_RolQueNoDecide_SeRechaza()
     {
         (await _api.CreateClient().PostAsJsonAsync("api/conflictos-de-interes", Declaracion(Guid.NewGuid())))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);

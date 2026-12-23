@@ -58,7 +58,7 @@ public sealed class RecordatoriosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LaDireccionYElCoordinadorDelProgramaCambianLaAntelacionYOtroCoordinadorNo()
+    public async Task Antelacion_DireccionCoordinadorDelProgramaUOtro_SoloLosPrimerosLaCambian()
     {
         var ruta = $"api/comunicaciones/programas/{ApiDePrueba.ProgramaConCoordinador}/politica-de-comunicacion";
 

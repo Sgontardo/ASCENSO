@@ -67,7 +67,7 @@ public class CalculadoraInstitucionalTests
     }
 
     [Fact]
-    public void AgruparPorUniversidad()
+    public void Calcular_AgrupadoPorUniversidad_DevuelveUnaFilaPorUniversidad()
     {
         var c = CalculadoraInstitucional.Calcular(Hechos(), Filtros(agrupar: Agrupacion.Universidad), P2, new[] { P1, P2 });
 
@@ -115,7 +115,7 @@ public class CalculadoraInstitucionalTests
     }
 
     [Fact]
-    public void FiltrosInvalidos()
+    public void Calcular_FiltrosInvalidos_SeRechaza()
     {
         FiltrosInstitucionales.Crear(" ", null, null, null, Agrupacion.Ninguna).Error.Should().Be(InstitucionalErrors.FiltrosInvalidos);
         FiltrosInstitucionales.Crear("2026-2", Guid.Empty, null, null, Agrupacion.Ninguna).EsFallo.Should().BeTrue();

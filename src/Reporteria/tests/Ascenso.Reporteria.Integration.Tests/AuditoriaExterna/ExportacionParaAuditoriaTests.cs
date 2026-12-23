@@ -80,7 +80,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnRangoDeFechasSoloIncluyeLosDesembolsosDeEseRango()
+    public async Task Exportar_RangoDeFechas_SoloIncluyeLosDesembolsosDeEseRango()
     {
         var programa = Guid.NewGuid();
         var beca = await Beca(programa, new DateTimeOffset(2025, 12, 1, 14, 0, 0, TimeSpan.Zero));
@@ -199,7 +199,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnCoordinadorNoPuedeExportarParaAuditoria()
+    public async Task Exportar_Coordinador_SeRechaza()
     {
         var coordinador = _api.ClienteDe("Coordinador", Guid.NewGuid());
         var solicitud = new { periodo = "2026-2" };
@@ -211,7 +211,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task OtraPersonaNoVeNiDescargaUnaExportacionAjena()
+    public async Task Descargar_ExportacionAjena_SeRechaza()
     {
         var programa = Guid.NewGuid();
         var beca = await Beca(programa, new DateTimeOffset(2026, 9, 1, 14, 0, 0, TimeSpan.Zero));
@@ -230,7 +230,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     [InlineData("{\"periodo\":\"2026-2\",\"desde\":\"2026-07-01\",\"hasta\":\"2026-07-31\"}")]
     [InlineData("{\"desde\":\"2026-07-01\"}")]
     [InlineData("{\"periodo\":\"2026-9\"}")]
-    public async Task FiltrosIncompletosOAmbiguosSeRechazan(string cuerpo)
+    public async Task Exportar_FiltrosIncompletosOAmbiguos_SeRechaza(string cuerpo)
     {
         var respuesta = await _api.ClienteDe("Direccion", Guid.NewGuid()).PostAsync("api/reporteria/auditoria/exportaciones/vista-previa",
             new StringContent(cuerpo, Encoding.UTF8, "application/json"));
@@ -239,7 +239,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ElPaqueteSeGuardaEnElAlmacenYPurgarVencidosEliminaElObjeto()
+    public async Task Paquete_GeneradoYVencido_SeGuardaYSePurga()
     {
         var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
         var programa = Guid.NewGuid();
@@ -261,7 +261,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiElAlmacenFallaAlGuardarElPaqueteLaExportacionQuedaFallida()
+    public async Task Paquete_AlmacenFallaAlGuardar_QuedaFallida()
     {
         var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
         var programa = Guid.NewGuid();
@@ -285,7 +285,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiFallaLaLecturaDelPaqueteResponde503YObjetoAusente410()
+    public async Task Descargar_LecturaFallidaUObjetoAusente_Responde503O410()
     {
         var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
         var programa = Guid.NewGuid();
@@ -315,7 +315,7 @@ public sealed class ExportacionParaAuditoriaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task PurgarVencidosNoAbortaSiUnaEliminacionFallaYReintentaDeFormaIdempotente()
+    public async Task PurgarVencidos_EliminacionFallida_NoAbortaYReintentaIdempotente()
     {
         var administrador = _api.ClienteDe("AdministradorFinanciero", Guid.NewGuid());
         var programa = Guid.NewGuid();

@@ -95,12 +95,12 @@ public sealed class ConsultaDeBitacoraTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnRangoInvertidoSeRechaza() =>
+    public async Task Buscar_RangoInvertido_SeRechaza() =>
         (await _api.ClienteDe("Direccion", Guid.NewGuid()).GetAsync("api/reporteria/bitacora?desde=2026-12-02&hasta=2026-12-01"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
     [Fact]
-    public async Task ExportarEnCsvEntregaElResultadoYQuedaEnLaBitacora()
+    public async Task Exportar_Csv_EntregaElResultadoYQuedaEnLaBitacora()
     {
         var beca = $"beca-{Guid.NewGuid():N}";
         var direccion = Guid.NewGuid();
@@ -122,7 +122,7 @@ public sealed class ConsultaDeBitacoraTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ExportarEnPdfEntregaUnPdf()
+    public async Task Exportar_Pdf_EntregaUnPdf()
     {
         var respuesta = await _api.ClienteDe("Direccion", Guid.NewGuid()).GetAsync("api/reporteria/bitacora/exportar?formato=pdf");
 
@@ -132,7 +132,7 @@ public sealed class ConsultaDeBitacoraTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnFormatoDesconocidoSeRechaza() =>
+    public async Task Exportar_FormatoDesconocido_SeRechaza() =>
         (await _api.ClienteDe("Direccion", Guid.NewGuid()).GetAsync("api/reporteria/bitacora/exportar?formato=xlsx"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 

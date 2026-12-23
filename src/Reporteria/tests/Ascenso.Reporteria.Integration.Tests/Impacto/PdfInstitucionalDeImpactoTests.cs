@@ -14,7 +14,7 @@ public sealed class PdfInstitucionalDeImpactoTests
     private static readonly PeriodoDelReporte Periodo = new("2026-2", new DateOnly(2026, 7, 1), new DateOnly(2026, 12, 31));
 
     [Fact]
-    public void GeneraPdfInstitucionalConLogotipoVectorialSeccionesYPrivacidadSinCompresion()
+    public void GenerarPdf_Reporte_IncluyeLogotipoVectorialSeccionesYPrivacidad()
     {
         var reporte = ReporteConArquitecturaOculta();
 
@@ -52,7 +52,7 @@ public sealed class PdfInstitucionalDeImpactoTests
     }
 
     [Fact]
-    public void GeneraVariasPaginasConPaginacionAutomaticaYNumeracionTotal()
+    public void GenerarPdf_ReporteLargo_PaginaYNumeraElTotal()
     {
         var programas = new List<ProgramaParaElReporte>();
         var consentimientos = new Dictionary<Guid, ConsentimientoDePresentacion>();

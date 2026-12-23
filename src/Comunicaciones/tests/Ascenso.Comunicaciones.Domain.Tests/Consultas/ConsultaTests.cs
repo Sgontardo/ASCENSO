@@ -129,7 +129,7 @@ public class CalendarioHabilTests
     }
 
     [Fact]
-    public void UnFeriadoEnSabadoONoDescuentaDosVeces()
+    public void PlazoDeRespuesta_FeriadoEnSabado_NoDescuentaDosVeces()
     {
         var feriados = new HashSet<DateOnly> { new(2026, 12, 12) };
 

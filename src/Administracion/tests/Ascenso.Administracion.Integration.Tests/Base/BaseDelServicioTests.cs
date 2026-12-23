@@ -15,13 +15,13 @@ public sealed class BaseDelServicioTests : IClassFixture<ApiDePrueba>
     public BaseDelServicioTests(ApiDePrueba api) => _api = api;
 
     [Fact]
-    public async Task ElServicioResponde()
+    public async Task Salud_ServicioLevantado_Responde()
     {
         (await _api.CreateClient().GetAsync("salud")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task LaBandejaDeEventosDescartaLosDuplicados()
+    public async Task BandejaDeEventos_EventoDuplicado_LoDescarta()
     {
         var cliente = _api.ClienteDeServicio();
         var sobre = new { eventoId = Guid.NewGuid(), tipo = "EventoDePrueba", origen = "Ascenso.Pruebas",

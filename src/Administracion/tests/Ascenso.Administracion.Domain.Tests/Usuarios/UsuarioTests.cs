@@ -29,7 +29,7 @@ public class UsuarioTests
     }
 
     [Fact]
-    public void LosTiposBaseNoTienenPermisosIncompatibles() =>
+    public void TiposBase_Permisos_NoSonIncompatibles() =>
         TipoDeUsuario.Base.Should().OnlyContain(t => CatalogoDeIncompatibilidades.PrimerChoque(t.Permisos) == null);
 
     [Fact]
@@ -50,7 +50,7 @@ public class UsuarioTests
     }
 
     [Fact]
-    public void UnInternoNoUsaElAlcancePorComite() =>
+    public void Crear_UsuarioInternoConAlcancePorComite_SeRechaza() =>
         Usuario.CrearInterno(UsuarioId.Nuevo(), Correo_(), "Ana", Tipo(TipoDeUsuario.Coordinador), Comites(ProgramaA), Ahora)
             .Error.Should().Be(UsuariosErrors.InternoSinAlcanceDeComite);
 
@@ -132,5 +132,5 @@ public class UsuarioTests
     [Theory]
     [InlineData("no-es-correo")]
     [InlineData("")]
-    public void ElCorreoDebeSerValido(string correo) => Correo.Crear(correo).Error.Should().Be(UsuariosErrors.CorreoInvalido);
+    public void Crear_CorreoInvalido_SeRechaza(string correo) => Correo.Crear(correo).Error.Should().Be(UsuariosErrors.CorreoInvalido);
 }

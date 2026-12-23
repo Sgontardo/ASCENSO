@@ -38,7 +38,7 @@ public sealed class UsuariosApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task OtroRolNoCreaUsuarios() =>
+    public async Task CrearUsuario_OtroRol_SeRechaza() =>
         (await _api.ClienteDe("Coordinador").PostAsJsonAsync(Ruta, Alta("x@fundacion.test", TipoDeUsuario.Coordinador)))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
@@ -52,7 +52,7 @@ public sealed class UsuariosApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ElMismoCorreoNoSeUsaDosVeces()
+    public async Task CrearUsuario_CorreoRepetido_SeRechaza()
     {
         await Crear("repetido@fundacion.test", TipoDeUsuario.Coordinador);
         (await Direccion.PostAsJsonAsync(Ruta, Alta("REPETIDO@fundacion.test", TipoDeUsuario.Coordinador)))

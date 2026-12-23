@@ -57,7 +57,7 @@ public sealed class PanelDeIndicadoresTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SinPeriodoUsaElActual()
+    public async Task Consultar_SinPeriodo_UsaElActual()
     {
         var panel = await Panel($"programaId={Guid.NewGuid()}");
 
@@ -105,7 +105,7 @@ public sealed class PanelDeIndicadoresTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task IndicadorInexistenteResponde400()
+    public async Task Detalle_IndicadorInexistente_Responde400()
     {
         (await Direccion().GetAsync("api/reporteria/panel-de-indicadores/felicidad?periodo=2026-2")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }

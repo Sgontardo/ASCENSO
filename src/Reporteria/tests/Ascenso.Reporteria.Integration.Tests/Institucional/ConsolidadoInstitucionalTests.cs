@@ -71,7 +71,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     [Theory]
     [InlineData("Coordinador")]
     [InlineData("AdministradorFinanciero")]
-    public async Task SoloLaDireccion(string rol)
+    public async Task Consultar_RolDistintoDeDireccion_SeRechaza(string rol)
     {
         var respuesta = await _api.ClienteDe(rol, Guid.NewGuid()).GetAsync("api/reporteria/consolidado-institucional?periodo=2026-2");
 
@@ -79,7 +79,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task FiltroInvalidoResponde400()
+    public async Task Consultar_FiltroInvalido_Responde400()
     {
         var respuesta = await Direccion().GetAsync("api/reporteria/consolidado-institucional?periodo=2026-2&agrupar=planeta");
 
@@ -134,7 +134,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LaExportacionSeGuardaEnElAlmacenYSeDescarga()
+    public async Task Exportar_Generada_SeGuardaYSeDescarga()
     {
         var programa = Guid.NewGuid();
         await PublicarPostulacion("PostulacionRecibida", new { postulacionId = Guid.NewGuid(), programaId = programa, recibidaEn = EnElPeriodo });
@@ -152,7 +152,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiElAlmacenFallaAlGuardarLaExportacionSincronaResponde503SinConfirmar()
+    public async Task Exportar_SincronaConAlmacenFallido_Responde503SinConfirmar()
     {
         var programa = Guid.NewGuid();
         await PublicarPostulacion("PostulacionRecibida", new { postulacionId = Guid.NewGuid(), programaId = programa, recibidaEn = EnElPeriodo });
@@ -180,7 +180,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiElAlmacenFallaEnSegundoPlanoLaExportacionQuedaFallida()
+    public async Task Exportar_EnSegundoPlanoConAlmacenFallido_QuedaFallida()
     {
         var sujeto = Guid.NewGuid();
         var cliente = _api.ClienteDe("Direccion", sujeto);
@@ -207,7 +207,7 @@ public sealed class ConsolidadoInstitucionalTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiFallaLaLecturaDelArchivoResponde503YSiNoExiste404()
+    public async Task DescargarArchivo_LecturaFallidaOAusente_Responde503O404()
     {
         var programa = Guid.NewGuid();
         await PublicarPostulacion("PostulacionRecibida", new { postulacionId = Guid.NewGuid(), programaId = programa, recibidaEn = EnElPeriodo });

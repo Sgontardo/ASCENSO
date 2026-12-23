@@ -23,7 +23,7 @@ public sealed class TiposDeUsuarioApiTests : IClassFixture<ApiDePrueba>
     private ProveedorDeIdentidadSimulado Proveedor => _api.Services.GetRequiredService<ProveedorDeIdentidadSimulado>();
 
     [Fact]
-    public async Task LaDireccionVeLosTiposBaseConSusPermisos()
+    public async Task ListarTipos_Direccion_VeLosTiposBaseConSusPermisos()
     {
         var tipos = await Direccion.GetFromJsonAsync<List<TipoDeUsuarioDto>>(Ruta, ApiJson.Opciones);
 
@@ -39,7 +39,7 @@ public sealed class TiposDeUsuarioApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task OtroRolNoGestionaTipos()
+    public async Task GestionarTipos_OtroRol_SeRechaza()
     {
         (await _api.ClienteDe("Coordinador").GetAsync(Ruta)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await _api.ClienteDe("Coordinador").PostAsJsonAsync(Ruta, new { nombre = "Intruso", permisos = new[] { Permisos.ExportarReportes } }))
@@ -135,7 +135,7 @@ public sealed class TiposDeUsuarioApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LosTiposBaseNoSeEliminan() =>
+    public async Task EliminarTipo_TipoBase_SeRechaza() =>
         await DebeSer(await Direccion.DeleteAsync($"{Ruta}/{TipoDeUsuario.AdministradorFinanciero}"),
             HttpStatusCode.UnprocessableEntity, TiposDeUsuarioErrors.TipoBaseNoSeElimina.Codigo);
 
