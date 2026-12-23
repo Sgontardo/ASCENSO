@@ -7,6 +7,7 @@ export type AreaDeNegocio =
   | "desembolsos"
   | "seguimiento"
   | "comunicaciones"
+  | "reporteria"
   | "identidad";
 
 export interface ItemDeNavegacion {
@@ -131,6 +132,20 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     etiqueta: "Identidad",
     ruta: "/identidad",
     area: "identidad",
+    roles: ["Direccion"],
+  },
+  {
+    clave: "mi-privacidad",
+    etiqueta: "Mi privacidad",
+    ruta: "/reporteria/privacidad",
+    area: "reporteria",
+    roles: ["Becario"],
+  },
+  {
+    clave: "reportes-de-impacto",
+    etiqueta: "Reportes de impacto",
+    ruta: "/reporteria/impacto",
+    area: "reporteria",
     roles: ["Direccion"],
   },
 ];
