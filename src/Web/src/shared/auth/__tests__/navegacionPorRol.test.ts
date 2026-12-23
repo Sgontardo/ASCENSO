@@ -103,3 +103,13 @@ describe("navegacionPorRol", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });
 });
+
+it.each(["Coordinador","Direccion","AdministradorFinanciero"] as const)("NavegacionPorRol_%s_LimitaAccesoFinanciero",rol=>{
+ const persona=usuario([rol])
+
+ const rutas=navegacionPorRol(persona).map(i=>i.ruta)
+
+ expect(rutas).toContain("/desembolsos/reportes")
+ expect(rutas.includes("/desembolsos")).toBe(rol!=="Coordinador")
+ expect(rutas.includes("/desembolsos/alertas-suspension")).toBe(rol==="Coordinador")
+})

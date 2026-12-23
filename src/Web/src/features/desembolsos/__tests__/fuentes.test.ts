@@ -6,13 +6,20 @@ const id = "70aac1ea-99c3-4330-8889-000000000011";
 const propia = "/api/desembolsos/mi-beca/datos-de-pago";
 const financiera = "/api/desembolsos/becarios/" + id + "/datos-de-pago";
 const datos = {
-  banco: "Banco Prueba", tipoDeCuenta: "Ahorro" as const, numeroDeCuenta: "00000000000000001234",
-  titular: { nombre: "Ana Prueba", identificacion: "V12345678" }, confirmaTitularTercero: false,
+  banco: "Banco Prueba",
+  tipoDeCuenta: "Ahorro" as const,
+  numeroDeCuenta: "00000000000000001234",
+  titular: { nombre: "Ana Prueba", identificacion: "V12345678" },
+  confirmaTitularTercero: false,
 };
 const vigente = {
-  banco: datos.banco, tipoDeCuenta: datos.tipoDeCuenta, numeroEnmascarado: "•••• 1234",
-  titularNombre: datos.titular.nombre, titularIdentificacion: datos.titular.identificacion,
-  titularTerceroConfirmado: false, registradoEn: "2026-01-01T00:00:00Z",
+  banco: datos.banco,
+  tipoDeCuenta: datos.tipoDeCuenta,
+  numeroEnmascarado: "•••• 1234",
+  titularNombre: datos.titular.nombre,
+  titularIdentificacion: datos.titular.identificacion,
+  titularTerceroConfirmado: false,
+  registradoEn: "2026-01-01T00:00:00Z",
 };
 const historial = { vigente, actualizadoEn: vigente.registradoEn, historial: [] };
 const confirmacion = { ...datos, codigo: "012345" };
@@ -40,7 +47,8 @@ describe("Contratos de Desembolsos", () => {
     const { fuente, fetch, verificar } = preparar();
     const alta = { ...datos, becaId: id };
     const becas = [{ becaId: id, programaId: id, estado: "Activa", periodoActual: "2026-1" }];
-    fetch.mockResolvedValueOnce(Response.json(becas))
+    fetch
+      .mockResolvedValueOnce(Response.json(becas))
       .mockResolvedValueOnce(Response.json(vigente, { status: 201 }))
       .mockResolvedValueOnce(Response.json(vigente));
 
@@ -60,14 +68,20 @@ describe("Contratos de Desembolsos", () => {
     const { fuente, fetch, verificar } = preparar();
     const finanzas = rol === "Finanzas";
     const base = finanzas ? financiera : propia;
-    fetch.mockResolvedValueOnce(Response.json(emision, { status: 202 }))
-      .mockResolvedValueOnce(Response.json(vigente)).mockResolvedValueOnce(Response.json(historial));
+    fetch
+      .mockResolvedValueOnce(Response.json(emision, { status: 202 }))
+      .mockResolvedValueOnce(Response.json(vigente))
+      .mockResolvedValueOnce(Response.json(historial));
 
-    const solicitud = await (finanzas ? fuente.solicitarModificacionComoFinanzas(id, datos)
+    const solicitud = await (finanzas
+      ? fuente.solicitarModificacionComoFinanzas(id, datos)
       : fuente.solicitarModificacionDeDatosDePago(datos));
-    const resultado = await (finanzas ? fuente.confirmarModificacionComoFinanzas(id, confirmacion)
+    const resultado = await (finanzas
+      ? fuente.confirmarModificacionComoFinanzas(id, confirmacion)
       : fuente.confirmarModificacionDeDatosDePago(confirmacion));
-    const registro = await (finanzas ? fuente.obtenerHistorialComoFinanzas(id) : fuente.obtenerHistorialDeDatosDePago());
+    const registro = await (finanzas
+      ? fuente.obtenerHistorialComoFinanzas(id)
+      : fuente.obtenerHistorialDeDatosDePago());
 
     expect(solicitud).toEqual(emision);
     expect(resultado).toEqual(vigente);
@@ -89,16 +103,26 @@ describe("Contratos de Desembolsos", () => {
   });
 
   it.each([
-    ["DatosDePago.FormatoDeCuentaInvalido", 422], ["DatosDePago.YaRegistrados", 409],
-    ["Otp.Incorrecto", 422], ["Otp.Vencido", 422], ["Otp.DemasiadasSolicitudes", 429],
+    ["DatosDePago.FormatoDeCuentaInvalido", 422],
+    ["DatosDePago.YaRegistrados", 409],
+    ["Otp.Incorrecto", 422],
+    ["Otp.Vencido", 422],
+    ["Otp.DemasiadasSolicitudes", 429],
     ["Otp.ServicioNoDisponible", 503],
   ] as const)("FuenteHttp_%s_ConservaCodigoYEstado", async (codigo, estado) => {
     const { fuente, fetch } = preparar();
-    fetch.mockResolvedValueOnce(Response.json({ title: codigo, detail: "Operación rechazada" }, {
-      status: estado, headers: { "Content-Type": "application/problem+json" },
-    }));
+    fetch.mockResolvedValueOnce(
+      Response.json(
+        { title: codigo, detail: "Operación rechazada" },
+        {
+          status: estado,
+          headers: { "Content-Type": "application/problem+json" },
+        },
+      ),
+    );
 
-    const operacion = codigo.startsWith("Otp.") ? fuente.confirmarModificacionDeDatosDePago(confirmacion)
+    const operacion = codigo.startsWith("Otp.")
+      ? fuente.confirmarModificacionDeDatosDePago(confirmacion)
       : fuente.registrarDatosDePago({ ...datos, becaId: id });
 
     await expect(operacion).rejects.toMatchObject({ codigo, estado });
@@ -117,4 +141,89 @@ describe("Contratos de Desembolsos", () => {
       pedir.mockRestore();
     }
   });
+});
+
+it("FuenteHttp_OperacionFinanciera_RespetaRutasCuerposYCorrelacion", async () => {
+  const { fuente, verificar, fetch } = preparar();
+  fetch.mockImplementation(async () => Response.json({}));
+  const cuota = { monto: 100, fecha: "2026-01-01", destinatario: "Becario" as const };
+  const plan = { modalidad: "Mensual" as const, desembolsos: [cuota] };
+  const pago = {
+    fechaDePago: cuota.fecha,
+    monto: 100,
+    moneda: "USD",
+    metodo: "Transferencia",
+    referencia: "ABC",
+    destinatarioTipo: cuota.destinatario,
+    destinatarioId: id,
+    confirmaPagoParcial: false,
+  };
+  const falla = { fecha: cuota.fecha, motivo: "Rechazo" };
+  const devolucion = { ...falla, moneda: "USD", referencia: "R1", montoDevuelto: 20 };
+  const resolver = { nuevaFecha: "2026-02-01" };
+  const criterios = {
+    programas: null,
+    periodos: ["2026-1"],
+    donante: null,
+    exportar: true,
+    formato: "PDF" as const,
+  };
+  const base = "/api/desembolsos/",
+    calendario = base + "becas/" + id + "/calendario",
+    registro = base + id + "/",
+    reporte = base + "reportes/financiero";
+
+  await fuente.becasPorProgramar("2026-1");
+  await fuente.proponer(id, plan.modalidad);
+  await fuente.programar(id, plan);
+  await fuente.agregar(id, cuota);
+  await fuente.programados({ fecha: cuota.fecha, programa: id, becaId: id, periodo: "2026-1" });
+  await fuente.solicitarPago(id, pago);
+  await fuente.confirmarPago(id, { ...pago, codigo: "012345" });
+  await fuente.falla(id, falla);
+  await fuente.devolucion(id, devolucion);
+  await fuente.porResolver(id);
+  await fuente.reprogramar(id, resolver);
+  await fuente.alertas();
+  await fuente.generar(criterios);
+  await fuente.estadoReporte(id);
+  await fuente.archivo(id);
+  await fuente.programas();
+  await fuente.donantes();
+
+  verificar(0, base + "becas-por-programar?periodo=2026-1");
+  verificar(1, calendario + "/propuesta", { modalidad: "Mensual" });
+  verificar(2, calendario, plan);
+  verificar(3, calendario + "/desembolsos", cuota);
+  verificar(4, base + "programados?fecha=2026-01-01&programa=" + id + "&becaId=" + id + "&periodo=2026-1");
+  verificar(5, registro + "confirmacion/solicitud", pago);
+  verificar(6, registro + "confirmacion", { ...pago, codigo: "012345" });
+  verificar(7, registro + "falla", falla);
+  verificar(8, registro + "devolucion", devolucion);
+  verificar(9, base + "por-resolver?programa=" + id);
+  verificar(10, registro + "reprogramacion", resolver);
+  verificar(11, base + "alertas/revision-de-suspension");
+  verificar(12, reporte, criterios);
+  verificar(13, reporte + "/" + id);
+  verificar(14, reporte + "/" + id + "/archivo");
+  verificar(15, "/api/programas/presupuesto");
+  verificar(16, "/api/programas/donantes");
+});
+
+it("FuenteHttp_ReporteAsincrono_AceptaEstado202HastaCompletarse", async () => {
+  const { fuente, fetch } = preparar();
+  const criterios = { programas: null, periodos: ["2026-1"], donante: null, exportar: false, formato: null };
+  const pendiente = { id, estado: "Generando reporte", criterios, filas: null, fechaDeCorte: null, url: null };
+  fetch
+    .mockResolvedValueOnce(Response.json(pendiente, { status: 202 }))
+    .mockResolvedValueOnce(Response.json(pendiente, { status: 202 }))
+    .mockResolvedValueOnce(Response.json({ ...pendiente, estado: "Sin datos" }));
+
+  const inicial = await fuente.generar(criterios);
+  const actual = await fuente.estadoReporte(inicial.id);
+  const final = await fuente.estadoReporte(actual.id);
+
+  expect(inicial.estado).toBe("Generando reporte");
+  expect(actual.estado).toBe(inicial.estado);
+  expect(final.estado).toBe("Sin datos");
 });

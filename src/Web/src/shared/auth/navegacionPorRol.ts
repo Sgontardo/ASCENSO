@@ -114,6 +114,27 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
   },
   {
+    clave: "reportes-financieros",
+    etiqueta: "Reportes financieros",
+    ruta: "/desembolsos/reportes",
+    area: "desembolsos",
+    roles: ["AdministradorFinanciero", "Direccion", "Coordinador"],
+  },
+  {
+    clave: "alertas-suspension",
+    etiqueta: "Revisiones de suspensión",
+    ruta: "/desembolsos/alertas-suspension",
+    area: "desembolsos",
+    roles: ["Coordinador"],
+  },
+  {
+    clave: "mis-desembolsos",
+    etiqueta: "Mis desembolsos",
+    ruta: "/desembolsos/mi-beca",
+    area: "desembolsos",
+    roles: ["Becario"],
+  },
+  {
     clave: "desembolsos",
     etiqueta: "Desembolsos",
     ruta: "/desembolsos",

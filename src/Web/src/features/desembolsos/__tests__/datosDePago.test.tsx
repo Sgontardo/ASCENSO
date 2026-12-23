@@ -24,18 +24,26 @@ const beca = { becaId, estado: "Activa", periodoActual: "2026-1", programaId: PR
 const cuenta = "00000000000000001234";
 const codigo = "012345";
 const anterior = {
-  banco: "Banco Inicial", tipoDeCuenta: "Corriente", numeroEnmascarado: "•••• 9876",
-  titularNombre: "Ana Prueba", titularIdentificacion: "V12345678",
-  titularTerceroConfirmado: false, registradoEn: "2026-01-01T00:00:00Z",
+  banco: "Banco Inicial",
+  tipoDeCuenta: "Corriente",
+  numeroEnmascarado: "•••• 9876",
+  titularNombre: "Ana Prueba",
+  titularIdentificacion: "V12345678",
+  titularTerceroConfirmado: false,
+  registradoEn: "2026-01-01T00:00:00Z",
 };
 const nueva = { ...anterior, banco: "Banco Prueba", numeroEnmascarado: "•••• 1234" };
 const propia = "/api/desembolsos/mi-beca/datos-de-pago";
 const financiera = "/api/desembolsos/becarios/" + USUARIO_UNO + "/datos-de-pago";
 
 function problema(title: string, status = 422) {
-  return Response.json({ title, detail: "Solicitud rechazada" }, {
-    status, headers: { "Content-Type": "application/problem+json" },
-  });
+  return Response.json(
+    { title, detail: "Solicitud rechazada" },
+    {
+      status,
+      headers: { "Content-Type": "application/problem+json" },
+    },
+  );
 }
 
 function servidor({ existe = false, becas = [beca], error = "", estado = 422 } = {}) {
@@ -47,7 +55,8 @@ function servidor({ existe = false, becas = [beca], error = "", estado = 422 } =
     const ruta = String(url);
     const cuerpo = opciones?.body ? JSON.parse(String(opciones.body)) : undefined;
     if (ruta === "/api/seguimiento/mi-beca") return Response.json(becas);
-    if (ruta === propia && !cuerpo) return vigente ? Response.json(vigente) : problema("DatosDePago.NoEncontrado", 404);
+    if (ruta === propia && !cuerpo)
+      return vigente ? Response.json(vigente) : problema("DatosDePago.NoEncontrado", 404);
     if (ruta === propia) {
       altas.push(cuerpo);
       if (error === "DatosDePago.YaRegistrados") vigente = anterior;
@@ -55,11 +64,15 @@ function servidor({ existe = false, becas = [beca], error = "", estado = 422 } =
       vigente = nueva;
       return Response.json(vigente, { status: 201 });
     }
-    if (ruta.endsWith("/historial")) return Response.json({
-      vigente, actualizadoEn: anterior.registradoEn,
-      historial: vigente === nueva ? [{ ...anterior, vigenteDesde: anterior.registradoEn,
-        vigenteHasta: "2026-03-01T00:00:00Z" }] : [],
-    });
+    if (ruta.endsWith("/historial"))
+      return Response.json({
+        vigente,
+        actualizadoEn: anterior.registradoEn,
+        historial:
+          vigente === nueva
+            ? [{ ...anterior, vigenteDesde: anterior.registradoEn, vigenteHasta: "2026-03-01T00:00:00Z" }]
+            : [],
+      });
     if (ruta.endsWith("/modificacion/solicitud")) {
       solicitudes.push(cuerpo);
       if (estado === 429 || estado === 503) return problema(error, estado);
@@ -77,15 +90,14 @@ function servidor({ existe = false, becas = [beca], error = "", estado = 422 } =
   return { fetch, altas, solicitudes, confirmaciones };
 }
 
-function montar(finanzas = false, rol: RolAscenso = finanzas ? "AdministradorFinanciero" : "Becario",
-  conSegundoFactor = true) {
+function montar(
+  finanzas = false,
+  rol: RolAscenso = finanzas ? "AdministradorFinanciero" : "Becario",
+  conSegundoFactor = true,
+) {
   const valor = sesion(usuarioCon([rol], { conSegundoFactor }), "real");
-  const params = Promise.resolve({ becarioId: USUARIO_UNO });
-  return render(
-    <ConSesion valor={valor}>
-      {finanzas ? <PaginaFinanzas params={params} /> : <PaginaBecario />}
-    </ConSesion>,
-  );
+
+  return render(<ConSesion valor={valor}>{finanzas ? <PaginaFinanzas /> : <PaginaBecario />}</ConSesion>);
 }
 
 async function pulsar(name: RegExp) {
@@ -98,7 +110,10 @@ async function completar() {
   await userEvent.type(banco, nueva.banco);
   await userEvent.selectOptions(screen.getByLabelText(/tipo de cuenta/i), "Corriente");
   await userEvent.type(screen.getByLabelText(/número de cuenta/i), cuenta);
-  for (const [etiqueta, valor] of [[/nombre/i, nueva.titularNombre], [/identificación/i, nueva.titularIdentificacion]] as const) {
+  for (const [etiqueta, valor] of [
+    [/nombre/i, nueva.titularNombre],
+    [/identificación/i, nueva.titularIdentificacion],
+  ] as const) {
     const campo = screen.getByLabelText(etiqueta);
     await userEvent.clear(campo);
     await userEvent.type(campo, valor);
@@ -118,15 +133,28 @@ async function confirmar() {
 
 describe("HU-40", () => {
   it.each(["Activa", "Otorgada"])("DatosDePago_Beca%s_ResuelveIdYEnmascaraAlta", async (estado) => {
-    const { altas } = servidor({ becas: [{ ...beca, estado: "Suspendida", becaId: PROGRAMA_A }, { ...beca, estado }] });
+    const { altas } = servidor({
+      becas: [
+        { ...beca, estado: "Suspendida", becaId: PROGRAMA_A },
+        { ...beca, estado },
+      ],
+    });
     montar();
 
     await completar();
     await pulsar(/registrar|guardar/i);
 
     expect(await screen.findByText(/•••• 1234/)).toBeVisible();
-    expect(altas).toEqual([{ becaId, banco: nueva.banco, tipoDeCuenta: "Corriente", numeroDeCuenta: cuenta,
-      titular: { nombre: nueva.titularNombre, identificacion: nueva.titularIdentificacion }, confirmaTitularTercero: false }]);
+    expect(altas).toEqual([
+      {
+        becaId,
+        banco: nueva.banco,
+        tipoDeCuenta: "Corriente",
+        numeroDeCuenta: cuenta,
+        titular: { nombre: nueva.titularNombre, identificacion: nueva.titularIdentificacion },
+        confirmaTitularTercero: false,
+      },
+    ]);
     expect(screen.queryByDisplayValue(cuenta)).toBeNull();
     expect(document.body).not.toHaveTextContent(cuenta);
   });
@@ -198,41 +226,50 @@ describe("HU-40", () => {
     await userEvent.click(casilla);
     await pulsar(/registrar|guardar/i);
 
-    await waitFor(() => expect(altas).toEqual([expect.objectContaining({ confirmaTitularTercero: false }),
-      { ...altas[0], confirmaTitularTercero: true }]));
+    await waitFor(() =>
+      expect(altas).toEqual([
+        expect.objectContaining({ confirmaTitularTercero: false }),
+        { ...altas[0], confirmaTitularTercero: true },
+      ]),
+    );
   });
 });
 
 describe("HU-41 y FA-4", () => {
-  it.each([["Becario", false], ["Finanzas", true]] as const)(
-    "Modificacion_%s_ConfirmaSinPersistirYRecargaHistorial", async (_, finanzas) => {
-      const { fetch, solicitudes, confirmaciones } = servidor({ existe: true });
-      const guardar = vi.spyOn(Storage.prototype, "setItem");
-      const base = finanzas ? financiera : propia;
-      montar(finanzas);
+  it.each([
+    ["Becario", false],
+    ["Finanzas", true],
+  ] as const)("Modificacion_%s_ConfirmaSinPersistirYRecargaHistorial", async (_, finanzas) => {
+    const { fetch, solicitudes, confirmaciones } = servidor({ existe: true });
+    const guardar = vi.spyOn(Storage.prototype, "setItem");
+    const base = finanzas ? financiera : propia;
+    montar(finanzas);
 
-      await solicitar();
-      await confirmar();
+    await solicitar();
+    await confirmar();
 
-      expect(await screen.findByText(/•••• 1234/)).toBeVisible();
-      expect(await screen.findByText(/•••• 9876/)).toBeVisible();
-      expect(solicitudes).toEqual([expect.objectContaining({ numeroDeCuenta: cuenta })]);
-      expect(solicitudes[0]).not.toHaveProperty("codigo");
-      expect(confirmaciones).toEqual([{ ...solicitudes[0], codigo }]);
-      const rutas = fetch.mock.calls.map(([url]) => url);
-      expect(rutas).toContain(base + "/modificacion/solicitud");
-      expect(rutas).toContain(base + "/modificacion/confirmacion");
-      expect(rutas.filter((ruta) => ruta === base + "/historial").length).toBeGreaterThanOrEqual(2);
-      for (const secreto of [cuenta, codigo]) {
-        expect(JSON.stringify(guardar.mock.calls)).not.toContain(secreto);
-        expect(screen.queryByDisplayValue(secreto)).toBeNull();
-        expect(document.body).not.toHaveTextContent(secreto);
-      }
-    });
+    expect(await screen.findByText(/•••• 1234/)).toBeVisible();
+    expect(await screen.findByText(/•••• 9876/)).toBeVisible();
+    expect(solicitudes).toEqual([expect.objectContaining({ numeroDeCuenta: cuenta })]);
+    expect(solicitudes[0]).not.toHaveProperty("codigo");
+    expect(confirmaciones).toEqual([{ ...solicitudes[0], codigo }]);
+    const rutas = fetch.mock.calls.map(([url]) => url);
+    expect(rutas).toContain(base + "/modificacion/solicitud");
+    expect(rutas).toContain(base + "/modificacion/confirmacion");
+    expect(rutas.filter((ruta) => ruta === base + "/historial").length).toBeGreaterThanOrEqual(2);
+    for (const secreto of [cuenta, codigo]) {
+      expect(JSON.stringify(guardar.mock.calls)).not.toContain(secreto);
+      expect(screen.queryByDisplayValue(secreto)).toBeNull();
+      expect(document.body).not.toHaveTextContent(secreto);
+    }
+  });
 
   it.each([
-    ["Incorrecto", /incorrecto/i], ["Vencido", /vencido|expir/i], ["IntentosAgotados", /intentos/i],
-    ["YaUsado", /usado|utilizado/i], ["NoSolicitado", /solicit/i],
+    ["Incorrecto", /incorrecto/i],
+    ["Vencido", /vencido|expir/i],
+    ["IntentosAgotados", /intentos/i],
+    ["YaUsado", /usado|utilizado/i],
+    ["NoSolicitado", /no hay una solicitud/i],
   ] as const)("ConfirmacionOtp_%s_ConservaCuentaAnterior", async (tipo, aviso) => {
     const { confirmaciones } = servidor({ existe: true, error: "Otp." + tipo });
     montar();

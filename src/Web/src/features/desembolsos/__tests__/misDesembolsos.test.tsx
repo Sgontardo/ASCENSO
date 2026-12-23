@@ -5,34 +5,54 @@ import { ConSesion, sesion, usuarioCon } from "@/features/identidad/testing/apoy
 import Pagina from "@/app/(portal)/desembolsos/mi-beca/page";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 afterEach(() => vi.unstubAllGlobals());
 
 const estados = ["Programado", "Pagado", "Fallido", "Devuelto", "Detenido", "Cancelado"];
 const resumen = {
-  periodo: "2026-1", moneda: "USD", montoAprobado: 800, totalPagado: 250, pendiente: 550,
-  estadoDeLaBeca: "Activa", tieneCalendario: true, mensajeSinCalendario: null,
-  suspension: null, accionesPendientes: [], periodosDisponibles: ["2026-1", "2025-2"],
+  periodo: "2026-1",
+  moneda: "USD",
+  montoAprobado: 800,
+  totalPagado: 250,
+  pendiente: 550,
+  estadoDeLaBeca: "Activa",
+  tieneCalendario: true,
+  mensajeSinCalendario: null,
+  suspension: null,
+  accionesPendientes: [],
+  periodosDisponibles: ["2026-1", "2025-2"],
   desembolsos: estados.map((estado, indice) => {
     const requiereAtencion = ["Fallido", "Devuelto"].includes(estado);
     return {
       desembolsoId: "1e075788-0dc1-42be-93b1-8080dcba888" + indice,
-      fechaProgramada: "2026-03-10", monto: estado === "Pagado" ? 250 : 110,
-      moneda: "USD", destinatario: "Becario", estado,
-      fechaDePago: estado === "Pagado" ? "2026-03-11" : null, referenciaDePago: null,
-      requiereAtencion, motivo: requiereAtencion ? "Cuenta bloqueada" : null,
+      fechaProgramada: "2026-03-10",
+      monto: estado === "Pagado" ? 250 : 110,
+      moneda: "USD",
+      destinatario: "Becario",
+      estado,
+      fechaDePago: estado === "Pagado" ? "2026-03-11" : null,
+      referenciaDePago: null,
+      requiereAtencion,
+      motivo: requiereAtencion ? "Cuenta bloqueada" : null,
       accionEsperada: requiereAtencion ? "Verificar titular" : null,
     };
   }),
 };
 
 function montar() {
-  render(<ConSesion valor={sesion(usuarioCon(["Becario"]), "real")}><Pagina /></ConSesion>);
+  render(
+    <ConSesion valor={sesion(usuarioCon(["Becario"]), "real")}>
+      <Pagina />
+    </ConSesion>,
+  );
 }
 
 function preparar(cambios: Record<string, unknown> = {}) {
-  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json({ ...resumen, ...cambios }));
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockImplementation(async () => Response.json({ ...resumen, ...cambios }));
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
@@ -57,7 +77,9 @@ describe("HU-49", () => {
     const fetch = preparar();
     montar();
     const selector = await screen.findByRole("combobox", { name: /periodo|período/i });
-    fetch.mockResolvedValueOnce(Response.json({ ...resumen, periodo: "2025-2", montoAprobado: 975, pendiente: 725 }));
+    fetch.mockResolvedValueOnce(
+      Response.json({ ...resumen, periodo: "2025-2", montoAprobado: 975, pendiente: 725 }),
+    );
 
     await userEvent.selectOptions(selector, "2025-2");
 
@@ -78,10 +100,15 @@ describe("HU-49", () => {
   });
 
   it("MisDesembolsos_BecaSuspendida_MuestraMotivoAccionYRevision", async () => {
-    preparar({ estadoDeLaBeca: "Suspendida", suspension: {
-      motivo: "Revisión académica", accionEsperada: "Entregar constancia",
-      fechaDeRevision: "2027-05-12", revisionIndefinida: false,
-    } });
+    preparar({
+      estadoDeLaBeca: "Suspendida",
+      suspension: {
+        motivo: "Revisión académica",
+        accionEsperada: "Entregar constancia",
+        fechaDeRevision: "2027-05-12",
+        revisionIndefinida: false,
+      },
+    });
 
     montar();
 
@@ -91,8 +118,12 @@ describe("HU-49", () => {
   });
 
   it("MisDesembolsos_SinCalendario_MuestraMensajeYAccionesPendientes", async () => {
-    preparar({ tieneCalendario: false, desembolsos: [], mensajeSinCalendario: "Calendario por definir",
-      accionesPendientes: [{ codigo: "DatosDePago", descripcion: "Registrar cuenta bancaria" }] });
+    preparar({
+      tieneCalendario: false,
+      desembolsos: [],
+      mensajeSinCalendario: "Calendario por definir",
+      accionesPendientes: [{ codigo: "DatosDePago", descripcion: "Registrar cuenta bancaria" }],
+    });
 
     montar();
 

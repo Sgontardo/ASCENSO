@@ -766,3 +766,173 @@ El portal MUST ofrecer a la Dirección, con segundo factor, en `/identidad/reasi
 - **GIVEN** una reasignación pendiente de un conflicto declarado por un usuario de Dirección
 - **WHEN** la Dirección abre la lista de alternos
 - **THEN** solo se ofrecen otros usuarios de Dirección
+
+### Requirement: Arquitectura del módulo web de Desembolsos y componente reutilizable de OTP
+
+El módulo `src/Web/src/features/desembolsos` MUST implementar el patrón puerto/adaptador (`fuenteHttp` vía `/api/desembolsos` con `cache: "no-store"` y `fuenteSimulada`) y exponer `ConfirmacionOtp` reutilizable, usando los tokens de `globals.css` y componentes de `src/shared/ui/`. El OTP MUST NOT persistirse en almacenamiento del navegador.
+
+#### Scenario: Alternancia de fuente y trazabilidad HTTP
+
+- **WHEN** se opera con sesión Keycloak activa y se consulta un recurso de Desembolsos
+- **THEN** `fuenteHttp` envía la petición a `/api/desembolsos/...` con `Authorization`, `X-Correlation-Id` y `cache: "no-store"`, y en modo simulado usa `fuenteSimulada`
+
+#### Scenario: Manejo estándar de errores OTP sin persistencia
+
+- **WHEN** el usuario solicita y confirma una operación mediante `ConfirmacionOtp` y el servidor responde `Otp.Incorrecto`, `Otp.Vencido`, `429` o `503`
+- **THEN** el componente muestra el mensaje correspondiente e intentos o acción de reinicio, limpia el código al cancelar o agotar intentos y no guarda el código en `localStorage` ni `sessionStorage`
+
+### Requirement: Registro inicial de datos de pago del becario (HU-40)
+
+La pantalla `/desembolsos/mi-beca/datos-de-pago` MUST permitir al `Becario` sin datos previos registrar banco, tipo de cuenta (`Corriente` o `Ahorro`), número de cuenta y titular. Tras guardar, MUST mostrar solo el número enmascarado (`•••• 1234`) y ocultar el alta si ya existen datos registrados.
+
+#### Scenario: Registro válido y enmascaramiento (CA-40.1)
+
+- **WHEN** un `Becario` con beca `Otorgada` o `Activa` sin datos registrados envía datos válidos en `/desembolsos/mi-beca/datos-de-pago`
+- **THEN** el sistema invoca `POST /api/desembolsos/mi-beca/datos-de-pago`, muestra la cuenta enmascarada (p. ej. `•••• 1234`) y limpia `numeroDeCuenta` del estado
+
+#### Scenario: Formato inválido y confirmación de titular tercero (CA-40.2, FA-2)
+
+- **WHEN** el backend responde `DatosDePago.FormatoDeCuentaInvalido` o `DatosDePago.TitularTerceroSinConfirmar`
+- **THEN** la pantalla señala el error conservando los campos ingresados y, para tercero, muestra un checkbox obligatorio para reenviar con `confirmaTitularTercero: true`
+
+#### Scenario: Datos ya registrados (CA-40.3, FA-3)
+
+- **WHEN** la consulta `GET /api/desembolsos/mi-beca/datos-de-pago` devuelve datos vigentes
+- **THEN** no se ofrece el formulario de alta inicial y se habilita la acción `Modificar datos de pago`
+
+### Requirement: Modificación de datos de pago con código de un solo uso por becario (HU-41)
+
+Cuando existen datos vigentes, la pantalla MUST exigir modificación en dos pasos mediante `ConfirmacionOtp` (`solicitud` 202 → `confirmacion` 200) y mostrar el historial enmascarado. Solo usuarios con rol `Becario` MUST acceder a `/desembolsos/mi-beca/datos-de-pago`.
+
+#### Scenario: Cambio válido con OTP y actualización de historial (CA-41.1)
+
+- **WHEN** el `Becario` solicita modificar su cuenta, ingresa el código OTP válido y confirma
+- **THEN** la pantalla actualiza la cuenta vigente enmascarada y refleja la cuenta anterior en el historial
+
+#### Scenario: Código incorrecto o vencido conserva datos anteriores (CA-41.2, CA-41.3)
+
+- **WHEN** el `Becario` ingresa un código incorrecto o vencido en `ConfirmacionOtp`
+- **THEN** los datos vigentes mostrados permanecen sin cambios y se muestra el aviso de intentos restantes o de reinicio de operación
+
+#### Scenario: Acceso restringido al rol Becario (CA-40.4)
+
+- **WHEN** un usuario con rol `Coordinador` o `MiembroDelComite` intenta abrir `/desembolsos/mi-beca/datos-de-pago`
+- **THEN** `GuardiaDeRuta` muestra acceso denegado (403) sin exponer datos de pago
+
+### Requirement: Modificación e historial de datos de pago por Administrador financiero (HU-41 FA-4)
+
+La pantalla `/desembolsos/becarios/[becarioId]/datos-de-pago` MUST permitir al `AdministradorFinanciero` con 2FA consultar el historial enmascarado y modificar los datos de pago de un becario usando `ConfirmacionOtp` contra `/api/desembolsos/becarios/{becarioId}/datos-de-pago/*`.
+
+#### Scenario: Cambio por finanzas con 2FA y OTP (CA-41.5)
+
+- **WHEN** un `AdministradorFinanciero` con segundo factor activo confirma la modificación con un código OTP válido
+- **THEN** se invocan los endpoints de `becarios/{becarioId}/datos-de-pago/modificacion/*`, se actualiza la vista enmascarada y se recarga el historial
+
+#### Scenario: Denegación sin rol financiero o sin 2FA
+
+- **WHEN** un usuario sin rol `AdministradorFinanciero` o sin segundo factor intenta abrir `/desembolsos/becarios/[becarioId]/datos-de-pago`
+- **THEN** `GuardiaDeRuta` muestra acceso denegado (403) usando el mensaje específico de 2FA de Desembolsos
+
+### Requirement: Consulta de calendario y estado de mis desembolsos del becario (HU-49)
+
+La pantalla `/desembolsos/mi-beca` MUST mostrar al `Becario` el resumen KPI del periodo (`montoAprobado`, `totalPagado`, `pendiente`), selector de periodos disponibles y tabla de desembolsos con sus estados oficiales, alertas de suspensión y acciones pendientes.
+
+#### Scenario: Calendario y selector de periodos (CA-49.1)
+
+- **WHEN** el `Becario` consulta `/desembolsos/mi-beca` con desembolsos `Pagado` y `Programado` y selecciona otro periodo
+- **THEN** se muestran las tarjetas KPI, la tabla con insignias de estado oficial (`Programado`, `Pagado`, `Fallido`, `Devuelto`, `Detenido`, `Cancelado`) y se recargan los datos con `?periodo=...`
+
+#### Scenario: Pago fallido o devuelto con acción esperada (CA-49.2, FA-2)
+
+- **WHEN** un desembolso está `Fallido` o `Devuelto` con `requiereAtencion: true`
+- **THEN** la fila se resalta mostrando `motivo`, `accionEsperada` y un enlace directo a `/desembolsos/mi-beca/datos-de-pago`
+
+#### Scenario: Beca suspendida o sin calendario (CA-49.3, FA-1, FA-3)
+
+- **WHEN** la respuesta incluye `suspension` o `tieneCalendario: false`
+- **THEN** se muestra una `Alerta` con motivo, acción esperada y fecha de revisión (si aplica), o un `EstadoVacio` con `mensajeSinCalendario` y la lista de `accionesPendientes`
+
+### Requirement: Programación y ampliación de calendario de desembolsos (HU-42)
+
+La sección `Becas por programar` en `/desembolsos` MUST listar las becas pendientes para el `AdministradorFinanciero` con 2FA, permitir solicitar propuesta por modalidad (`Mensual`, `PorSemestre`, `PagoDirectoALaUniversidad`), editar fechas/montos, confirmar el calendario (`201`) y agregar desembolsos a un calendario existente.
+
+#### Scenario: Propuesta mensual o pago directo y confirmación (CA-42.1, CA-42.2)
+
+- **WHEN** el `AdministradorFinanciero` elige una beca, selecciona modalidad y confirma la propuesta ajustada
+- **THEN** la UI invoca `POST /api/desembolsos/becas/{becaId}/calendario/propuesta` y luego `POST /api/desembolsos/becas/{becaId}/calendario`, mostrando el calendario creado en estado `Programado`
+
+#### Scenario: Tope excedido, fecha fuera de periodo o sin datos de pago (CA-42.3, FA-3, FA-5)
+
+- **WHEN** la beca indica `tieneDatosDePago: false` o el backend devuelve `Calendario.TopeExcedido` o `Calendario.FechaFueraDelPeriodo`
+- **THEN** se muestra una `Alerta` con el error exacto y el máximo disponible sin perder los desembolsos editados
+
+#### Scenario: Ampliación de calendario existente (CA-42.6, FA-6)
+
+- **WHEN** el `AdministradorFinanciero` agrega un desembolso a un calendario existente
+- **THEN** la UI invoca `POST /api/desembolsos/becas/{becaId}/calendario/desembolsos` y actualiza la lista o informa el error de tope
+
+### Requirement: Confirmación de desembolso pagado con código de un solo uso (HU-43)
+
+La sección `Desembolsos programados` en `/desembolsos` MUST listar los desembolsos `Programado` filtrables por fecha, programa, beca o periodo y confirmar cada pago en dos pasos con `ConfirmacionOtp` (`solicitud` 202 → `confirmacion` 200), respetando verificación de pago parcial y estado fail-closed de Seguimiento.
+
+#### Scenario: Confirmación exitosa en dos pasos con OTP (CA-43.1)
+
+- **WHEN** el `AdministradorFinanciero` completa fecha de pago, monto, método, referencia y destinatario, solicita el OTP y confirma con código válido
+- **THEN** la UI invoca `POST /api/desembolsos/{id}/confirmacion/solicitud` y `POST /api/desembolsos/{id}/confirmacion`, muestra el desembolso `Pagado` y actualiza la bandeja
+
+#### Scenario: Pago parcial requiere confirmación explícita (CA-43.6, FA-3)
+
+- **WHEN** el backend responde `Desembolso.PagoParcialSinConfirmar`
+- **THEN** la UI solicita confirmar mediante checkbox que la diferencia quedará como nuevo `Programado` antes de reenviar con `confirmaPagoParcial: true` y muestra ambos registros al confirmar
+
+#### Scenario: Beca no habilitada o Seguimiento no disponible (CA-43.3, FA-4, RD-13)
+
+- **WHEN** el backend responde `Calendario.BecaNoHabilitada`, `Calendario.EstadoDeBecaNoVerificable` (503) o `Desembolso.YaProcesado` (409)
+- **THEN** se informa claramente el motivo, no se confirma el pago y no se altera el estado mostrado como `Pagado`
+
+### Requirement: Registro de fallas, devoluciones y bandeja de desembolsos por resolver (HU-44)
+
+La interfaz en `/desembolsos` MUST permitir registrar falla sobre un `Programado`, registrar devolución sobre un `Pagado` y gestionar la bandeja `Por resolver` para reprogramar desembolsos `Fallido` o `Devuelto`, sin ofrecer transiciones inválidas hacia atrás (RD-14).
+
+#### Scenario: Registro de falla y devolución con motivo obligatorio (CA-44.1, CA-44.2, FA-1, FA-2)
+
+- **WHEN** el `AdministradorFinanciero` registra falla (fecha y motivo) o devolución (fecha, monto, moneda, motivo y referencia)
+- **THEN** se invoca `POST /api/desembolsos/{id}/falla` o `/devolucion`, se exige el motivo antes de enviar y se actualiza la bandeja `Por resolver`
+
+#### Scenario: Reprogramación y estados resultantes (CA-44.3, CA-44.4, CA-44.5)
+
+- **WHEN** el `AdministradorFinanciero` resuelve un desembolso `Fallido` o `Devuelto` mediante `POST /api/desembolsos/{id}/reprogramacion`
+- **THEN** la UI informa si se creó un nuevo desembolso `Programado`, `Detenido` (beca suspendida) o si fue `cancelado: true` (beca concluida o revocada)
+
+### Requirement: Panel de alertas de revisión de suspensión para el Coordinador (HU-46)
+
+La pantalla `/desembolsos/alertas-suspension` MUST mostrar únicamente al `Coordinador` con 2FA las alertas vigentes de `GET /api/desembolsos/alertas/revision-de-suspension` con becario, programa, motivo, días suspendida, número de aviso, fecha de revisión y enlace directo a la beca.
+
+#### Scenario: Visualización de alertas vigentes y acceso directo (CA-46.1)
+
+- **WHEN** un `Coordinador` con 2FA abre `/desembolsos/alertas-suspension` y existen revisiones vencidas
+- **THEN** se listan las alertas con todos los datos requeridos y un enlace directo a `alerta.enlace`
+
+#### Scenario: Estado vacío y guardia de acceso
+
+- **WHEN** no existen alertas vigentes o intenta ingresar un usuario sin rol `Coordinador` o sin 2FA
+- **THEN** se muestra `EstadoVacio` si está autorizado, o acceso denegado (403) si carece de rol o 2FA
+
+### Requirement: Generación, seguimiento y exportación de reportes financieros (HU-50)
+
+La pantalla `/desembolsos/reportes` MUST permitir a `AdministradorFinanciero`, `Direccion` y `Coordinador` con 2FA generar reportes por programa, periodo y donante, mostrar KPIs agregados sin datos personales, seguir trabajos en segundo plano (`202`) y descargar archivos CSV o PDF.
+
+#### Scenario: Reporte síncrono con cifras agregadas (CA-50.1, CA-50.2, CA-50.4)
+
+- **WHEN** el usuario solicita un reporte de un programa y un periodo y el backend responde `200 Completado`
+- **THEN** se muestran la fecha de corte, las tarjetas KPI (`total`, `comprometido`, `desembolsado`, `disponible`) y el desglose por estado sin nombres ni identificaciones de becarios
+
+#### Scenario: Reporte en segundo plano y descarga privada (CA-50.5, FA-2)
+
+- **WHEN** se solicita un reporte grande y el backend responde `202` con `estado: "Generando reporte"`
+- **THEN** la UI consulta `GET /api/desembolsos/reportes/financiero/{id}` periódicamente (con limpieza al desmontar) y habilita la descarga CSV/PDF vía `/archivo` al llegar a `Completado`
+
+#### Scenario: Sin datos conservando filtros y vista ejecutiva (FA-1, FA-5)
+
+- **WHEN** el reporte devuelve `estado: "Sin datos"` o un usuario con solo rol `Direccion` abre `/desembolsos`
+- **THEN** en reportes se conserva el filtro seleccionado informando la ausencia de datos, y en `/desembolsos` `Direccion` ve acceso directo a `/desembolsos/reportes` sin invocar endpoints exclusivos de finanzas
