@@ -1,24 +1,12 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
 
 import { canalInactivo, type CanalEnVivo } from "./canalEnVivo";
 import { canalSignalR } from "./canalSignalR";
-import {
-  HUB_DE_CONSULTAS,
-  HUB_DE_NOTIFICACIONES,
-  URL_DE_COMUNICACIONES,
-} from "./configuracion";
+import { HUB_DE_CONSULTAS, HUB_DE_NOTIFICACIONES, URL_DE_COMUNICACIONES } from "./configuracion";
 import type { FuenteDeComunicaciones } from "./fuenteDeComunicaciones";
 import { fuenteHttpDeComunicaciones } from "./fuenteHttp";
 import { fuenteSimuladaDeComunicaciones } from "./fuenteSimulada";
@@ -30,8 +18,7 @@ interface DependenciasDeComunicaciones {
   canal: (hub: HubDeComunicaciones) => CanalEnVivo;
 }
 
-const ContextoDeComunicaciones =
-  createContext<DependenciasDeComunicaciones | null>(null);
+const ContextoDeComunicaciones = createContext<DependenciasDeComunicaciones | null>(null);
 
 /** Permite inyectar la fuente y los canales (pruebas o una sesión distinta). */
 export function ProveedorDeComunicaciones({
@@ -44,11 +31,7 @@ export function ProveedorDeComunicaciones({
   children: ReactNode;
 }) {
   const valor = useMemo(() => ({ fuente, canal }), [fuente, canal]);
-  return (
-    <ContextoDeComunicaciones.Provider value={valor}>
-      {children}
-    </ContextoDeComunicaciones.Provider>
-  );
+  return <ContextoDeComunicaciones.Provider value={valor}>{children}</ContextoDeComunicaciones.Provider>;
 }
 
 /**
@@ -72,11 +55,7 @@ export function useFuenteDeComunicaciones(): FuenteDeComunicaciones {
 }
 
 /** Se suscribe a un evento de un hub mientras el componente está montado. */
-export function useEventoEnVivo<T>(
-  hub: HubDeComunicaciones,
-  evento: string,
-  manejador: (dato: T) => void,
-): void {
+export function useEventoEnVivo<T>(hub: HubDeComunicaciones, evento: string, manejador: (dato: T) => void): void {
   const inyectadas = useContext(ContextoDeComunicaciones);
   const { usuario, modo } = useSesion();
   const token = usuario?.token ?? null;
@@ -104,10 +83,7 @@ export type EstadoDeCarga<T> =
   | { tipo: "error"; error: unknown };
 
 /** Carga asíncrona con recarga manual; descarta respuestas de cargas anteriores. */
-export function useCarga<T>(
-  cargar: () => Promise<T>,
-  dependencias: unknown[],
-): [EstadoDeCarga<T>, () => void] {
+export function useCarga<T>(cargar: () => Promise<T>, dependencias: unknown[]): [EstadoDeCarga<T>, () => void] {
   const [estado, setEstado] = useState<EstadoDeCarga<T>>({ tipo: "cargando" });
   const [intento, setIntento] = useState(0);
 

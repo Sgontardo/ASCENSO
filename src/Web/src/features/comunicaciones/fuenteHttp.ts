@@ -1,7 +1,4 @@
-import {
-  apiPostulaciones,
-  type PostulacionResumen,
-} from "@/features/postulacion/api";
+import { apiPostulaciones, type PostulacionResumen } from "@/features/postulacion/api";
 import { fuenteHttpDeProgramas } from "@/features/programas/fuenteHttp";
 import { ClienteHttp } from "@/shared/api/clienteHttp";
 import { errorDesdeRespuesta } from "@/shared/api/errores";
@@ -39,26 +36,19 @@ export interface OpcionesDeLaFuenteHttp {
   programas?: () => Promise<ProgramaConfigurable[]>;
 }
 
-function formulario(
-  campos: Record<string, string | File | null | undefined>,
-): FormData {
+function formulario(campos: Record<string, string | File | null | undefined>): FormData {
   const datos = new FormData();
   Object.entries(campos).forEach(([clave, valor]) => {
-    if (valor !== undefined && valor !== null && valor !== "")
-      datos.append(clave, valor);
+    if (valor !== undefined && valor !== null && valor !== "") datos.append(clave, valor);
   });
   return datos;
 }
 
 /** Adaptador HTTP hacia el servicio de Comunicaciones (llamada directa con CORS). */
-export function fuenteHttpDeComunicaciones(
-  opciones: OpcionesDeLaFuenteHttp = {},
-): FuenteDeComunicaciones {
+export function fuenteHttpDeComunicaciones(opciones: OpcionesDeLaFuenteHttp = {}): FuenteDeComunicaciones {
   const baseUrl = opciones.baseUrl ?? URL_DE_COMUNICACIONES;
   const token = opciones.token ?? null;
-  const enviar =
-    opciones.fetch ??
-    ((...argumentos: Parameters<typeof fetch>) => fetch(...argumentos));
+  const enviar = opciones.fetch ?? ((...argumentos: Parameters<typeof fetch>) => fetch(...argumentos));
   const cliente = new ClienteHttp({
     baseUrl,
     obtenerToken: () => token,
@@ -67,25 +57,18 @@ export function fuenteHttpDeComunicaciones(
   });
   const misPostulaciones =
     opciones.misPostulaciones ??
-    (() =>
-      apiPostulaciones(token ?? undefined).obtener<PostulacionResumen[]>(
-        "/mis-postulaciones",
-      ));
+    (() => apiPostulaciones(token ?? undefined).obtener<PostulacionResumen[]>("/mis-postulaciones"));
   const misBecas =
     opciones.misBecas ??
     (() =>
-      new ClienteHttp({
-        baseUrl: URL_DE_REPORTERIA,
-        obtenerToken: () => token,
-        fetch: opciones.fetch,
-      }).obtener<BecaPropia[]>("/api/reporteria/mis-becas/privacidad"));
+      new ClienteHttp({ baseUrl: URL_DE_REPORTERIA, obtenerToken: () => token, fetch: opciones.fetch }).obtener<
+        BecaPropia[]
+      >("/api/reporteria/mis-becas/privacidad"));
 
   const programas =
     opciones.programas ??
     (async () =>
-      (await fuenteHttpDeProgramas(token ?? undefined).listarProgramas()).map(
-        (p) => ({ id: p.programaId, nombre: p.nombre }),
-      ));
+      (await fuenteHttpDeProgramas(token ?? undefined).listarProgramas()).map((p) => ({ id: p.programaId, nombre: p.nombre })));
   const politica = (programaId: string) =>
     `/api/comunicaciones/programas/${encodeURIComponent(programaId)}/politica-de-comunicacion`;
 
@@ -94,14 +77,10 @@ export function fuenteHttpDeComunicaciones(
 
   return {
     misNotificaciones: (pagina, tamano) =>
-      cliente.obtener<PaginaDeNotificaciones>(
-        `${NOTIFICACIONES}?pagina=${pagina}&tamano=${tamano}`,
-      ),
-    marcarLeida: (id) =>
-      cliente.enviarPost<void>(`${NOTIFICACIONES}/${id}/leida`, undefined),
+      cliente.obtener<PaginaDeNotificaciones>(`${NOTIFICACIONES}?pagina=${pagina}&tamano=${tamano}`),
+    marcarLeida: (id) => cliente.enviarPost<void>(`${NOTIFICACIONES}/${id}/leida`, undefined),
 
-    misConsultas: () =>
-      cliente.obtener<ResumenDeConsulta[]>(`${CONSULTAS}/mias`),
+    misConsultas: () => cliente.obtener<ResumenDeConsulta[]>(`${CONSULTAS}/mias`),
     async misExpedientes() {
       const [postulaciones, becas] = await Promise.all([
         misPostulaciones().catch(() => [] as PostulacionResumen[]),
@@ -110,18 +89,10 @@ export function fuenteHttpDeComunicaciones(
       const propios: ExpedientePropio[] = postulaciones.map((p) => ({
         tipo: "Postulacion",
         id: p.id,
-        etiqueta:
-          `Postulación ${p.numero ?? ""} · ${p.programa ?? "Programa"} (${p.periodo})`.replace(
-            /\s+/g,
-            " ",
-          ),
+        etiqueta: `Postulación ${p.numero ?? ""} · ${p.programa ?? "Programa"} (${p.periodo})`.replace(/\s+/g, " "),
       }));
       becas.forEach((b, i) =>
-        propios.push({
-          tipo: "Beca",
-          id: b.becaId,
-          etiqueta: `Beca ${i + 1} · ${b.estadoDeLaBeca}`,
-        }),
+        propios.push({ tipo: "Beca", id: b.becaId, etiqueta: `Beca ${i + 1} · ${b.estadoDeLaBeca}` }),
       );
       return propios;
     },
@@ -144,8 +115,7 @@ export function fuenteHttpDeComunicaciones(
       ),
 
     obtenerConsulta: (id) => cliente.obtener<Consulta>(`${CONSULTAS}/${id}`),
-    cerrar: (id) =>
-      cliente.enviarPost<Consulta>(`${CONSULTAS}/${id}/cierre`, undefined),
+    cerrar: (id) => cliente.enviarPost<Consulta>(`${CONSULTAS}/${id}/cierre`, undefined),
     urlDelAdjunto,
     async descargarAdjunto(consultaId, mensajeId) {
       const respuesta = await enviar(urlDelAdjunto(consultaId, mensajeId), {
@@ -164,37 +134,21 @@ export function fuenteHttpDeComunicaciones(
     },
 
     bandeja: (estado) =>
-      cliente.obtener<ResumenDeConsulta[]>(
-        `${CONSULTAS}/bandeja${estado ? `?estado=${encodeURIComponent(estado)}` : ""}`,
-      ),
+      cliente.obtener<ResumenDeConsulta[]>(`${CONSULTAS}/bandeja${estado ? `?estado=${encodeURIComponent(estado)}` : ""}`),
     responder: (id, s, idCliente) =>
       cliente.enviarPost<MensajeDeConsulta>(
         `${CONSULTAS}/${id}/respuestas`,
         formulario({ texto: s.texto.trim(), idCliente, adjunto: s.adjunto }),
       ),
     derivarAlFinanciero: (id) =>
-      cliente.enviarPost<Consulta>(`${CONSULTAS}/${id}/derivacion`, {
-        rol: "AdministradorFinanciero",
-      }),
+      cliente.enviarPost<Consulta>(`${CONSULTAS}/${id}/derivacion`, { rol: "AdministradorFinanciero" }),
     programas,
-    politica: (programaId) =>
-      cliente.obtener<PoliticaDeComunicacion>(politica(programaId), {
-        cache: "no-store",
-      }),
+    politica: (programaId) => cliente.obtener<PoliticaDeComunicacion>(politica(programaId), { cache: "no-store" }),
     cambiarAntelaciones: (programaId, dias) =>
-      cliente.enviarPut<PoliticaDeComunicacion>(
-        `${politica(programaId)}/antelaciones`,
-        { dias },
-      ),
+      cliente.enviarPut<PoliticaDeComunicacion>(`${politica(programaId)}/antelaciones`, { dias }),
     cambiarHorasDelComite: (programaId, horas) =>
-      cliente.enviarPut<PoliticaDeComunicacion>(
-        `${politica(programaId)}/antelaciones-del-comite`,
-        { horas },
-      ),
+      cliente.enviarPut<PoliticaDeComunicacion>(`${politica(programaId)}/antelaciones-del-comite`, { horas }),
     cambiarDiasSinRespuesta: (programaId, dias) =>
-      cliente.enviarPut<PoliticaDeComunicacion>(
-        `${politica(programaId)}/dias-sin-respuesta`,
-        { dias },
-      ),
+      cliente.enviarPut<PoliticaDeComunicacion>(`${politica(programaId)}/dias-sin-respuesta`, { dias }),
   };
 }

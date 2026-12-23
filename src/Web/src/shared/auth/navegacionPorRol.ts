@@ -139,13 +139,7 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     etiqueta: "Notificaciones",
     ruta: "/comunicaciones/notificaciones",
     area: "comunicaciones",
-    roles: [
-      "Postulante",
-      "Becario",
-      "Coordinador",
-      "Direccion",
-      "AdministradorFinanciero",
-    ],
+    roles: ["Postulante", "Becario", "Coordinador", "Direccion", "AdministradorFinanciero"],
   },
   {
     clave: "mis-consultas",
@@ -159,7 +153,7 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     etiqueta: "Bandeja de consultas",
     ruta: "/comunicaciones/bandeja",
     area: "comunicaciones",
-    // Quien atiende consultas tiene ResponderConsultas: Coordinador y Administrador financiero (no Dirección).
+    // Solo quien tiene ResponderConsultas: Coordinador y Administrador financiero (no la Dirección).
     roles: ["Coordinador", "AdministradorFinanciero"],
   },
   {
@@ -221,9 +215,7 @@ export const NAVEGACION: ItemDeNavegacion[] = [
 ];
 
 /** Entradas visibles para el usuario según sus roles y su capacidad de Jefatura del comité. */
-export function navegacionPorRol(
-  usuario: UsuarioSesion | null,
-): ItemDeNavegacion[] {
+export function navegacionPorRol(usuario: UsuarioSesion | null): ItemDeNavegacion[] {
   if (!usuario) return [];
 
   return NAVEGACION.filter(

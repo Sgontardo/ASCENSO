@@ -12,16 +12,11 @@ const ROLES_DE_LA_BANDEJA = ["Coordinador", "AdministradorFinanciero"];
 export default function PaginaDeComunicaciones() {
   const { usuario } = useSesion();
   const router = useRouter();
-  const esPersonal =
-    usuario?.roles.some((r) => ROLES_DE_LA_BANDEJA.includes(r)) ?? false;
+  const esPersonal = usuario?.roles.some((r) => ROLES_DE_LA_BANDEJA.includes(r)) ?? false;
 
   useEffect(() => {
-    router.replace(
-      esPersonal ? "/comunicaciones/bandeja" : "/comunicaciones/notificaciones",
-    );
+    router.replace(esPersonal ? "/comunicaciones/bandeja" : "/comunicaciones/notificaciones");
   }, [esPersonal, router]);
 
-  return (
-    <p className="text-cuerpo text-neutro-texto-2">Abriendo Comunicaciones…</p>
-  );
+  return <p className="text-cuerpo text-neutro-texto-2">Abriendo Comunicaciones…</p>;
 }

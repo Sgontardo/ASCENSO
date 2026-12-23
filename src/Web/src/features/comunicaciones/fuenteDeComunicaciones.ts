@@ -18,23 +18,13 @@ import type {
  */
 export interface FuenteDeComunicaciones {
   // HU-62 · Centro de notificaciones
-  misNotificaciones(
-    pagina: number,
-    tamano: number,
-  ): Promise<PaginaDeNotificaciones>;
+  misNotificaciones(pagina: number, tamano: number): Promise<PaginaDeNotificaciones>;
   marcarLeida(notificacionId: string): Promise<void>;
   // HU-65 · Consultas del solicitante
   misConsultas(): Promise<ResumenDeConsulta[]>;
   misExpedientes(): Promise<ExpedientePropio[]>;
-  abrirConsulta(
-    solicitud: SolicitudDeConsulta,
-    idCliente: string,
-  ): Promise<Consulta>;
-  escribir(
-    consultaId: string,
-    solicitud: SolicitudDeMensaje,
-    idCliente: string,
-  ): Promise<MensajeDeConsulta>;
+  abrirConsulta(solicitud: SolicitudDeConsulta, idCliente: string): Promise<Consulta>;
+  escribir(consultaId: string, solicitud: SolicitudDeMensaje, idCliente: string): Promise<MensajeDeConsulta>;
   // HU-65 / HU-66 · Hilo
   obtenerConsulta(consultaId: string): Promise<Consulta>;
   cerrar(consultaId: string): Promise<Consulta>;
@@ -42,27 +32,14 @@ export interface FuenteDeComunicaciones {
   descargarAdjunto(consultaId: string, mensajeId: string): Promise<Blob>;
   // HU-66 · Bandeja del personal
   bandeja(estado?: EstadoDeConsulta): Promise<ResumenDeConsulta[]>;
-  responder(
-    consultaId: string,
-    solicitud: SolicitudDeMensaje,
-    idCliente: string,
-  ): Promise<MensajeDeConsulta>;
+  responder(consultaId: string, solicitud: SolicitudDeMensaje, idCliente: string): Promise<MensajeDeConsulta>;
   derivarAlFinanciero(consultaId: string): Promise<Consulta>;
   // HU-63 / HU-64 / HU-66 · Política de comunicación del programa
   programas(): Promise<ProgramaConfigurable[]>;
   politica(programaId: string): Promise<PoliticaDeComunicacion>;
-  cambiarAntelaciones(
-    programaId: string,
-    dias: number[],
-  ): Promise<PoliticaDeComunicacion>;
-  cambiarHorasDelComite(
-    programaId: string,
-    horas: number[],
-  ): Promise<PoliticaDeComunicacion>;
-  cambiarDiasSinRespuesta(
-    programaId: string,
-    dias: number,
-  ): Promise<PoliticaDeComunicacion>;
+  cambiarAntelaciones(programaId: string, dias: number[]): Promise<PoliticaDeComunicacion>;
+  cambiarHorasDelComite(programaId: string, horas: number[]): Promise<PoliticaDeComunicacion>;
+  cambiarDiasSinRespuesta(programaId: string, dias: number): Promise<PoliticaDeComunicacion>;
 }
 
 /** Identificador que el portal genera por envío para que un reintento no duplique (HU-65 FA-4). */

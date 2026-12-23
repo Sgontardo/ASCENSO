@@ -16,18 +16,13 @@ export function errorDelAsunto(asunto: string): string | undefined {
 export function errorDelMensaje(texto: string): string | undefined {
   const limpio = texto.trim();
   if (limpio.length === 0) return "Escriba un mensaje antes de enviarlo.";
-  if (limpio.length > MENSAJE_MAXIMO)
-    return "El mensaje no puede pasar de 4.000 caracteres.";
+  if (limpio.length > MENSAJE_MAXIMO) return "El mensaje no puede pasar de 4.000 caracteres.";
   return undefined;
 }
 
-export function errorDelAdjunto(
-  archivo: File | null | undefined,
-): string | undefined {
+export function errorDelAdjunto(archivo: File | null | undefined): string | undefined {
   if (!archivo) return undefined;
-  return TIPOS_DE_ADJUNTO.includes(archivo.type)
-    ? undefined
-    : "Solo se pueden adjuntar archivos PDF, JPG o PNG.";
+  return TIPOS_DE_ADJUNTO.includes(archivo.type) ? undefined : "Solo se pueden adjuntar archivos PDF, JPG o PNG.";
 }
 
 /** Texto para mostrar de un error de la API o de red. */
@@ -64,17 +59,11 @@ export function leerLista(texto: string): number[] | null {
 }
 
 /** Mismas reglas que el servicio: de 1 a 5 valores, entre 1 y el máximo, sin repetidos. */
-export function errorDeLaLista(
-  valores: number[] | null,
-  maximo: number,
-  unidad: "días" | "horas",
-): string | undefined {
-  if (valores === null)
-    return `Escriba solo números enteros separados por comas.`;
+export function errorDeLaLista(valores: number[] | null, maximo: number, unidad: "días" | "horas"): string | undefined {
+  if (valores === null) return `Escriba solo números enteros separados por comas.`;
   if (valores.length === 0 || valores.length > ANTELACIONES_MAXIMAS)
     return `Indique entre 1 y ${ANTELACIONES_MAXIMAS} valores.`;
-  if (valores.some((v) => v < 1 || v > maximo))
-    return `Cada valor debe estar entre 1 y ${maximo} ${unidad}.`;
+  if (valores.some((v) => v < 1 || v > maximo)) return `Cada valor debe estar entre 1 y ${maximo} ${unidad}.`;
   if (new Set(valores).size !== valores.length) return "No repita valores.";
   return undefined;
 }
