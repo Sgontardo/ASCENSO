@@ -47,9 +47,12 @@ function PieDeSesion() {
 export function ShellDelPortal({
   children,
   periodoAcademico = "2026-2027",
+  notificaciones,
 }: {
   children: ReactNode;
   periodoAcademico?: string;
+  /** Campana del topbar; la inyecta el layout del portal para que el shell no dependa de un módulo de negocio. */
+  notificaciones?: ReactNode;
 }) {
   const { usuario } = useSesion();
   const rutaActual = usePathname();
@@ -154,13 +157,15 @@ export function ShellDelPortal({
             Período <span>{periodoAcademico}</span>
           </span>
 
-          <button
-            type="button"
-            aria-label="Notificaciones"
-            className="rounded-lg px-2 py-1 text-titulo-3 text-neutro-texto-2 hover:bg-neutro-fondo"
-          >
-            🔔
-          </button>
+          {notificaciones ?? (
+            <button
+              type="button"
+              aria-label="Notificaciones"
+              className="rounded-lg px-2 py-1 text-titulo-3 text-neutro-texto-2 hover:bg-neutro-fondo"
+            >
+              🔔
+            </button>
+          )}
 
           <Avatar nombre={usuario?.nombre ?? "Usuario"} />
         </header>

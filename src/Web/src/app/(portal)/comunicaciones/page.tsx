@@ -1,9 +1,21 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+import { useSesion } from "@/shared/auth/AuthContext";
+
+const ROLES_DE_LA_BANDEJA = ["Coordinador", "Direccion", "AdministradorFinanciero", "MiembroDelComite"];
+
+/** Entrada del Área 6: el personal va a su bandeja y el resto a su centro de notificaciones. */
 export default function PaginaDeComunicaciones() {
-  return (
-    <section className="flex flex-col gap-2">
-      <p className="text-etiqueta uppercase text-neutro-texto-2">Área 6</p>
-      <h1 className="text-titulo-1 text-neutro-tinta">Comunicaciones</h1>
-      <p className="text-cuerpo text-neutro-texto-2">Módulo del Área 6 en construcción.</p>
-    </section>
-  );
+  const { usuario } = useSesion();
+  const router = useRouter();
+  const esPersonal = usuario?.roles.some((r) => ROLES_DE_LA_BANDEJA.includes(r)) ?? false;
+
+  useEffect(() => {
+    router.replace(esPersonal ? "/comunicaciones/bandeja" : "/comunicaciones/notificaciones");
+  }, [esPersonal, router]);
+
+  return <p className="text-cuerpo text-neutro-texto-2">Abriendo Comunicaciones…</p>;
 }
