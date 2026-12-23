@@ -1,7 +1,16 @@
 import { ErrorDeApi } from "@/shared/api/errores";
 
 import type { FuenteDeReporteria } from "./fuenteDeReporteria";
-import type { PrivacidadDeLaBeca, ProgramacionDeImpacto, ReporteDeImpacto } from "./tipos";
+import type {
+  Consolidado,
+  ExportacionParaAuditoria,
+  PrivacidadDeLaBeca,
+  ProgramacionDeImpacto,
+  RegistroDeBitacora,
+  ReporteDeImpacto,
+  TotalesDelConsolidado,
+  VistaPreviaDeAuditoria,
+} from "./tipos";
 
 const PROGRAMA_EXCELENCIA = "a0000000-0000-4000-8000-000000000001";
 const PROGRAMA_INGENIERIA = "a0000000-0000-4000-8000-000000000002";
@@ -73,6 +82,67 @@ function reporteDe(donanteId: string, periodo: string, programas: string[]): Rep
   };
 }
 
+const PERIODO_SIN_DATOS = "2025-1";
+
+function totales(factor: number): TotalesDelConsolidado {
+  return {
+    postulacionesPorEstado: { Enviada: 40 * factor, EnEvaluacion: 25 * factor, Aprobada: 12 * factor },
+    postulaciones: 77 * factor,
+    becariosActivos: 12 * factor,
+    presupuestoGestionado: 50000 * factor,
+    presupuestoDesembolsado: 30000 * factor,
+  };
+}
+
+const ceros: TotalesDelConsolidado = {
+  postulacionesPorEstado: {},
+  postulaciones: 0,
+  becariosActivos: 0,
+  presupuestoGestionado: 0,
+  presupuestoDesembolsado: 0,
+};
+
+const REGISTROS: RegistroDeBitacora[] = [
+  {
+    id: "e0000000-0000-4000-8000-000000000001",
+    secuencia: 1042,
+    ocurridoEn: "2026-12-20T14:05:00Z",
+    origen: "Postulaciones",
+    actorTipo: "Usuario",
+    actorUsuarioId: "u-postulante",
+    actorNombre: "María Pérez",
+    actorRol: "Postulante",
+    accion: "PostulacionEnviada",
+    entidadTipo: "Postulacion",
+    entidadId: "2026-0001",
+    programaId: PROGRAMA_EXCELENCIA,
+    personaAfectadaId: "u-postulante",
+    estadoAnterior: "Borrador",
+    estadoNuevo: "Enviada",
+    justificacion: null,
+    datos: { ciclo: "2026-2" },
+  },
+  {
+    id: "e0000000-0000-4000-8000-000000000002",
+    secuencia: 1043,
+    ocurridoEn: "2026-12-21T09:30:00Z",
+    origen: "Evaluacion",
+    actorTipo: "Usuario",
+    actorUsuarioId: "u-coordinador",
+    actorNombre: "Carlos Coordinador",
+    actorRol: "Coordinador",
+    accion: "DocumentoRechazado",
+    entidadTipo: "Postulacion",
+    entidadId: "2026-0001",
+    programaId: PROGRAMA_EXCELENCIA,
+    personaAfectadaId: "u-postulante",
+    estadoAnterior: "EnRevision",
+    estadoNuevo: "Rechazado",
+    justificacion: "La cédula está ilegible.",
+    datos: { documento: "Cedula" },
+  },
+];
+
 /** Datos de demostración en memoria para el modo de sesión simulada (sin JWT válido para la API). */
 export function fuenteSimuladaDeReporteria(): FuenteDeReporteria {
   const privacidades: PrivacidadDeLaBeca[] = [
@@ -91,6 +161,26 @@ export function fuenteSimuladaDeReporteria(): FuenteDeReporteria {
     },
   ];
   const reportes: ReporteDeImpacto[] = [];
+  const auditorias: ExportacionParaAuditoria[] = [
+    {
+      id: "x0000000-0000-4000-8000-000000000001",
+      estado: "Generada",
+      programaId: PROGRAMA_EXCELENCIA,
+      periodo: "2026-1",
+      desde: "2026-03-01",
+      hasta: "2026-07-31",
+      solicitadaEn: "2026-08-02T10:00:00Z",
+      terminadaEn: "2026-08-02T10:03:00Z",
+      venceEn: "2026-08-09T10:03:00Z",
+      enlaceVigente: false,
+      desembolsos: 18,
+      aportes: 3,
+      documentos: 21,
+      faltantes: [],
+      motivo: null,
+      regeneradaDe: null,
+    },
+  ];
   const programaciones: ProgramacionDeImpacto[] = [];
 
   const beca = (id: string) => {
@@ -164,6 +254,125 @@ export function fuenteSimuladaDeReporteria(): FuenteDeReporteria {
     async cancelarProgramacion(id) {
       const p = programaciones.find((x) => x.id === id);
       if (p) p.activa = false;
+    },
+
+    async consolidado(c) {
+      const sinDatos = c.periodo === PERIODO_SIN_DATOS;
+      const agrupar = c.agrupar ?? "Ninguna";
+      const resultado: Consolidado = {
+        filtros: { periodo: c.periodo || "2026-2", programaId: c.programaId ?? null, universidadId: null, carreraId: null, agrupar },
+        desde: "2026-09-15",
+        hasta: "2027-01-31",
+        actualizadoEn: new Date().toISOString(),
+        totales: sinDatos ? ceros : totales(2),
+        filas:
+          sinDatos || agrupar === "Ninguna"
+            ? []
+            : [
+                { clave: PROGRAMA_EXCELENCIA, nombre: "Beca de Excelencia", totales: totales(1) },
+                { clave: PROGRAMA_INGENIERIA, nombre: "Ingeniería para el país", totales: totales(1) },
+              ],
+        aviso: sinDatos ? "No hay datos para los filtros elegidos: los totales están en cero." : null,
+      };
+      return resultado;
+    },
+    exportarConsolidado: async (c, formato) => {
+      const enSegundoPlano = c.periodo === "todos" && !c.programaId;
+      return {
+        id: crypto.randomUUID(),
+        estado: enSegundoPlano ? "EnProceso" : "Lista",
+        formato,
+        enSegundoPlano,
+        solicitadaEn: new Date().toISOString(),
+        terminadaEn: enSegundoPlano ? null : new Date().toISOString(),
+        motivo: null,
+      };
+    },
+    archivoDelConsolidado: async () => ({ nombre: "consolidado-institucional.csv", contenido: new Blob(["periodo;total"]) }),
+
+    async buscarEnLaBitacora(f, pagina, tamano) {
+      const coincide = REGISTROS.filter(
+        (r) =>
+          (!f.accion || r.accion.toLowerCase().includes(f.accion.toLowerCase())) &&
+          (!f.entidadId || r.entidadId === f.entidadId) &&
+          (!f.desde || r.ocurridoEn.slice(0, 10) >= f.desde) &&
+          (!f.hasta || r.ocurridoEn.slice(0, 10) <= f.hasta),
+      );
+      return {
+        registros: coincide.slice((pagina - 1) * tamano, pagina * tamano),
+        total: coincide.length,
+        pagina,
+        tamano,
+        aviso: coincide.length === 0 ? "No hay registros para los filtros elegidos." : null,
+      };
+    },
+    async registroDeLaBitacora(registroId) {
+      const registro = REGISTROS.find((r) => r.id === registroId);
+      if (!registro) throw new ErrorDeApi(404, "Bitacora.NoEncontrado", "El registro no existe.");
+      return structuredClone(registro);
+    },
+    exportarBitacora: async (_f, formato) => ({ nombre: `bitacora.${formato}`, contenido: new Blob(["secuencia;accion"]) }),
+
+    async vistaPreviaDeAuditoria(s): Promise<VistaPreviaDeAuditoria> {
+      const sinDatos = s.periodo === PERIODO_SIN_DATOS;
+      return {
+        programaId: s.programaId,
+        periodo: s.periodo,
+        desde: s.desde ?? "2026-09-15",
+        hasta: s.hasta ?? "2027-01-31",
+        secciones: ["Desembolsos", "Aportes", "Comprobantes", "Convenios"],
+        desembolsos: sinDatos ? 0 : 24,
+        aportes: sinDatos ? 0 : 4,
+        documentosEstimados: sinDatos ? 0 : 30,
+        documentosPorTipo: sinDatos ? {} : { Comprobante: 24, Convenio: 6 },
+        sinDatos,
+        aviso: sinDatos ? "No hay movimientos para los filtros elegidos." : null,
+      };
+    },
+    async solicitarAuditoria(s) {
+      const nueva: ExportacionParaAuditoria = {
+        id: crypto.randomUUID(),
+        estado: "Solicitada",
+        programaId: s.programaId,
+        periodo: s.periodo,
+        desde: s.desde ?? "2026-09-15",
+        hasta: s.hasta ?? "2027-01-31",
+        solicitadaEn: new Date().toISOString(),
+        terminadaEn: null,
+        venceEn: null,
+        enlaceVigente: false,
+        desembolsos: 24,
+        aportes: 4,
+        documentos: 30,
+        faltantes: [],
+        motivo: null,
+        regeneradaDe: null,
+      };
+      auditorias.unshift(nueva);
+      return structuredClone(nueva);
+    },
+    misExportacionesDeAuditoria: async () => structuredClone(auditorias),
+    paqueteDeAuditoria: async (exportacionId) => {
+      const exportacion = auditorias.find((a) => a.id === exportacionId);
+      if (!exportacion?.enlaceVigente)
+        throw new ErrorDeApi(410, "Exportacion.EnlaceVencido", "El enlace venció. Regenere la exportación.");
+      return { nombre: "paquete-de-auditoria.zip", contenido: new Blob(["PK"]) };
+    },
+    async regenerarAuditoria(exportacionId) {
+      const original = auditorias.find((a) => a.id === exportacionId);
+      if (!original) throw new ErrorDeApi(404, "Exportacion.NoEncontrada", "La exportación no existe.");
+      const nueva: ExportacionParaAuditoria = {
+        ...structuredClone(original),
+        id: crypto.randomUUID(),
+        estado: "Solicitada",
+        solicitadaEn: new Date().toISOString(),
+        terminadaEn: null,
+        venceEn: null,
+        enlaceVigente: false,
+        regeneradaDe: original.id,
+      };
+      auditorias.unshift(nueva);
+      return structuredClone(nueva);
     },
 
     donantes: async () => DONANTES,
