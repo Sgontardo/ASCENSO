@@ -82,4 +82,15 @@ describe("navegacionPorRol", () => {
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });
+
+  it("Desembolsos_SegunElRol_MuestraSoloLasRutasDisponibles", () => {
+    const rutas = (rol: RolAscenso) => navegacionPorRol(usuario([rol])).map((item) => item.ruta);
+    for (const rol of ["AdministradorFinanciero", "Direccion"] as const) {
+      expect(rutas(rol)).toEqual(expect.arrayContaining(["/desembolsos", "/desembolsos/reportes"]));
+      expect(rutas(rol)).not.toContain("/desembolsos/alertas-suspension");
+    }
+    expect(rutas("Coordinador")).toEqual(expect.arrayContaining(["/desembolsos/reportes", "/desembolsos/alertas-suspension"]));
+    expect(rutas("Coordinador")).not.toContain("/desembolsos");
+    expect(rutas("Becario")).not.toContain("/desembolsos/reportes");
+  });
 });

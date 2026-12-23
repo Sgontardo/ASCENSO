@@ -34,11 +34,13 @@ export function GuardiaDeRuta({
   rolesPermitidos,
   requiereJefatura = false,
   requiereSegundoFactor = false,
+  mensajeSinSegundoFactor = MENSAJE_SIN_SEGUNDO_FACTOR,
 }: {
   children: ReactNode;
   rolesPermitidos?: RolAscenso[];
   requiereJefatura?: boolean;
   requiereSegundoFactor?: boolean;
+  mensajeSinSegundoFactor?: string;
 }) {
   const { usuario, cargando } = useSesion();
   const router = useRouter();
@@ -57,7 +59,7 @@ export function GuardiaDeRuta({
   if (!tieneRol || !tieneJefatura) return <AccesoDenegado />;
 
   if (requiereSegundoFactor && !usuario.conSegundoFactor) {
-    return <AccesoDenegado mensaje={MENSAJE_SIN_SEGUNDO_FACTOR} />;
+    return <AccesoDenegado mensaje={mensajeSinSegundoFactor} />;
   }
 
   return <>{children}</>;

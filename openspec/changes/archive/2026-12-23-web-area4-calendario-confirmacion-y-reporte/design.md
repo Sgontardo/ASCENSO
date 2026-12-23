@@ -2,6 +2,8 @@
 
 Este cambio amplía el módulo `src/Web/src/features/desembolsos/` creado en `web-area4-datos-de-pago-y-mis-desembolsos`, reutilizando `ConfirmacionOtp.tsx`, `InsigniaDeEstado.tsx`, `ClienteHttp` (`baseUrl: "/api"`, `cache: "no-store"`), los tokens oficiales de `src/Web/src/app/globals.css` y los componentes de `src/Web/src/shared/ui/`.
 
+En la base de implementación estaba presente el change de datos de pago, pero sus componentes aún no estaban en el código. Esta rama incluye la base del adaptador, el paso de confirmación reutilizable y la modificación por Finanzas que enlaza el panel.
+
 `Ascenso.Desembolsos.Api` usa `JsonStringEnumConverter`, por lo que `ModalidadDePago` viaja como `"Mensual" | "PorSemestre" | "PagoDirectoALaUniversidad"` y `TipoDeDestinatario` como `"Becario" | "UniversidadAliada"`.
 
 ## Goals / Non-Goals
@@ -52,6 +54,9 @@ Este cambio amplía el módulo `src/Web/src/features/desembolsos/` creado en `we
 
 - **Máquina de estados en UI (RD-14):** Las acciones visibles dependen estrictamente de `EstadoDesembolso`: `Programado` permite confirmar con OTP o registrar falla; `Pagado` permite registrar devolución; `Fallido`/`Devuelto` solo permiten reprogramar o cancelar vía `/reprogramacion` (nunca volver atrás).
 - **Bitácora:** `CalendarioDeDesembolsosProgramado`, `DesembolsoProgramado`, `DesembolsoPagado`, `DesembolsoFallido`, `DesembolsoDevuelto`, `DesembolsoReprogramado`, `DesembolsoCancelado` y `ReporteFinancieroExportado` se registran en `Ascenso.Desembolsos.Api`, correlacionados con `X-Correlation-Id`.
+- **Consulta de pagos para Finanzas:** La API expone las bandejas `programados` y `por-resolver`. La acción de devolución se habilita sobre pagos confirmados en el panel o devueltos como `Pagado` en la respuesta de una ampliación. Un listado histórico de pagos para ese rol requiere un contrato de lectura adicional.
+- **Fecha de reprogramación:** El formulario propone la fecha actual. El backend exige una fecha cuando crea un nuevo desembolso y admite resolver una beca terminada mediante cancelación aunque no se envíe la fecha.
+- **Destino de alertas:** La UI conserva la ruta relativa o la URL HTTP(S) devuelta por la API. La pantalla de detalle de la beca pertenece a Seguimiento.
 
 ## Risks / Trade-offs
 
