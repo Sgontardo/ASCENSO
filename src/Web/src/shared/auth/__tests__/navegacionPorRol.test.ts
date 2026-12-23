@@ -15,6 +15,26 @@ function usuario(roles: RolAscenso[], esJefaturaDelComite = false): UsuarioSesio
 }
 
 describe("navegacionPorRol", () => {
+  it("NavegacionPorRol_Becario_MuestraMisDesembolsos", () => {
+    const becario = usuario(["Becario"]);
+
+    const entradas = navegacionPorRol(becario).filter((item) => item.area === "desembolsos");
+
+    expect(entradas).toEqual([expect.objectContaining({
+      clave: "mis-desembolsos", etiqueta: "Mis desembolsos",
+      ruta: "/desembolsos/mi-beca", roles: ["Becario"],
+    })]);
+  });
+
+  it.each(["Postulante", "Coordinador"] as const)("NavegacionPorRol_%s_OcultaPanelYAutogestion", (rol) => {
+    const persona = usuario([rol]);
+
+    const rutas = navegacionPorRol(persona).map((item) => item.ruta);
+
+    expect(rutas).not.toContain("/desembolsos");
+    expect(rutas).not.toContain("/desembolsos/mi-beca");
+  });
+
   it("el Postulante solo ve postulación y seguimiento", () => {
     const rutas = navegacionPorRol(usuario(["Postulante"])).map((item) => item.ruta);
 
