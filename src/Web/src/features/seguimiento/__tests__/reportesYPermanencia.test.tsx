@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
-import { montar, pulsar, cambiar, id } from "./apoyo";
+import { screen, fireEvent } from "@testing-library/react";
+import { montar, pulsar, id } from "./apoyo";
 import { fuenteSimuladaDeSeguimiento as simular } from "../fuenteSimulada";
 import { ErrorDeApi } from "@/shared/api";
 import Reportes from "@/app/(portal)/seguimiento/mi-beca/reportes/page";

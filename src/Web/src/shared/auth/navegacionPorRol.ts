@@ -42,6 +42,13 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Coordinador","Direccion","AdministradorFinanciero"],
   },
   {
+    clave: "incumplimientos-permanencia",
+    etiqueta: "Incumplimientos",
+    ruta: "/seguimiento/incumplimientos",
+    area: "seguimiento",
+    roles: ["Coordinador"],
+  },
+  {
     clave: "seguimiento",
     etiqueta: "Mi seguimiento",
     ruta: "/seguimiento",

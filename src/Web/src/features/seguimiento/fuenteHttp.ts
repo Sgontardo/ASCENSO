@@ -1,5 +1,5 @@
 import { ClienteHttp } from "@/shared/api";
-import { beca, mi, filtros } from "./configuracion";
+import { beca, becas, mi, filtros } from "./configuracion";
 import type { Elemento } from "./tipos";
 import type { FuenteDeSeguimiento } from "./fuenteDeSeguimiento";
 export function fuenteHttpDeSeguimiento({
@@ -21,6 +21,13 @@ export function fuenteHttpDeSeguimiento({
   const get = <T>(ruta: string) => http.obtener<T>(ruta, opciones);
   const post = <T>(ruta: string, d?: unknown) => http.enviarPost<T>(ruta, d, opciones);
   return {
+    formulario: (becaId, p) => get(mi + "/reportes/" + encodeURIComponent(p) + filtros({ becaId })),
+    entregar: (d, id) =>
+      id ? http.enviarPut(mi + "/reportes/" + encodeURIComponent(id), d, opciones) : post(mi + "/reportes", d),
+    permanencia: (becaId, p) => get(mi + "/permanencia/" + encodeURIComponent(p) + filtros({ becaId })),
+    incumplimientos: () => get(becas + "/incumplimientos"),
+    otpConsecuencia: (id, d) => post(becas + "/consecuencias/" + encodeURIComponent(id) + "/otp", d),
+    decidir: (id, accion, d) => post(becas + "/consecuencias/" + encodeURIComponent(id) + "/" + accion, d),
     programas: () => get("/programas/presupuesto"),
     becas: async (programaId) =>
       (await get<{ elementos: Elemento[] }>("/programas/historial" + filtros({ programaId }))).elementos.filter(

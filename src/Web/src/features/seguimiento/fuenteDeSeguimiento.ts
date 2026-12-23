@@ -1,5 +1,11 @@
 import type * as T from "./tipos";
 export interface FuenteDeSeguimiento {
+  formulario(id: string, p: string): Promise<T.Formulario>;
+  entregar(d: FormData, id?: string): Promise<T.Acuse>;
+  permanencia(id: string, p: string): Promise<T.Permanencia>;
+  incumplimientos(): Promise<T.Caso[]>;
+  otpConsecuencia(id: string, d: T.Decision): Promise<T.Emision>;
+  decidir(id: string, accion: T.Operacion, d: T.Decision): Promise<T.DecisionRegistrada>;
   programas(): Promise<T.Programa[]>;
   becas(programaId: string): Promise<T.Elemento[]>;
   institucional(id: string): Promise<T.Cronologia>;
