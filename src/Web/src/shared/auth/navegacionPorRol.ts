@@ -170,6 +170,13 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Direccion"],
   },
   {
+    clave: "panel-de-indicadores",
+    etiqueta: "Panel de indicadores",
+    ruta: "/reporteria/indicadores",
+    area: "reporteria",
+    roles: ["Direccion"],
+  },
+  {
     clave: "consolidado-institucional",
     etiqueta: "Consolidado institucional",
     ruta: "/reporteria/consolidado",

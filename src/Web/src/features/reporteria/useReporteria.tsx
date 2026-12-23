@@ -4,15 +4,33 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { useSesion } from "@/shared/auth/AuthContext";
 
+import { canalInactivo, type CanalEnVivo } from "@/features/comunicaciones/canalEnVivo";
+import { canalSignalR } from "@/features/comunicaciones/canalSignalR";
+
+import { HUB_DE_INDICADORES, URL_DE_REPORTERIA } from "./configuracion";
 import type { FuenteDeReporteria } from "./fuenteDeReporteria";
 import { fuenteHttpDeReporteria } from "./fuenteHttp";
 import { fuenteSimuladaDeReporteria } from "./fuenteSimulada";
 
-const ContextoDeReporteria = createContext<FuenteDeReporteria | null>(null);
+interface DependenciasDeReporteria {
+  fuente: FuenteDeReporteria;
+  canal?: CanalEnVivo;
+}
 
-/** Permite inyectar la fuente (pruebas o una sesión distinta). */
-export function ProveedorDeReporteria({ fuente, children }: { fuente: FuenteDeReporteria; children: ReactNode }) {
-  return <ContextoDeReporteria.Provider value={fuente}>{children}</ContextoDeReporteria.Provider>;
+const ContextoDeReporteria = createContext<DependenciasDeReporteria | null>(null);
+
+/** Permite inyectar la fuente y el canal en vivo (pruebas o una sesión distinta). */
+export function ProveedorDeReporteria({
+  fuente,
+  canal,
+  children,
+}: {
+  fuente: FuenteDeReporteria;
+  canal?: CanalEnVivo;
+  children: ReactNode;
+}) {
+  const valor = useMemo(() => ({ fuente, canal }), [fuente, canal]);
+  return <ContextoDeReporteria.Provider value={valor}>{children}</ContextoDeReporteria.Provider>;
 }
 
 /**
@@ -32,7 +50,29 @@ export function useFuenteDeReporteria(): FuenteDeReporteria {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [modo, token, usuario?.id],
   );
-  return inyectada ?? porSesion;
+  return inyectada?.fuente ?? porSesion;
+}
+
+/**
+ * Se suscribe a un evento del hub de indicadores (HU-80) mientras el componente está montado. En modo simulado o sin
+ * sesión no emite; con Keycloak usa SignalR y se reconecta solo.
+ */
+export function useEventoDeIndicadores<T>(evento: string, manejador: (dato: T) => void): void {
+  const inyectadas = useContext(ContextoDeReporteria);
+  const { usuario, modo } = useSesion();
+  const token = usuario?.token ?? null;
+
+  useEffect(() => {
+    const propio = !inyectadas?.canal;
+    const canal =
+      inyectadas?.canal ??
+      (modo === "simulado" || !token ? canalInactivo : canalSignalR(`${URL_DE_REPORTERIA}${HUB_DE_INDICADORES}`, () => token));
+    const cancelar = canal.suscribir<T>(evento, manejador);
+    return () => {
+      cancelar();
+      if (propio) void canal.detener();
+    };
+  }, [inyectadas, evento, manejador, modo, token]);
 }
 
 export type EstadoDeCarga<T> =

@@ -10,16 +10,19 @@ import {
   RUTA_DE_LA_BITACORA,
   RUTA_DE_PRIVACIDAD,
   RUTA_DEL_CONSOLIDADO,
+  RUTA_DEL_PANEL,
   URL_DE_REPORTERIA,
 } from "./configuracion";
 import type { FuenteDeReporteria } from "./fuenteDeReporteria";
 import type {
   ArchivoDescargado,
   Consolidado,
+  DetalleDeIndicador,
   ExportacionDeReporte,
   ExportacionParaAuditoria,
   OpcionDeCatalogo,
   PaginaDeBitacora,
+  PanelDeIndicadores,
   RegistroDeBitacora,
   VistaPreviaDeAuditoria,
   PeriodoAcademico,
@@ -168,6 +171,16 @@ export function fuenteHttpDeReporteria(opciones: OpcionesDeLaFuenteHttp = {}): F
       descargar(`${RUTA_DE_AUDITORIA}/${id(exportacionId)}/paquete`, "paquete-de-auditoria.zip"),
     regenerarAuditoria: (exportacionId) =>
       cliente.enviarPost<ExportacionParaAuditoria>(`${RUTA_DE_AUDITORIA}/${id(exportacionId)}/regeneracion`, undefined),
+
+    panel: (c) =>
+      cliente.obtener<PanelDeIndicadores>(`${RUTA_DEL_PANEL}${parametros({ periodo: c.periodo, programaId: c.programaId })}`, {
+        cache: "no-store",
+      }),
+    detalleDeIndicador: (indicador, c) =>
+      cliente.obtener<DetalleDeIndicador>(
+        `${RUTA_DEL_PANEL}/${encodeURIComponent(indicador)}${parametros({ periodo: c.periodo, programaId: c.programaId })}`,
+        { cache: "no-store" },
+      ),
 
     donantes,
     programas,
