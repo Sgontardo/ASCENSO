@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/aprobacion",
       "/postulaciones/:id/documentos/:tipo/versiones/:numero/rechazo",
       "/perfil", "/universidades", "/universidades/:id/carreras",
+      // HU-79: búsqueda del postulante para declarar un conflicto (solo nombre, cédula y programa).
+      "/internos/postulantes/buscar",
     ];
     return [
       ...rutas.map((ruta) => ({

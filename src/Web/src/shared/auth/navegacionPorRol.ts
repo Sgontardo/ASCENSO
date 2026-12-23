@@ -120,6 +120,13 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["AdministradorFinanciero", "Direccion"],
   },
   {
+    clave: "conflictos-de-interes",
+    etiqueta: "Conflictos de interés",
+    ruta: "/identidad/conflictos",
+    area: "identidad",
+    roles: ["Coordinador"],
+  },
+  {
     clave: "comunicaciones",
     etiqueta: "Comunicaciones",
     ruta: "/comunicaciones",
