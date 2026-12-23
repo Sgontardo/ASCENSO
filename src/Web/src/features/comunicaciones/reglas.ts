@@ -45,3 +45,25 @@ export const TONO_DE_ESTADO: Record<string, "info" | "exito" | "neutro"> = {
   Respondida: "exito",
   Cerrada: "neutro",
 };
+
+export const ANTELACIONES_MAXIMAS = 5;
+export const DIAS_DE_ANTELACION_MAXIMOS = 90;
+export const HORAS_DEL_COMITE_MAXIMAS = 720;
+export const DIAS_SIN_RESPUESTA_MAXIMOS = 30;
+
+/** Lee una lista de enteros separados por comas o espacios: `"7, 3 1"` → `[7, 3, 1]`; null si algo no es entero. */
+export function leerLista(texto: string): number[] | null {
+  const partes = texto.split(/[\s,;]+/).filter(Boolean);
+  if (partes.some((p) => !/^\d+$/.test(p))) return null;
+  return partes.map(Number);
+}
+
+/** Mismas reglas que el servicio: de 1 a 5 valores, entre 1 y el máximo, sin repetidos. */
+export function errorDeLaLista(valores: number[] | null, maximo: number, unidad: "días" | "horas"): string | undefined {
+  if (valores === null) return `Escriba solo números enteros separados por comas.`;
+  if (valores.length === 0 || valores.length > ANTELACIONES_MAXIMAS)
+    return `Indique entre 1 y ${ANTELACIONES_MAXIMAS} valores.`;
+  if (valores.some((v) => v < 1 || v > maximo)) return `Cada valor debe estar entre 1 y ${maximo} ${unidad}.`;
+  if (new Set(valores).size !== valores.length) return "No repita valores.";
+  return undefined;
+}

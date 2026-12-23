@@ -99,3 +99,20 @@ export interface CambioDeConsulta {
   estado: EstadoDeConsulta;
   mensaje: MensajeDeConsulta | null;
 }
+
+// HU-63 FA-2 · HU-64 FA-4 · HU-66 FA-1 · Política de comunicación del programa
+export interface PoliticaDeComunicacion {
+  programaId: string;
+  /** Las que rigen hoy. */
+  antelacionesDeHoy: number[];
+  /** Las configuradas; si `vigenteDesde` existe, rigen desde ese día. */
+  antelaciones: number[];
+  vigenteDesde: string | null;
+  antelacionesDelComite: number[];
+  diasSinRespuesta: number;
+}
+
+export interface ProgramaConfigurable {
+  id: string;
+  nombre: string;
+}

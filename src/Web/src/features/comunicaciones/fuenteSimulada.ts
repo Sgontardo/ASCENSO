@@ -2,7 +2,7 @@ import { ErrorDeApi } from "@/shared/api/errores";
 import type { UsuarioSesion } from "@/shared/auth/tipos";
 
 import type { FuenteDeComunicaciones } from "./fuenteDeComunicaciones";
-import type { Consulta, MensajeDeConsulta, Notificacion, ResumenDeConsulta } from "./tipos";
+import type { Consulta, MensajeDeConsulta, Notificacion, PoliticaDeComunicacion, ResumenDeConsulta } from "./tipos";
 
 const PROGRAMA = "4b7e2c10-9d3a-4e51-8f60-00000000a0a1";
 
@@ -95,6 +95,31 @@ export function fuenteSimuladaDeComunicaciones(usuario: UsuarioSesion | null): F
     return consulta;
   };
 
+  const PROGRAMAS = [
+    { id: "a0000000-0000-4000-8000-0000000000a1", nombre: "Beca de Excelencia" },
+    { id: "a0000000-0000-4000-8000-0000000000a2", nombre: "Ingeniería para el país" },
+  ];
+  const politicas = new Map<string, PoliticaDeComunicacion>();
+  const politicaDe = (programaId: string): PoliticaDeComunicacion => {
+    if (!PROGRAMAS.some((p) => p.id === programaId))
+      throw new ErrorDeApi(403, "Autorizacion.AccesoDenegado", "No tiene permiso para configurar este programa.");
+    if (!politicas.has(programaId))
+      politicas.set(programaId, {
+        programaId,
+        antelacionesDeHoy: [7, 3, 1],
+        antelaciones: [7, 3, 1],
+        vigenteDesde: null,
+        antelacionesDelComite: [72, 24],
+        diasSinRespuesta: 2,
+      });
+    return politicas.get(programaId)!;
+  };
+  const manana = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
   return {
     async misNotificaciones(pagina, tamano) {
       const desde = (pagina - 1) * tamano;
@@ -157,6 +182,24 @@ export function fuenteSimuladaDeComunicaciones(usuario: UsuarioSesion | null): F
       const consulta = buscar(id);
       consulta.derivadaA = "AdministradorFinanciero";
       return structuredClone(consulta);
+    },
+    programas: async () => PROGRAMAS,
+    politica: async (programaId) => structuredClone(politicaDe(programaId)),
+    async cambiarAntelaciones(programaId, dias) {
+      const p = politicaDe(programaId);
+      p.antelaciones = [...dias].sort((a, b) => b - a);
+      p.vigenteDesde = manana();
+      return structuredClone(p);
+    },
+    async cambiarHorasDelComite(programaId, horas) {
+      const p = politicaDe(programaId);
+      p.antelacionesDelComite = [...horas].sort((a, b) => b - a);
+      return structuredClone(p);
+    },
+    async cambiarDiasSinRespuesta(programaId, dias) {
+      const p = politicaDe(programaId);
+      p.diasSinRespuesta = dias;
+      return structuredClone(p);
     },
   };
 }
