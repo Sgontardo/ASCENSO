@@ -84,3 +84,16 @@ y luego `docker compose up -d administracion`.
 
 `KC_HOSTNAME` y `ADMINISTRACION_KEYCLOAK_ISSUER` traen valor por defecto en el compose; solo hay que tocarlos si
 Keycloak no corre en `http://localhost:8080`.
+
+### 4. Para entrar con los usuarios demo del personal (Áreas 6 y 7)
+
+La autorización la decide Administración con su propia tabla de usuarios: un usuario que existe en Keycloak pero no
+en Administración recibe 403 en todas las pantallas del personal. Después de `aprovisionar-demo.ps1`:
+
+```powershell
+./deploy/keycloak/sembrar-area7-demo.ps1
+```
+
+Registra en `ascenso_identidad` a `direccion.demo`, `coordinador.demo`, `finanzas.demo`, `evaluador1.demo` y
+`evaluador2.demo` con el mismo id de Keycloak, su tipo y su alcance (los programas de `KEYCLOAK_DEMO_PROGRAMAS`), y
+las cuentas activas de `postulante.demo` y `becario.demo`. Es idempotente y no toca otros usuarios.
