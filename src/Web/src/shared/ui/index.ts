@@ -16,3 +16,5 @@ export {
 } from "./Tabla";
 export { TarjetaKpi, type AcentoKpi } from "./TarjetaKpi";
 export { ShellDelPortal } from "./ShellDelPortal";
+
+export { ConfirmacionOtp } from "./ConfirmacionOtp";

@@ -35,6 +35,13 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Postulante"],
   },
   {
+    clave: "gestion-de-becas",
+    etiqueta: "Gestión de becas",
+    ruta: "/seguimiento/becas",
+    area: "seguimiento",
+    roles: ["Coordinador","Direccion","AdministradorFinanciero"],
+  },
+  {
     clave: "seguimiento",
     etiqueta: "Mi seguimiento",
     ruta: "/seguimiento",
