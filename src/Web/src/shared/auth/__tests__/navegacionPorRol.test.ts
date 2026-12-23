@@ -122,3 +122,12 @@ it.each(["Coordinador","Direccion","AdministradorFinanciero","Becario","Postulan
  for(const ruta of ["becas"])expect(visibles.includes("/seguimiento/"+ruta)).toBe(["Coordinador","Direccion","AdministradorFinanciero"].includes(rol))
  expect(visibles.includes("/seguimiento")).toBe(["Postulante","Becario"].includes(rol))
 })
+
+it.each(["Coordinador","Direccion","AdministradorFinanciero","Becario","Postulante"] as const)("NavegacionIncumplimientos_%s_RespetaAlcance",rol=>{
+ const persona=usuario([rol])
+
+ const visibles=navegacionPorRol(persona).map(i=>i.ruta)
+
+ for(const ruta of ["incumplimientos"])expect(visibles.includes("/seguimiento/"+ruta)).toBe(["Coordinador"].includes(rol))
+ expect(visibles.includes("/seguimiento")).toBe(["Postulante","Becario"].includes(rol))
+})

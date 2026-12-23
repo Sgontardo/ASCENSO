@@ -67,3 +67,37 @@ it("FuenteHttp_CicloDeVida_EnviaContratosYCodigoOtp", async () => {
   verificar(3, beca + "/revocar/otp", "POST", datos);
   verificar(4, beca + "/revocar", "POST", { ...datos, codigoOtp: "012345" });
 });
+
+it("FuenteHttp_ReporteMultipart_RespetaClavesYCorreccion", async () => {
+  const { f, verificar } = preparar();
+  const datos = new FormData();
+  datos.append("Horas · servicio", new File(["ejemplo"], "servicio.pdf", { type: "application/pdf" }));
+
+  await f.formulario(id, "2026-1");
+  await f.entregar(datos);
+  await f.entregar(datos, id);
+  await f.permanencia(id, "2026-1");
+
+  verificar(0, mi + "/reportes/2026-1?becaId=" + id);
+  verificar(1, mi + "/reportes", "POST", datos);
+  verificar(2, mi + "/reportes/" + id, "PUT", datos);
+  verificar(3, mi + "/permanencia/2026-1?becaId=" + id);
+});
+it("FuenteHttp_Consecuencias_DistingueCodigoDeCodigoOtp", async () => {
+  const { f, verificar } = preparar();
+  const ruta = base + "/becas/consecuencias/" + id;
+  const ajuste = { justificacion: "Revisión", nuevaConsecuencia: "Revocacion" as const };
+  const confirmar = { justificacion: "Procede", codigo: "001234" };
+
+  await f.incumplimientos();
+  await f.otpConsecuencia(id, ajuste);
+  await f.decidir(id, "confirmar", confirmar);
+  await f.decidir(id, "ajustar", { ...ajuste, codigo: "001234" });
+  await f.decidir(id, "descartar", { justificacion: "Error" });
+
+  verificar(0, base + "/becas/incumplimientos");
+  verificar(1, ruta + "/otp", "POST", ajuste);
+  verificar(2, ruta + "/confirmar", "POST", confirmar);
+  verificar(3, ruta + "/ajustar", "POST", { ...ajuste, codigo: "001234" });
+  verificar(4, ruta + "/descartar", "POST", { justificacion: "Error" });
+});
