@@ -4,6 +4,8 @@ import type {
   ExpedientePropio,
   MensajeDeConsulta,
   PaginaDeNotificaciones,
+  PoliticaDeComunicacion,
+  ProgramaConfigurable,
   ResumenDeConsulta,
   SolicitudDeConsulta,
   SolicitudDeMensaje,
@@ -32,6 +34,12 @@ export interface FuenteDeComunicaciones {
   bandeja(estado?: EstadoDeConsulta): Promise<ResumenDeConsulta[]>;
   responder(consultaId: string, solicitud: SolicitudDeMensaje, idCliente: string): Promise<MensajeDeConsulta>;
   derivarAlFinanciero(consultaId: string): Promise<Consulta>;
+  // HU-63 / HU-64 / HU-66 · Política de comunicación del programa
+  programas(): Promise<ProgramaConfigurable[]>;
+  politica(programaId: string): Promise<PoliticaDeComunicacion>;
+  cambiarAntelaciones(programaId: string, dias: number[]): Promise<PoliticaDeComunicacion>;
+  cambiarHorasDelComite(programaId: string, horas: number[]): Promise<PoliticaDeComunicacion>;
+  cambiarDiasSinRespuesta(programaId: string, dias: number): Promise<PoliticaDeComunicacion>;
 }
 
 /** Identificador que el portal genera por envío para que un reintento no duplique (HU-65 FA-4). */

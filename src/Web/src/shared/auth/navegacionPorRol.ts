@@ -156,6 +156,13 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
   },
   {
+    clave: "recordatorios-y-avisos",
+    etiqueta: "Recordatorios y avisos",
+    ruta: "/comunicaciones/recordatorios",
+    area: "comunicaciones",
+    roles: ["Coordinador", "Direccion"],
+  },
+  {
     clave: "identidad",
     etiqueta: "Identidad",
     ruta: "/identidad",

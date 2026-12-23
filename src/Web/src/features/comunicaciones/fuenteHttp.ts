@@ -1,4 +1,5 @@
 import { apiPostulaciones, type PostulacionResumen } from "@/features/postulacion/api";
+import { fuenteHttpDeProgramas } from "@/features/programas/fuenteHttp";
 import { ClienteHttp } from "@/shared/api/clienteHttp";
 import { errorDesdeRespuesta } from "@/shared/api/errores";
 
@@ -9,6 +10,8 @@ import type {
   ExpedientePropio,
   MensajeDeConsulta,
   PaginaDeNotificaciones,
+  PoliticaDeComunicacion,
+  ProgramaConfigurable,
   ResumenDeConsulta,
 } from "./tipos";
 
@@ -29,6 +32,8 @@ export interface OpcionesDeLaFuenteHttp {
   misPostulaciones?: () => Promise<PostulacionResumen[]>;
   /** Lee las becas propias del becario (Reportería); se inyecta en las pruebas. */
   misBecas?: () => Promise<BecaPropia[]>;
+  /** Lee los programas de la Fundación (Área 2); se inyecta en las pruebas. */
+  programas?: () => Promise<ProgramaConfigurable[]>;
 }
 
 function formulario(campos: Record<string, string | File | null | undefined>): FormData {
@@ -59,6 +64,13 @@ export function fuenteHttpDeComunicaciones(opciones: OpcionesDeLaFuenteHttp = {}
       new ClienteHttp({ baseUrl: URL_DE_REPORTERIA, obtenerToken: () => token, fetch: opciones.fetch }).obtener<
         BecaPropia[]
       >("/api/reporteria/mis-becas/privacidad"));
+
+  const programas =
+    opciones.programas ??
+    (async () =>
+      (await fuenteHttpDeProgramas(token ?? undefined).listarProgramas()).map((p) => ({ id: p.programaId, nombre: p.nombre })));
+  const politica = (programaId: string) =>
+    `/api/comunicaciones/programas/${encodeURIComponent(programaId)}/politica-de-comunicacion`;
 
   const urlDelAdjunto = (consultaId: string, mensajeId: string) =>
     `${baseUrl}${CONSULTAS}/${consultaId}/mensajes/${mensajeId}/adjunto`;
@@ -130,5 +142,13 @@ export function fuenteHttpDeComunicaciones(opciones: OpcionesDeLaFuenteHttp = {}
       ),
     derivarAlFinanciero: (id) =>
       cliente.enviarPost<Consulta>(`${CONSULTAS}/${id}/derivacion`, { rol: "AdministradorFinanciero" }),
+    programas,
+    politica: (programaId) => cliente.obtener<PoliticaDeComunicacion>(politica(programaId), { cache: "no-store" }),
+    cambiarAntelaciones: (programaId, dias) =>
+      cliente.enviarPut<PoliticaDeComunicacion>(`${politica(programaId)}/antelaciones`, { dias }),
+    cambiarHorasDelComite: (programaId, horas) =>
+      cliente.enviarPut<PoliticaDeComunicacion>(`${politica(programaId)}/antelaciones-del-comite`, { horas }),
+    cambiarDiasSinRespuesta: (programaId, dias) =>
+      cliente.enviarPut<PoliticaDeComunicacion>(`${politica(programaId)}/dias-sin-respuesta`, { dias }),
   };
 }
