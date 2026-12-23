@@ -24,10 +24,15 @@ public sealed class RecordatoriosTests : IClassFixture<ApiDePrueba>
         var oferta = Guid.NewGuid();
         var postulante = Guid.NewGuid();
         var programa = Guid.NewGuid();
+        // Las antelaciones se cuentan en días de la Fundación: el límite va a mediodía de dentro de siete días locales,
+        // para que la prueba no cambie de resultado si corre cerca de la medianoche de Caracas.
+        var horario = _api.Services.GetRequiredService<IHorarioDeLaFundacion>();
+        var desfase = horario.ALaHoraLocal(DateTimeOffset.UtcNow).Offset;
+        var fechaLimite = new DateTimeOffset(horario.Hoy.AddDays(7).ToDateTime(new TimeOnly(12, 0)), desfase);
         await Publicar("OfertaEmitida", new
         {
             ofertaId = oferta, programaId = programa, postulanteId = postulante,
-            fechaLimiteDeRespuesta = DateTimeOffset.UtcNow.AddDays(7).AddMinutes(30)
+            fechaLimiteDeRespuesta = fechaLimite
         });
         await ProcesarBandeja();
 
