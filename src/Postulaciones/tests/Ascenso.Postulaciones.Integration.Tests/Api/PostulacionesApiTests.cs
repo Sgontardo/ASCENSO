@@ -32,6 +32,35 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     private readonly Reloj _reloj = new();
     private readonly Guid _beca = Guid.NewGuid();
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("/ConstanciaAcademica/versiones/1/enlace")]
+    public async Task LeerDocumentos_CredencialesInsuficientes_DeniegaLaSolicitud(string sufijo)
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        using var cliente = servidor.CreateClient();
+        var ruta = $"/postulaciones/{Guid.NewGuid()}/documentos{sufijo}";
+
+        using var respuestaAnonima = await cliente.GetAsync(ruta);
+        Assert.Equal(HttpStatusCode.Unauthorized, respuestaAnonima.StatusCode);
+
+        var cuenta = Guid.NewGuid().ToString();
+        var tokens = new[]
+        {
+            ApiDePrueba.Token(cuenta, ["Postulante"], correoVerificado: false),
+            ApiDePrueba.Token(cuenta, ["Coordinador"]),
+            ApiDePrueba.Token(cuenta, ["Direccion"], segundoFactor: true),
+            ApiDePrueba.Token("evaluacion", [], clienteAutorizado: "ascenso-evaluacion-prueba")
+        };
+        foreach (var token in tokens)
+        {
+            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var respuesta = await cliente.GetAsync(ruta);
+            Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        }
+    }
+
     [Fact]
     public async Task CargaEnElFlujoRealYReemplazaDespuesDeEnviarSinAlterarLaCopia()
     {
@@ -77,7 +106,9 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         Assert.False(await db.ArchivosHuerfanos.AnyAsync(a => a.Ruta.StartsWith($"postulaciones/{id:D}/")));
 
         var rutaDeEnlace = $"{documento}/versiones/1/enlace";
+        Assert.Equal(HttpStatusCode.OK, (await titular.GetAsync(rutaDeEnlace)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ajeno.GetAsync(rutaDeEnlace)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otroCoordinador.GetAsync(rutaDeEnlace)).StatusCode);
         var enlace = (await coordinador.GetFromJsonAsync<EnlaceDeDocumento>(rutaDeEnlace))!;
         Assert.Equal(_reloj.AhoraUtc.AddMinutes(5), enlace.VenceEn);
         using var anonimo = servidor.CreateClient();
@@ -96,6 +127,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         await db.Postulaciones.Where(p => p.Id == id).ExecuteUpdateAsync(s =>
             s.SetProperty(p => p.Estado, Ascenso.Postulaciones.Domain.Postulaciones.EstadoPostulacion.EnEvaluacion));
         Assert.Equal(HttpStatusCode.OK, (await evaluacion.GetAsync(rutaDeEnlace)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await evaluacion.GetAsync(ruta)).StatusCode);
         evaluacion.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
             ApiDePrueba.Token("otra-area", ["ServicioInterno"], clienteAutorizado: "otra-area"));
         Assert.Equal(HttpStatusCode.NotFound, (await evaluacion.GetAsync(rutaDeEnlace)).StatusCode);

@@ -144,6 +144,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
         var bloqueo = await cliente.GetAsync($"/postulaciones/{postulacion.Id}/verificacion");
         Assert.Equal(HttpStatusCode.Forbidden, bloqueo.StatusCode);
         Assert.Contains("Verificacion.ConflictoDeInteres", await bloqueo.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync($"/postulaciones/{postulacion.Id}/documentos")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync(
             $"/postulaciones/{postulacion.Id}/documentos/ConstanciaAcademica/versiones/2/enlace")).StatusCode);
     }
