@@ -57,6 +57,10 @@ public static class ConfiguracionDeSeguridad
             autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaServicioInterno, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolIntegracion, ClaimsDeAscenso.RolServicioInterno));
+
+            autorizacion.AddPolicy(ClaimsDeAscenso.PoliticaUsuarioDelPortal, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireRole(ClaimsDeAscenso.RolesDelPortal));
         });
 
         return services;

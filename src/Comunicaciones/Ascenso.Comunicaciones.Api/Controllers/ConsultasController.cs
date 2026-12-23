@@ -24,6 +24,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Abre una consulta sobre una postulación o beca propia (multipart: el adjunto es opcional, PDF/PNG/JPG).</summary>
     [HttpPost]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaSolicitante)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(ConsultaDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -39,6 +40,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Mis consultas, la más reciente primero.</summary>
     [HttpGet("mias")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaSolicitante)]
     [ProducesResponseType(typeof(IReadOnlyList<ResumenDeConsultaDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Mias(CancellationToken ct) => (await _sender.Send(new MisConsultas(), ct)).ARespuesta();
 
@@ -52,6 +54,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>El hilo completo, para el solicitante o para quien la atiende.</summary>
     [HttpGet("{id:guid}")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioDelPortal)]
     [ProducesResponseType(typeof(ConsultaDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Obtener(Guid id, CancellationToken ct) =>
@@ -59,6 +62,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>El solicitante escribe en su consulta; si estaba Respondida vuelve a Abierta.</summary>
     [HttpPost("{id:guid}/mensajes")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaSolicitante)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MensajeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -91,6 +95,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Cierra la consulta (el solicitante o quien la atiende). Cerrada no admite más mensajes.</summary>
     [HttpPost("{id:guid}/cierre")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioDelPortal)]
     [ProducesResponseType(typeof(ConsultaDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Cerrar(Guid id, CancellationToken ct) =>
@@ -98,6 +103,7 @@ public sealed class ConsultasController : ControllerBase
 
     /// <summary>Descarga el adjunto de un mensaje de la consulta.</summary>
     [HttpGet("{id:guid}/mensajes/{mensajeId:guid}/adjunto")]
+    [Authorize(Policy = ClaimsDeAscenso.PoliticaUsuarioDelPortal)]
     [Produces("application/pdf", "image/png", "image/jpeg", "application/json")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

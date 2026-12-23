@@ -43,6 +43,28 @@ internal sealed class ValidadorDeCambioDeAntelaciones : AbstractValidator<Cambia
     }
 }
 
+internal sealed class ValidadorDeCambioDeAntelacionesDelComite : AbstractValidator<CambiarAntelacionesDelComite>
+{
+    public ValidadorDeCambioDeAntelacionesDelComite()
+    {
+        RuleFor(c => c.ProgramaId).NotEmpty().WithMessage("Indique el programa.");
+        RuleFor(c => c.Horas).NotNull().WithMessage(RecordatoriosErrors.CantidadDeHorasInvalida.Descripcion);
+    }
+}
+
+internal sealed class ValidadorDeDiasSinRespuesta : AbstractValidator<CambiarDiasSinRespuestaDelPrograma>
+{
+    public const string CodigoDiasSinRespuesta = "Validacion.DiasSinRespuesta";
+
+    public ValidadorDeDiasSinRespuesta()
+    {
+        RuleFor(c => c.ProgramaId).NotEmpty().WithMessage("Indique el programa.");
+        RuleFor(c => c.Dias).InclusiveBetween(1, PoliticaDeComunicacion.DiasSinRespuestaMaximo)
+            .WithErrorCode(CodigoDiasSinRespuesta)
+            .WithMessage($"Los días sin respuesta van de 1 a {PoliticaDeComunicacion.DiasSinRespuestaMaximo}.");
+    }
+}
+
 internal sealed class ManejadoresDeRecordatorios :
     IRequestHandler<AplicarEventoDePlazos, Result<int>>,
     IRequestHandler<RecordarPlazo, Result<bool>>,

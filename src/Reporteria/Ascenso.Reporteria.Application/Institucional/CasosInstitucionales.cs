@@ -121,8 +121,7 @@ internal sealed class CasosInstitucionales :
     {
         var acceso = await Permitido(ct);
         if (acceso.EsFallo) return acceso.Error;
-        if (!Enum.TryParse<FormatoDeReporte>(comando.Formato, ignoreCase: true, out var formato) || !Enum.IsDefined(formato))
-            return InstitucionalErrors.FormatoInvalido;
+        var formato = Enum.Parse<FormatoDeReporte>(comando.Formato!, ignoreCase: true); // lo validó ValidadorDeExportacionDelConsolidado.
         var filtros = await Filtros(comando.Consulta, ct);
         if (filtros.EsFallo) return filtros.Error;
 

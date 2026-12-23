@@ -79,8 +79,7 @@ internal sealed class ConsultasDeBitacora :
 
     public async Task<Result<ArchivoExportado>> Handle(ExportarBitacora comando, CancellationToken ct)
     {
-        var formato = comando.Formato?.Trim().ToLowerInvariant();
-        if (formato is not ("csv" or "pdf")) return ConsultaErrors.FormatoInvalido;
+        var formato = comando.Formato!.Trim().ToLowerInvariant(); // csv o pdf: lo validó ValidadorDeExportacionDeBitacora.
         var alcance = await Alcance(comando.Filtros, ct);
         if (alcance.EsFallo) return alcance.Error;
 
@@ -107,8 +106,6 @@ internal sealed class ConsultasDeBitacora :
     /// </summary>
     private async Task<Result<AlcanceDeConsulta>> Alcance(FiltrosDeBitacora filtros, CancellationToken ct)
     {
-        if (filtros.Desde is { } desde && filtros.Hasta is { } hasta && desde > hasta)
-            return ConsultaErrors.RangoInvalido;
         var contexto = await _autorizacion.ObtenerAsync(_usuario.Id, _usuario.Rol, ct);
         if (contexto.EsFallo) return contexto.Error;
         var alcance = AlcanceDeConsulta.Para(contexto.Valor, PermisosDeReporteria.ConsultarBitacora);

@@ -27,7 +27,6 @@ internal sealed class ConsultaDeLineaDeTiempoDeBecaHandler
 
     public async Task<Result<LineaDeTiempoDeBecaDto>> Handle(ConsultarLineaDeTiempoDeBeca consulta, CancellationToken ct)
     {
-        if (consulta.BecaId == Guid.Empty) return BecaIdInvalido;
         var registros = await _lectura.DeBecaAsync(consulta.BecaId, ct);
         var proyecciones = registros.Select(r => new RegistroDeLineaDeTiempoDto(
             r.ClaveDeIdempotencia, r.ClaveDeIdempotencia, consulta.BecaId, r.Accion, r.Accion, r.OcurridoEn,

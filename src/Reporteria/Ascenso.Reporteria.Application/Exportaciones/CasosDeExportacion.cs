@@ -170,13 +170,9 @@ internal sealed class CasosDeExportacion :
         var acceso = await Permitido(ct);
         if (acceso.EsFallo) return acceso.Error;
 
-        var conPeriodo = !string.IsNullOrWhiteSpace(s.Periodo);
-        var conRango = s.Desde is not null || s.Hasta is not null;
-        if (conPeriodo == conRango) return ExportacionErrors.FiltrosInvalidos;
-        if (conRango)
-            return s.Desde is { } desde && s.Hasta is { } hasta
-                ? FiltrosDeAuditoria.PorRango(s.ProgramaId, desde, hasta)
-                : ExportacionErrors.FiltrosInvalidos;
+        // La forma (periodo o rango completo, no ambos) ya la validó ReglasDeAuditoria.
+        if (s.Desde is { } desde && s.Hasta is { } hasta)
+            return FiltrosDeAuditoria.PorRango(s.ProgramaId, desde, hasta);
 
         var periodo = await _calendario.PeriodoAsync(s.Periodo!.Trim(), ct);
         if (periodo.EsFallo) return periodo.Error;

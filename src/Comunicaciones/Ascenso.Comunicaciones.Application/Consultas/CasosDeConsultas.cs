@@ -91,8 +91,8 @@ internal sealed class CasosDeConsultas :
 
     public async Task<Result<ConsultaDto>> Handle(AbrirConsulta comando, CancellationToken ct)
     {
-        if (!Enum.TryParse<TipoDeExpediente>(comando.TipoDeExpediente, ignoreCase: true, out var tipo) || !Enum.IsDefined(tipo))
-            return ConsultasErrors.TipoDeExpedienteInvalido;
+        // La forma del tipo ya la validó ValidadorDeApertura.
+        var tipo = Enum.Parse<TipoDeExpediente>(comando.TipoDeExpediente!, ignoreCase: true);
         if (comando.IdCliente is { } idCliente && await _consultas.AbiertaConIdClienteAsync(_usuario.Id, idCliente, ct) is { } repetida)
             return Dto(repetida);
         if (await _expedientes.DelSolicitanteAsync(_usuario.Id, tipo, comando.ExpedienteId, ct) is not { } propio)

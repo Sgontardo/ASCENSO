@@ -28,6 +28,9 @@ public sealed class ValidacionBehavior<TRequest, TResponse> : IPipelineBehavior<
             return await next();
 
         var descripcion = string.Join(" ", fallas.Select(f => f.ErrorMessage).Distinct());
-        return FabricaDeResultados.Fallo<TResponse>(Error.Validacion(descripcion));
+        // Si el validador declara el código Validacion.* del error que ya usaba el servicio, se conserva (mismo
+        // contrato para el portal); si no, el genérico Validacion.Datos.
+        var codigo = fallas.Select(f => f.ErrorCode).FirstOrDefault(c => c?.StartsWith("Validacion.", StringComparison.Ordinal) == true);
+        return FabricaDeResultados.Fallo<TResponse>(codigo is null ? Error.Validacion(descripcion) : new Error(codigo, descripcion));
     }
 }
