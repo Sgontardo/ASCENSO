@@ -40,6 +40,7 @@ Este cambio amplía el módulo `src/Web/src/features/desembolsos/` creado en `we
   - `GET /api/desembolsos/reportes/financiero/{id}` → `200 RespuestaReporte { id, estado, criterios, fechaDeCorte, filas: ReporteFinancieroDto[] | null, url: string | null }`.
   - `GET /api/desembolsos/reportes/financiero/{id}/archivo` → `200 RespuestaReporte` con `url` firmada privada (vigencia máx. 15 min) para descarga sin datos personales (RN-22).
   - Polling acotado cada 3 segundos mientras `estado === "Generando reporte"`, con limpieza al desmontar y botón manual `Actualizar estado`.
+  - **Catálogos de filtros (HU-50):** `programas` se consulta desde `GET /api/programas/presupuesto` (autorizado para `AdministradorFinanciero`, `Direccion` y `Coordinador` con 2FA) y `periodos` desde `/api/calendario/periodos`. Como `GET /api/programas/donantes` exige `RequiereFinanzasODireccion2FA` (excluye a `Coordinador`), solo se invoca cuando el usuario tiene rol `AdministradorFinanciero` o `Direccion` (para `Coordinador` se omite o degrada limpiamente a lista vacía ante `403`, sin romper la pantalla).
 
 ### 2. Autorización por ruta y navegación
 
