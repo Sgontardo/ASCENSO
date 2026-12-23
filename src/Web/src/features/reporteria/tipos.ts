@@ -246,3 +246,52 @@ export interface ArchivoDescargado {
   nombre: string;
   contenido: Blob;
 }
+
+// HU-80 · Panel de indicadores en tiempo real
+export type Indicador = "postulantes-activos" | "tasa-de-aprobacion" | "presupuesto" | "becarios-en-riesgo";
+
+export interface ConsultaDelPanel {
+  /** AAAA-N; vacío = el periodo actual. */
+  periodo?: string;
+  programaId?: string;
+}
+
+export interface PresupuestoDelPrograma {
+  programaId: string;
+  programa: string;
+  total: number;
+  comprometido: number;
+  desembolsado: number;
+  disponible: number;
+}
+
+export interface PanelDeIndicadores {
+  periodo: string;
+  desde: string;
+  hasta: string;
+  programaId: string | null;
+  universidadId: string | null;
+  actualizadoEn: string | null;
+  postulantesActivos: number;
+  activosPorCiclo: { cicloId: string | null; programaId: string; programa: string; activos: number }[];
+  tasaDeAprobacion: { otorgadas: number; conDecisionFinal: number; porcentaje: number | null };
+  presupuesto: PresupuestoDelPrograma[];
+  becariosEnRiesgo: number;
+  aviso: string | null;
+}
+
+export interface DetalleDeIndicador {
+  indicador: Indicador;
+  periodo: string;
+  elementos: {
+    id: string;
+    programaId: string;
+    programa: string;
+    universidadId: string | null;
+    universidad: string | null;
+    estado: string;
+    fecha: string | null;
+    motivos: string[];
+    presupuesto: PresupuestoDelPrograma | null;
+  }[];
+}

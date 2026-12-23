@@ -2,12 +2,16 @@ import type {
   ArchivoDescargado,
   Consolidado,
   ConsultaDelConsolidado,
+  ConsultaDelPanel,
+  DetalleDeIndicador,
   ExportacionDeReporte,
   ExportacionParaAuditoria,
   FiltrosDeBitacora,
   FormatoDeArchivo,
+  Indicador,
   OpcionDeCatalogo,
   PaginaDeBitacora,
+  PanelDeIndicadores,
   RegistroDeBitacora,
   SolicitudDeAuditoria,
   VistaPreviaDeAuditoria,
@@ -56,6 +60,10 @@ export interface FuenteDeReporteria {
   misExportacionesDeAuditoria(): Promise<ExportacionParaAuditoria[]>;
   paqueteDeAuditoria(exportacionId: string): Promise<ArchivoDescargado>;
   regenerarAuditoria(exportacionId: string): Promise<ExportacionParaAuditoria>;
+
+  // HU-80 · Panel de indicadores en tiempo real
+  panel(consulta: ConsultaDelPanel): Promise<PanelDeIndicadores>;
+  detalleDeIndicador(indicador: Indicador, consulta: ConsultaDelPanel): Promise<DetalleDeIndicador>;
 
   // Catálogos de solo lectura
   donantes(): Promise<OpcionDeCatalogo[]>;

@@ -3,7 +3,9 @@ import { ErrorDeApi } from "@/shared/api/errores";
 import type { FuenteDeReporteria } from "./fuenteDeReporteria";
 import type {
   Consolidado,
+  DetalleDeIndicador,
   ExportacionParaAuditoria,
+  PanelDeIndicadores,
   PrivacidadDeLaBeca,
   ProgramacionDeImpacto,
   RegistroDeBitacora,
@@ -373,6 +375,55 @@ export function fuenteSimuladaDeReporteria(): FuenteDeReporteria {
       };
       auditorias.unshift(nueva);
       return structuredClone(nueva);
+    },
+
+    async panel(c): Promise<PanelDeIndicadores> {
+      const sinDatos = c.periodo === PERIODO_SIN_DATOS;
+      const presupuesto = [
+        { programaId: PROGRAMA_EXCELENCIA, programa: "Beca de Excelencia", total: 100000, comprometido: 60000, desembolsado: 45000, disponible: 40000 },
+        { programaId: PROGRAMA_INGENIERIA, programa: "Ingeniería para el país", total: 80000, comprometido: 30000, desembolsado: 20000, disponible: 50000 },
+      ].filter((p) => !c.programaId || p.programaId === c.programaId);
+      return {
+        periodo: c.periodo || "2026-2",
+        desde: "2026-09-15",
+        hasta: "2027-01-31",
+        programaId: c.programaId ?? null,
+        universidadId: null,
+        actualizadoEn: new Date().toISOString(),
+        postulantesActivos: sinDatos ? 0 : 128,
+        activosPorCiclo: sinDatos
+          ? []
+          : [
+              { cicloId: "c1", programaId: PROGRAMA_EXCELENCIA, programa: "Beca de Excelencia", activos: 80 },
+              { cicloId: "c2", programaId: PROGRAMA_INGENIERIA, programa: "Ingeniería para el país", activos: 48 },
+            ],
+        tasaDeAprobacion: sinDatos ? { otorgadas: 0, conDecisionFinal: 0, porcentaje: null } : { otorgadas: 30, conDecisionFinal: 40, porcentaje: 75 },
+        presupuesto: sinDatos ? [] : presupuesto,
+        becariosEnRiesgo: sinDatos ? 0 : 3,
+        aviso: sinDatos ? "Sin datos para este filtro" : null,
+      };
+    },
+    async detalleDeIndicador(indicador, c): Promise<DetalleDeIndicador> {
+      return {
+        indicador,
+        periodo: c.periodo || "2026-2",
+        elementos:
+          indicador === "becarios-en-riesgo"
+            ? [
+                {
+                  id: "b1",
+                  programaId: PROGRAMA_EXCELENCIA,
+                  programa: "Beca de Excelencia",
+                  universidadId: null,
+                  universidad: "UCAB",
+                  estado: "Activa",
+                  fecha: "2026-12-01",
+                  motivos: ["Promedio por debajo del mínimo"],
+                  presupuesto: null,
+                },
+              ]
+            : [],
+      };
     },
 
     donantes: async () => DONANTES,

@@ -14,6 +14,9 @@ export const RUTA_DEL_CONSOLIDADO = "/api/reporteria/consolidado-institucional";
 export const RUTA_DE_LA_BITACORA = "/api/reporteria/bitacora";
 export const RUTA_DE_AUDITORIA = "/api/reporteria/auditoria/exportaciones";
 export const TAMANO_DE_PAGINA_DE_BITACORA = 50;
+export const RUTA_DEL_PANEL = "/api/reporteria/panel-de-indicadores";
+export const HUB_DE_INDICADORES = "/hubs/indicadores";
+export const EVENTO_INDICADORES_ACTUALIZADOS = "indicadoresActualizados";
 
 /** Igual que `ConsentimientoDePresentacion.LargoMaximoDelTestimonio`. */
 export const LARGO_MAXIMO_DEL_TESTIMONIO = 1000;
