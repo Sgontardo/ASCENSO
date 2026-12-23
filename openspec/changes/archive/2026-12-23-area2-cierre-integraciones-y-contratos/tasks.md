@@ -35,7 +35,7 @@ En cada grupo, escribir primero las pruebas que fallan (TDD: rojo → verde → 
 ## 7. Verificación integral de Área 2 y cierre E2E de Flujos 1–3
 
 - [x] 7.1 Ejecutar `dotnet test src/Evaluacion/Ascenso.Evaluacion.sln` y `openspec.cmd validate area2-cierre-integraciones-y-contratos --strict`, confirmando 100% de pruebas en verde y validación OpenSpec estricta sin advertencias.
-- [ ] 7.2 Verificar de extremo a extremo contra `Ascenso.Evaluacion.Api` (`:5002`), `src/Web` (`:3000`), PostgreSQL y Keycloak el recorrido completo de Flujo 1 (Comité `HU-14` → Rúbrica `HU-15` → Asignación `HU-16` con `loteId` en `evaluacion.bitacora`/`evaluacion.outbox`), Flujo 2 (Declaración y Conflicto `HU-17` → Borrador/Envío `HU-18` → Cierre de revisión `HU-19`) y Flujo 3 (Consolidación `HU-20` → Discrepancias `HU-21`/`HU-22` → Casos límite `HU-23` → Emisión y Lista de espera `HU-24`/`HU-25`), confirmando los registros de bitácora y la entrega autenticada de `RankingEmitido` y `OfertaRechazada` entre `evaluacion` y `programas` en Compose.
+- [x] 7.2 Verificar de extremo a extremo contra `Ascenso.Evaluacion.Api` (`:5002`), `src/Web` (`:3000`), PostgreSQL y Keycloak el recorrido completo de Flujo 1 (Comité `HU-14` → Rúbrica `HU-15` → Asignación `HU-16` con `loteId` en `evaluacion.bitacora`/`evaluacion.outbox`), Flujo 2 (Declaración y Conflicto `HU-17` → Borrador/Envío `HU-18` → Cierre de revisión `HU-19`) y Flujo 3 (Consolidación `HU-20` → Discrepancias `HU-21`/`HU-22` → Casos límite `HU-23` → Emisión y Lista de espera `HU-24`/`HU-25`), confirmando los registros de bitácora y la entrega autenticada de `RankingEmitido` y `OfertaRechazada` entre `evaluacion` y `programas` en Compose.
 
 ## Workflow follow-up
 

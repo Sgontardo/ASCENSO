@@ -494,3 +494,275 @@ En `/evaluacion/ranking`, el Coordinador o la Jefatura del comité sin conflicto
 - **WHEN** se renderiza `/evaluacion/lista-de-espera`
 - **THEN** con lista cerrada vacía muestra `EstadoVacio` indicando que no hubo postulaciones rechazadas al cierre
 - **AND** ante `404` muestra `EstadoVacio` informando que el ciclo aún no tiene lista de espera conformada junto a un enlace hacia `/evaluacion/ranking?programaId=...&cicloId=...`
+
+### Requirement: Despliegue del portal en contenedor Next.js
+
+El portal `src/Web` MUST construirse y ejecutarse como un contenedor Next.js con `next start` en el
+puerto `3000`, y `docker-compose.yml` MUST exponer un servicio `web` que lo publique en el host.
+
+#### Scenario: Construcción y arranque del portal
+
+- **WHEN** se ejecuta `docker compose up -d --build web`
+- **THEN** la imagen se construye con `npm ci` y `npm run build`
+- **AND** el contenedor sirve el portal en `http://localhost:3000`
+
+#### Scenario: Portal sin cambios de Next.js
+
+- **WHEN** se revisa la configuración del portal
+- **THEN** el despliegue usa `next start` y no exige cambiar `next.config.ts` a `output: "standalone"`
+
+### Requirement: Configuración de build del portal
+
+El portal MUST recibir en tiempo de build las variables públicas (`NEXT_PUBLIC_*`) y los destinos de
+las rewrites de Postulaciones y Programas, de modo que el navegador use las URLs públicas y el
+servidor del portal use los nombres internos de Compose.
+
+#### Scenario: Navegador y Keycloak con URLs públicas
+
+- **WHEN** el portal se construye con `NEXT_PUBLIC_API_URL=http://localhost:5002` y
+  `NEXT_PUBLIC_KEYCLOAK_URL=http://localhost:8080`
+- **THEN** el navegador llama a Evaluación y a Keycloak por esas URLs
+- **AND** el login redirige al realm `ascenso`
+
+#### Scenario: Rewrites hacia los servicios internos
+
+- **WHEN** el portal se construye con `POSTULACIONES_API_URL=http://postulacion:8080` y
+  `PROGRAMAS_API_URL=http://programas:8080`
+- **THEN** las rutas `/api/postulaciones/*` y `/api/programas/*` se resuelven contra los servicios
+  internos de Compose
+
+### Requirement: Coherencia de puerto, redirect y CORS
+
+El portal MUST ejecutarse en el origen configurado en el cliente público de Keycloak y en los orígenes
+permitidos por Evaluación, de forma que el flujo Authorization Code + PKCE y las llamadas al API no se
+bloqueen por redirect o CORS.
+
+#### Scenario: Login y llamadas desde el portal
+
+- **GIVEN** el portal publicado en `http://localhost:3000` y el cliente `ascenso-web` con redirect
+  `http://localhost:3000/*`
+- **WHEN** el usuario inicia sesión y el portal llama a Evaluación
+- **THEN** Keycloak regresa al portal y Evaluación acepta el origen `http://localhost:3000`
+
+#### Scenario: Cambio de puerto del portal
+
+- **WHEN** se cambia `WEB_PORT` a un valor distinto de `3000`
+- **THEN** el redirect del cliente `ascenso-web` y los orígenes permitidos de Evaluación se ajustan al
+  nuevo origen antes de la demo
+
+### Requirement: Panel de indicadores en tiempo real en el portal
+El portal MUST ofrecer a la Dirección, en `/reporteria/indicadores`, los postulantes activos, la tasa de aprobación, el presupuesto ejecutado frente al disponible y los becarios en riesgo del periodo elegido, con el detalle de cada indicador, y MUST recalcularlos cuando Reportería avise por `/hubs/indicadores` que los datos cambiaron. (HU-80)
+
+#### Scenario: Indicadores del periodo actual
+- **GIVEN** la Dirección abre el panel
+- **WHEN** carga sin filtros
+- **THEN** ve los cuatro indicadores del periodo actual y la hora de los datos
+
+#### Scenario: Actualización en vivo
+- **GIVEN** el panel abierto
+- **WHEN** llega `indicadoresActualizados`
+- **THEN** el portal vuelve a pedir el panel con los mismos filtros y marca que se actualizó en vivo
+
+#### Scenario: Sin permiso
+- **GIVEN** un usuario sin el permiso `VerPanelDeIndicadores`
+- **WHEN** abre el panel
+- **THEN** ve que no tiene permiso y no se muestran indicadores
+
+### Requirement: Privacidad de mi beca en el portal
+El portal MUST ofrecer al Becario, en `/reporteria/privacidad`, por cada una de sus becas: los donantes de su programa, los datos que se compartirían, los que nunca se comparten, el estado actual del consentimiento y su historial; y MUST permitirle otorgarlo eligiendo solo entre los datos que la API declara compartibles (con el texto del testimonio cuando lo elige) y retirarlo en cualquier momento. Los datos que nunca se comparten MUST mostrarse solo como información, sin opción para autorizarlos. (RF-33, HU-67, CA-67.1 a CA-67.4)
+
+#### Scenario: Becario que nunca decidió
+- **GIVEN** un becario sin consentimiento registrado
+- **WHEN** abre Mi privacidad
+- **THEN** ve el estado «Sin decisión», los donantes de su programa y los datos que se compartirían y los que nunca se comparten
+
+#### Scenario: Otorgar con testimonio
+- **GIVEN** un becario en Mi privacidad
+- **WHEN** marca Nombre, Carrera y Testimonio, escribe el testimonio y confirma
+- **THEN** el portal envía esos tres datos con el texto y muestra el estado «Otorgado» con su fecha
+
+#### Scenario: Testimonio sin texto
+- **GIVEN** un becario que marcó Testimonio
+- **WHEN** confirma sin escribir el texto
+- **THEN** el portal no envía la solicitud e indica que falta el testimonio
+
+#### Scenario: Retirar
+- **GIVEN** un becario con consentimiento Otorgado
+- **WHEN** elige Retirar consentimiento
+- **THEN** el estado pasa a «Retirado» y el cambio aparece en el historial
+
+### Requirement: Reportes de impacto en el portal
+El portal MUST permitir a la Dirección, en `/reporteria/impacto`, elegir donante, programas opcionales y periodo; generar el reporte y ver su vista previa con la fecha y hora de corte, la sección agregada por programa y los perfiles individuales autorizados; descargar el PDF; exportarlo y enviarlo al contacto del donante; ver los reportes anteriores del donante; y programar o cancelar el envío automático al cierre de cada periodo. (RF-34, HU-68)
+
+#### Scenario: Vista previa
+- **GIVEN** la Dirección eligió donante y periodo
+- **WHEN** genera el reporte
+- **THEN** ve la vista previa con la fecha y hora de corte y los becarios por programa
+
+#### Scenario: Periodo sin datos
+- **GIVEN** un donante sin aportes ni becarios en el periodo elegido
+- **WHEN** la Dirección genera el reporte
+- **THEN** el portal muestra que no hay datos y conserva el donante y el periodo elegidos
+
+#### Scenario: Donante sin correo
+- **GIVEN** un reporte generado para un donante sin correo válido
+- **WHEN** la Dirección elige Exportar y enviar
+- **THEN** el portal muestra el aviso de actualizar el contacto y deja disponible la descarga del PDF
+
+#### Scenario: Envío programado
+- **GIVEN** un donante sin envío programado
+- **WHEN** la Dirección programa el envío al cierre de cada periodo
+- **THEN** la programación aparece activa y se puede cancelar
+
+### Requirement: Consolidado institucional en el portal
+El portal MUST ofrecer a la Dirección, en `/reporteria/consolidado`, los totales institucionales filtrados por periodo y programa y agrupados según elija, con el aviso del servidor cuando no hay datos, y MUST permitir exportarlos en CSV o PDF. (RF-35, HU-69)
+
+#### Scenario: Consulta agrupada
+- **GIVEN** la Dirección en el consolidado
+- **WHEN** elige el periodo 2026-2 y agrupa por programa
+- **THEN** ve los totales y una fila por programa
+
+#### Scenario: Sin datos
+- **GIVEN** filtros sin datos
+- **WHEN** la Dirección consulta
+- **THEN** ve el aviso de que no hay datos y los filtros se conservan
+
+#### Scenario: Exportación en segundo plano
+- **GIVEN** la Dirección con todos los periodos y programas
+- **WHEN** exporta en PDF
+- **THEN** el portal indica que el archivo se prepara y avisará al terminar
+
+### Requirement: Consulta de la bitácora en el portal
+El portal MUST ofrecer a la Dirección y a la Coordinación, en `/reporteria/bitacora`, la búsqueda por entidad, persona, actor, acción, programa y rango de fechas con resultados paginados, el detalle de cada registro y su exportación en CSV o PDF; MUST NOT ofrecer ninguna acción para editar o borrar registros. (RF-36, HU-71)
+
+#### Scenario: Búsqueda por acción
+- **GIVEN** la Dirección en la bitácora
+- **WHEN** busca la acción PostulacionEnviada entre dos fechas
+- **THEN** ve los registros que coinciden con quién, cuándo y la entidad
+
+#### Scenario: Detalle de un registro
+- **GIVEN** un resultado de la búsqueda
+- **WHEN** la Dirección lo abre
+- **THEN** ve el estado anterior, el nuevo, la justificación y los datos del registro, sin opciones para modificarlo
+
+### Requirement: Exportación para auditoría en el portal
+El portal MUST ofrecer a la Administración financiera y a la Dirección, en `/reporteria/auditoria`, la vista previa del paquete por programa y periodo o rango, su confirmación, la lista de sus exportaciones con estado y faltantes, la descarga del paquete mientras el enlace esté vigente y la regeneración cuando venció. (RF-37, HU-72)
+
+#### Scenario: Vista previa y confirmación
+- **GIVEN** el Administrador financiero eligió programa y periodo
+- **WHEN** pide la vista previa y confirma
+- **THEN** ve cuántos desembolsos, aportes y documentos incluirá y la exportación aparece en su lista
+
+#### Scenario: Enlace vencido
+- **GIVEN** una exportación cuyo enlace venció
+- **WHEN** el usuario la ve en su lista
+- **THEN** el portal ofrece regenerarla en lugar de descargarla
+
+### Requirement: Centro de notificaciones con campana en tiempo real (HU-62)
+The portal MUST show in the topbar bell the number of unread notifications of the signed-in user, update it live from the `notificacionNueva` event of `/hubs/notificaciones`, and offer `/comunicaciones/notificaciones` to list notifications page by page, mark one as read and follow its link.
+
+#### Scenario: Llega una notificación mientras el usuario navega
+- **GIVEN** un usuario con 2 notificaciones no leídas y la campana mostrando 2
+- **WHEN** el hub envía `notificacionNueva`
+- **THEN** la campana muestra 3 sin recargar la página
+
+#### Scenario: Marcar como leída
+- **GIVEN** el centro de notificaciones con una notificación no leída
+- **WHEN** el usuario la marca como leída
+- **THEN** el portal llama a `POST /api/comunicaciones/notificaciones/{id}/leida` y la muestra como leída
+
+#### Scenario: Sin notificaciones
+- **WHEN** el usuario abre el centro y no tiene notificaciones
+- **THEN** ve un estado vacío que lo explica
+
+### Requirement: Consultas del postulante o becario (HU-65)
+The portal MUST let a `Postulante` or `Becario` list their consultations, open a new one about an own application or scholarship with subject, message and an optional PDF/JPG/PNG attachment, read the thread, write and close it, refreshing live from `consultaActualizada`.
+
+#### Scenario: Abrir una consulta válida
+- **GIVEN** un postulante con una postulación propia
+- **WHEN** elige la postulación, escribe un asunto de al menos 3 caracteres y un mensaje y envía
+- **THEN** el portal envía `POST /api/comunicaciones/consultas` en multipart con un `idCliente` y muestra la consulta en «Abierta»
+
+#### Scenario: Asunto demasiado corto
+- **WHEN** el postulante envía un asunto de 2 caracteres
+- **THEN** el portal muestra el aviso en el campo y no envía la consulta
+
+#### Scenario: Consulta cerrada
+- **GIVEN** una consulta en estado `Cerrada`
+- **WHEN** el solicitante abre el hilo
+- **THEN** no ve el formulario para escribir y se le sugiere abrir una consulta nueva
+
+### Requirement: Bandeja de consultas del personal (HU-66)
+The portal MUST let a `Coordinador`, `Direccion` or `AdministradorFinanciero` see the consultations in their scope filtered by state, highlighted when they exceed the business-day limit, and from the thread answer, derive to the financial administrator and close them.
+
+#### Scenario: Filtrar por estado
+- **WHEN** el coordinador elige el estado «Abierta»
+- **THEN** el portal pide `GET /api/comunicaciones/consultas/bandeja?estado=Abierta`
+
+#### Scenario: Consulta sin respuesta resaltada
+- **GIVEN** una consulta con `resaltada = true`
+- **WHEN** se muestra la bandeja
+- **THEN** la fila indica los días hábiles sin respuesta
+
+#### Scenario: Derivar al Administrador financiero
+- **WHEN** el coordinador deriva una consulta
+- **THEN** el portal envía `POST /api/comunicaciones/consultas/{id}/derivacion` con `rol = AdministradorFinanciero`
+
+### Requirement: Calendario académico en el portal
+El portal MUST ofrecer a la Dirección, con segundo factor, en `/identidad/calendario`, la lista de periodos con su estado, la creación de un periodo, la edición de fechas según su estado, la eliminación de un periodo Futuro y el adelanto de un periodo Futuro a Actual con justificación y confirmación. (RF-38, HU-78)
+
+#### Scenario: Crear un periodo
+- **GIVEN** la Dirección en el calendario
+- **WHEN** crea 2027-1 con inicio anterior al fin
+- **THEN** el periodo aparece en la lista como Futuro
+
+#### Scenario: Código con formato inválido
+- **GIVEN** la Dirección creando un periodo
+- **WHEN** escribe el código 2027-A
+- **THEN** el portal no envía la solicitud e indica el formato AAAA-N
+
+#### Scenario: Acciones según el estado
+- **GIVEN** un periodo Anterior, uno Actual y uno Futuro
+- **WHEN** la Dirección ve la lista
+- **THEN** el Anterior no tiene acciones, el Actual solo permite editar su fin y el Futuro permite editar, eliminar y adelantar
+
+#### Scenario: Adelantar sin justificación
+- **GIVEN** un periodo Futuro
+- **WHEN** la Dirección intenta adelantarlo sin justificación o sin confirmar
+- **THEN** el portal no envía la solicitud
+
+#### Scenario: Sin periodo siguiente
+- **GIVEN** un periodo Actual que termina en 30 días o menos y ningún periodo Futuro
+- **WHEN** la Dirección abre el calendario
+- **THEN** ve un aviso para crear el periodo siguiente
+
+### Requirement: Declaración de conflictos de interés en el portal
+El portal MUST permitir al Coordinador y a la Dirección, con segundo factor, en `/identidad/conflictos`, buscar a un postulante viendo solo su nombre, cédula y programa, y declarar un conflicto con causa, explicación no vacía y confirmación de que no se puede deshacer; y MUST listar las declaraciones propias. (RF-39, HU-79, CA-79.4)
+
+#### Scenario: Búsqueda sin abrir el expediente
+- **GIVEN** un Coordinador que busca a un postulante
+- **WHEN** el portal muestra los resultados
+- **THEN** cada resultado muestra solo nombre, cédula y programa
+
+#### Scenario: Sin explicación o sin confirmar
+- **GIVEN** un Coordinador declarando un conflicto
+- **WHEN** no escribe la explicación o no marca la confirmación
+- **THEN** el portal no envía la declaración
+
+#### Scenario: Declaración registrada
+- **GIVEN** un Coordinador que eligió al postulante, la causa Parentesco y escribió la explicación
+- **WHEN** confirma
+- **THEN** la declaración aparece en Mis declaraciones
+
+### Requirement: Reasignación del responsable en el portal
+El portal MUST ofrecer a la Dirección, con segundo factor, en `/identidad/reasignaciones`, las reasignaciones pendientes y asignadas sin la explicación del conflicto, y la asignación del responsable alterno entre usuarios activos de Coordinación o Dirección distintos del declarante. (RF-39, HU-79 paso 6, FA-2)
+
+#### Scenario: Asignar alterno
+- **GIVEN** una reasignación pendiente de un conflicto declarado por un Coordinador
+- **WHEN** la Dirección elige a otro Coordinador activo y asigna
+- **THEN** la reasignación queda Asignada
+
+#### Scenario: Declaró la Dirección
+- **GIVEN** una reasignación pendiente de un conflicto declarado por un usuario de Dirección
+- **WHEN** la Dirección abre la lista de alternos
+- **THEN** solo se ofrecen otros usuarios de Dirección
