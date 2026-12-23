@@ -1,0 +1,72 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { useSesion } from "@/shared/auth/AuthContext";
+
+import type { FuenteDeReporteria } from "./fuenteDeReporteria";
+import { fuenteHttpDeReporteria } from "./fuenteHttp";
+import { fuenteSimuladaDeReporteria } from "./fuenteSimulada";
+
+const ContextoDeReporteria = createContext<FuenteDeReporteria | null>(null);
+
+/** Permite inyectar la fuente (pruebas o una sesión distinta). */
+export function ProveedorDeReporteria({ fuente, children }: { fuente: FuenteDeReporteria; children: ReactNode }) {
+  return <ContextoDeReporteria.Provider value={fuente}>{children}</ContextoDeReporteria.Provider>;
+}
+
+/**
+ * Elige el adaptador según la sesión: el modo simulado no tiene un JWT aceptable para la API, así que usa los datos
+ * de demostración; con Keycloak se usa el HTTP.
+ */
+export function useFuenteDeReporteria(): FuenteDeReporteria {
+  const inyectada = useContext(ContextoDeReporteria);
+  const { usuario, modo, cerrarSesion } = useSesion();
+  const token = usuario?.token ?? null;
+  const porSesion = useMemo(
+    () =>
+      modo === "simulado"
+        ? fuenteSimuladaDeReporteria()
+        : fuenteHttpDeReporteria({ token, onSesionVencida: cerrarSesion }),
+    // La fuente solo cambia cuando cambia la identidad efectiva de la sesión.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [modo, token, usuario?.id],
+  );
+  return inyectada ?? porSesion;
+}
+
+export type EstadoDeCarga<T> =
+  | { tipo: "cargando" }
+  | { tipo: "listo"; datos: T }
+  | { tipo: "error"; error: unknown };
+
+/** Carga asíncrona con recarga manual; descarta respuestas de cargas anteriores. */
+export function useCarga<T>(cargar: () => Promise<T>, dependencias: unknown[]): [EstadoDeCarga<T>, () => void] {
+  const [estado, setEstado] = useState<EstadoDeCarga<T>>({ tipo: "cargando" });
+  const [intento, setIntento] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    cargar().then(
+      (datos) => vigente && setEstado({ tipo: "listo", datos }),
+      (error) => vigente && setEstado({ tipo: "error", error }),
+    );
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...dependencias, intento]);
+
+  const recargar = useCallback(() => setIntento((n) => n + 1), []);
+  return [estado, recargar];
+}
+
+/** Descarga un Blob con el nombre indicado. */
+export function descargarArchivo(blob: Blob, nombre: string): void {
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  enlace.click();
+  URL.revokeObjectURL(url);
+}
