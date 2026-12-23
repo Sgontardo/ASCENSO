@@ -38,6 +38,27 @@ export const SECCIONES_DE_IDENTIDAD: SeccionDeIdentidad[] = [
     hu: "HU-74",
     roles: ROLES_DEL_PERSONAL,
   },
+  {
+    ruta: "/identidad/calendario",
+    titulo: "Calendario académico",
+    descripcion: "Periodos académicos: crear, ajustar fechas y adelantar el periodo actual.",
+    hu: "HU-78",
+    roles: ["Direccion"],
+  },
+  {
+    ruta: "/identidad/conflictos",
+    titulo: "Conflictos de interés",
+    descripcion: "Declara un vínculo con un postulante para quedar fuera de sus decisiones.",
+    hu: "HU-79",
+    roles: ["Coordinador", "MiembroDelComite", "Direccion"],
+  },
+  {
+    ruta: "/identidad/reasignaciones",
+    titulo: "Reasignaciones por conflicto",
+    descripcion: "Asigna al responsable alterno de cada conflicto declarado.",
+    hu: "HU-79",
+    roles: ["Direccion"],
+  },
 ];
 
 /** Inicio del módulo de Identidad: accesos a las pantallas permitidas para el rol. */
