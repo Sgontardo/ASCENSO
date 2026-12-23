@@ -1,5 +1,16 @@
 import type {
+  ArchivoDescargado,
+  Consolidado,
+  ConsultaDelConsolidado,
+  ExportacionDeReporte,
+  ExportacionParaAuditoria,
+  FiltrosDeBitacora,
+  FormatoDeArchivo,
   OpcionDeCatalogo,
+  PaginaDeBitacora,
+  RegistroDeBitacora,
+  SolicitudDeAuditoria,
+  VistaPreviaDeAuditoria,
   PeriodoAcademico,
   PrivacidadDeLaBeca,
   ProgramacionDeImpacto,
@@ -28,6 +39,23 @@ export interface FuenteDeReporteria {
   programaciones(donanteId?: string): Promise<ProgramacionDeImpacto[]>;
   programarEnvio(donanteId: string, programas: string[]): Promise<ProgramacionDeImpacto>;
   cancelarProgramacion(programacionId: string): Promise<void>;
+
+  // HU-69 · Consolidado institucional
+  consolidado(consulta: ConsultaDelConsolidado): Promise<Consolidado>;
+  exportarConsolidado(consulta: ConsultaDelConsolidado, formato: FormatoDeArchivo): Promise<ExportacionDeReporte>;
+  archivoDelConsolidado(exportacionId: string): Promise<ArchivoDescargado>;
+
+  // HU-71 · Bitácora
+  buscarEnLaBitacora(filtros: FiltrosDeBitacora, pagina: number, tamano: number): Promise<PaginaDeBitacora>;
+  registroDeLaBitacora(id: string): Promise<RegistroDeBitacora>;
+  exportarBitacora(filtros: FiltrosDeBitacora, formato: FormatoDeArchivo): Promise<ArchivoDescargado>;
+
+  // HU-72 · Exportación para auditoría externa
+  vistaPreviaDeAuditoria(solicitud: SolicitudDeAuditoria): Promise<VistaPreviaDeAuditoria>;
+  solicitarAuditoria(solicitud: SolicitudDeAuditoria): Promise<ExportacionParaAuditoria>;
+  misExportacionesDeAuditoria(): Promise<ExportacionParaAuditoria[]>;
+  paqueteDeAuditoria(exportacionId: string): Promise<ArchivoDescargado>;
+  regenerarAuditoria(exportacionId: string): Promise<ExportacionParaAuditoria>;
 
   // Catálogos de solo lectura
   donantes(): Promise<OpcionDeCatalogo[]>;

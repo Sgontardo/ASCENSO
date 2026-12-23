@@ -148,6 +148,27 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     area: "reporteria",
     roles: ["Direccion"],
   },
+  {
+    clave: "consolidado-institucional",
+    etiqueta: "Consolidado institucional",
+    ruta: "/reporteria/consolidado",
+    area: "reporteria",
+    roles: ["Direccion"],
+  },
+  {
+    clave: "bitacora",
+    etiqueta: "Bitácora",
+    ruta: "/reporteria/bitacora",
+    area: "reporteria",
+    roles: ["Direccion", "Coordinador"],
+  },
+  {
+    clave: "exportacion-para-auditoria",
+    etiqueta: "Exportación para auditoría",
+    ruta: "/reporteria/auditoria",
+    area: "reporteria",
+    roles: ["AdministradorFinanciero", "Direccion"],
+  },
 ];
 
 /** Entradas visibles para el usuario según sus roles y su capacidad de Jefatura del comité. */
