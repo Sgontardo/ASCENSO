@@ -30,7 +30,7 @@ public class PeriodoSiguienteFaltanteTests
     }
 
     [Fact]
-    public void ElAvisoSeEnviaUnaSolaVezPorPeriodo()
+    public void AvisoDePeriodoFaltante_VariasRevisiones_SeEnviaUnaSolaVezPorPeriodo()
     {
         var calendario = ConActual();
         calendario.VerificarPeriodoSiguiente(new DateOnly(2026, 7, 1), Ahora);

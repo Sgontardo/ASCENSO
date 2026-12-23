@@ -77,7 +77,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     [InlineData("CompletitudDelCicloResuelta", "3 postulaciones", true)]
     [InlineData("ResultadoNoElegibleAnulado", "reabrió el plazo", false)]
     [InlineData("PostulacionRetirada", "fue retirada", false)]
-    public async Task RecibeElSobreDePostulacionesYEntregaElAvisoUnaSolaVez(string nombre, string mensaje, bool alCoordinador)
+    public async Task Hitos_SobreDePostulaciones_EntregaElAvisoUnaSolaVez(string nombre, string mensaje, bool alCoordinador)
     {
         var eventoId = Guid.NewGuid();
         var postulacionId = Guid.NewGuid();
@@ -111,7 +111,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task FinDeBecaGeneraAvisosLegalesResumenYConciliacionSinDuplicados()
+    public async Task Hitos_FinDeBeca_GeneraAvisosLegalesResumenYConciliacionSinDuplicados()
     {
         var becaId = Guid.NewGuid();
         var pagos = Enumerable.Range(0, 2).Select(_ => new { desembolsoId = Guid.NewGuid(),
@@ -141,7 +141,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ReactivacionAgrupaPagosYNotificaUnaVezPorCuenta()
+    public async Task Hitos_Reactivacion_AgrupaPagosYNotificaUnaVezPorCuenta()
     {
         var cuenta = ApiDePrueba.AdministradorFinanciero;
         var suspensionId = Guid.NewGuid();
@@ -168,7 +168,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnEventoRepetidoGeneraUnaSolaNotificacionQueSeEnviaYElDestinatarioLaVeYLaMarcaLeida()
+    public async Task Hitos_EventoRepetido_GeneraUnaSolaNotificacionQueElDestinatarioVeYMarcaLeida()
     {
         var postulante = Guid.NewGuid();
         var sobre = Sobre("PostulacionRechazada", new { postulanteId = postulante, motivo = "documentación incompleta" });
@@ -202,7 +202,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ElCorreoSeEnviaAlDestinatarioConCorreoYUnaFallaDelProveedorQuedaRegistrada()
+    public async Task Correo_DestinatarioConCorreoOFallaDelProveedor_SeEnviaOQuedaRegistrada()
     {
         var enviado = Sobre("PostulacionRechazada", new { postulanteId = ApiDePrueba.PostulanteConCorreo });
         await Publicar(enviado);
@@ -237,7 +237,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SinTokenEsNoAutorizadoYUnaNotificacionAjenaNoExiste()
+    public async Task MisNotificaciones_SinTokenONotificacionAjena_Responde401O404()
     {
         (await _api.CreateClient().GetAsync("api/comunicaciones/notificaciones"))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -256,7 +256,7 @@ public sealed class NotificacionesDeHitosTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnEventoIlegibleSeDescartaSinReintentosYUnoDesconocidoSeIgnora()
+    public async Task Hitos_EventoIlegibleODesconocido_SeDescartaOSeIgnora()
     {
         var ilegible = Sobre("PostulacionRechazada", new { otroCampo = 1 });
         var desconocido = Sobre("EventoQueNoNotifica", new { valor = 1 });

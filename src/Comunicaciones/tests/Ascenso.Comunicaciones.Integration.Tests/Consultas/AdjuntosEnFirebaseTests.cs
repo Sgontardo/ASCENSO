@@ -24,7 +24,7 @@ public sealed class AdjuntosEnFirebaseTests : IClassFixture<ApiDePrueba>
     public AdjuntosEnFirebaseTests(ApiDePrueba api) => _api = api;
 
     [Fact]
-    public async Task ElAdjuntoSeGuardaEnElAlmacenConClaveSanitizadaYSeDescarga()
+    public async Task Adjunto_Subida_SeGuardaConClaveSanitizadaYSeDescarga()
     {
         var (cuenta, postulacion) = await PostulacionRecibida();
         var postulante = _api.ClienteDe("Postulante", sujeto: cuenta);
@@ -157,7 +157,7 @@ public sealed class AdjuntosEnFirebaseTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LaMigracionEliminaLaTablaByteaYAñadeLaColumnaTelefono()
+    public async Task Migracion_Aplicada_EliminaLaTablaByteaYAgregaLaColumnaTelefono()
     {
         await using var alcance = _api.Services.CreateAsyncScope();
         var db = alcance.ServiceProvider.GetRequiredService<ComunicacionesDbContext>();

@@ -42,13 +42,13 @@ public class CalculadoraDelPanelTests
     }
 
     [Fact]
-    public void SinDecisionesNoHayTasa()
+    public void Calcular_SinDecisiones_NoHayTasa()
     {
         Calcular(Postulaciones(2, "Recibida")).Tasa.Porcentaje.Should().BeNull();
     }
 
     [Fact]
-    public void PresupuestoDisponible()
+    public void Calcular_Presupuesto_DevuelveElDisponible()
     {
         var panel = Calcular(presupuestos: new[] { new PresupuestoDelPanel(Programa, 100_000m, 60_000m, 25_000m) });
 
@@ -71,7 +71,7 @@ public class CalculadoraDelPanelTests
     }
 
     [Fact]
-    public void ReporteVencidoYCompromisoVencido()
+    public void Calcular_ReporteYCompromisoVencidos_MarcanBecariosEnRiesgo()
     {
         var panel = Calcular(becas: new[] { Beca("Otorgada", compromiso: true), Beca("Suspendida", reporte: true) });
 
@@ -89,7 +89,7 @@ public class CalculadoraDelPanelTests
     }
 
     [Fact]
-    public void FueraDelPeriodoNoCuenta()
+    public void Calcular_HechoFueraDelPeriodo_NoCuenta()
     {
         Calcular(Postulaciones(3, "Recibida", fecha: new DateOnly(2026, 2, 1))).PostulantesActivos.Should().Be(0);
     }

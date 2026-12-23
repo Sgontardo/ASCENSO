@@ -68,7 +68,7 @@ public sealed class ComiteTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task LaDireccionCambiaLasHorasDelComite()
+    public async Task HorasDelComite_Direccion_LasCambia()
     {
         var ruta = $"api/comunicaciones/programas/{Guid.NewGuid()}/politica-de-comunicacion/antelaciones-del-comite";
         var respuesta = await _api.ClienteDe("Direccion").PutAsJsonAsync(ruta, new { horas = new[] { 12, 48 } });

@@ -27,7 +27,7 @@ public class MisPermisosTests
         new ConsultaDeMisPermisos(_usuario, _fuente).Handle(new ConsultarMisPermisos(), default);
 
     [Fact]
-    public async Task DevuelveLosPermisosYElAlcanceDelUsuarioActualConElRolDelToken()
+    public async Task MisPermisos_UsuarioActual_DevuelvePermisosYAlcanceConElRolDelToken()
     {
         var programa = Guid.NewGuid();
         _fuente.ObtenerAsync(_id, Arg.Is<IReadOnlyCollection<string>>(r => r.SequenceEqual(new[] { TipoDeUsuario.Coordinador })))
@@ -48,7 +48,7 @@ public class MisPermisosTests
     }
 
     [Fact]
-    public async Task UnUsuarioDesactivadoNoTienePermisos()
+    public async Task MisPermisos_UsuarioDesactivado_NoTienePermisos()
     {
         _fuente.ObtenerAsync(_id, Arg.Any<IReadOnlyCollection<string>>())
             .Returns(new ContextoDeAutorizacion(_id.Valor, ClaseDeSujeto.Interno, false, TipoDeUsuario.Coordinador,
@@ -61,7 +61,7 @@ public class MisPermisosTests
     }
 
     [Fact]
-    public async Task IndicaQueElPersonalRequiereSegundoFactorYUnPostulanteNo()
+    public async Task MisPermisos_PersonalOPostulante_IndicaSiRequiereSegundoFactor()
     {
         _fuente.ObtenerAsync(_id, Arg.Any<IReadOnlyCollection<string>>())
             .Returns(new ContextoDeAutorizacion(_id.Valor, ClaseDeSujeto.Postulante, true, null, new HashSet<string>(),

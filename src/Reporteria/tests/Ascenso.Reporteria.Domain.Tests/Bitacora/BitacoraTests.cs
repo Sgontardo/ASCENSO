@@ -18,7 +18,7 @@ public class ActorYEntidadTests
     }
 
     [Fact]
-    public void UnUsuarioNecesitaIdYRol()
+    public void Actor_UsuarioSinIdORol_SeRechaza()
     {
         Actor.DeUsuario(Guid.Empty, "Coordinador").Error.Should().Be(BitacoraErrors.ActorSinIdentificar);
         Actor.DeUsuario(Guid.NewGuid(), "").Error.Should().Be(BitacoraErrors.ActorSinRol);
@@ -26,7 +26,7 @@ public class ActorYEntidadTests
     }
 
     [Fact]
-    public void LaEntidadNecesitaTipoEId()
+    public void Entidad_SinTipoOId_SeRechaza()
     {
         EntidadAfectada.Crear("Beca", null).Error.Should().Be(BitacoraErrors.EntidadSinIdentificar);
         EntidadAfectada.Crear("Beca", "b-1").Valor.Should().Be(new EntidadAfectada("Beca", "b-1"));
@@ -105,7 +105,7 @@ public class RegistroDeBitacoraTests
     }
 
     [Fact]
-    public void CadaRegistroEncadenaElSelloDelAnterior()
+    public void Registrar_VariosRegistros_EncadenaElSelloDelAnterior()
     {
         var cadena = Cadena.De(3);
 

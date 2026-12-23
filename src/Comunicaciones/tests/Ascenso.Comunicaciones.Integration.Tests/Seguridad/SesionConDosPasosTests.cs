@@ -15,7 +15,7 @@ public sealed class SesionConDosPasosTests : IClassFixture<ApiDePrueba>
     [InlineData("AdministradorFinanciero", false, HttpStatusCode.Unauthorized)]
     [InlineData("Coordinador", true, HttpStatusCode.OK)]
     [InlineData("Postulante", false, HttpStatusCode.OK)]
-    public async Task MisNotificaciones(string rol, bool conSegundoFactor, HttpStatusCode esperado)
+    public async Task MisNotificaciones_SesionDelPersonalSinSegundoFactor_SeRechaza(string rol, bool conSegundoFactor, HttpStatusCode esperado)
     {
         var respuesta = await _api.ClienteDe(rol, conSegundoFactor).GetAsync("api/comunicaciones/notificaciones");
 

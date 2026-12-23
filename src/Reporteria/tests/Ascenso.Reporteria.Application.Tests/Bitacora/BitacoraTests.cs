@@ -16,7 +16,7 @@ public class LectorDeRegistroRecibidoTests
     private static readonly DateTimeOffset Ahora = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void LeeLaFormaCompletaDelContrato()
+    public void Registrar_ContratoCompleto_LoLee()
     {
         var id = Guid.NewGuid();
         var usuario = Guid.NewGuid();
@@ -91,7 +91,7 @@ public class ConsolidarRegistroDeBitacoraTests
     }
 
     [Fact]
-    public async Task UnSoloRegistroPorDecision()
+    public async Task Registrar_MismaDecision_UnSoloRegistro()
     {
         var recibido = Recibido(actorRol: "Coordinador", actorId: Guid.NewGuid());
 
@@ -113,7 +113,7 @@ public class ConsolidarRegistroDeBitacoraTests
     }
 
     [Fact]
-    public async Task LosDatosSeGuardanEnmascarados()
+    public async Task Registrar_DatosSensibles_SeGuardanEnmascarados()
     {
         var datos = LectorDeRegistroRecibidoTests.Json(new { cuentaNueva = "01020000111234564821", contrasena = "x" });
 
@@ -123,7 +123,7 @@ public class ConsolidarRegistroDeBitacoraTests
     }
 
     [Fact]
-    public async Task UnaDecisionSinJustificacionYaTomadaSeGuardaIgual()
+    public async Task Registrar_DecisionTomadaSinJustificacion_SeGuardaIgual()
     {
         var resultado = await _handler.Handle(new ConsolidarRegistroDeBitacora(
             Recibido(actorRol: "Coordinador", actorId: Guid.NewGuid()) with { Accion = "BecaSuspendida" }), default);
@@ -133,7 +133,7 @@ public class ConsolidarRegistroDeBitacoraTests
     }
 
     [Fact]
-    public async Task UnUsuarioSinIdNoSePuedeAtribuir()
+    public async Task Registrar_UsuarioSinId_NoSeAtribuye()
     {
         var resultado = await _handler.Handle(new ConsolidarRegistroDeBitacora(Recibido(actorRol: "Coordinador")), default);
 

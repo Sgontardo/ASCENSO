@@ -78,7 +78,7 @@ public class CambioDePeriodoTests
     }
 
     [Fact]
-    public void SoloSePuedeAdelantarElPeriodoSiguiente()
+    public void Adelantar_PeriodoQueNoEsElSiguiente_SeRechaza()
     {
         var calendario = ConActual(conFuturo: true);
         calendario.CrearPeriodo(Codigo("2027-1"), Rango("2027-02-01", "2027-07-31"), new DateOnly(2026, 3, 1), Ahora);
@@ -88,7 +88,7 @@ public class CambioDePeriodoTests
     }
 
     [Fact]
-    public void NoSePuedeAdelantarElActual()
+    public void Adelantar_PeriodoActual_SeRechaza()
     {
         var calendario = ConActual();
 

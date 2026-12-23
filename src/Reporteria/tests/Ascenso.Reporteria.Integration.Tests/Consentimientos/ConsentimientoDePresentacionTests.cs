@@ -79,7 +79,7 @@ public sealed class ConsentimientoDePresentacionTests : IClassFixture<ApiDePrueb
     }
 
     [Fact]
-    public async Task NadieMasQueElBecarioPuedeVerODecidir()
+    public async Task Privacidad_OtraPersona_NoVeNiDecide()
     {
         var (beca, _, _, _) = await BecaHabilitada();
 
@@ -92,7 +92,7 @@ public sealed class ConsentimientoDePresentacionTests : IClassFixture<ApiDePrueb
     }
 
     [Fact]
-    public async Task ConLaBecaRevocadaNoSePuedeOtorgar()
+    public async Task Otorgar_BecaRevocada_SeRechaza()
     {
         var (beca, _, usuario, _) = await BecaHabilitada();
         await Publicar("BecaRevocada", "Ascenso.Programas", new { becaId = beca, motivo = "prueba" });
@@ -105,7 +105,7 @@ public sealed class ConsentimientoDePresentacionTests : IClassFixture<ApiDePrueb
     }
 
     [Fact]
-    public async Task MisBecasListaLaPrivacidadDeCadaBecaDelBecario()
+    public async Task MisBecas_Becario_ListaLaPrivacidadDeCadaBeca()
     {
         var (beca, _, usuario, _) = await BecaHabilitada();
 

@@ -24,7 +24,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     public ProyeccionAcademicaTests(ApiDePrueba api) => _api = api;
 
     [Fact]
-    public async Task NormalizaPromediosDeEscalasDistintasYConservaValorOriginalYEscala()
+    public async Task Proyectar_EscalasDistintas_NormalizaYConservaValorOriginalYEscala()
     {
         var beca = Guid.NewGuid();
 
@@ -57,7 +57,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task NormalizaRedondeandoACuatroDecimalesAwayFromZero()
+    public async Task Proyectar_Promedio_RedondeaACuatroDecimales()
     {
         var beca = Guid.NewGuid();
 
@@ -70,7 +70,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task CertificadoSinPromedioSeAceptaSinEscribirYConPromedioAsumeEscala20()
+    public async Task Proyectar_Certificado_SinPromedioNoEscribeYConPromedioAsumeEscala20()
     {
         var beca = Guid.NewGuid();
         var sinPromedio = await Promedio("ReporteAcademicoCertificadoPorUniversidad",
@@ -94,7 +94,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ReetiquetadoUniversitarioAsumeEscala20SoloSiNoTraeEscalaNiReporteId()
+    public async Task Proyectar_ReetiquetadoSinEscalaNiReporteId_AsumeEscala20()
     {
         var reetiquetado = Guid.NewGuid();
         var resultado = await Promedio("ReporteAcademicoRecibido", new
@@ -131,7 +131,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     [InlineData("ReporteAcademicoRecibido", 15, null, "Universidad", "reporte", "universidad con reporteId sin escala")]
     [InlineData("RendimientoAcademicoRegistrado", 16, null, null, null, "evento legado sin escala")]
     [InlineData("ReporteAcademicoValidado", 16, -5, null, null, "escala negativa")]
-    public async Task RechazaSinEscalaValidaOFueraDeRangoSinAsumirVeinte(
+    public async Task Proyectar_EscalaInvalidaOFueraDeRango_SeRechazaSinAsumirVeinte(
         string tipo, int promedio, int? escalaMaxima, string? origen, string? marcador, string _)
     {
         var beca = Guid.NewGuid();
@@ -151,7 +151,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task EventoMasAntiguoNoSobrescribeElPromedioMasReciente()
+    public async Task Proyectar_EventoMasAntiguo_NoSobrescribeElPromedioMasReciente()
     {
         var beca = Guid.NewGuid();
         (await Promedio("ReporteAcademicoRecibido", new
@@ -172,7 +172,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task EventoDePromedioInvalidoNoBloqueaLaProyeccionDeRiesgo()
+    public async Task Proyectar_PromedioInvalido_NoBloqueaLaProyeccionDeRiesgo()
     {
         var beca = Guid.NewGuid();
         await using var alcance = _api.Services.CreateAsyncScope();
@@ -194,7 +194,7 @@ public sealed class ProyeccionAcademicaTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task RiesgoAcademicoSeApagaConTardioYCertificadoRespetandoLaGuardaCronologica()
+    public async Task ProyectarRiesgo_TardioYCertificado_SeApagaRespetandoElOrdenCronologico()
     {
         var beca = Guid.NewGuid();
 

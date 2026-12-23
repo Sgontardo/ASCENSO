@@ -47,7 +47,7 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SoloElProgramaElegido()
+    public async Task Generar_ProgramaElegido_SoloIncluyeEsePrograma()
     {
         var donante = Guid.NewGuid();
         var (u, c) = await Universidad("ULA", "Derecho");
@@ -191,7 +191,7 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnCoordinadorNoPuedeGenerarNiProgramar()
+    public async Task GenerarOProgramar_Coordinador_SeRechaza()
     {
         var coordinador = _api.ClienteDe("Coordinador", Guid.NewGuid());
 
@@ -202,7 +202,7 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnProgramaQueElDonanteNoFinanciaSeRechaza()
+    public async Task Generar_ProgramaQueElDonanteNoFinancia_SeRechaza()
     {
         var donante = Guid.NewGuid();
         var (u, c) = await Universidad("UNEG", "Química");
@@ -216,7 +216,7 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ElPdfSeGuardaEnElAlmacenConClaveSanitizada()
+    public async Task Generar_Pdf_SeGuardaConClaveSanitizada()
     {
         var donante = Guid.NewGuid();
         var (u, c) = await Universidad("UCV", "Ingeniería");
@@ -232,7 +232,7 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiElAlmacenFallaAlGuardarNoConfirmaElReporteYResponde503()
+    public async Task Generar_AlmacenFallaAlGuardar_NoConfirmaYResponde503()
     {
         var donante = Guid.NewGuid();
         var (u, c) = await Universidad("UCV", "Ingeniería");
@@ -259,7 +259,7 @@ public sealed class ReporteDeImpactoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task SiFallaLaLecturaDelPdfResponde503YSiNoExiste404O410()
+    public async Task DescargarPdf_LecturaFallidaOAusente_Responde503O404O410()
     {
         var donante = Guid.NewGuid();
         var (u, c) = await Universidad("USB", "Física");

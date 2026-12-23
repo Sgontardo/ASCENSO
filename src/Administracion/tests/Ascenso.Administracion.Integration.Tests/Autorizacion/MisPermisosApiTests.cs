@@ -18,7 +18,7 @@ public sealed class MisPermisosApiTests : IClassFixture<ApiDePrueba>
     public MisPermisosApiTests(ApiDePrueba api) => _api = api;
 
     [Fact]
-    public async Task LaDireccionRecibeLosPermisosDeSuTipoConAlcanceTotal()
+    public async Task MisPermisos_Direccion_RecibeLosPermisosDeSuTipoConAlcanceTotal()
     {
         var mios = await _api.ClienteDe("Direccion").GetFromJsonAsync<MisPermisosDto>(Ruta, ApiJson.Opciones);
 
@@ -29,7 +29,7 @@ public sealed class MisPermisosApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnCoordinadorNoRecibeLosPermisosDeGestionDeIdentidad()
+    public async Task MisPermisos_Coordinador_NoRecibeLosPermisosDeGestionDeIdentidad()
     {
         var mios = await _api.ClienteDe("Coordinador").GetFromJsonAsync<MisPermisosDto>(Ruta, ApiJson.Opciones);
 

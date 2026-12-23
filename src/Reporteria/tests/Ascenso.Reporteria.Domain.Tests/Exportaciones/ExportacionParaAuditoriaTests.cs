@@ -26,7 +26,7 @@ public class ExportacionParaAuditoriaTests
 
     [Theory]
     [InlineData(2026, 3, 1, 2026, 2, 1)]
-    public void UnRangoInvertidoSeRechaza(int a1, int m1, int d1, int a2, int m2, int d2) =>
+    public void Solicitar_RangoInvertido_SeRechaza(int a1, int m1, int d1, int a2, int m2, int d2) =>
         FiltrosDeAuditoria.PorRango(null, new DateOnly(a1, m1, d1), new DateOnly(a2, m2, d2)).Error
             .Should().Be(ExportacionErrors.RangoInvalido);
 

@@ -45,7 +45,7 @@ public sealed class AutorizacionApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnaDireccionDesactivadaQuedaFueraAunqueSuTokenSigaVigente()
+    public async Task Autorizacion_DireccionDesactivadaConTokenVigente_QuedaFuera()
     {
         await CrearUsuario("dir-permanente@fundacion.test", TipoDeUsuario.Direccion); // no es la última Dirección
         var direccion = await CrearUsuario("dir-temporal@fundacion.test", TipoDeUsuario.Direccion);
@@ -59,7 +59,7 @@ public sealed class AutorizacionApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ElContextoTraePermisosAlcanceYConflictos()
+    public async Task Contexto_UsuarioActivo_TraePermisosAlcanceYConflictos()
     {
         var programa = Guid.NewGuid();
         var postulante = Guid.NewGuid();

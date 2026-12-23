@@ -46,7 +46,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnIntentoFallidoQuedaGuardadoYAlTerceroSeBloquea()
+    public async Task Verificar_IntentosFallidos_SeGuardanYAlTerceroSeBloquea()
     {
         var actor = Guid.NewGuid();
         var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
@@ -64,7 +64,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task ElCodigoNoSirveParaOtraHuellaYUnoNuevoReemplazaAlAnterior()
+    public async Task Verificar_OtraHuellaOCodigoAnterior_NoSirve()
     {
         var actor = Guid.NewGuid();
         var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);
@@ -81,7 +81,7 @@ public sealed class CodigosDeVerificacionApiTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task DemasiadasSolicitudesSeguidasResponden429YDatosIncompletos400()
+    public async Task SolicitarCodigo_DemasiadasSeguidasODatosIncompletos_Responde429O400()
     {
         var actor = Guid.NewGuid();
         var cliente = _api.ClienteDe("Integracion", conSegundoFactor: false);

@@ -100,7 +100,7 @@ public sealed class BitacoraDeAuditoriaTests : IClassFixture<ApiDePrueba>
     [InlineData("UPDATE reporteria.registro_de_bitacora SET justificacion = 'otra'")]
     [InlineData("DELETE FROM reporteria.registro_de_bitacora")]
     [InlineData("TRUNCATE reporteria.registro_de_bitacora")]
-    public async Task LaBaseDeDatosRechazaCualquierAlteracion(string sql)
+    public async Task Bitacora_AlteracionEnLaBaseDeDatos_SeRechaza(string sql)
     {
         await Intento(); // al menos un registro
 

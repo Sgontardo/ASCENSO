@@ -378,7 +378,7 @@ public class ManejadoresDeRecordatoriosTests
     }
 
     [Fact]
-    public async Task UsaLasAntelacionesDelPrograma()
+    public async Task Recordatorios_ProgramaConAntelaciones_UsaLasAntelacionesDelPrograma()
     {
         var politica = PoliticaDeComunicacion.PorDefecto(Programa, Ahora.AddDays(-10));
         politica.CambiarAntelaciones(new[] { 5 }, DateOnly.FromDateTime(Ahora.AddDays(-5).UtcDateTime), Ahora.AddDays(-5));
@@ -700,7 +700,7 @@ public class ComiteTests
     }
 
     [Fact]
-    public async Task ElProcesoDiarioNoRecuerdaPlazosDelComite()
+    public async Task ProcesoDiario_PlazosDelComite_NoLosRecuerda()
     {
         await Asignar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 

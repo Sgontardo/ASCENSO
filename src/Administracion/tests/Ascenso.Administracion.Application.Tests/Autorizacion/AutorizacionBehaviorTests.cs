@@ -39,7 +39,7 @@ public class AutorizacionBehaviorTests
         new AutorizacionBehavior<DesactivarUsuario, Result>(_usuario, _fuente, _sender).Handle(comando, () => siguiente(), default);
 
     [Fact]
-    public async Task ConElPermisoSeEjecuta()
+    public async Task Handle_ConElPermiso_SeEjecuta()
     {
         ConTipo(TipoDeUsuario.Direccion);
 
@@ -62,7 +62,7 @@ public class AutorizacionBehaviorTests
     }
 
     [Fact]
-    public async Task UnRequestSinPermisoMarcadoNoSeRevisa()
+    public async Task Handle_RequestSinPermisoMarcado_NoSeRevisa()
     {
         var resultado = await new AutorizacionBehavior<ConsultarContactoDeUsuario, Result<ContactoDelUsuarioDto>>(_usuario, _fuente, _sender)
             .Handle(new ConsultarContactoDeUsuario(Guid.NewGuid()), () => Task.FromResult(Result.Fallo<ContactoDelUsuarioDto>(UsuariosErrors.UsuarioNoEncontrado)), default);

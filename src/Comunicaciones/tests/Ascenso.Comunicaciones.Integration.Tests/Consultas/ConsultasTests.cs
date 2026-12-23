@@ -78,7 +78,7 @@ public sealed class ConsultasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task NadiePuedeConsultarSobreUnExpedienteAjenoNiVerUnaConsultaAjena()
+    public async Task Consultas_ExpedienteOConsultaAjena_SeRechaza()
     {
         var (cuenta, postulacion) = await PostulacionRecibida();
         var otro = _api.ClienteDe("Postulante");
@@ -230,7 +230,7 @@ public sealed class ConsultasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnaConsultaSinRespuestaPasadoElLimiteSeResaltaYSeAvisaUnaSolaVez()
+    public async Task Consultas_SinRespuestaPasadoElLimite_SeResaltaYSeAvisaUnaSolaVez()
     {
         var (cuenta, postulacion) = await PostulacionRecibida();
         var consulta = await Abrir(_api.ClienteDe("Postulante", sujeto: cuenta), postulacion);

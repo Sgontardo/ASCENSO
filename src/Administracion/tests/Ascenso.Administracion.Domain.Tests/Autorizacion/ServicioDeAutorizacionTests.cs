@@ -50,7 +50,7 @@ public class ServicioDeAutorizacionTests
             .Motivo.Should().Be(MotivoDeDenegacion.SegundoFactorRequerido);
 
     [Fact]
-    public void UnUsuarioDesactivadoNoEntra() =>
+    public void Autorizar_UsuarioDesactivado_NoEntra() =>
         ServicioDeAutorizacion.Autorizar(Interno(TipoDeUsuario.Coordinador, activo: false), true, Permisos.VerificarPostulaciones, null)
             .Motivo.Should().Be(MotivoDeDenegacion.UsuarioInactivo);
 
@@ -65,12 +65,12 @@ public class ServicioDeAutorizacionTests
     }
 
     [Fact]
-    public void ConAlcanceATodosLosProgramas() =>
+    public void Autorizar_AlcanceATodosLosProgramas_EntraACualquierPrograma() =>
         ServicioDeAutorizacion.Autorizar(Interno(TipoDeUsuario.Coordinador, alcance: TipoDeAlcance.Todos), true,
             Permisos.VerificarPostulaciones, new RecursoProtegido(ProgramaB)).Permitido.Should().BeTrue();
 
     [Fact]
-    public void ElResponsableAlternoEntraAunqueElProgramaNoSeaDeSuAlcance() =>
+    public void Autorizar_ResponsableAlternoFueraDeSuAlcance_Entra() =>
         ServicioDeAutorizacion.Autorizar(Interno(TipoDeUsuario.Coordinador, alterno: new[] { Postulante }), true,
             Permisos.VerificarPostulaciones, new RecursoProtegido(ProgramaB, Postulante)).Permitido.Should().BeTrue();
 
@@ -102,7 +102,7 @@ public class ServicioDeAutorizacionTests
     }
 
     [Fact]
-    public void QuienNoEsReconocidoNoEntra() =>
+    public void Autorizar_UsuarioNoReconocido_NoEntra() =>
         ServicioDeAutorizacion.Autorizar(ContextoDeAutorizacion.SinAcceso(Guid.NewGuid()), true, Permisos.ExportarReportes, null)
             .Permitido.Should().BeFalse();
 }
@@ -130,11 +130,11 @@ public class AccesoDenegadoRegistradoTests
     }
 
     [Fact]
-    public void SeAvisaUnaSolaVezPorVentana() =>
+    public void Autorizar_IntentosRepetidos_AvisaUnaSolaVezPorVentana() =>
         Registrar(14, true).EventosPendientes.OfType<AccesosDenegadosRepetidos>().Should().BeEmpty();
 
     [Fact]
-    public void NecesitaUsuarioYOperacion()
+    public void Autorizar_SinUsuarioUOperacion_SeRechaza()
     {
         AccesoDenegadoRegistrado.Registrar(default, "X", MotivoDeDenegacion.SinPermiso, "Y", null, null, 0, false, Ahora)
             .Error.Should().Be(AutorizacionErrors.UsuarioRequerido);
