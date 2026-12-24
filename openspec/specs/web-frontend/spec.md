@@ -767,6 +767,91 @@ El portal MUST ofrecer a la Dirección, con segundo factor, en `/identidad/reasi
 - **WHEN** la Dirección abre la lista de alternos
 - **THEN** solo se ofrecen otros usuarios de Dirección
 
+### Requirement: Arquitectura del módulo web de Desembolsos y componente reutilizable de OTP
+
+El módulo `src/Web/src/features/desembolsos` MUST implementar el patrón puerto/adaptador (`fuenteHttp` vía `/api/desembolsos` con `cache: "no-store"` y `fuenteSimulada`) y exponer `ConfirmacionOtp` reutilizable, usando los tokens de `globals.css` y componentes de `src/shared/ui/`. El OTP MUST NOT persistirse en almacenamiento del navegador.
+
+#### Scenario: Alternancia de fuente y trazabilidad HTTP
+
+- **WHEN** se opera con sesión Keycloak activa y se consulta un recurso de Desembolsos
+- **THEN** `fuenteHttp` envía la petición a `/api/desembolsos/...` con `Authorization`, `X-Correlation-Id` y `cache: "no-store"`, y en modo simulado usa `fuenteSimulada`
+
+#### Scenario: Manejo estándar de errores OTP sin persistencia
+
+- **WHEN** el usuario solicita y confirma una operación mediante `ConfirmacionOtp` y el servidor responde `Otp.Incorrecto`, `Otp.Vencido`, `429` o `503`
+- **THEN** el componente muestra el mensaje correspondiente e intentos o acción de reinicio, limpia el código al cancelar o agotar intentos y no guarda el código en `localStorage` ni `sessionStorage`
+
+### Requirement: Registro inicial de datos de pago del becario (HU-40)
+
+La pantalla `/desembolsos/mi-beca/datos-de-pago` MUST permitir al `Becario` sin datos previos registrar banco, tipo de cuenta (`Corriente` o `Ahorro`), número de cuenta y titular. Tras guardar, MUST mostrar solo el número enmascarado (`•••• 1234`) y ocultar el alta si ya existen datos registrados.
+
+#### Scenario: Registro válido y enmascaramiento (CA-40.1)
+
+- **WHEN** un `Becario` con beca `Otorgada` o `Activa` sin datos registrados envía datos válidos en `/desembolsos/mi-beca/datos-de-pago`
+- **THEN** el sistema invoca `POST /api/desembolsos/mi-beca/datos-de-pago`, muestra la cuenta enmascarada (p. ej. `•••• 1234`) y limpia `numeroDeCuenta` del estado
+
+#### Scenario: Formato inválido y confirmación de titular tercero (CA-40.2, FA-2)
+
+- **WHEN** el backend responde `DatosDePago.FormatoDeCuentaInvalido` o `DatosDePago.TitularTerceroSinConfirmar`
+- **THEN** la pantalla señala el error conservando los campos ingresados y, para tercero, muestra un checkbox obligatorio para reenviar con `confirmaTitularTercero: true`
+
+#### Scenario: Datos ya registrados (CA-40.3, FA-3)
+
+- **WHEN** la consulta `GET /api/desembolsos/mi-beca/datos-de-pago` devuelve datos vigentes
+- **THEN** no se ofrece el formulario de alta inicial y se habilita la acción `Modificar datos de pago`
+
+### Requirement: Modificación de datos de pago con código de un solo uso por becario (HU-41)
+
+Cuando existen datos vigentes, la pantalla MUST exigir modificación en dos pasos mediante `ConfirmacionOtp` (`solicitud` 202 → `confirmacion` 200) y mostrar el historial enmascarado. Solo usuarios con rol `Becario` MUST acceder a `/desembolsos/mi-beca/datos-de-pago`.
+
+#### Scenario: Cambio válido con OTP y actualización de historial (CA-41.1)
+
+- **WHEN** el `Becario` solicita modificar su cuenta, ingresa el código OTP válido y confirma
+- **THEN** la pantalla actualiza la cuenta vigente enmascarada y refleja la cuenta anterior en el historial
+
+#### Scenario: Código incorrecto o vencido conserva datos anteriores (CA-41.2, CA-41.3)
+
+- **WHEN** el `Becario` ingresa un código incorrecto o vencido en `ConfirmacionOtp`
+- **THEN** los datos vigentes mostrados permanecen sin cambios y se muestra el aviso de intentos restantes o de reinicio de operación
+
+#### Scenario: Acceso restringido al rol Becario (CA-40.4)
+
+- **WHEN** un usuario con rol `Coordinador` o `MiembroDelComite` intenta abrir `/desembolsos/mi-beca/datos-de-pago`
+- **THEN** `GuardiaDeRuta` muestra acceso denegado (403) sin exponer datos de pago
+
+### Requirement: Modificación e historial de datos de pago por Administrador financiero (HU-41 FA-4)
+
+La pantalla `/desembolsos/becarios/[becarioId]/datos-de-pago` MUST permitir al `AdministradorFinanciero` con 2FA consultar el historial enmascarado y modificar los datos de pago de un becario usando `ConfirmacionOtp` contra `/api/desembolsos/becarios/{becarioId}/datos-de-pago/*`.
+
+#### Scenario: Cambio por finanzas con 2FA y OTP (CA-41.5)
+
+- **WHEN** un `AdministradorFinanciero` con segundo factor activo confirma la modificación con un código OTP válido
+- **THEN** se invocan los endpoints de `becarios/{becarioId}/datos-de-pago/modificacion/*`, se actualiza la vista enmascarada y se recarga el historial
+
+#### Scenario: Denegación sin rol financiero o sin 2FA
+
+- **WHEN** un usuario sin rol `AdministradorFinanciero` o sin segundo factor intenta abrir `/desembolsos/becarios/[becarioId]/datos-de-pago`
+- **THEN** `GuardiaDeRuta` muestra acceso denegado (403) usando el mensaje específico de 2FA de Desembolsos
+
+### Requirement: Consulta de calendario y estado de mis desembolsos del becario (HU-49)
+
+La pantalla `/desembolsos/mi-beca` MUST mostrar al `Becario` el resumen KPI del periodo (`montoAprobado`, `totalPagado`, `pendiente`), selector de periodos disponibles y tabla de desembolsos con sus estados oficiales, alertas de suspensión y acciones pendientes.
+
+#### Scenario: Calendario y selector de periodos (CA-49.1)
+
+- **WHEN** el `Becario` consulta `/desembolsos/mi-beca` con desembolsos `Pagado` y `Programado` y selecciona otro periodo
+- **THEN** se muestran las tarjetas KPI, la tabla con insignias de estado oficial (`Programado`, `Pagado`, `Fallido`, `Devuelto`, `Detenido`, `Cancelado`) y se recargan los datos con `?periodo=...`
+
+#### Scenario: Pago fallido o devuelto con acción esperada (CA-49.2, FA-2)
+
+- **WHEN** un desembolso está `Fallido` o `Devuelto` con `requiereAtencion: true`
+- **THEN** la fila se resalta mostrando `motivo`, `accionEsperada` y un enlace directo a `/desembolsos/mi-beca/datos-de-pago`
+
+#### Scenario: Beca suspendida o sin calendario (CA-49.3, FA-1, FA-3)
+
+- **WHEN** la respuesta incluye `suspension` o `tieneCalendario: false`
+- **THEN** se muestra una `Alerta` con motivo, acción esperada y fecha de revisión (si aplica), o un `EstadoVacio` con `mensajeSinCalendario` y la lista de `accionesPendientes`
+
 ### Requirement: Programación y ampliación de calendario de desembolsos (HU-42)
 
 La sección `Becas por programar` en `/desembolsos` MUST listar las becas pendientes para el `AdministradorFinanciero` con 2FA, permitir solicitar propuesta por modalidad (`Mensual`, `PorSemestre`, `PagoDirectoALaUniversidad`), editar fechas/montos, confirmar el calendario (`201`) y agregar desembolsos a un calendario existente.
@@ -851,3 +936,179 @@ La pantalla `/desembolsos/reportes` MUST permitir a `AdministradorFinanciero`, `
 
 - **WHEN** el reporte devuelve `estado: "Sin datos"` o un usuario con solo rol `Direccion` abre `/desembolsos`
 - **THEN** en reportes se conserva el filtro seleccionado informando la ausencia de datos, y en `/desembolsos` `Direccion` ve acceso directo a `/desembolsos/reportes` sin invocar endpoints exclusivos de finanzas
+
+### Requirement: Arquitectura del módulo web de Seguimiento y acceso a gestión de becas
+
+El módulo `src/Web/src/features/seguimiento` MUST implementar el patrón puerto/adaptador (`fuenteHttp` vía `/api/seguimiento` con `cache: "no-store"` y `fuenteSimulada`) usando `globals.css` y `src/shared/ui/`. Las rutas `/seguimiento/becas` y `/seguimiento/becas/[becaId]` MUST exigir 2FA a `Coordinador`, `Direccion` y `AdministradorFinanciero`.
+
+#### Scenario: Alternancia de fuente y trazabilidad HTTP
+
+- **WHEN** se consulta o ejecuta una operación con sesión Keycloak activa
+- **THEN** `fuenteHttp` envía la solicitud a `/api/seguimiento/...` con `Authorization`, `X-Correlation-Id` y `cache: "no-store"`, y en modo simulado usa `fuenteSimulada`
+
+#### Scenario: Habilitación de acciones según rol y 2FA
+
+- **WHEN** un usuario con rol `Direccion` o `AdministradorFinanciero` abre `/seguimiento/becas/[becaId]` con 2FA, o sin 2FA
+- **THEN** con 2FA ve solo consulta sin botones de mutación de `Coordinador`, y sin 2FA `GuardiaDeRuta` muestra acceso denegado (403)
+
+### Requirement: Suspensión de beca y posposición de fecha de revisión (HU-45, HU-46 FA-4)
+
+En `/seguimiento/becas/[becaId]`, el `Coordinador` con 2FA MUST poder suspender becas `Activa` o `Renovada` indicando motivo, acción esperada y fecha de revisión o suspensión indefinida, y posponer la fecha de revisión de una beca `Suspendida` con justificación obligatoria.
+
+#### Scenario: Suspensión válida con fecha o indefinida (HU-45)
+
+- **WHEN** el `Coordinador` envía el formulario de suspensión con motivo, acción esperada y `fechaDeRevision` (o `revisionIndefinida: true`)
+- **THEN** la UI invoca `POST /api/seguimiento/becas/{becaId}/suspender` y actualiza la insignia a `Suspendida`
+
+#### Scenario: Posposición de fecha de revisión (HU-46 FA-4)
+
+- **WHEN** la beca está `Suspendida` y el `Coordinador` envía nueva fecha y justificación
+- **THEN** la UI invoca `POST /api/seguimiento/becas/{becaId}/suspension/posponer-revision` y exige justificación antes de enviar
+
+### Requirement: Reactivación de beca suspendida con verificación académica (HU-47)
+
+En `/seguimiento/becas/[becaId]`, el `Coordinador` con 2FA MUST poder reactivar una beca `Suspendida` únicamente tras confirmar el origen de verificación académica (`Proveedor` o `Constancia`), la referencia si es constancia y una justificación obligatoria.
+
+#### Scenario: Reactivación exitosa por constancia o proveedor (CA-47.1, CA-47.2)
+
+- **WHEN** el `Coordinador` completa justificación, elige `origenVerificacion` (`Constancia` con `referenciaConstancia` o `Proveedor`) y confirma
+- **THEN** la UI invoca `POST /api/seguimiento/becas/{becaId}/reactivar` y muestra la beca en estado `Activa`
+
+#### Scenario: Validación de referencia y estados terminales (CA-47.3)
+
+- **WHEN** falta `referenciaConstancia` para `Constancia`, o la beca está `Revocada` o `Concluida`
+- **THEN** se bloquea el envío indicando el campo faltante o se ocultan las acciones de reactivación en estados terminales
+
+### Requirement: Revocación irreversible de beca con código de un solo uso (HU-48)
+
+En `/seguimiento/becas/[becaId]`, el `Coordinador` con 2FA MUST poder revocar una beca `Otorgada`, `Activa`, `Renovada` o `Suspendida` con causa, motivo obligatorio y advertencia de irreversibilidad, validando OTP en dos pasos mediante `codigoOtp`.
+
+#### Scenario: Revocación en dos pasos con OTP (CA-48.1, CA-48.2, CA-48.7)
+
+- **WHEN** el `Coordinador` selecciona causa (`RetiroDeLaUniversidad`, `InformacionFalsa`, `IncumplimientoGrave`, `CompromisoNoEntregado` u `Otra`), escribe motivo y confirma con OTP válido
+- **THEN** la UI invoca `POST /api/seguimiento/becas/{becaId}/revocar/otp` y luego `POST /api/seguimiento/becas/{becaId}/revocar` con `codigoOtp`, mostrando la beca en estado terminal `Revocada`
+
+#### Scenario: Motivo obligatorio, conflicto concurrente y error OTP (CA-48.3, CA-48.5, CA-48.6)
+
+- **WHEN** falta el motivo, el OTP es inválido/vencido o el backend devuelve `409` por cambio concurrente
+- **THEN** no se solicita el OTP sin motivo, no se altera el estado mostrado ante error y se limpia `codigoOtp` del estado React
+
+### Requirement: Entrega y corrección de reporte académico del becario (HU-51)
+
+La pantalla `/seguimiento/mi-beca/reportes` MUST cargar el formulario del periodo para el `Becario`, mostrar datos certificados si existen, validar archivos PDF/JPEG/PNG de hasta 10 MiB y enviar entregas (`POST`) o correcciones (`PUT` cuando `puedeCorregir` es verdadero) como `multipart/form-data`.
+
+#### Scenario: Entrega válida y acuse de entrega tardía
+
+- **WHEN** el `Becario` completa el formulario, adjunta constancias válidas y envía el reporte
+- **THEN** la UI envía `FormData` (`periodo`, `datos` JSON y archivos por clave exacta) a `POST /api/seguimiento/mi-beca/reportes` y muestra el acuse indicando versión, estado y si fue entrega tardía
+
+#### Scenario: Validación de archivo inválido y corrección
+
+- **WHEN** se intenta adjuntar un archivo distinto a PDF/JPEG/PNG o mayor a 10 MiB, o corregir un reporte con `puedeCorregir: true`
+- **THEN** se rechaza en cliente antes del envío si el archivo es inválido, y la corrección usa `PUT /api/seguimiento/mi-beca/reportes/{reporteId}` manejando conflictos `409` y errores `503`
+
+### Requirement: Consulta de evaluación de permanencia del becario (HU-54)
+
+La pantalla `/seguimiento/mi-beca/permanencia` MUST mostrar al `Becario` el resultado de permanencia del periodo seleccionado (`resultado`, `origenReporte`, `evaluadoEn`, `condicionesIncumplidas`, `consecuencia`, `estadoPropuesta` y `siguientePaso`), o un `EstadoVacio` si aún no existe evaluación.
+
+#### Scenario: Visualización de cumplimiento o incumplimiento
+
+- **WHEN** el `Becario` consulta un periodo en `/seguimiento/mi-beca/permanencia`
+- **THEN** se muestra la insignia del resultado, el detalle de condiciones incumplidas (si existen) y el texto orientativo `siguientePaso`, restringido al rol `Becario`
+
+### Requirement: Bandeja y decisión de consecuencias por incumplimiento (HU-55)
+
+La pantalla `/seguimiento/incumplimientos` MUST permitir al `Coordinador` con 2FA revisar incumplimientos pendientes, confirmar, ajustar (solo entre `permitidas`) o descartar con justificación obligatoria, exigiendo `ConfirmacionOtp` (campo `codigo`) cuando la consecuencia efectiva sea `Revocacion`.
+
+#### Scenario: Confirmar o ajustar con OTP para revocación
+
+- **WHEN** el `Coordinador` confirma o ajusta una consecuencia cuyo valor efectivo es `Revocacion`
+- **THEN** la UI solicita OTP en `POST /api/seguimiento/becas/consecuencias/{id}/otp` y envía `codigo` en `/confirmar` o `/ajustar`, limpiando el código al finalizar o cancelar
+
+#### Scenario: Descarte con justificación y guardia 2FA
+
+- **WHEN** el `Coordinador` intenta descartar sin justificación o un usuario sin rol `Coordinador`/2FA accede a la ruta
+- **THEN** se exige justificación antes de invocar `/descartar`, y `GuardiaDeRuta` deniega acceso (403) a usuarios no autorizados
+
+### Requirement: Consulta y solicitud de renovación de beca del becario (HU-56)
+
+La pantalla `/seguimiento/mi-beca/renovaciones` MUST mostrar al `Becario` la elegibilidad, ventana de renovación, periodos restantes, monto estimado e historial de solicitudes. Solo MUST habilitar `Solicitar renovación` cuando `puedeSolicitar` sea verdadero y manejar `409` por solicitud duplicada.
+
+#### Scenario: Solicitud válida dentro de ventana
+
+- **WHEN** el `Becario` tiene `puedeSolicitar: true` y pulsa `Solicitar renovación`
+- **THEN** la UI invoca `POST /api/seguimiento/becas/{becaId}/renovaciones`, actualiza el historial y deshabilita un segundo envío
+
+#### Scenario: No elegible o duplicada
+
+- **WHEN** `puedeSolicitar` es falso o el backend responde `409`
+- **THEN** se muestra `motivoNoElegibilidad` o el aviso de solicitud ya existente sin ocultar el historial
+
+### Requirement: Evaluación de solicitudes de renovación y autorización tardía (HU-57, HU-58 FA-1)
+
+La pantalla `/seguimiento/renovaciones` MUST permitir al `Coordinador` con 2FA evaluar casos con dictamen, promedio frente al mínimo y presupuesto disponible, manejando aprobación (`200`, `202` en curso, `409` presupuesto insuficiente), rechazo con motivo obligatorio y autorización de solicitud tardía.
+
+#### Scenario: Aprobación con respuesta síncrona, en curso o sin presupuesto
+
+- **WHEN** el `Coordinador` aprueba una renovación y el backend responde `200`, `202 ReservaEnCurso` o `409 PresupuestoInsuficiente`
+- **THEN** la UI actualiza la bandeja en `200`, informa la reserva en curso en `202` o muestra monto solicitado frente al disponible en `409`
+
+#### Scenario: Rechazo con motivo y solicitud tardía
+
+- **WHEN** el `Coordinador` rechaza con motivo obligatorio o autoriza una solicitud tardía con plazo y justificación
+- **THEN** se invoca `POST .../rechazar` o `POST /api/seguimiento/becas/{becaId}/solicitud-tardia` y se exige la presencia de motivo/justificación antes de enviar
+
+### Requirement: Solicitud y retiro de pausa temporal del becario (HU-59)
+
+La pantalla `/seguimiento/mi-beca/pausas` MUST mostrar al `Becario` el límite máximo de días, permitir solicitar una pausa con motivo, fechas y justificante único PDF/JPEG/PNG de hasta 10 MiB (`multipart/form-data`), y retirar solicitudes `Pendiente` (`DELETE`).
+
+#### Scenario: Solicitud válida y retiro de pausa pendiente
+
+- **WHEN** el `Becario` adjunta un justificante válido y envía la solicitud, o retira una pausa `Pendiente`
+- **THEN** se invoca `POST /api/seguimiento/mi-beca/pausas` (`201`) o `DELETE /api/seguimiento/mi-beca/pausas/{solicitudId}` (`204`) actualizando el listado
+
+#### Scenario: Justificante inválido o excedido
+
+- **WHEN** falta el justificante, tiene formato distinto a PDF/JPEG/PNG o supera 10 MiB
+- **THEN** la UI impide el envío en cliente (y traduce HTTP `413` si ocurre) mostrando el error claro
+
+### Requirement: Bandeja y evaluación de solicitudes de pausa por el Coordinador (HU-60)
+
+La pantalla `/seguimiento/pausas` MUST permitir al `Coordinador` con 2FA revisar pausas pendientes con indicador de desembolsos programados (`hayProgramados`), descargar el justificante con cabecera `Authorization`, aprobar o rechazar con motivo obligatorio.
+
+#### Scenario: Descarga segura de justificante y decisión
+
+- **WHEN** el `Coordinador` con 2FA descarga el justificante, aprueba o rechaza con motivo
+- **THEN** la descarga usa `fetch` autenticado a `Blob` sin exponer el token en la URL, y la decisión invoca `/aprobar` o `/rechazar` actualizando la bandeja (denegando `403` sin rol/2FA)
+
+### Requirement: Hub de seguimiento del becario y selector de becas
+
+La ruta `/seguimiento` MUST reemplazar el placeholder por un hub accesible a `Postulante` y `Becario`. Si es `Becario`, MUST cargar `GET /api/seguimiento/mi-beca`, permitir elegir beca y enlazar a reportes, permanencia, renovaciones, pausas y mis desembolsos; si solo es `Postulante`, MUST mostrar un `EstadoVacio` sin llamar a la API.
+
+#### Scenario: Hub del becario con enlaces y selector
+
+- **WHEN** un `Becario` con una o más becas abre `/seguimiento`
+- **THEN** se muestra el resumen de la beca seleccionada (`estado`, `periodoActual`), el selector de becas (si hay varias) y los accesos directos a Área 4 y Área 5
+
+#### Scenario: Vista informativa para Postulante sin beca
+
+- **WHEN** un usuario con solo rol `Postulante` abre `/seguimiento`
+- **THEN** se muestra un `EstadoVacio` informativo con enlaces a `/postulacion` y `/programas/mi-oferta`, sin invocar `/api/seguimiento/mi-beca`
+
+### Requirement: Línea de tiempo de mi beca y descarga de documentos del becario (HU-61)
+
+En `/seguimiento`, el componente `LineaDeTiempoDeBeca` MUST mostrar al `Becario` la cronología de la beca seleccionada con filtros por `tipo` y `periodo`, `proximoPaso` cuando exista, aviso si `vistaParcial` es verdadero y descarga autenticada de documentos vía `Blob`.
+
+#### Scenario: Filtros y descarga autenticada de documentos
+
+- **WHEN** el `Becario` filtra por `tipo` o `periodo` o descarga un documento de un hito
+- **THEN** la UI consulta `/api/seguimiento/mi-beca/linea-de-tiempo` con los filtros y descarga el documento mediante `fetch` con `Authorization` sin exponer el token en la URL
+
+### Requirement: Línea de tiempo institucional de beca con filtros y vista parcial (HU-61)
+
+La ruta `/seguimiento/becas/[becaId]/linea-de-tiempo` MUST exigir 2FA a `Coordinador`, `Direccion` y `AdministradorFinanciero`, mostrar `actor` y `justificacion` cuando el backend los envíe, alertar ante `vistaParcial: true` y mostrar botones de descarga solo cuando `hito.documentos` no esté vacío.
+
+#### Scenario: Consulta institucional y vista parcial
+
+- **WHEN** un usuario autorizado con 2FA abre `/seguimiento/becas/[becaId]/linea-de-tiempo` y el backend responde `vistaParcial: true`
+- **THEN** se muestra una `Alerta` con `aviso` sin ocultar los hitos locales, mostrando `actor`, `justificacion` y botones de descarga únicamente para los documentos devueltos

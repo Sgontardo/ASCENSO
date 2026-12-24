@@ -1,100 +1,152 @@
-import { act, fireEvent, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { PanelDeDesembolsos } from "../components/PanelDeDesembolsos";
-import { ReportesFinancieros } from "../components/ReportesFinancieros";
-import { INTERVALO_REPORTE } from "../configuracion";
-import type { CriteriosDeReporte, FilaDeReporte, ReporteFinanciero } from "../tipos";
-import { ID, montar } from "./apoyo";
+import { screen, act, fireEvent } from "@testing-library/react";
+import { it, expect, vi, afterEach } from "vitest";
+import { fuenteSimuladaDeDesembolsos } from "../fuenteSimulada";
+import { montar, pulsar } from "./apoyo";
+import Panel from "@/app/(portal)/desembolsos/page";
+import Reportes from "@/app/(portal)/desembolsos/reportes/page";
 
-const FILA: FilaDeReporte = {
-  presupuesto: { programaId: ID, nombre: "Programa de continuidad", periodo: "2026-2", moneda: "USD", total: 100,
-    comprometido: 25, ofertasEmitidas: 25, becasSinDesembolsar: 0, renovacionesPendientes: 0, liberadoPorRevocacion: null, aportes: [] },
-  local: { desembolsado: 50, becasPorEstadoActual: { Activa: 3 }, pendientePorEstado: { Programado: 25 },
-    pendientesDeResolver: 0, montoPorResolver: 0 }, disponible: 25,
-};
+afterEach(() => {
+  vi.useRealTimers();
+});
+it("Panel_Direccion_EvitaConsultasOperativas", async () => {
+  const f = fuenteSimuladaDeDesembolsos();
+  const listar = [vi.spyOn(f, "programados"), vi.spyOn(f, "porResolver"), vi.spyOn(f, "becasPorProgramar")];
 
-function respuesta(criterios: CriteriosDeReporte, estado = "Completado"): ReporteFinanciero {
-  return { id: ID, estado, criterios, filas: estado === "Completado" ? [FILA] : [], fechaDeCorte: "2026-12-23T12:00:00Z" };
+  montar(<Panel />, f, "Direccion");
+
+  expect(await screen.findByRole("link", { name: /reportes financieros/i })).toHaveAttribute(
+    "href",
+    "/desembolsos/reportes",
+  );
+  listar.forEach((fn) => expect(fn).not.toHaveBeenCalled());
+});
+it("Panel_Finanzas_MuestraBandejas", async () => {
+  const f = fuenteSimuladaDeDesembolsos();
+
+  montar(<Panel />, f);
+
+  for (const name of ["Becas por programar", "Programados", "Por resolver"])
+    expect(await screen.findByRole("button", { name })).toBeVisible();
+});
+async function preparar(
+  f: ReturnType<typeof fuenteSimuladaDeDesembolsos>,
+  rol: "Coordinador" | "Direccion" = "Direccion",
+) {
+  const vista = montar(<Reportes />, f, rol);
+  const periodo = await screen.findByLabelText("2026-1");
+  fireEvent.click(periodo);
+  return vista;
 }
+it("Reporte_Coordinador_OmiteDonantesYDatosIndividuales", async () => {
+  const f = fuenteSimuladaDeDesembolsos();
+  const donantes = vi.spyOn(f, "donantes");
+  const generar = f.generar;
+  vi.spyOn(f, "generar").mockImplementation(async (c) => {
+    const resultado = await generar(c);
+    return {
+      ...resultado,
+      filas:
+        resultado.filas?.map((fila) => ({
+          ...fila,
+          nombreDelBecario: "Persona reservada",
+          identificacion: "V123456",
+        })) ?? null,
+    };
+  });
+  await preparar(f, "Coordinador");
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  await pulsar("Generar reporte");
 
-describe("Reportes financieros", () => {
-  it("Reporte_ConsultaSincrona_MuestraKpisSoloConCifrasAgregadas", async () => {
-    const generarReporte = vi.fn(async (c: CriteriosDeReporte) => ({ ...respuesta(c), becario: "Nombre que no debe aparecer" }));
-    montar(<ReportesFinancieros />, { generarReporte }, ["Direccion"]);
-    fireEvent.change(screen.getByLabelText("Programas"), { target: { value: ID } });
-    fireEvent.change(screen.getByLabelText("Períodos"), { target: { value: "2026-2" } });
-    await userEvent.click(screen.getByRole("button", { name: "Generar reporte" }));
-    expect(await screen.findByText("Programa de continuidad")).toBeInTheDocument();
-    expect(screen.getByText("Total", { exact: true })).toBeInTheDocument();
-    expect(screen.getByText("Desembolsado", { exact: true })).toBeInTheDocument();
-    expect(screen.getByText("Activa · 3")).toBeInTheDocument();
-    expect(screen.queryByText("Nombre que no debe aparecer")).not.toBeInTheDocument();
-    expect(generarReporte).toHaveBeenCalledWith({ programas: [ID], periodos: ["2026-2"], donante: null, exportar: false, formato: null });
+  expect(await screen.findByText("Comprometido")).toBeVisible();
+  expect(screen.getByText("Disponible")).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/Persona reservada|V123456/);
+  expect(donantes).not.toHaveBeenCalled();
+});
+it("Reporte_SinDatos_ConservaFiltros", async () => {
+  const f = fuenteSimuladaDeDesembolsos();
+  vi.spyOn(f, "generar").mockImplementation(async (criterios) => ({
+    id: "r",
+    estado: "Sin datos",
+    criterios,
+    fechaDeCorte: null,
+    filas: null,
+    url: null,
+  }));
+  await preparar(f);
+
+  await pulsar("Generar reporte");
+
+  expect(await screen.findByText(/sin datos/i)).toBeVisible();
+  expect(screen.getByLabelText("2026-1")).toBeChecked();
+});
+it.each(["CSV", "PDF"])("Reporte_Exportacion%s_ConsultaArchivoPrivado", async (formato) => {
+  const f = fuenteSimuladaDeDesembolsos();
+  const archivo = vi.spyOn(f, "archivo");
+  await preparar(f);
+
+  await pulsar("Exportar " + formato);
+  await pulsar("Obtener enlace");
+
+  expect(archivo).toHaveBeenCalledOnce();
+  expect(await screen.findByRole("link", { name: /descargar/i })).toHaveAttribute("href");
+});
+it.each(["Completado", "Desmontado"])("Reporte_%s_DetieneSeguimiento", async (modo) => {
+  const f = fuenteSimuladaDeDesembolsos();
+  const inicial = await f.generar({
+    periodos: ["2026-1"],
+    programas: null,
+    donante: null,
+    exportar: false,
+    formato: null,
+  });
+  const pendiente = { ...inicial, estado: "Generando reporte" as const };
+  vi.spyOn(f, "generar").mockResolvedValue(pendiente);
+  const consultar = vi.spyOn(f, "estadoReporte").mockResolvedValue(modo === "Completado" ? inicial : pendiente);
+  const vista = await preparar(f);
+  vi.useFakeTimers();
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Generar reporte" }));
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  if (modo === "Desmontado") vista.unmount();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(9000);
   });
 
-  it.each(["CSV", "PDF"] as const)("Reporte_Exportacion%s_SolicitaElEnlacePrivadoAlDescargar", async (formato) => {
-    const generarReporte = vi.fn(async (c: CriteriosDeReporte) => respuesta(c));
-    const archivoDelReporte = vi.fn().mockResolvedValue({ url: "https://archivo.example/reporte" });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
-    montar(<ReportesFinancieros />, { generarReporte, archivoDelReporte });
-    fireEvent.change(screen.getByLabelText("Períodos"), { target: { value: "2026-2" } });
-    fireEvent.change(screen.getByLabelText("Archivo de exportación"), { target: { value: formato } });
-    await userEvent.click(screen.getByRole("button", { name: "Generar reporte" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Descargar " + formato }));
-    expect(generarReporte).toHaveBeenCalledWith(expect.objectContaining({ formato, exportar: true }));
-    expect(archivoDelReporte).toHaveBeenCalledWith(ID);
-    expect(click.mock.contexts[0]).toHaveProperty("href", "https://archivo.example/reporte");
-  });
+  expect(consultar).toHaveBeenCalledExactlyOnceWith(inicial.id);
+});
 
-  it("Reporte_TrabajoEnSegundoPlano_ConsultaPorIntervaloYSeDetieneAlDesmontar", async () => {
-    vi.useFakeTimers();
-    const generarReporte = vi.fn(async (c: CriteriosDeReporte) => respuesta(c, "Generando reporte"));
-    const consultarReporte = vi.fn<(id: string, signal?: AbortSignal) => Promise<ReporteFinanciero>>(
-      () => new Promise<ReporteFinanciero>(() => undefined),
-    );
-    const vista = montar(<ReportesFinancieros />, { generarReporte, consultarReporte });
-    await act(async () => {});
-    fireEvent.change(screen.getByLabelText("Períodos"), { target: { value: "2026-2" } });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generar reporte" })); });
-    expect(screen.getByText("Generando reporte")).toBeInTheDocument();
-    await act(async () => vi.advanceTimersByTimeAsync(INTERVALO_REPORTE));
-    expect(consultarReporte).toHaveBeenCalledWith(ID, expect.any(AbortSignal));
-    vista.unmount();
-    expect(consultarReporte.mock.calls[0][1]?.aborted).toBe(true);
-    await act(async () => vi.advanceTimersByTimeAsync(INTERVALO_REPORTE * 2));
-    expect(consultarReporte).toHaveBeenCalledTimes(1);
+it("Reporte_LimiteDeConsultas_PermiteActualizarManualmente", async () => {
+  const f = fuenteSimuladaDeDesembolsos();
+  const listo = await f.generar({
+    programas: null,
+    periodos: ["2026-1"],
+    donante: null,
+    exportar: false,
+    formato: null,
   });
+  const pendiente = { ...listo, estado: "Generando reporte" as const };
+  vi.spyOn(f, "generar").mockResolvedValue(pendiente);
+  const consultar = vi.spyOn(f, "estadoReporte").mockResolvedValue(pendiente);
+  await preparar(f);
+  vi.useFakeTimers();
 
-  it("Reporte_TrabajoCompletadoEnSegundoPlano_HabilitaLaDescargaYDejaDeConsultar", async () => {
-    vi.useFakeTimers();
-    const criterios: CriteriosDeReporte = { programas: null, periodos: ["2026-2"], donante: null, exportar: true, formato: "PDF" };
-    const consultarReporte = vi.fn().mockResolvedValue(respuesta(criterios));
-    montar(<ReportesFinancieros />, { generarReporte: async (c) => respuesta(c, "Generando reporte"), consultarReporte });
-    await act(async () => {});
-    fireEvent.change(screen.getByLabelText("Períodos"), { target: { value: "2026-2" } });
-    fireEvent.change(screen.getByLabelText("Archivo de exportación"), { target: { value: "PDF" } });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generar reporte" })); });
-    await act(async () => vi.advanceTimersByTimeAsync(INTERVALO_REPORTE * 2));
-    expect(screen.getByRole("button", { name: "Descargar PDF" })).toBeInTheDocument();
-    expect(consultarReporte).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Generar reporte" }));
   });
+  for (let n = 0; n < 21; n++)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
 
-  it("Reporte_SinDatos_ConservaLosFiltros", async () => {
-    montar(<ReportesFinancieros />, { generarReporte: async (c) => respuesta(c, "Sin datos") });
-    fireEvent.change(screen.getByLabelText("Períodos"), { target: { value: "2026-2" } });
-    await userEvent.click(screen.getByRole("button", { name: "Generar reporte" }));
-    expect(await screen.findByText("Sin datos")).toBeInTheDocument();
-    expect(screen.getByLabelText("Períodos")).toHaveValue("2026-2");
+  expect(consultar).toHaveBeenCalledTimes(20);
+  consultar.mockResolvedValue(listo);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar estado" }));
   });
-
-  it("Desembolsos_DireccionVenSoloLaVistaEjecutiva_SinLlamadasOperativas", () => {
-    const consultas = { becasPorProgramar: vi.fn(), programados: vi.fn(), porResolver: vi.fn(), programas: vi.fn() };
-    montar(<PanelDeDesembolsos />, consultas, ["Direccion"]);
-    expect(screen.getByRole("link", { name: "Ir a reportes financieros" })).toHaveAttribute("href", "/desembolsos/reportes");
-    expect(screen.queryByRole("button", { name: "Becas por programar" })).not.toBeInTheDocument();
-    Object.values(consultas).forEach((consulta) => expect(consulta).not.toHaveBeenCalled());
-  });
+  expect(screen.getByText("Disponible")).toBeVisible();
+  expect(consultar).toHaveBeenCalledTimes(21);
 });

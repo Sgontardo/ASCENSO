@@ -1,24 +1,33 @@
 import type * as T from "./tipos";
-
 export interface FuenteDeDesembolsos {
-  becasPorProgramar(periodo?: string): Promise<T.BecasPorProgramar[]>;
-  proponerCalendario(becaId: string, modalidad: T.Modalidad): Promise<T.Propuesta>;
-  programarCalendario(becaId: string, modalidad: T.Modalidad, desembolsos: T.DesembolsoSolicitado[]): Promise<T.Calendario>;
-  agregarDesembolso(becaId: string, desembolso: T.DesembolsoSolicitado): Promise<T.Calendario>;
-  programados(filtros: T.FiltrosProgramados): Promise<T.Programado[]>;
-  solicitarConfirmacion(id: string, datos: T.DatosDeConfirmacion): Promise<T.EmisionOtp>;
-  confirmarPago(id: string, datos: T.DatosDeConfirmacion, codigo: string): Promise<T.PagoConfirmado>;
+  becasPorProgramar(periodo?: string): Promise<T.BecaPorProgramar[]>;
+  proponer(id: string, modalidad: T.Modalidad): Promise<T.Propuesta>;
+  programar(id: string, plan: T.Plan): Promise<T.Calendario>;
+  agregar(id: string, cuota: T.Cuota): Promise<T.Calendario>;
+  programados(filtros: T.Filtros): Promise<T.Programado[]>;
+  solicitarPago(id: string, pago: T.Pago): Promise<T.EmisionDeOtp>;
+  confirmarPago(id: string, pago: T.Pago & { codigo: string }): Promise<T.ResultadoPago>;
+  // La API no lista pagos históricos. Solo se mantienen los confirmados durante esta sesión.
+  pagosRecientes(): T.Desembolso[];
+  falla(id: string, d: T.Falla): Promise<T.Desembolso>;
+  devolucion(id: string, d: T.Devolucion): Promise<T.Desembolso>;
   porResolver(programa?: string): Promise<T.PorResolver[]>;
-  registrarFalla(id: string, datos: T.Falla): Promise<T.Desembolso>;
-  registrarDevolucion(id: string, datos: T.Devolucion): Promise<T.Desembolso>;
-  reprogramar(id: string, datos: T.DatosDeReprogramacion): Promise<T.Reprogramacion>;
-  alertas(): Promise<T.AlertaDeSuspension[]>;
-  generarReporte(criterios: T.CriteriosDeReporte): Promise<T.ReporteFinanciero>;
-  consultarReporte(id: string, signal?: AbortSignal): Promise<T.ReporteFinanciero>;
-  archivoDelReporte(id: string): Promise<T.ReporteFinanciero>;
-  programas(): Promise<T.Opcion[]>;
-  periodos(): Promise<T.Periodo[]>;
-  donantes(): Promise<T.Opcion[]>;
-  solicitarCambioDePago(becarioId: string, datos: T.DatosDePago): Promise<T.EmisionOtp>;
-  confirmarCambioDePago(becarioId: string, datos: T.DatosDePago, codigo: string): Promise<unknown>;
+  reprogramar(id: string, d: Partial<T.Destino> & { nuevaFecha?: string }): Promise<T.Resolucion>;
+  alertas(): Promise<T.Revision[]>;
+  programas(): Promise<{ programaId: string; nombre: string }[]>;
+  periodos(): Promise<{ codigo: string }[]>;
+  donantes(): Promise<{ id: string; nombre: string }[]>;
+  generar(criterios: T.Criterios): Promise<T.Reporte>;
+  estadoReporte(id: string): Promise<T.Reporte>;
+  archivo(id: string): Promise<T.Reporte>;
+  consultarMisBecas(): Promise<T.ResumenBeca[]>;
+  obtenerDatosDePago(): Promise<T.DatosDePagoDto>;
+  registrarDatosDePago(datos: T.Solicitud & { becaId: string }): Promise<T.DatosDePagoDto>;
+  solicitarModificacionDeDatosDePago(datos: T.Solicitud): Promise<T.EmisionDeOtp>;
+  confirmarModificacionDeDatosDePago(datos: T.Confirmacion): Promise<T.DatosDePagoDto>;
+  obtenerHistorialDeDatosDePago(): Promise<T.Historial>;
+  solicitarModificacionComoFinanzas(id: string, datos: T.Solicitud): Promise<T.EmisionDeOtp>;
+  confirmarModificacionComoFinanzas(id: string, datos: T.Confirmacion): Promise<T.DatosDePagoDto>;
+  obtenerHistorialComoFinanzas(id: string): Promise<T.Historial>;
+  obtenerMisDesembolsos(periodo?: string): Promise<T.MisDesembolsosDto>;
 }

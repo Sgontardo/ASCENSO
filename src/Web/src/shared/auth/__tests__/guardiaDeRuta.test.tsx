@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ContextoDeSesion } from "@/shared/auth/AuthContext";
-import { GuardiaDeRuta } from "@/shared/auth/GuardiaDeRuta";
+import { GuardiaDeRuta, MENSAJE_SIN_SEGUNDO_FACTOR } from "@/shared/auth/GuardiaDeRuta";
 import type { EstadoDeSesion, RolAscenso, UsuarioSesion } from "@/shared/auth/tipos";
 
 const { reemplazar } = vi.hoisted(() => ({ reemplazar: vi.fn() }));
@@ -41,6 +41,26 @@ function usuario(roles: RolAscenso[]): UsuarioSesion {
 }
 
 describe("GuardiaDeRuta", () => {
+  it.each([
+    ["MensajePersonalizado", "Verifica tu segundo factor para operar en Desembolsos."],
+    ["MensajePredeterminado", undefined],
+  ] as const)("GuardiaDeRuta_%s_DeniegaAccesoConAvisoCorrespondiente", (_, mensaje) => {
+    const financiero = { ...usuario(["AdministradorFinanciero"]), conSegundoFactor: false };
+
+    render(
+      <ConSesion usuario={financiero}>
+        <GuardiaDeRuta rolesPermitidos={["AdministradorFinanciero"]} requiereSegundoFactor
+          mensajeSinSegundoFactor={mensaje}>
+          <p>Historial bancario</p>
+        </GuardiaDeRuta>
+      </ConSesion>,
+    );
+
+    expect(screen.getByText(/403/)).toBeInTheDocument();
+    expect(screen.getByText(mensaje ?? MENSAJE_SIN_SEGUNDO_FACTOR)).toBeInTheDocument();
+    expect(screen.queryByText("Historial bancario")).toBeNull();
+  });
+
   it("sin sesión redirige a /login y no renderiza los hijos", async () => {
     reemplazar.mockClear();
 

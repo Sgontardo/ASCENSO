@@ -15,6 +15,26 @@ function usuario(roles: RolAscenso[], esJefaturaDelComite = false): UsuarioSesio
 }
 
 describe("navegacionPorRol", () => {
+  it("NavegacionPorRol_Becario_MuestraMisDesembolsos", () => {
+    const becario = usuario(["Becario"]);
+
+    const entradas = navegacionPorRol(becario).filter((item) => item.area === "desembolsos");
+
+    expect(entradas).toEqual([expect.objectContaining({
+      clave: "mis-desembolsos", etiqueta: "Mis desembolsos",
+      ruta: "/desembolsos/mi-beca", roles: ["Becario"],
+    })]);
+  });
+
+  it.each(["Postulante", "Coordinador"] as const)("NavegacionPorRol_%s_OcultaPanelYAutogestion", (rol) => {
+    const persona = usuario([rol]);
+
+    const rutas = navegacionPorRol(persona).map((item) => item.ruta);
+
+    expect(rutas).not.toContain("/desembolsos");
+    expect(rutas).not.toContain("/desembolsos/mi-beca");
+  });
+
   it("el Postulante solo ve postulación y seguimiento", () => {
     const rutas = navegacionPorRol(usuario(["Postulante"])).map((item) => item.ruta);
 
@@ -82,15 +102,41 @@ describe("navegacionPorRol", () => {
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
   });
-
-  it("Desembolsos_SegunElRol_MuestraSoloLasRutasDisponibles", () => {
-    const rutas = (rol: RolAscenso) => navegacionPorRol(usuario([rol])).map((item) => item.ruta);
-    for (const rol of ["AdministradorFinanciero", "Direccion"] as const) {
-      expect(rutas(rol)).toEqual(expect.arrayContaining(["/desembolsos", "/desembolsos/reportes"]));
-      expect(rutas(rol)).not.toContain("/desembolsos/alertas-suspension");
-    }
-    expect(rutas("Coordinador")).toEqual(expect.arrayContaining(["/desembolsos/reportes", "/desembolsos/alertas-suspension"]));
-    expect(rutas("Coordinador")).not.toContain("/desembolsos");
-    expect(rutas("Becario")).not.toContain("/desembolsos/reportes");
-  });
 });
+
+it.each(["Coordinador","Direccion","AdministradorFinanciero"] as const)("NavegacionPorRol_%s_LimitaAccesoFinanciero",rol=>{
+ const persona=usuario([rol])
+
+ const rutas=navegacionPorRol(persona).map(i=>i.ruta)
+
+ expect(rutas).toContain("/desembolsos/reportes")
+ expect(rutas.includes("/desembolsos")).toBe(rol!=="Coordinador")
+ expect(rutas.includes("/desembolsos/alertas-suspension")).toBe(rol==="Coordinador")
+})
+
+it.each(["Coordinador","Direccion","AdministradorFinanciero","Becario","Postulante"] as const)("NavegacionBecas_%s_RespetaAlcance",rol=>{
+ const persona=usuario([rol])
+
+ const visibles=navegacionPorRol(persona).map(i=>i.ruta)
+
+ for(const ruta of ["becas"])expect(visibles.includes("/seguimiento/"+ruta)).toBe(["Coordinador","Direccion","AdministradorFinanciero"].includes(rol))
+ expect(visibles.includes("/seguimiento")).toBe(["Postulante","Becario"].includes(rol))
+})
+
+it.each(["Coordinador","Direccion","AdministradorFinanciero","Becario","Postulante"] as const)("NavegacionIncumplimientos_%s_RespetaAlcance",rol=>{
+ const persona=usuario([rol])
+
+ const visibles=navegacionPorRol(persona).map(i=>i.ruta)
+
+ for(const ruta of ["incumplimientos"])expect(visibles.includes("/seguimiento/"+ruta)).toBe(["Coordinador"].includes(rol))
+ expect(visibles.includes("/seguimiento")).toBe(["Postulante","Becario"].includes(rol))
+})
+
+it.each(["Coordinador","Direccion","AdministradorFinanciero","Becario","Postulante"] as const)("NavegacionSolicitudes_%s_RespetaAlcance",rol=>{
+ const persona=usuario([rol])
+
+ const visibles=navegacionPorRol(persona).map(i=>i.ruta)
+
+ for(const ruta of ["renovaciones","pausas"])expect(visibles.includes("/seguimiento/"+ruta)).toBe(["Coordinador"].includes(rol))
+ expect(visibles.includes("/seguimiento")).toBe(["Postulante","Becario"].includes(rol))
+})

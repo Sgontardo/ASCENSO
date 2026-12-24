@@ -1,42 +1,72 @@
-import { fuenteHttpDeReporteria, parametros } from "@/features/reporteria/fuenteHttp";
-import { ClienteHttp } from "@/shared/api/clienteHttp";
+import { crearClienteDeAdministracion } from "@/features/identidad/api/clienteDeAdministracion";
+import type { Desembolso, ResultadoPago } from "./tipos";
+import { financiero, rutaCalendario, rutaRegistro, filtros } from "./configuracion";
+import { ClienteHttp } from "@/shared/api";
 import type { FuenteDeDesembolsos } from "./fuenteDeDesembolsos";
-
-type Opciones = { token?: string | null; onSesionVencida?: () => void; fetch?: typeof fetch };
-
-export function fuenteHttpDeDesembolsos(opciones: Opciones = {}): FuenteDeDesembolsos {
-  const cliente = new ClienteHttp({
-    baseUrl: "/api/desembolsos", obtenerToken: () => opciones.token ?? null,
-    onNoAutorizado: opciones.onSesionVencida, fetch: opciones.fetch,
+import { raiz, pago, pagoFinanciero } from "./configuracion";
+export function fuenteHttpDeDesembolsos({
+  token,
+  fetch,
+  onSesionVencida,
+}: {
+  token: string | null;
+  fetch?: typeof globalThis.fetch;
+  onSesionVencida?: () => void;
+}): FuenteDeDesembolsos {
+  const http = new ClienteHttp({
+    baseUrl: "/api",
+    obtenerToken: () => token,
+    fetch,
+    onNoAutorizado: onSesionVencida,
   });
-  const catalogos = fuenteHttpDeReporteria(opciones);
-  const obtener = <T>(ruta: string, signal?: AbortSignal) => cliente.obtener<T>(ruta, { cache: "no-store", signal });
-  const enviar = <T>(ruta: string, cuerpo: unknown) => cliente.enviarPost<T>(ruta, cuerpo, { cache: "no-store" });
-  const calendario = (id: string) => "/becas/" + encodeURIComponent(id) + "/calendario";
-  const reporte = (id: string) => "/reportes/financiero/" + encodeURIComponent(id);
-  const movimiento = (id: string) => "/" + encodeURIComponent(id);
-  const modificacion = (id: string) => "/becarios/" + encodeURIComponent(id) + "/datos-de-pago/modificacion";
-
+  const get = <T>(ruta: string) => http.obtener<T>(ruta, { cache: "no-store" });
+  const post = <T>(ruta: string, datos: unknown) => http.enviarPost<T>(ruta, datos, { cache: "no-store" });
+  const solicitud = "/modificacion/solicitud",
+    confirmacion = "/modificacion/confirmacion";
+  const recientes = new Map<string, Desembolso>();
+  const admin = crearClienteDeAdministracion({
+    obtenerToken: () => token,
+    fetch,
+    onSesionVencida: () => onSesionVencida?.(),
+  });
   return {
-    becasPorProgramar: (periodo) => obtener("/becas-por-programar" + parametros({ periodo })),
-    proponerCalendario: (id, modalidad) => enviar(calendario(id) + "/propuesta", { modalidad }),
-    programarCalendario: (id, modalidad, desembolsos) => enviar(calendario(id), { modalidad, desembolsos }),
-    agregarDesembolso: (id, datos) => enviar(calendario(id) + "/desembolsos", datos),
-    programados: (filtros) => obtener("/programados" + parametros(filtros)),
-    solicitarConfirmacion: (id, datos) => enviar(movimiento(id) + "/confirmacion/solicitud", datos),
-    confirmarPago: (id, datos, codigo) => enviar(movimiento(id) + "/confirmacion", { ...datos, codigo }),
-    porResolver: (programa) => obtener("/por-resolver" + parametros({ programa })),
-    registrarFalla: (id, datos) => enviar(movimiento(id) + "/falla", datos),
-    registrarDevolucion: (id, datos) => enviar(movimiento(id) + "/devolucion", datos),
-    reprogramar: (id, datos) => enviar(movimiento(id) + "/reprogramacion", datos),
-    alertas: () => obtener("/alertas/revision-de-suspension"),
-    generarReporte: (criterios) => enviar("/reportes/financiero", criterios),
-    consultarReporte: (id, signal) => obtener(reporte(id), signal),
-    archivoDelReporte: (id) => obtener(reporte(id) + "/archivo"),
-    programas: catalogos.programas,
-    periodos: catalogos.periodos,
-    donantes: catalogos.donantes,
-    solicitarCambioDePago: (id, datos) => enviar(modificacion(id) + "/solicitud", datos),
-    confirmarCambioDePago: (id, datos, codigo) => enviar(modificacion(id) + "/confirmacion", { ...datos, codigo }),
+    becasPorProgramar: (periodo) => get(raiz + "/becas-por-programar" + filtros({ periodo })),
+    proponer: (id, modalidad) => post(rutaCalendario(id) + "/propuesta", { modalidad }),
+    programar: (id, plan) => post(rutaCalendario(id), plan),
+    agregar: (id, d) => post(rutaCalendario(id) + "/desembolsos", d),
+    programados: (q) => get(raiz + "/programados" + filtros(q)),
+    solicitarPago: (id, d) => post(rutaRegistro(id) + "/confirmacion/solicitud", d),
+    confirmarPago: async (id, d) => {
+      const r = await post<ResultadoPago>(rutaRegistro(id) + "/confirmacion", d);
+      if (r.pagado?.estado === "Pagado") recientes.set(r.pagado.id, r.pagado);
+      return r;
+    },
+    pagosRecientes: () => Array.from(recientes.values()),
+    falla: (id, d) => post(rutaRegistro(id) + "/falla", d),
+    devolucion: async (id, d) => {
+      const r = await post<Desembolso>(rutaRegistro(id) + "/devolucion", d);
+      recientes.delete(id);
+      return r;
+    },
+    porResolver: (programa) => get(raiz + "/por-resolver" + filtros({ programa })),
+    reprogramar: (id, d) => post(rutaRegistro(id) + "/reprogramacion", d),
+    alertas: () => get(raiz + "/alertas/revision-de-suspension"),
+    programas: () => get("/programas/presupuesto"),
+    periodos: () => admin.obtener("/api/calendario/periodos", { cache: "no-store" }),
+    donantes: () => get("/programas/donantes"),
+    generar: (c) => post(financiero, c),
+    estadoReporte: (id) => get(financiero + "/" + encodeURIComponent(id)),
+    archivo: (id) => get(financiero + "/" + encodeURIComponent(id) + "/archivo"),
+    consultarMisBecas: () => get("/seguimiento/mi-beca"),
+    obtenerDatosDePago: () => get(pago),
+    registrarDatosDePago: (d) => post(pago, d),
+    solicitarModificacionDeDatosDePago: (d) => post(pago + solicitud, d),
+    confirmarModificacionDeDatosDePago: (d) => post(pago + confirmacion, d),
+    obtenerHistorialDeDatosDePago: () => get(pago + "/historial"),
+    solicitarModificacionComoFinanzas: (id, d) => post(pagoFinanciero(id) + solicitud, d),
+    confirmarModificacionComoFinanzas: (id, d) => post(pagoFinanciero(id) + confirmacion, d),
+    obtenerHistorialComoFinanzas: (id) => get(pagoFinanciero(id) + "/historial"),
+    obtenerMisDesembolsos: (p) =>
+      get(raiz + "/mi-beca/desembolsos" + (p ? "?periodo=" + encodeURIComponent(p) : "")),
   };
 }

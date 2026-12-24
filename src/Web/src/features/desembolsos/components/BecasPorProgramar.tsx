@@ -1,177 +1,249 @@
 "use client";
-
-import { useId, useState, type FormEvent } from "react";
-import { useCarga } from "@/features/reporteria/useReporteria";
+import Link from "next/link";
+import { useState } from "react";
 import { Alerta, Boton, Campo, Tabla } from "@/shared/ui";
-import { MODALIDADES } from "../configuracion";
-import { mensajeDeDesembolsos } from "../errores";
-import { useFuenteDeDesembolsos } from "../useDesembolsos";
-import type { BecasPorProgramar as Beca, Calendario, DesembolsoSolicitado, Modalidad, Periodo, Propuesta } from "../tipos";
-import { CampoDestinatario, CampoPeriodo, CLASE_PANEL, fecha, hoy, importe, InsigniaDeEstado, ResultadoDeCarga } from "./piezas";
+import { dinero, pagoFinanciero } from "../configuracion";
+import { useCarga, useFuenteDeDesembolsos } from "../useDesembolsos";
+import { mensaje } from "../errores";
+import type { BecaPorProgramar, Calendario, Destinatario, Modalidad, Plan } from "../tipos";
+import { InsigniaDeEstado } from "./InsigniaDeEstado";
 
-const nuevaFila = (): DesembolsoSolicitado => ({ monto: 0, fecha: hoy(), destinatario: "Becario" });
-
-export function BecasPorProgramar({ periodos, revision, alGuardar }: {
-  periodos: Periodo[]; revision: number; alGuardar: (calendario: Calendario) => void;
-}) {
-  const fuente = useFuenteDeDesembolsos();
-  const [periodo, setPeriodo] = useState("");
-  const [filtro, setFiltro] = useState("");
-  const [beca, setBeca] = useState<Beca>();
-  const [modoAgregar, setModoAgregar] = useState(false);
-  const [calendario, setCalendario] = useState<Calendario>();
-  const [estado, recargar] = useCarga(() => fuente.becasPorProgramar(filtro), [fuente, filtro, revision]);
-
-  function guardado(resultado: Calendario) {
-    setCalendario(resultado);
-    setBeca(undefined);
-    setModoAgregar(false);
-    alGuardar(resultado);
-  }
-
-  return <section className="grid gap-4" aria-label="Becas por programar">
-    <form className={CLASE_PANEL + " sm:grid-cols-[minmax(12rem,18rem)_auto] sm:items-end"} onSubmit={(e) => {
-      e.preventDefault();
-      if (filtro === periodo) recargar();
-      else setFiltro(periodo);
-    }}>
-      <CampoPeriodo id="becas-periodo" valor={periodo} onChange={setPeriodo} periodos={periodos} />
-      <Boton type="submit" variante="secundario" className="justify-self-start">Filtrar becas</Boton>
+export function Ampliacion({ id, actualizar }: { id: string; actualizar: (c: Calendario) => void }) {
+  const f = useFuenteDeDesembolsos();
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  if (!abierto)
+    return (
+      <Boton variante="secundario" onClick={() => setAbierto(true)}>
+        Agregar desembolso
+      </Boton>
+    );
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (ocupado) return;
+        const d = new FormData(e.currentTarget);
+        setOcupado(true);
+        setError("");
+        try {
+          actualizar(
+            await f.agregar(id, {
+              fecha: String(d.get("fecha")),
+              monto: Number(d.get("monto")),
+              destinatario: d.get("destino") as Destinatario,
+            }),
+          );
+          setAbierto(false);
+        } catch (e) {
+          setError(mensaje(e));
+        } finally {
+          setOcupado(false);
+        }
+      }}
+    >
+      <Campo
+        id={"extra-" + id}
+        name="monto"
+        etiqueta="Monto adicional"
+        type="number"
+        min="0.01"
+        step="0.01"
+        required
+      />
+      <Campo id={"fecha-" + id} name="fecha" etiqueta="Fecha adicional" type="date" required />
+      <Campo id={"destino-" + id} name="destino" etiqueta="Destinatario" elemento="seleccion">
+        <option>Becario</option>
+        <option>UniversidadAliada</option>
+      </Campo>
+      {error && <Alerta tono="peligro">{error}</Alerta>}
+      <Boton disabled={ocupado} type="submit">
+        Guardar desembolso
+      </Boton>
+      <Boton variante="secundario" disabled={ocupado} onClick={() => setAbierto(false)}>
+        Cancelar
+      </Boton>
     </form>
-    <ResultadoDeCarga estado={estado} reintentar={recargar}>{(filas) => <Tabla filas={filas} claveDeFila={(f) => f.becaId}
-      mensajeVacio="No hay becas pendientes de programar" columnas={[
-        { clave: "beca", encabezado: "Beca", render: (f) => <span className="break-all">{f.becaId}</span> },
-        { clave: "periodo", encabezado: "Período", render: (f) => f.periodo },
-        { clave: "monto", encabezado: "Monto aprobado", render: (f) => importe(f.montoAprobadoDelPeriodo, f.moneda) },
-        { clave: "acciones", encabezado: "Acciones", render: (f) => <Boton tamano="sm" variante="secundario" onClick={() => {
-          setModoAgregar(false); setBeca(f);
-        }}>{f.tieneDatosDePago ? "Programar" : "Ver datos faltantes"}</Boton> },
-      ]} />}</ResultadoDeCarga>
-    <Boton variante="secundario" className="justify-self-start" onClick={() => {
-      setBeca(undefined); setModoAgregar(true);
-    }}>Agregar a calendario existente</Boton>
-    {beca && <EditorDeCalendario key={beca.becaId} beca={beca} onGuardar={guardado} onCancelar={() => setBeca(undefined)} />}
-    {modoAgregar && <AgregarDesembolso calendario={calendario} onGuardar={guardado} onCancelar={() => setModoAgregar(false)} />}
-    {calendario && <div className={CLASE_PANEL}>
-      <Alerta tono="exito" titulo="Calendario actualizado">Beca {calendario.becaId} · {calendario.periodo}</Alerta>
-      <Tabla filas={calendario.desembolsos} claveDeFila={(d) => d.id} columnas={[
-        { clave: "fecha", encabezado: "Fecha programada", render: (d) => fecha(d.fecha) },
-        { clave: "monto", encabezado: "Monto", render: (d) => importe(d.monto, d.moneda) },
-        { clave: "estado", encabezado: "Estado", render: (d) => <InsigniaDeEstado estado={d.estado} /> },
-      ]} />
-    </div>}
-  </section>;
+  );
 }
-
-function EditorDeCalendario({ beca, onGuardar, onCancelar }: {
-  beca: Beca; onGuardar: (calendario: Calendario) => void; onCancelar: () => void;
-}) {
-  const fuente = useFuenteDeDesembolsos();
+export function BecasPorProgramar() {
+  const f = useFuenteDeDesembolsos();
+  const [periodo, setPeriodo] = useState("");
+  const { datos, aviso, recargar } = useCarga(() => f.becasPorProgramar(periodo), [f, periodo]);
   const [modalidad, setModalidad] = useState<Modalidad>("Mensual");
-  const [propuesta, setPropuesta] = useState<Propuesta>();
-  const [filas, setFilas] = useState<DesembolsoSolicitado[]>([]);
-  const [ocupado, setOcupado] = useState(false);
+  const [plan, setPlan] = useState<Plan & { beca: BecaPorProgramar }>();
+  const [creado, setCreado] = useState<Calendario>();
   const [error, setError] = useState("");
-  const total = filas.reduce((suma, fila) => suma + Math.round(fila.monto * 100), 0) / 100;
-  const excedido = total > (propuesta?.montoAprobado ?? beca.montoAprobadoDelPeriodo);
-
-  async function proponer() {
-    setOcupado(true); setError("");
+  const [ocupado, setOcupado] = useState(false);
+  async function proponer(beca: BecaPorProgramar) {
+    setOcupado(true);
+    setError("");
+    setCreado(undefined);
+    setPlan(undefined);
     try {
-      const datos = await fuente.proponerCalendario(beca.becaId, modalidad);
-      setPropuesta(datos);
-      setFilas(datos.desembolsos.map((d) => ({ monto: d.monto, fecha: d.fecha, destinatario: d.destinatarioTipo })));
-    } catch (e) { setError(mensajeDeDesembolsos(e)); }
-    finally { setOcupado(false); }
+      const r = await f.proponer(beca.becaId, modalidad);
+      setPlan({
+        beca,
+        modalidad: r.modalidad,
+        desembolsos: r.desembolsos.map(({ fecha, monto, destinatarioTipo }) => ({
+          fecha,
+          monto,
+          destinatario: destinatarioTipo,
+        })),
+      });
+    } catch (e) {
+      setError(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
   }
-  async function guardar(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!propuesta || excedido || ocupado || !filas.length) return;
-    setOcupado(true); setError("");
-    try { onGuardar(await fuente.programarCalendario(beca.becaId, propuesta.modalidad, filas)); }
-    catch (e) { setError(mensajeDeDesembolsos(e)); }
-    finally { setOcupado(false); }
-  }
-
-  return <form className={CLASE_PANEL} onSubmit={guardar}>
-    <div>
-      <h2 className="text-titulo-3 text-neutro-tinta">Programar calendario</h2>
-      <p className="break-all text-pequeno text-neutro-texto-2">Beca {beca.becaId} · {beca.periodo}</p>
-    </div>
-    {!beca.tieneDatosDePago ? <Alerta tono="alerta" titulo="Faltan datos de pago">
-      La beca requiere datos de pago para programar desembolsos. Monto aprobado {importe(beca.montoAprobadoDelPeriodo, beca.moneda)}.
-    </Alerta> : <>
-      <div className="grid gap-3 sm:grid-cols-[minmax(14rem,20rem)_auto] sm:items-end">
-        <Campo id="calendario-modalidad" etiqueta="Modalidad" elemento="seleccion" value={modalidad} disabled={ocupado}
-          onChange={(e) => { setModalidad(e.target.value as Modalidad); setPropuesta(undefined); setFilas([]); setError(""); }}>
-          {Object.entries(MODALIDADES).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+  const total = plan?.desembolsos.reduce((s, c) => s + Math.round(c.monto * 100), 0) ?? 0;
+  const excede = plan && total > Math.round(plan.beca.montoAprobadoDelPeriodo * 100);
+  return (
+    <section className="grid min-w-0 gap-4">
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setPeriodo(String(new FormData(e.currentTarget).get("periodo")));
+          setPlan(undefined);
+          setCreado(undefined);
+          setError("");
+        }}
+      >
+        <Campo id="periodo" name="periodo" etiqueta="Periodo" placeholder="2026-1" />
+        <Boton variante="secundario" type="submit" disabled={ocupado}>
+          Filtrar
+        </Boton>
+        <Campo
+          elemento="seleccion"
+          id="modalidad"
+          etiqueta="Modalidad"
+          value={modalidad}
+          disabled={ocupado}
+          onChange={(e) => {
+            setModalidad(e.target.value as Modalidad);
+            setPlan(undefined);
+          }}
+        >
+          <option>Mensual</option>
+          <option value="PorSemestre">Por semestre</option>
+          <option value="PagoDirectoALaUniversidad">Pago directo a la universidad</option>
         </Campo>
-        <Boton variante="secundario" className="justify-self-start" cargando={ocupado && !propuesta} disabled={ocupado}
-          onClick={proponer}>Solicitar propuesta</Boton>
-      </div>
-      {propuesta && <>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-cuerpo">
-          <span>Máximo disponible <strong>{importe(propuesta.montoAprobado, propuesta.moneda)}</strong></span>
-          <span>Total del calendario <strong>{importe(total, propuesta.moneda)}</strong></span>
-        </div>
-        <fieldset className="grid gap-3" disabled={ocupado}>
-          {filas.map((fila, i) => <fieldset key={i} className="grid gap-3 rounded-lg border border-neutro-borde p-3 sm:grid-cols-3">
-            <legend className="px-1 text-pequeno font-semibold">Desembolso {i + 1}</legend>
-            <CamposDeDesembolso datos={fila} onChange={(datos) => setFilas((actual) => actual.map((f, j) => i === j ? datos : f))} />
-            <Boton tamano="sm" variante="fantasma" className="justify-self-start" disabled={filas.length === 1}
-              onClick={() => setFilas((actual) => actual.filter((_, j) => j !== i))}>Quitar desembolso {i + 1}</Boton>
-          </fieldset>)}
-          <Boton variante="secundario" className="justify-self-start" onClick={() => setFilas((actual) => [...actual, nuevaFila()])}>Añadir fila</Boton>
-        </fieldset>
-        {excedido && <Alerta tono="peligro">El monto supera el máximo disponible de {importe(propuesta.montoAprobado, propuesta.moneda)}.</Alerta>}
-      </>}
-    </>}
-    {error && <Alerta tono="peligro">{error}</Alerta>}
-    <div className="flex flex-wrap gap-2">
-      {propuesta && <Boton type="submit" cargando={ocupado} disabled={excedido}>Confirmar calendario</Boton>}
-      <Boton variante="secundario" disabled={ocupado} onClick={onCancelar}>Cerrar</Boton>
-    </div>
-  </form>;
-}
-
-function CamposDeDesembolso({ datos, onChange }: { datos: DesembolsoSolicitado; onChange: (datos: DesembolsoSolicitado) => void }) {
-  const id = useId();
-  return <>
-    <Campo id={id + "-fecha"} etiqueta="Fecha programada" type="date" value={datos.fecha} required
-      onChange={(e) => onChange({ ...datos, fecha: e.target.value })} />
-    <Campo id={id + "-monto"} etiqueta="Monto" type="number" value={datos.monto || ""} min="0.01" step="0.01" required
-      onChange={(e) => onChange({ ...datos, monto: Number(e.target.value) })} />
-    <CampoDestinatario id={id + "-destino"} valor={datos.destinatario} onChange={(destinatario) => onChange({ ...datos, destinatario })} />
-  </>;
-}
-
-function AgregarDesembolso({ calendario, onGuardar, onCancelar }: {
-  calendario?: Calendario; onGuardar: (calendario: Calendario) => void; onCancelar: () => void;
-}) {
-  const fuente = useFuenteDeDesembolsos();
-  const [id, setId] = useState(calendario?.becaId ?? "");
-  const [datos, setDatos] = useState(nuevaFila);
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState("");
-
-  return <form className={CLASE_PANEL} onSubmit={async (e) => {
-    e.preventDefault();
-    if (ocupado) return;
-    setOcupado(true); setError("");
-    try { onGuardar(await fuente.agregarDesembolso(id.trim(), datos)); }
-    catch (e) { setError(mensajeDeDesembolsos(e)); }
-    finally { setOcupado(false); }
-  }}>
-    <h2 className="text-titulo-3 text-neutro-tinta">Agregar desembolso</h2>
-    <fieldset className="grid gap-3 sm:grid-cols-2" disabled={ocupado}>
-      <Campo id="ampliar-beca" etiqueta="Identificador de la beca" value={id} required
-        pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" onChange={(e) => setId(e.target.value)} />
-      <CamposDeDesembolso datos={datos} onChange={setDatos} />
-    </fieldset>
-    {error && <Alerta tono="peligro">{error}</Alerta>}
-    <div className="flex flex-wrap gap-2">
-      <Boton type="submit" cargando={ocupado}>Agregar desembolso</Boton>
-      <Boton variante="secundario" disabled={ocupado} onClick={onCancelar}>Cerrar</Boton>
-    </div>
-  </form>;
+      </form>
+      {aviso ?? (
+        <Tabla
+          filas={datos ?? []}
+          mensajeVacio="Sin becas por programar"
+          columnas={[
+            {
+              clave: "beca",
+              encabezado: "Beca",
+              render: (b) => (
+                <>
+                  <p>{b.becaId}</p>
+                  <Link className="underline" href={pagoFinanciero(b.becarioId)}>
+                    Modificar datos de pago
+                  </Link>
+                </>
+              ),
+            },
+            { clave: "periodo", encabezado: "Periodo", render: (b) => b.periodo },
+            { clave: "monto", encabezado: "Aprobado", render: (b) => dinero(b.montoAprobadoDelPeriodo, b.moneda) },
+            {
+              clave: "accion",
+              encabezado: "Programación",
+              render: (b) => (
+                <>
+                  {!b.tieneDatosDePago && <Alerta tono="alerta">Sin datos de pago del becario</Alerta>}
+                  <Boton
+                    disabled={ocupado || (!b.tieneDatosDePago && modalidad !== "PagoDirectoALaUniversidad")}
+                    onClick={() => proponer(b)}
+                  >
+                    Generar propuesta
+                  </Boton>
+                </>
+              ),
+            },
+          ]}
+        />
+      )}
+      {plan && (
+        <form
+          className="grid gap-4 rounded-xl bg-neutro-superficie p-5"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (ocupado || excede) return;
+            setOcupado(true);
+            setError("");
+            try {
+              setCreado(
+                await f.programar(plan.beca.becaId, { modalidad: plan.modalidad, desembolsos: plan.desembolsos }),
+              );
+              setPlan(undefined);
+              recargar();
+            } catch (e) {
+              setError(mensaje(e));
+            } finally {
+              setOcupado(false);
+            }
+          }}
+        >
+          <h2 className="text-titulo-2">Propuesta · {plan.beca.periodo}</h2>
+          {plan.desembolsos.map((d, i) => {
+            const editar = (cambio: Partial<typeof d>) =>
+              setPlan({
+                ...plan,
+                desembolsos: plan.desembolsos.map((c, j) => (i === j ? { ...c, ...cambio } : c)),
+              });
+            return (
+              <div key={i} className="grid items-end gap-3 md:grid-cols-3">
+                <Campo
+                  id={"m" + i}
+                  etiqueta={"Monto " + (i + 1)}
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={d.monto || ""}
+                  onChange={(e) => editar({ monto: Number(e.target.value) })}
+                />
+                <Campo
+                  id={"f" + i}
+                  etiqueta={"Fecha " + (i + 1)}
+                  type="date"
+                  required
+                  value={d.fecha}
+                  onChange={(e) => editar({ fecha: e.target.value })}
+                />
+                <p>{d.destinatario}</p>
+              </div>
+            );
+          })}
+          <p>
+            Total {dinero(total / 100, plan.beca.moneda)} · Tope{" "}
+            {dinero(plan.beca.montoAprobadoDelPeriodo, plan.beca.moneda)}
+          </p>
+          {excede && <Alerta tono="peligro">El total excede el máximo disponible.</Alerta>}
+          <Boton type="submit" disabled={ocupado || excede || !plan.desembolsos.length}>
+            Confirmar calendario
+          </Boton>
+        </form>
+      )}
+      {error && <Alerta tono="peligro">{error}</Alerta>}
+      {creado && (
+        <>
+          <h2 className="text-titulo-2">Calendario creado</h2>
+          {creado.desembolsos.map((d) => (
+            <p key={d.id}>
+              {d.fecha} · {dinero(d.monto, d.moneda)} · {d.destinatarioTipo} <InsigniaDeEstado estado={d.estado} />
+            </p>
+          ))}
+          <Ampliacion id={creado.becaId} actualizar={setCreado} />
+        </>
+      )}
+    </section>
+  );
 }

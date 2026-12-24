@@ -5,7 +5,7 @@
 - [x] 1.3 Crear `src/Web/src/features/desembolsos/__tests__/resolucionYAlertas.test.tsx` (AAA, 3 segmentos) cubriendo HU-44 (falla con motivo obligatorio, devolución, bandeja por resolver, reprogramación en `Programado`/`Detenido`/`Cancelado`, sin volver atrás) y HU-46 (alertas del coordinador con 2FA, estado vacío y 403).
 - [x] 1.4 Crear `src/Web/src/features/desembolsos/__tests__/reportesFinancieros.test.tsx` (AAA, 3 segmentos) cubriendo HU-50 (reporte síncrono sin datos personales, segundo plano 202 con polling y limpieza al desmontar, descarga CSV/PDF vía `/archivo`, estado `Sin datos` conservando filtros, vista ejecutiva de `Direccion` en `/desembolsos` sin llamadas 403).
 - [x] 1.5 Actualizar `src/Web/src/shared/auth/__tests__/navegacionPorRol.test.ts` para las entradas `/desembolsos/reportes` y `/desembolsos/alertas-suspension`, manteniendo `/desembolsos` intacto.
-- [x] 1.6 Ejecutar la prueba focalizada de la fuente antes de implementar el adaptador y confirmar la fase roja esperada.
+- [x] 1.6 Ejecutar `npm test` en `src/Web` y confirmar la fase roja esperada antes de implementar código de producción.
 
 ## 2. Adaptadores, navegación y utilidades operativas
 

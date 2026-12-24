@@ -1,0 +1,33 @@
+import type * as T from "./tipos";
+export interface FuenteDeSeguimiento {
+  misRenovaciones(id: string): Promise<T.RenovacionesDeBeca>;
+  solicitarRenovacion(id: string): Promise<T.RenovacionDto>;
+  renovaciones(): Promise<T.CasoRenovacion[]>;
+  aprobar(id: string, r: string): Promise<T.Aprobacion>;
+  rechazar(id: string, r: string, motivo: string): Promise<unknown>;
+  tardia(id: string, d: { plazo: string; justificacion: string }): Promise<unknown>;
+  misPausas(id: string): Promise<T.MisPausasDto>;
+  pedirPausa(id: string, d: FormData): Promise<T.PausaDto>;
+  retirar(id: string, s: string): Promise<void>;
+  pausas(): Promise<T.PausaPorEvaluar[]>;
+  justificante(s: string): Promise<Blob>;
+  aprobarPausa(s: string): Promise<unknown>;
+  rechazarPausa(s: string, motivo: string): Promise<unknown>;
+  formulario(id: string, p: string): Promise<T.Formulario>;
+  entregar(d: FormData, id?: string): Promise<T.Acuse>;
+  permanencia(id: string, p: string): Promise<T.Permanencia>;
+  incumplimientos(): Promise<T.Caso[]>;
+  otpConsecuencia(id: string, d: T.Decision): Promise<T.Emision>;
+  decidir(id: string, accion: T.Operacion, d: T.Decision): Promise<T.DecisionRegistrada>;
+  programas(): Promise<T.Programa[]>;
+  becas(programaId: string): Promise<T.Elemento[]>;
+  institucional(id: string, filtros?: T.FiltrosCronologia): Promise<T.Cronologia>;
+  miCronologia(id: string, filtros?: T.FiltrosCronologia): Promise<T.Cronologia>;
+  documento(vista: T.VistaCronologia, id: string, evento: string, documento: string): Promise<Blob>;
+  obtenerMisBecas(): Promise<T.ResumenBeca[]>;
+  suspender(id: string, d: T.Suspension): Promise<T.Procesado>;
+  posponer(id: string, d: T.Posposicion): Promise<T.Procesado>;
+  reactivar(id: string, d: T.Reactivacion): Promise<T.Procesado>;
+  otpRevocacion(id: string, d: T.Revocacion): Promise<T.Emision>;
+  revocar(id: string, d: T.Revocacion & { codigoOtp: string }): Promise<T.Procesado>;
+}

@@ -1,5 +1,7 @@
 # ASCENSO · Área 4 · Desembolsos y Pagos · Documentación DDD
 
+[Diagramas de contexto, agregados, estados y OTP](diagramas.md)
+
 > **Stack de referencia:** .NET Core + PostgreSQL + ORM (EF Core). Cada área es un microservicio propio: la comunicación entre áreas es solo por eventos asíncronos publicados después de guardar (outbox) y por consultas de lectura; no hay transacciones entre áreas (ver [12](12-consistencia-y-concurrencia.md) y la decisión 5 de [15](15-decisiones-y-supuestos.md)).
 
 Esta carpeta contiene el **modelo de dominio** de la capability `desembolsos`. El `spec.md` dice *qué* debe cumplir el sistema; estos documentos dicen *con qué piezas del dominio* se cumple y *dónde vive cada regla*. Cada `Requirement` del `spec.md` debe poder rastrearse a un método de un agregado, un servicio de dominio o un manejador de aplicación (ver [11-casos-de-uso.md](11-casos-de-uso.md)).
