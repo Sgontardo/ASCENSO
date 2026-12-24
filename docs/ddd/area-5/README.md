@@ -1,5 +1,7 @@
 # ASCENSO · Área 5 · Gestión de la Beca
 
+[Diagramas de contexto, agregados, estados, conclusión y proveedores](diagramas.md)
+
 `GestionDeBecas` es el microservicio objetivo de otorgamiento y ciclo de vida de las becas. Abarca desde la emisión de la oferta y la revisión del compromiso hasta el seguimiento académico, la renovación, la pausa y el cierre. Es la fuente del estado legal de `Beca`.
 
 El alcance incorpora **HU-34 a HU-39**, los comandos sobre la beca de **HU-45 a HU-48** y **HU-51 a HU-61**. Abarca **RF-15 a RF-18**, **RF-24 a RF-28** y las transiciones de **RF-21 y RF-22**. Programas conserva la configuración, los fondos, los convenios, el presupuesto y el cupo. Desembolsos administra los pagos y reacciona al estado de la beca. Comunicaciones entrega avisos y Reportería consolida las proyecciones y la auditoría.
