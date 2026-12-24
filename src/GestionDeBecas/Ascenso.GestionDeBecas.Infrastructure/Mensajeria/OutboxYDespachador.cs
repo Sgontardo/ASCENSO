@@ -656,20 +656,26 @@ internal sealed class ProgramadorDeOutboxHostedService(IRecurringJobManager recu
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        var zona = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas") };
+        var zonaId = configuracion["Fundacion:ZonaHoraria"];
+        var zona = new RecurringJobOptions
+        {
+            TimeZone = TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(zonaId) ? "America/Caracas" : zonaId)
+        };
+        var cronCierre = configuracion["ConclusionDeBecas:CronCierre"];
+        var cronFin = configuracion["ConclusionDeBecas:CronFin"];
         recurringJobs.AddOrUpdate<ProcesoDeInicioDePausas>("gestion-becas-inicio-pausas",
             p => p.Ejecutar(CancellationToken.None), "1 0 * * *", zona);
         recurringJobs.AddOrUpdate<ProcesoDeConclusion>("gestion-becas-cierre-ventanas",
-            p => p.Ejecutar(false, CancellationToken.None), configuracion["ConclusionDeBecas:CronCierre"] ?? "5 0 * * *", zona);
+            p => p.Ejecutar(false, CancellationToken.None), string.IsNullOrWhiteSpace(cronCierre) ? "5 0 * * *" : cronCierre, zona);
         recurringJobs.AddOrUpdate<ProcesoDeConclusion>("gestion-becas-fin-periodo",
-            p => p.Ejecutar(true, CancellationToken.None), configuracion["ConclusionDeBecas:CronFin"] ?? "30 0 * * *", zona);
+            p => p.Ejecutar(true, CancellationToken.None), string.IsNullOrWhiteSpace(cronFin) ? "30 0 * * *" : cronFin, zona);
 
         const string alertas = "gestion-becas-alertar-reportes-no-entregados";
         var opciones = configuracion.GetSection("GESTION_BECAS_ALERTAS_REPORTE");
         if (bool.TryParse(opciones["HABILITADO"], out var habilitado) && habilitado)
             recurringJobs.AddOrUpdate<Seguimiento.ProcesoDeAlertasDeReporte>(alertas,
                 p => p.Ejecutar(CancellationToken.None), string.IsNullOrWhiteSpace(opciones["CRON"]) ? "0 8 * * *" : opciones["CRON"]!,
-                new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas") });
+                zona);
         else recurringJobs.RemoveIfExists(alertas);
 
         const string consultas = "gestion-becas-consultar-universidades";

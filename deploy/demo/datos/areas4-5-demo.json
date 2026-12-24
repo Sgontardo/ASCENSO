@@ -1,0 +1,51 @@
+[
+  {
+    "Cuota": 1,
+    "Beca": "Activa",
+    "Dias": -90,
+    "Estado": "Pagado",
+    "Monto": 100
+  },
+  {
+    "Cuota": 2,
+    "Beca": "Activa",
+    "Dias": -60,
+    "Estado": "Pagado",
+    "Monto": 100
+  },
+  {
+    "Cuota": 3,
+    "Beca": "Activa",
+    "Dias": -30,
+    "Estado": "Fallido",
+    "Monto": 100
+  },
+  {
+    "Cuota": 4,
+    "Beca": "Activa",
+    "Dias": -15,
+    "Estado": "Devuelto",
+    "Monto": 100
+  },
+  {
+    "Cuota": 5,
+    "Beca": "Activa",
+    "Dias": 0,
+    "Estado": "Programado",
+    "Monto": 100
+  },
+  {
+    "Cuota": 6,
+    "Beca": "Activa",
+    "Dias": 30,
+    "Estado": "Programado",
+    "Monto": 100
+  },
+  {
+    "Cuota": 7,
+    "Beca": "Suspendida",
+    "Dias": 10,
+    "Estado": "Detenido",
+    "Monto": 100
+  }
+]
