@@ -101,3 +101,61 @@ it("FuenteHttp_Consecuencias_DistingueCodigoDeCodigoOtp", async () => {
   verificar(3, ruta + "/ajustar", "POST", { ...ajuste, codigo: "001234" });
   verificar(4, ruta + "/descartar", "POST", { justificacion: "Error" });
 });
+
+it("FuenteHttp_Renovaciones_DistingueReservaYConflictos", async () => {
+  const { f, verificar, fetch } = preparar();
+  const ruta = beca + "/renovaciones";
+  const pendiente = { codigo: "Renovacion.ReservaEnCurso", mensaje: "En curso", resultadoDeReserva: "Pendiente" };
+  const presupuesto = { codigo: "Renovacion.PresupuestoInsuficiente", montoSolicitado: 900, disponible: 0 };
+  const renovacion = { id, estado: "Aprobada" };
+  fetch
+    .mockResolvedValueOnce(Response.json(renovacion))
+    .mockResolvedValueOnce(Response.json(pendiente, { status: 202 }))
+    .mockResolvedValueOnce(Response.json(presupuesto, { status: 409 }))
+    .mockResolvedValueOnce(Response.json(renovacion, { status: 409 }));
+  const tardia = { plazo: "2099-01-01T12:00:00Z", justificacion: "Revisión" };
+
+  const aprobada = await f.aprobar(id, id);
+  const reserva = await f.aprobar(id, id);
+  await expect(f.aprobar(id, id)).rejects.toMatchObject({
+    estado: 409,
+    extensiones: { montoSolicitado: 900, disponible: 0 },
+  });
+  await expect(f.solicitarRenovacion(id)).rejects.toMatchObject({ estado: 409 });
+  await f.misRenovaciones(id);
+  await f.renovaciones();
+  await f.rechazar(id, id, "Motivo");
+  await f.tardia(id, tardia);
+
+  expect(aprobada).toEqual({ tipo: "Aprobada", renovacion });
+  expect(reserva).toEqual({ tipo: "ReservaEnCurso", reserva: pendiente });
+  verificar(0, ruta + "/" + id + "/aprobar", "POST");
+  verificar(3, ruta, "POST");
+  verificar(4, ruta);
+  verificar(5, base + "/renovaciones");
+  verificar(6, ruta + "/" + id + "/rechazar", "POST", { motivo: "Motivo" });
+  verificar(7, beca + "/solicitud-tardia", "POST", tardia);
+});
+it("FuenteHttp_Pausas_EnviaMultipartRetiroYDescargaPrivada", async () => {
+  const { f, verificar, fetch } = preparar();
+  const ruta = base + "/pausas/" + id;
+  const form = new FormData();
+  fetch.mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(new Response("prueba"));
+
+  await f.retirar(id, id);
+  const archivo = await f.justificante(id);
+  await f.misPausas(id);
+  await f.pedirPausa(id, form);
+  await f.pausas();
+  await f.aprobarPausa(id);
+  await f.rechazarPausa(id, "Revisión");
+
+  expect(archivo.size).toBe(6);
+  verificar(0, mi + "/pausas/" + id + "?becaId=" + id, "DELETE");
+  verificar(1, ruta + "/justificante");
+  verificar(2, mi + "/pausas?becaId=" + id);
+  verificar(3, mi + "/pausas?becaId=" + id, "POST", form);
+  verificar(4, base + "/pausas");
+  verificar(5, ruta + "/aprobar", "POST");
+  verificar(6, ruta + "/rechazar", "POST", { motivo: "Revisión" });
+});
