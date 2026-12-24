@@ -91,8 +91,17 @@ def ejecutar():
         })
         solicitar(c+"/internos/eventos", integracion(), dict(eventoId=nuevo(), tipo="BecarioHabilitado",
             origen="Ascenso.Programas", contenido=dict(becarioId=becario, usuarioId=cuenta_becario)))
-        api("Desembolsos", "pagos", d, {"Hangfire__Habilitado":"true", "EVENTOS_DESTINOS":c+"/internos/eventos"})
-        api("GestionDeBecas", "gestion", g, {"KEYCLOAK_AUDIENCIA":"seguimiento-api",
+        def credenciales_eventos(cliente_id, prefijo):
+            uid = solicitar(admin_url + "clients?clientId=" + cliente_id, admin)[0]["id"]
+            valor = solicitar(admin_url + "clients/" + uid + "/client-secret", admin)["value"]
+            return {prefijo + "_CLIENT_ID": cliente_id, prefijo + "_CLIENT_SECRET": valor}
+
+        api("Desembolsos", "pagos", d, {
+            **credenciales_eventos("desembolsos-eventos", "DESEMBOLSOS_EVENTOS"),
+            "Hangfire__Habilitado":"true", "EVENTOS_DESTINOS":c+"/internos/eventos"})
+        api("GestionDeBecas", "gestion", g, {
+            **credenciales_eventos("gestion-becas-eventos", "GESTION_BECAS_EVENTOS"),
+            "KEYCLOAK_AUDIENCIA":"seguimiento-api",
             "Hangfire__Habilitado":"true", "EVENTOS_DESTINOS":c+"/internos/eventos",
             "GESTION_BECAS_DESEMBOLSOS_EVENTOS_URL":d+"/internos/eventos",
             "GESTION_BECAS_DESEMBOLSOS_CLIENT_ID":cliente, "GESTION_BECAS_DESEMBOLSOS_CLIENT_SECRET":secreto,

@@ -75,7 +75,7 @@ def ejecutar():
                 with urlopen(solicitud) as respuesta:
                     assert respuesta.status == 202
                 assert sql("pagos", f"SELECT diagnostico FROM desembolsos.suspensiones_pendientes WHERE evento_id='{v3}'") == "HU45.BaseFinancieraSinEvidencia"
-                assert sql("pagos", f"SELECT count(*) FROM desembolsos.eventos_procesados WHERE evento_id='{v3}'") == "0"
+                assert sql("pagos", f"SELECT count(*) FROM desembolsos.eventos_procesados WHERE manejador='beca-suspendida' AND evento_id='{v3}'") == "0"
             sql("gestion", f"""INSERT INTO outbox_mensajes
                 (id,tipo,origen,ocurrido_en,correlacion,contenido,creado_en,procesado_en,intentos)
                 VALUES ('{identificador}','{tipo}','Ascenso.GestionDeBecas',now(),'{beca}',
@@ -83,7 +83,7 @@ def ejecutar():
         esperar(lambda: sql("gestion",f"SELECT procesado_en IS NOT NULL FROM outbox_mensajes WHERE id='{v3}'")=="t",180)
         assert entregas == [(v3,202),(v3,202)], entregas
         assert sql("pagos",f"SELECT version_financiera FROM desembolsos.becas_para_pagos WHERE beca_id='{beca}'")=="3"
-        assert sql("pagos",f"SELECT count(*) FROM desembolsos.eventos_procesados WHERE evento_id='{v3}'")=="1"
+        assert sql("pagos",f"SELECT count(*) FROM desembolsos.eventos_procesados WHERE manejador='beca-suspendida' AND evento_id='{v3}'")=="1"
         assert sql("pagos", f"SELECT count(*) FROM desembolsos.suspensiones_pendientes WHERE evento_id='{v3}'") == "0"
         print("C1 OK: JWT real, evidencia v1/v2 del outbox, respuesta perdida y una sola aplicación")
 
