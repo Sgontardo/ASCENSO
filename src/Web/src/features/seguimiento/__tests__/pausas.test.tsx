@@ -54,11 +54,15 @@ it("Justificante_Descarga_RevocaObjetoTemporal", async () => {
   const revocar = vi.fn();
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:local");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(revocar);
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  let nombreDescargado = "";
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    nombreDescargado = this.download;
+  });
 
-  descargar(new Blob(["demo"]), id);
+  descargar(new Blob(["demo"], { type: "application/pdf" }), "justificante-" + id);
 
   expect(click).toHaveBeenCalledOnce();
+  expect(nombreDescargado).toBe(`justificante-${id}.pdf`);
   await waitFor(() => expect(revocar).toHaveBeenCalledWith("blob:local"));
   vi.restoreAllMocks();
 });

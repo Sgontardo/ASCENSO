@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Tabla, EstadoVacio } from "@/shared/ui";
 import { useCarga, useFuenteDeDesembolsos } from "../useDesembolsos";
 function enlaceSeguro(valor: string) {
@@ -37,9 +38,9 @@ export function AlertasDeSuspension() {
                     <>
                       <p>{a.accionEsperada}</p>
                       {href ? (
-                        <a className="underline" href={href}>
+                        <Link className="underline" href={href}>
                           Ver beca
-                        </a>
+                        </Link>
                       ) : (
                         "Enlace no disponible"
                       )}

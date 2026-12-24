@@ -36,7 +36,7 @@ export function BandejaDePausas() {
               disabled={ocupado}
               onClick={() =>
                 ejecutar(async () => {
-                  descargar(await f.justificante(p.solicitudId), p.justificante);
+                  descargar(await f.justificante(p.solicitudId), "justificante-" + p.solicitudId);
                   return "Descarga iniciada.";
                 }, false)
               }

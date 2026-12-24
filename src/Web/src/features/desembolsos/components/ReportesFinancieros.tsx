@@ -93,6 +93,7 @@ function Seguimiento({ inicial }: { inicial: Reporte }) {
         if (
           enlace &&
           (/^https:\/\//i.test(enlace) ||
+            (process.env.NODE_ENV !== "production" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(enlace)) ||
             (modo === "simulado" && /^data:application\/pdf;base64,|^data:text\/csv;/.test(enlace)))
         )
           setUrl(enlace);
