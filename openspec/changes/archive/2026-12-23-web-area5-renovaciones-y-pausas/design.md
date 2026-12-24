@@ -17,11 +17,12 @@ Este cambio amplía `src/Web/src/features/seguimiento/` usando `ClienteHttp` (`b
 ### 1. Contratos HTTP verificados contra `Ascenso.GestionDeBecas.Api`
 
 - **HU-56 (`RenovacionesController`, rol `Becario`):**
+  - `becaId` se resuelve automáticamente mediante `GET /api/seguimiento/mi-beca` (con respaldo de `?becaId=` en la URL y selector si el becario tiene más de una beca).
   - `GET /api/seguimiento/becas/{becaId}/renovaciones` → `RenovacionesDeBecaDto { becaId, estadoDeBeca, periodosRestantes, solicitudes: RenovacionDto[], puedeSolicitar, motivoNoElegibilidad, periodoSiguiente, periodoAcademicoId, montoEstimado, moneda, ventana: { desde, hasta, abierta } | null, solicitudExistente }`.
-  - `POST /api/seguimiento/becas/{becaId}/renovaciones` → `RenovacionDto` (`409` si duplicada).
+  - `POST /api/seguimiento/becas/{becaId}/renovaciones` → `RenovacionDto` (`409` devuelve `RenovacionDto` directo si es duplicada, sin `ProblemDetails`, mapeado a `ErrorDeApi` con `estado: 409`).
 - **HU-57 y HU-58 FA-1 (`RenovacionesController` + `SolicitudesTardiasController`, rol `Coordinador` + 2FA):**
   - `GET /api/seguimiento/renovaciones` → `CasoRenovacion[] { renovacionId, becaId, becarioId, personaId, programaId, periodoActual, periodoSiguiente, periodoAcademicoId, monto, moneda, resultadoDeReserva, reservaEfectiva, permanencia, promedio, promedioMinimo, hayConsecuenciaPendiente, estadoDeEvaluacion, puedeAprobar, puedeRechazar, ultimoDisponibleInformado, disponibleConsultadoEn, historial }`.
-  - `POST /api/seguimiento/becas/{becaId}/renovaciones/{renovacionId}/aprobar` → `200 RenovacionDto`, `202 { codigo: "Renovacion.ReservaEnCurso", mensaje, resultadoDeReserva }`, `409 { codigo: "Renovacion.PresupuestoInsuficiente", montoSolicitado, disponible }` o `503`.
+  - `POST /api/seguimiento/becas/{becaId}/renovaciones/{renovacionId}/aprobar` → unión discriminada exitosa en `ClienteHttp`: `200 RenovacionDto` o `202 { codigo: "Renovacion.ReservaEnCurso", mensaje, resultadoDeReserva }`; en error `409` llega `{ codigo: "Renovacion.PresupuestoInsuficiente", montoSolicitado, disponible }` (disponibles en `ErrorDeApi.extensiones`) o `503`.
   - `POST /api/seguimiento/becas/{becaId}/renovaciones/{renovacionId}/rechazar` → body `{ motivo }`.
   - `POST /api/seguimiento/becas/{becaId}/solicitud-tardia` → body `{ plazo: ISO8601, justificacion }`.
 - **HU-59 (`PausasController`, política `Becario`):**

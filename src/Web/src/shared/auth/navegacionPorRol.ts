@@ -42,6 +42,20 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     roles: ["Coordinador","Direccion","AdministradorFinanciero"],
   },
   {
+    clave: "renovaciones",
+    etiqueta: "Renovaciones",
+    ruta: "/seguimiento/renovaciones",
+    area: "seguimiento",
+    roles: ["Coordinador"],
+  },
+  {
+    clave: "solicitudes-de-pausa",
+    etiqueta: "Solicitudes de pausa",
+    ruta: "/seguimiento/pausas",
+    area: "seguimiento",
+    roles: ["Coordinador"],
+  },
+  {
     clave: "incumplimientos-permanencia",
     etiqueta: "Incumplimientos",
     ruta: "/seguimiento/incumplimientos",

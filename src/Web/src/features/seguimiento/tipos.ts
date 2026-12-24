@@ -125,3 +125,87 @@ export type Decision = Partial<Suspension> & {
 };
 export type Operacion = "confirmar" | "ajustar" | "descartar";
 export type DecisionRegistrada = { estado: string; becaModificada: boolean; motivo?: string | null };
+
+export type RenovacionDto = {
+  id: string;
+  periodoAcademicoId: string;
+  periodo: string;
+  monto: number | null;
+  moneda: string | null;
+  estado: string;
+  resultadoDeReserva: string;
+};
+export type RenovacionesDeBeca = {
+  becaId: string;
+  estadoDeBeca: string;
+  periodosRestantes: number;
+  solicitudes: RenovacionDto[];
+  puedeSolicitar: boolean;
+  motivoNoElegibilidad: string | null;
+  periodoSiguiente: string | null;
+  periodoAcademicoId: string | null;
+  montoEstimado: number | null;
+  moneda: string | null;
+  ventana: { desde: string; hasta: string; abierta: boolean } | null;
+  solicitudExistente: RenovacionDto | null;
+};
+export type CasoRenovacion = {
+  renovacionId: string;
+  becaId: string;
+  becarioId: string;
+  personaId: string;
+  programaId: string;
+  periodoActual: string;
+  periodoSiguiente: string;
+  periodoAcademicoId: string;
+  monto: number | null;
+  moneda: string | null;
+  resultadoDeReserva: string;
+  reservaEfectiva: boolean;
+  permanencia: string | null;
+  promedio: number | null;
+  promedioMinimo: number | null;
+  hayConsecuenciaPendiente: boolean | null;
+  estadoDeEvaluacion: string;
+  puedeAprobar: boolean;
+  puedeRechazar: boolean;
+  ultimoDisponibleInformado: number | null;
+  disponibleConsultadoEn: string | null;
+  historial: { evento: string; fecha: string }[];
+};
+export type ReservaEnCurso = { codigo: "Renovacion.ReservaEnCurso"; mensaje: string; resultadoDeReserva: string };
+export type Aprobacion =
+  | { tipo: "Aprobada"; renovacion: RenovacionDto }
+  | { tipo: "ReservaEnCurso"; reserva: ReservaEnCurso };
+type Intervalo = {
+  solicitudId: string;
+  becaId: string;
+  motivo: string;
+  inicio: string;
+  fin: string;
+  duracionEnDias: number;
+  duracionMaximaAplicadaEnDias: number;
+};
+export type PausaDto = Intervalo & {
+  estado: string;
+  urgente: boolean;
+  solicitadaEn: string;
+  retiradaEn: string | null;
+  tieneJustificante: boolean;
+  puedeRetirar: boolean;
+};
+export type PausaPorEvaluar = Intervalo & {
+  programaId: string;
+  personaId: string;
+  justificante: string;
+  detalleFinancieroDisponible: boolean;
+  hayProgramados: boolean | null;
+};
+export type MisPausasDto = {
+  becaId: string;
+  estadoBeca: string;
+  duracionMaximaDePausaEnDias: number | null;
+  maximoDisponible: boolean;
+  puedeSolicitar: boolean;
+  solicitudes: PausaDto[];
+};

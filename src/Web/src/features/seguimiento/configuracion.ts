@@ -14,3 +14,5 @@ export function hoy() {
   const fecha = new Date();
   return new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
+
+export const dias = (inicio: string, fin: string) => (Date.parse(fin) - Date.parse(inicio)) / 86400000 + 1;

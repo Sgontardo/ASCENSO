@@ -1,3 +1,4 @@
+import { dias } from "./configuracion";
 import type { Caso, DatosAcademicos } from "./tipos";
 import { ErrorDeApi } from "@/shared/api";
 import { estados, type ResumenBeca, type Hito, type EstadoBeca, type Cronologia } from "./tipos";
@@ -84,7 +85,9 @@ export function fuenteSimuladaDeSeguimiento(): FuenteDeSeguimiento {
       detalle: { periodo: periodoActual, incumplidas, reporte: null, historial: [] },
     },
   ];
+  const solicitudes = simularSolicitudes(buscar);
   return {
+    ...solicitudes,
     formulario: async (id, periodo) => {
       const anterior = reportes.get(id + periodo);
       const certificado =
@@ -170,5 +173,172 @@ export function fuenteSimuladaDeSeguimiento(): FuenteDeSeguimiento {
       verificar(d.codigoOtp);
       return registrar(id, "Revocada", "Beca revocada", d.motivo);
     },
+  };
+}
+
+import type { PausaDto, RenovacionDto, CasoRenovacion } from "./tipos";
+function simularSolicitudes(
+  buscar: (id: string) => ResumenBeca,
+): Pick<
+  FuenteDeSeguimiento,
+  | "misRenovaciones"
+  | "solicitarRenovacion"
+  | "renovaciones"
+  | "aprobar"
+  | "rechazar"
+  | "tardia"
+  | "misPausas"
+  | "pedirPausa"
+  | "retirar"
+  | "pausas"
+  | "justificante"
+  | "aprobarPausa"
+  | "rechazarPausa"
+> {
+  const renovaciones = new Map<string, RenovacionDto>();
+  const pausas: PausaDto[] = [];
+  const periodoSiguiente = "2026-2",
+    monto = 950,
+    moneda = "USD",
+    periodoAcademicoId = uid(401);
+  const caso: CasoRenovacion = {
+    becaId: uid(1),
+    renovacionId: uid(402),
+    personaId: uid(403),
+    becarioId: uid(404),
+    programaId,
+    periodoActual,
+    periodoSiguiente,
+    periodoAcademicoId,
+    monto,
+    moneda,
+    resultadoDeReserva: "Pendiente",
+    reservaEfectiva: false,
+    permanencia: "Cumple",
+    promedio: 16,
+    promedioMinimo: 14,
+    hayConsecuenciaPendiente: false,
+    estadoDeEvaluacion: "Pendiente",
+    puedeAprobar: true,
+    puedeRechazar: true,
+    ultimoDisponibleInformado: 2000,
+    disponibleConsultadoEn: new Date().toISOString(),
+    historial: [],
+  };
+  let evaluaciones = [caso];
+  let pendientes = [
+    {
+      solicitudId: uid(410),
+      becaId: uid(1),
+      personaId: uid(403),
+      programaId,
+      motivo: "Tratamiento médico",
+      inicio: "2027-02-01",
+      fin: "2027-02-04",
+      duracionEnDias: 4,
+      duracionMaximaAplicadaEnDias: 10,
+      justificante: "constancia.txt",
+      detalleFinancieroDisponible: true,
+      hayProgramados: true,
+    },
+  ];
+  const resolver = async (s: string) => {
+    pendientes = pendientes.filter((p) => p.solicitudId !== s);
+  };
+  const crear = (id: string, estado: string, resultadoDeReserva: string) => ({
+    id,
+    periodo: periodoSiguiente,
+    periodoAcademicoId,
+    monto,
+    moneda,
+    estado,
+    resultadoDeReserva,
+  });
+  return {
+    misRenovaciones: async (becaId) => {
+      const estadoDeBeca = buscar(becaId).estado,
+        solicitudExistente = renovaciones.get(becaId) ?? null;
+      const puedeSolicitar = estadoDeBeca === "Activa" && !solicitudExistente;
+      return {
+        becaId,
+        estadoDeBeca,
+        periodosRestantes: 2,
+        solicitudes: solicitudExistente ? [solicitudExistente] : [],
+        puedeSolicitar,
+        motivoNoElegibilidad: puedeSolicitar
+          ? null
+          : solicitudExistente
+            ? "Solicitud en revisión"
+            : "Se requiere una beca activa",
+        periodoSiguiente,
+        periodoAcademicoId,
+        montoEstimado: monto,
+        moneda,
+        ventana: { desde: "2026-01-01", hasta: "2026-12-31", abierta: true },
+        solicitudExistente,
+      };
+    },
+    solicitarRenovacion: async (id) => {
+      const r = crear(uid(405), "Pendiente", "Pendiente");
+      renovaciones.set(id, r);
+      return r;
+    },
+    renovaciones: async () => evaluaciones,
+    aprobar: async (id, r) => {
+      evaluaciones = evaluaciones.filter((c) => c.renovacionId !== r);
+      const renovacion = crear(r, "Aprobada", "Reservado");
+      renovaciones.set(id, renovacion);
+      return { tipo: "Aprobada", renovacion };
+    },
+    rechazar: async (id, r) => {
+      evaluaciones = evaluaciones.filter((c) => c.renovacionId !== r);
+      renovaciones.set(id, crear(r, "Rechazada", "Sin reserva"));
+    },
+    tardia: async (id) => buscar(id),
+    misPausas: async (becaId) => {
+      const estadoBeca = buscar(becaId).estado,
+        solicitudes = pausas.filter((p) => p.becaId === becaId);
+      return {
+        becaId,
+        estadoBeca,
+        solicitudes,
+        duracionMaximaDePausaEnDias: 10,
+        maximoDisponible: true,
+        puedeSolicitar: estadoBeca === "Activa" && !solicitudes.some((p) => p.puedeRetirar),
+      };
+    },
+    pedirPausa: async (becaId, d) => {
+      const inicio = String(d.get("inicio")),
+        fin = String(d.get("fin"));
+      const pausa = {
+        becaId,
+        solicitudId: uid(500 + pausas.length),
+        estado: "Pendiente",
+        inicio,
+        fin,
+        motivo: String(d.get("motivo")),
+        duracionEnDias: dias(inicio, fin),
+        duracionMaximaAplicadaEnDias: 10,
+        urgente: false,
+        solicitadaEn: new Date().toISOString(),
+        retiradaEn: null,
+        tieneJustificante: true,
+        puedeRetirar: true,
+      };
+      pausas.push(pausa);
+      return pausa;
+    },
+    retirar: async (id, s) => {
+      const p = pausas.find((p) => p.becaId === id && p.solicitudId === s);
+      if (p) {
+        p.estado = "Retirada";
+        p.puedeRetirar = false;
+        p.retiradaEn = new Date().toISOString();
+      }
+    },
+    pausas: async () => pendientes,
+    justificante: async () => new Blob(["Constancia simulada"], { type: "text/plain" }),
+    aprobarPausa: resolver,
+    rechazarPausa: resolver,
   };
 }

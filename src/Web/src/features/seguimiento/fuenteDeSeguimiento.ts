@@ -1,5 +1,18 @@
 import type * as T from "./tipos";
 export interface FuenteDeSeguimiento {
+  misRenovaciones(id: string): Promise<T.RenovacionesDeBeca>;
+  solicitarRenovacion(id: string): Promise<T.RenovacionDto>;
+  renovaciones(): Promise<T.CasoRenovacion[]>;
+  aprobar(id: string, r: string): Promise<T.Aprobacion>;
+  rechazar(id: string, r: string, motivo: string): Promise<unknown>;
+  tardia(id: string, d: { plazo: string; justificacion: string }): Promise<unknown>;
+  misPausas(id: string): Promise<T.MisPausasDto>;
+  pedirPausa(id: string, d: FormData): Promise<T.PausaDto>;
+  retirar(id: string, s: string): Promise<void>;
+  pausas(): Promise<T.PausaPorEvaluar[]>;
+  justificante(s: string): Promise<Blob>;
+  aprobarPausa(s: string): Promise<unknown>;
+  rechazarPausa(s: string, motivo: string): Promise<unknown>;
   formulario(id: string, p: string): Promise<T.Formulario>;
   entregar(d: FormData, id?: string): Promise<T.Acuse>;
   permanencia(id: string, p: string): Promise<T.Permanencia>;
