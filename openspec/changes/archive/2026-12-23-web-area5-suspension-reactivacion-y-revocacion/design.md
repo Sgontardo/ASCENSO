@@ -26,6 +26,10 @@ El portal frontend usa el stack obligatorio `Next.js 16`, `React 19`, `Tailwind 
 
 ### 2. Contratos HTTP verificados contra `Ascenso.GestionDeBecas.Api`
 
+- **Consultas de lectura sin cambios en C#:**
+  - **Detalle de beca (`/seguimiento/becas/[becaId]`):** NO invocar `GET /api/seguimiento/becas/{becaId}` (`BecasSeguimientoController` exige política M2M `Integracion` y devolvería `403`). En su lugar, hidratar desde `GET /api/seguimiento/becas/{becaId}/linea-de-tiempo` (`LineaDeTiempoController`, política `ConsultarLineaDeTiempoFundacion`: `Coordinador` | `Direccion` | `AdministradorFinanciero` + 2FA), que entrega `becaId`, `estadoBeca`, `periodoActual` y los hitos (incluyendo motivo/acción esperada de suspensión y posposiciones).
+  - **Listado de becas (`/seguimiento/becas`):** Componer desde `GET /api/programas/presupuesto` y `GET /api/programas/historial?programaId=...` filtrando `tipo === "Beca"` (`HistorialDeBecasController`, mismos roles + 2FA), ofreciendo además acceso directo por identificador `becaId`.
+  - **Becas del becario (`obtenerMisBecas`):** Exponer desde la base `GET /api/seguimiento/mi-beca` (`ResumenBeca[]`, política `Becario`) para que las pantallas de Área 5 (`reportes`, `permanencia`, `renovaciones`, `pausas` y `linea-de-tiempo`) resuelvan `becaId` automáticamente (con respaldo de `?becaId=` en URL).
 - **Suspensión y posposición (`SuspensionDeBecasController`, política `SuspenderBeca`: `Coordinador` + 2FA):**
   - `POST /api/seguimiento/becas/{becaId}/suspender` → body `{ motivo, accionEsperada, fechaDeRevision: "YYYY-MM-DD" | null, revisionIndefinida: boolean }`.
   - `POST /api/seguimiento/becas/{becaId}/suspension/posponer-revision` → body `{ nuevaFecha: "YYYY-MM-DD", justificacion }`.
