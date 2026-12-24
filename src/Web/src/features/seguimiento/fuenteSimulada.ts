@@ -30,7 +30,15 @@ export function fuenteSimuladaDeSeguimiento(): FuenteDeSeguimiento {
   ) {
     buscar(id).estado = estado;
     const h: Hito = {
-      tipo: titulo.replaceAll(" ", ""),
+      tipo:
+        titulo === "Beca activa"
+          ? "BecaActivada"
+          : titulo.startsWith("Revisión")
+            ? "FechaDeRevisionModificada"
+            : titulo
+                .split(" ")
+                .map((t) => t.charAt(0).toUpperCase() + t.slice(1))
+                .join(""),
       titulo,
       motivo,
       accionEsperada,
@@ -39,7 +47,7 @@ export function fuenteSimuladaDeSeguimiento(): FuenteDeSeguimiento {
       periodo: periodoActual,
       eventoId: uid(++secuencia),
       actor: { rol: "Coordinador", id: uid(80) },
-      documentos: [],
+      documentos: titulo === "Beca activa" ? [{ clase: "Carta", documentoId: uid(730), enlace: "" }] : [],
     };
     eventos.set(id, [h, ...(eventos.get(id) ?? [])]);
     return { procesado: true };
@@ -53,14 +61,20 @@ export function fuenteSimuladaDeSeguimiento(): FuenteDeSeguimiento {
       b.estado === "Suspendida" ? "Presentar constancia" : null,
     ),
   );
-  const cronologia = (id: string): Cronologia => ({
+  const cronologia = (
+    id: string,
+    { tipo, periodo }: import("./tipos").FiltrosCronologia = {},
+    propia = false,
+  ): Cronologia => ({
     becaId: id,
     estadoBeca: buscar(id).estado,
     periodoActual,
-    vistaParcial: false,
-    aviso: null,
-    proximoPaso: null,
-    hitos: eventos.get(id) ?? [],
+    vistaParcial: id === uid(2),
+    aviso: id === uid(2) ? "No se pudieron consultar los desembolsos. Se muestran los eventos de la beca." : null,
+    proximoPaso: buscar(id).estado === "Activa" ? "Presenta tu reporte académico del periodo." : null,
+    hitos: (eventos.get(id) ?? [])
+      .filter((h) => (!tipo || h.tipo === tipo) && (!periodo || h.periodo === periodo))
+      .map((h) => (propia ? { ...h, actor: undefined, justificacion: undefined } : h)),
   });
   const emitir = async () => ({ venceEn: new Date(Date.now() + 300000).toISOString() });
   function verificar(codigo: string) {
@@ -162,7 +176,9 @@ export function fuenteSimuladaDeSeguimiento(): FuenteDeSeguimiento {
         periodoAcademicoId: uid(88),
         detalleLimitado: false,
       })),
-    institucional: async (id) => cronologia(id),
+    institucional: async (id, d) => cronologia(id, d),
+    miCronologia: async (id, d) => cronologia(id, d, true),
+    documento: async () => new Blob(["Carta simulada de otorgamiento"], { type: "text/plain" }),
     obtenerMisBecas: async () => lista.slice(0, 2),
     suspender: async (id, d) => registrar(id, "Suspendida", "Beca suspendida", d.motivo, d.accionEsperada),
     posponer: async (id, d) =>

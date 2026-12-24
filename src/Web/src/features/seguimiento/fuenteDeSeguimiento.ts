@@ -21,7 +21,9 @@ export interface FuenteDeSeguimiento {
   decidir(id: string, accion: T.Operacion, d: T.Decision): Promise<T.DecisionRegistrada>;
   programas(): Promise<T.Programa[]>;
   becas(programaId: string): Promise<T.Elemento[]>;
-  institucional(id: string): Promise<T.Cronologia>;
+  institucional(id: string, filtros?: T.FiltrosCronologia): Promise<T.Cronologia>;
+  miCronologia(id: string, filtros?: T.FiltrosCronologia): Promise<T.Cronologia>;
+  documento(vista: T.VistaCronologia, id: string, evento: string, documento: string): Promise<Blob>;
   obtenerMisBecas(): Promise<T.ResumenBeca[]>;
   suspender(id: string, d: T.Suspension): Promise<T.Procesado>;
   posponer(id: string, d: T.Posposicion): Promise<T.Procesado>;

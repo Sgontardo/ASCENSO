@@ -209,3 +209,6 @@ export type MisPausasDto = {
   puedeSolicitar: boolean;
   solicitudes: PausaDto[];
 };
+
+export type FiltrosCronologia = { tipo?: string; periodo?: string };
+export type VistaCronologia = "titular" | "institucional";

@@ -1,5 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
+import Link from "next/link";
+import { beca } from "../configuracion";
 import { useParams } from "next/navigation";
 import { useSesion } from "@/shared/auth";
 import { Alerta, Boton, Modal, Campo, ConfirmacionOtp } from "@/shared/ui";
@@ -40,6 +42,9 @@ function Detalle({ id }: { id: string }) {
       <div className="grid gap-2 rounded-xl border border-neutro-borde bg-neutro-superficie p-5">
         <p className="break-all">{id}</p>
         <p>Periodo · {b.periodoActual}</p>
+        <Link className="text-marca-verde underline" href={beca(id) + "/linea-de-tiempo"}>
+          Línea de tiempo
+        </Link>
         <div>
           <InsigniaDeEstadoBeca estado={b.estadoBeca} />
         </div>

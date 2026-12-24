@@ -1,9 +1,12 @@
-export default function PaginaDeSeguimiento() {
+import { Suspense } from "react";
+import { GuardiaDeRuta } from "@/shared/auth/GuardiaDeRuta";
+import { HubMiSeguimiento } from "@/features/seguimiento/components/HubMiSeguimiento";
+export default function Pagina() {
   return (
-    <section className="flex flex-col gap-2">
-      <p className="text-etiqueta uppercase text-neutro-texto-2">Área 5</p>
-      <h1 className="text-titulo-1 text-neutro-tinta">Seguimiento</h1>
-      <p className="text-cuerpo text-neutro-texto-2">Módulo del Área 5 en construcción.</p>
-    </section>
+    <GuardiaDeRuta rolesPermitidos={["Postulante", "Becario"]}>
+      <Suspense fallback={<p>Cargando…</p>}>
+        <HubMiSeguimiento />
+      </Suspense>
+    </GuardiaDeRuta>
   );
 }

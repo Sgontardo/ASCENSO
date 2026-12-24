@@ -68,7 +68,19 @@ export function fuenteHttpDeSeguimiento({
       (await get<{ elementos: Elemento[] }>("/programas/historial" + filtros({ programaId }))).elementos.filter(
         (e) => e.tipo === "Beca",
       ),
-    institucional: (id) => get(beca(id) + "/linea-de-tiempo"),
+    institucional: (id, d = {}) => get(beca(id) + "/linea-de-tiempo" + filtros(d)),
+    miCronologia: (becaId, d = {}) => get(mi + "/linea-de-tiempo" + filtros({ becaId, ...d })),
+    documento: (vista, id, evento, documento) => {
+      const propio = vista === "titular";
+      return archivo(
+        (propio ? mi : beca(id)) +
+          "/linea-de-tiempo/" +
+          encodeURIComponent(evento) +
+          "/documentos/" +
+          encodeURIComponent(documento) +
+          (propio ? filtros({ becaId: id }) : ""),
+      );
+    },
     obtenerMisBecas: () => get(mi),
     suspender: (id, d) => post(beca(id) + "/suspender", d),
     posponer: (id, d) => post(beca(id) + "/suspension/posponer-revision", d),
