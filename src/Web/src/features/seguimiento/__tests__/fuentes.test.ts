@@ -159,3 +159,24 @@ it("FuenteHttp_Pausas_EnviaMultipartRetiroYDescargaPrivada", async () => {
   verificar(5, ruta + "/aprobar", "POST");
   verificar(6, ruta + "/rechazar", "POST", { motivo: "Revisión" });
 });
+
+it("FuenteHttp_CronologiasYDocumentos_SeparaRutasYAutentica", async () => {
+  const { f, verificar, fetch } = preparar();
+  const ruta = "/linea-de-tiempo",
+    doc = ruta + "/" + id + "/documentos/" + id;
+  const filtros = { tipo: "BecaActivada", periodo: "2026 / 1" };
+
+  await f.obtenerMisBecas();
+  await f.miCronologia(id, filtros);
+  await f.institucional(id, filtros);
+  fetch.mockResolvedValueOnce(new Response("demo")).mockResolvedValueOnce(new Response("demo"));
+  const propio = await f.documento("titular", id, id, id);
+  const institucional = await f.documento("institucional", id, id, id);
+
+  verificar(0, mi);
+  verificar(1, mi + ruta + "?becaId=" + id + "&tipo=BecaActivada&periodo=2026+%2F+1");
+  verificar(2, beca + ruta + "?tipo=BecaActivada&periodo=2026+%2F+1");
+  verificar(3, mi + doc + "?becaId=" + id);
+  verificar(4, beca + doc);
+  expect([propio.size, institucional.size]).toEqual([4, 4]);
+});
