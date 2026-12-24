@@ -35,8 +35,15 @@ if (args is ["aislado", ..])
 }
 else if (args is ["sembrar" or "verificar", var archivo, ..])
 {
-    var valores = File.ReadLines(archivo).Select(x => x.Trim()).Where(x => !x.StartsWith('#') && x.Contains('='))
-        .Select(x => x.Split('=', 2)).ToDictionary(x => x[0].Trim(), x => (string?)x[1].Trim().Trim('"', '\''));
+    var valores = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+    foreach (var linea in File.ReadLines(archivo))
+    {
+        var limpia = linea.Trim();
+        if (limpia.StartsWith('#') || !limpia.Contains('=')) continue;
+        var partes = limpia.Split('=', 2);
+        var clave = partes[0].Trim();
+        if (clave.Length > 0) valores[clave] = partes[1].Trim().Trim('"', '\'');
+    }
     var cfg = new ConfigurationBuilder().AddInMemoryCollection(valores).AddEnvironmentVariables().Build();
     if (args.Length > 2 && args[2].Length > 0) cfg["DESEMBOLSOS_CLAVES_RUTA"] = args[2];
     var ruta = cfg["DESEMBOLSOS_CLAVES_RUTA"];

@@ -74,8 +74,11 @@ public static class DependencyInjection
                 sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<Application.Seguimiento.IConsecuencias, Consecuencias>();
         services.TryAddSingleton<IReloj, RelojDelSistema>();
-        services.AddSingleton(_ => TimeZoneInfo.FindSystemTimeZoneById(
-            configuracion["Fundacion:ZonaHoraria"] ?? "America/Caracas"));
+        services.AddSingleton(_ =>
+        {
+            var zonaId = configuracion["Fundacion:ZonaHoraria"];
+            return TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(zonaId) ? "America/Caracas" : zonaId);
+        });
         services.AddHttpClient<IAutorizacionDeSuspension, AutorizacionDeSuspensionHttp>(http =>
         {
             if (Uri.TryCreate(configuracion["AREA7_AUTORIZACION_URL"], UriKind.Absolute, out var url))
