@@ -145,7 +145,7 @@ describe("Contratos de Desembolsos", () => {
 
 it("FuenteHttp_OperacionFinanciera_RespetaRutasCuerposYCorrelacion", async () => {
   const { fuente, verificar, fetch } = preparar();
-  fetch.mockImplementation(async () => Response.json({}));
+  fetch.mockImplementation(async () => Response.json({ desembolsos: [] }));
   const cuota = { monto: 100, fecha: "2026-01-01", destinatario: "Becario" as const };
   const plan = { modalidad: "Mensual" as const, desembolsos: [cuota] };
   const pago = {
@@ -226,4 +226,21 @@ it("FuenteHttp_ReporteAsincrono_AceptaEstado202HastaCompletarse", async () => {
   expect(inicial.estado).toBe("Generando reporte");
   expect(actual.estado).toBe(inicial.estado);
   expect(final.estado).toBe("Sin datos");
+});
+
+it("FuenteHttp_AmpliarCalendario_ActualizaSoloLosPagosDisponiblesParaDevolver", async () => {
+  const { fuente, fetch } = preparar();
+  const cuota = { monto: 10, fecha: "2026-01-01", destinatario: "Becario" as const };
+  const pagado = { id, monto: 30, fecha: cuota.fecha, moneda: "USD", estado: "Pagado",
+    destinatarioId: id, destinatarioTipo: "Becario" };
+  const programado = { ...pagado, id: "otro", estado: "Programado" };
+  fetch
+    .mockResolvedValueOnce(Response.json({ desembolsos: [pagado, programado] }))
+    .mockResolvedValueOnce(Response.json({ desembolsos: [{ ...pagado, estado: "Devuelto" }, programado] }));
+
+  await fuente.agregar(id, cuota);
+  expect(fuente.pagosRecientes()).toEqual([pagado]);
+
+  await fuente.agregar(id, cuota);
+  expect(fuente.pagosRecientes()).toEqual([]);
 });

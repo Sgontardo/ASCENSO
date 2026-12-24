@@ -1,5 +1,5 @@
 import { crearClienteDeAdministracion } from "@/features/identidad/api/clienteDeAdministracion";
-import type { Desembolso, ResultadoPago } from "./tipos";
+import type { Calendario, Desembolso, ResultadoPago } from "./tipos";
 import { financiero, rutaCalendario, rutaRegistro, filtros } from "./configuracion";
 import { ClienteHttp } from "@/shared/api";
 import type { FuenteDeDesembolsos } from "./fuenteDeDesembolsos";
@@ -33,7 +33,14 @@ export function fuenteHttpDeDesembolsos({
     becasPorProgramar: (periodo) => get(raiz + "/becas-por-programar" + filtros({ periodo })),
     proponer: (id, modalidad) => post(rutaCalendario(id) + "/propuesta", { modalidad }),
     programar: (id, plan) => post(rutaCalendario(id), plan),
-    agregar: (id, d) => post(rutaCalendario(id) + "/desembolsos", d),
+    agregar: async (id, d) => {
+      const calendario = await post<Calendario>(rutaCalendario(id) + "/desembolsos", d);
+      for (const desembolso of calendario.desembolsos) {
+        if (desembolso.estado === "Pagado") recientes.set(desembolso.id, desembolso);
+        else recientes.delete(desembolso.id);
+      }
+      return calendario;
+    },
     programados: (q) => get(raiz + "/programados" + filtros(q)),
     solicitarPago: (id, d) => post(rutaRegistro(id) + "/confirmacion/solicitud", d),
     confirmarPago: async (id, d) => {
