@@ -1,57 +1,91 @@
 import { describe, expect, it } from "vitest";
 
-import type { RolAscenso } from "@/shared/auth/tipos";
 import { USUARIOS_DE_PRUEBA } from "@/shared/auth/usuariosDePrueba";
 
-const ROLES_ESPERADOS: RolAscenso[] = [
+const ROLES_OFICIALES = [
   "Postulante",
   "Becario",
   "Coordinador",
   "MiembroDelComite",
   "Direccion",
   "AdministradorFinanciero",
-  "Auditor",
-];
+] as const;
 
 describe("USUARIOS_DE_PRUEBA", () => {
-  it("cubre los 7 roles definidos en RolAscenso", () => {
-    const rolesPresentes = new Set(USUARIOS_DE_PRUEBA.flatMap((u) => u.roles));
+  it("UsuariosDePrueba_RolesDisponibles_ContieneExactamenteLosSeisRolesOficiales", () => {
+    // Arrange
+    const rolesEsperados: string[] = [...ROLES_OFICIALES];
 
-    for (const rol of ROLES_ESPERADOS) {
-      expect(rolesPresentes).toContain(rol);
-    }
+    // Act
+    const rolesPresentes: string[] = USUARIOS_DE_PRUEBA.flatMap((u) => u.roles);
+    const rolesUnicos = [...new Set(rolesPresentes)].sort();
+
+    // Assert
+    expect(rolesUnicos).toEqual([...rolesEsperados].sort());
+    expect(rolesUnicos).toHaveLength(6);
   });
 
-  it("incluye usuarios de prueba para Direccion y Auditor con 2FA y sin Jefatura", () => {
-    const direccion = USUARIOS_DE_PRUEBA.find((u) => u.roles.includes("Direccion"));
-    const auditor = USUARIOS_DE_PRUEBA.find((u) => u.roles.includes("Auditor"));
+  it("UsuariosDePrueba_RolFantasmaAuditor_AusenteDeUsuariosYRoles", () => {
+    // Arrange
+    const roles: string[] = USUARIOS_DE_PRUEBA.flatMap((u) => u.roles);
+    const ids = USUARIOS_DE_PRUEBA.map((u) => u.id);
 
+    // Act
+    const contieneAuditor = roles.includes("Auditor");
+
+    // Assert
+    expect(contieneAuditor).toBe(false);
+    expect(ids).not.toContain("prueba-auditor");
+    expect(JSON.stringify(USUARIOS_DE_PRUEBA)).not.toContain("Auditor");
+  });
+
+  it("UsuariosDePrueba_DireccionConSegundoFactor_SinJefatura", () => {
+    // Arrange
+    const idDireccion = "prueba-direccion";
+
+    // Act
+    const direccion = USUARIOS_DE_PRUEBA.find((u) => u.id === idDireccion);
+
+    // Assert
     expect(direccion).toBeDefined();
+    expect(direccion?.roles).toEqual(["Direccion"]);
     expect(direccion?.conSegundoFactor).toBe(true);
     expect(direccion?.esJefaturaDelComite).toBe(false);
-
-    expect(auditor).toBeDefined();
-    expect(auditor?.conSegundoFactor).toBe(true);
-    expect(auditor?.esJefaturaDelComite).toBe(false);
   });
 
-  it("incluye variantes de MiembroDelComite sin Jefatura y con Jefatura", () => {
-    const miembros = USUARIOS_DE_PRUEBA.filter((u) => u.roles.includes("MiembroDelComite"));
+  it("UsuariosDePrueba_MiembroDelComite_IncluyeVariantesConYSinJefatura", () => {
+    // Arrange
+    const rolComite = "MiembroDelComite";
 
+    // Act
+    const miembros = USUARIOS_DE_PRUEBA.filter((u) => u.roles.includes(rolComite));
+
+    // Assert
     expect(miembros.some((m) => m.esJefaturaDelComite === false)).toBe(true);
     expect(miembros.some((m) => m.esJefaturaDelComite === true)).toBe(true);
   });
 
-  it("tiene identificadores únicos para cada usuario de prueba", () => {
+  it("UsuariosDePrueba_Identificadores_Unicos", () => {
+    // Arrange
     const ids = USUARIOS_DE_PRUEBA.map((u) => u.id);
-    expect(new Set(ids).size).toBe(ids.length);
+
+    // Act
+    const idsUnicos = new Set(ids);
+
+    // Assert
+    expect(idsUnicos.size).toBe(ids.length);
   });
 
-  it("alinea a los usuarios del Área 2 con el programa semilla del backend", () => {
+  it("UsuariosDePrueba_UsuariosArea2_AlineadosConProgramaSemilla", () => {
+    // Arrange
     const programaSemilla = "8a2c5d10-3b4e-4f61-8c70-00000000c0a1";
+    const idsEsperados = ["prueba-coordinador", "prueba-miembro", "prueba-jefatura"];
 
-    for (const id of ["prueba-coordinador", "prueba-miembro", "prueba-jefatura"]) {
-      const usuario = USUARIOS_DE_PRUEBA.find((u) => u.id === id);
+    // Act
+    const usuarios = idsEsperados.map((id) => USUARIOS_DE_PRUEBA.find((u) => u.id === id));
+
+    // Assert
+    for (const usuario of usuarios) {
       expect(usuario?.programas).toEqual([programaSemilla]);
     }
   });

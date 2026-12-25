@@ -19,7 +19,6 @@ const ETIQUETAS_ROL: Record<RolAscenso, string> = {
   MiembroDelComite: "Miembro del comité",
   Direccion: "Dirección",
   AdministradorFinanciero: "Administrador financiero",
-  Auditor: "Auditor",
 };
 
 function PieDeSesion() {

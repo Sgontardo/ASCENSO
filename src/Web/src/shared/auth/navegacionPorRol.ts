@@ -181,7 +181,7 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     etiqueta: "Comunicaciones",
     ruta: "/comunicaciones",
     area: "comunicaciones",
-    roles: ["Direccion", "Auditor"],
+    roles: ["Direccion"],
   },
   {
     clave: "notificaciones",

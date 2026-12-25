@@ -78,3 +78,23 @@ describe("cierre de sesión en Keycloak", () => {
     expect(usuarioDesdeClaims({ sub: "u-1" }, "access", "id.token").idToken).toBe("id.token");
   });
 });
+
+describe("usuarioDesdeClaims", () => {
+  it("UsuarioDesdeClaims_RolAuditorEnRealmAccess_SeDescartaYConservaLosOficiales", async () => {
+    // Arrange
+    const { usuarioDesdeClaims } = await import("../keycloakPkce");
+    const claims = {
+      sub: "u-roles",
+      realm_access: {
+        roles: ["Direccion", "Auditor", "RolDesconocido", "Coordinador de programa"],
+      },
+    };
+
+    // Act
+    const sesion = usuarioDesdeClaims(claims);
+
+    // Assert
+    expect(sesion.roles as string[]).not.toContain("Auditor");
+    expect(sesion.roles).toEqual(["Direccion", "Coordinador"]);
+  });
+});

@@ -13,7 +13,6 @@ const ROLES_CONOCIDOS: RolAscenso[] = [
   "MiembroDelComite",
   "Direccion",
   "AdministradorFinanciero",
-  "Auditor",
 ];
 
 function sinBarraFinal(valor: string): string {
