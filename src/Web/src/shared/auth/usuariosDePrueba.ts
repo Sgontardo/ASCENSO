@@ -75,14 +75,4 @@ export const USUARIOS_DE_PRUEBA: UsuarioSesion[] = [
     conSegundoFactor: true,
     token: "token-simulado",
   },
-  {
-    id: "prueba-auditor",
-    nombre: "Elena Auditora",
-    correo: "elena.auditora@ascenso.local",
-    roles: ["Auditor"],
-    programas: [],
-    esJefaturaDelComite: false,
-    conSegundoFactor: true,
-    token: "token-simulado",
-  },
 ];

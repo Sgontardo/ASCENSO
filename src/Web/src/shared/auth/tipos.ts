@@ -4,8 +4,7 @@ export type RolAscenso =
   | "Coordinador"
   | "MiembroDelComite"
   | "Direccion"
-  | "AdministradorFinanciero"
-  | "Auditor";
+  | "AdministradorFinanciero";
 
 export type ModoAuth = "real" | "simulado";
 

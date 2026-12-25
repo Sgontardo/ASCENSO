@@ -1,0 +1,368 @@
+{
+  "programa": {
+    "nombre": "Beca Ascenso Demo 2026",
+    "descripcion": "Programa de demostración para certificación en vivo de las Áreas 1, 2 y 3.",
+    "cupo": 10,
+    "duracionEnPeriodos": 4,
+    "permiteAcumulacion": true,
+    "exigeCompromiso": true,
+    "cobertura": {
+      "tipo": "Parcial",
+      "porcentaje": 80
+    }
+  },
+  "donante": {
+    "nombre": "Fundación Demo Ascenso",
+    "tipo": "Empresa",
+    "identificacion": "J-12345678-9",
+    "contactoPersona": "María Donante",
+    "contactoCorreo": "donante.demo@ascenso.test",
+    "contactoTelefono": "+58 412-5550101"
+  },
+  "aporte": {
+    "monto": 50000,
+    "referencia": "Acuerdo Demo Área 3 2026"
+  },
+  "universidad": {
+    "nombre": "Universidad Aliada Demo",
+    "identificacion": "J-87654321-0",
+    "contactoNombre": "Carlos Enlace",
+    "contactoCargo": "Coordinador de Enlace",
+    "contactoCorreo": "enlace.demo@universidad.test",
+    "contactoTelefono": "+58 212-5550102",
+    "datosBancarios": {
+      "banco": "Banco Demo",
+      "tipoDeCuenta": "Corriente",
+      "numeroDeCuenta": "01234567890123456789",
+      "titular": "Universidad Aliada Demo"
+    },
+    "convenio": {
+      "resumen": "Convenio marco de cooperación académica para becas de demostración.",
+      "documentoRuta": "demo/areas123/convenio-demo.pdf",
+      "documentoTamanoEnBytes": 2048,
+      "vigenciaInicioDias": -30,
+      "vigenciaFinDias": 365
+    },
+    "carreras": [
+      {
+        "nombre": "Ingeniería Informática",
+        "costo": 1200
+      }
+    ],
+    "integracion": {
+      "urlDeLaApi": "http://localhost:4010/api/universidad-demo",
+      "formatoDeNotas": "Numerica",
+      "escalaMinima": 0,
+      "escalaMaxima": 20
+    }
+  },
+  "configuracion": {
+    "promedioMinimo": 12,
+    "textoDelCompromiso": "El becario se compromete a mantener el rendimiento académico y retribuir a la comunidad universitaria.",
+    "renovacion": {
+      "promedioMinimo": 14,
+      "ventanaDeSolicitudEnDias": 30,
+      "excepcionAConclusionAutomatica": false
+    },
+    "plazos": {
+      "diasParaResponderOferta": 10,
+      "diasParaEntregarCompromiso": 15,
+      "duracionMaximaDePausaEnDias": 30,
+      "diasParaReporteAcademico": 10,
+      "diasDeAntelacionDeRecordatorios": 5
+    }
+  },
+  "oferta": {
+    "montoPorPeriodo": 960,
+    "duracionEnPeriodos": 4,
+    "condiciones": [
+      "Mantener promedio mínimo de 12 puntos",
+      "Entregar el compromiso firmado"
+    ],
+    "diasParaResponder": 10,
+    "cartaRuta": "demo/areas123/carta-oferta-demo.pdf",
+    "cartaTamanoEnBytes": 1024
+  },
+  "becaActiva": {
+    "identificacionBecario": "V-30111222",
+    "nombreBecario": "Becario Demo",
+    "montoReservado": 3840,
+    "compromisoArchivoRuta": "demo/areas123/compromiso-demo.pdf",
+    "compromisoArchivoTamanoEnBytes": 1536
+  },
+  "candidatos": [
+    {
+      "clave": "demo",
+      "numeroReservado": 100,
+      "nombre": "Postulante Demo",
+      "cuentaEsReal": true,
+      "tipoIdentificacion": "V",
+      "numeroIdentificacion": "26111222",
+      "correo": "postulante.demo@ascenso.test",
+      "telefono": "+58 412-5550200",
+      "direccion": "Av. Demo, Caracas",
+      "ingresoFamiliar": 850.5,
+      "integrantes": 5,
+      "condicionAcademica": "Matriculado"
+    },
+    {
+      "clave": "candidato1",
+      "numeroReservado": 101,
+      "nombre": "Ana Candidata",
+      "cuentaEsReal": false,
+      "tipoIdentificacion": "V",
+      "numeroIdentificacion": "27111222",
+      "correo": "candidato1.demo@ascenso.test",
+      "telefono": "+58 412-5550201",
+      "direccion": "Av. Universidad, Caracas",
+      "ingresoFamiliar": 720.25,
+      "integrantes": 4,
+      "condicionAcademica": "Matriculado"
+    },
+    {
+      "clave": "candidato2",
+      "numeroReservado": 102,
+      "nombre": "Luis Candidato",
+      "cuentaEsReal": false,
+      "tipoIdentificacion": "V",
+      "numeroIdentificacion": "28111222",
+      "correo": "candidato2.demo@ascenso.test",
+      "telefono": "+58 412-5550202",
+      "direccion": "Calle Demo, Valencia",
+      "ingresoFamiliar": 640.0,
+      "integrantes": 3,
+      "condicionAcademica": "Matriculado"
+    },
+    {
+      "clave": "candidato3",
+      "numeroReservado": 103,
+      "nombre": "Carla Candidata",
+      "cuentaEsReal": false,
+      "tipoIdentificacion": "V",
+      "numeroIdentificacion": "29111222",
+      "correo": "candidato3.demo@ascenso.test",
+      "telefono": "+58 412-5550203",
+      "direccion": "Av. Principal, Maracaibo",
+      "ingresoFamiliar": 980.75,
+      "integrantes": 6,
+      "condicionAcademica": "Matriculado"
+    },
+    {
+      "clave": "candidato4",
+      "numeroReservado": 104,
+      "nombre": "Pedro Candidato",
+      "cuentaEsReal": false,
+      "tipoIdentificacion": "V",
+      "numeroIdentificacion": "30111222",
+      "correo": "candidato4.demo@ascenso.test",
+      "telefono": "+58 412-5550204",
+      "direccion": "Calle Norte, Barquisimeto",
+      "ingresoFamiliar": 510.5,
+      "integrantes": 2,
+      "condicionAcademica": "Admitido"
+    },
+    {
+      "clave": "candidato5",
+      "numeroReservado": 105,
+      "nombre": "María Candidata",
+      "cuentaEsReal": false,
+      "tipoIdentificacion": "V",
+      "numeroIdentificacion": "31111222",
+      "correo": "candidato5.demo@ascenso.test",
+      "telefono": "+58 412-5550205",
+      "direccion": "Av. Sur, Mérida",
+      "ingresoFamiliar": 1100.0,
+      "integrantes": 4,
+      "condicionAcademica": "Matriculado"
+    }
+  ],
+  "cicloEnCurso": {
+    "numeroReservado": 200,
+    "periodoActualCodigo": "2026-2",
+    "cupo": 10,
+    "aperturaDias": -10,
+    "cierreDias": 20,
+    "limiteSubsanacionDias": 25,
+    "documentos": [
+      {
+        "tipo": "ConstanciaAcademica",
+        "obligatorio": true
+      },
+      {
+        "tipo": "Identificacion",
+        "obligatorio": true
+      },
+      {
+        "tipo": "Referencia",
+        "obligatorio": false
+      }
+    ],
+    "postulaciones": [
+      {
+        "clave": "preparacion",
+        "numeroReservado": 300,
+        "candidatoClave": "demo",
+        "estado": "EnPreparacion",
+        "escenarioDocumentos": "SinCargar"
+      },
+      {
+        "clave": "recibida",
+        "numeroReservado": 301,
+        "candidatoClave": "candidato1",
+        "estado": "Recibida",
+        "escenarioDocumentos": "Cargados",
+        "numero": "POS-2026-000001"
+      },
+      {
+        "clave": "verificacion",
+        "numeroReservado": 302,
+        "candidatoClave": "candidato2",
+        "estado": "EnVerificacion",
+        "escenarioDocumentos": "Mixto",
+        "numero": "POS-2026-000002"
+      },
+      {
+        "clave": "evaluacionDiscrepancia",
+        "numeroReservado": 303,
+        "candidatoClave": "candidato3",
+        "estado": "EnEvaluacion",
+        "escenarioDocumentos": "Aprobados",
+        "numero": "POS-2026-000003"
+      },
+      {
+        "clave": "noElegible",
+        "numeroReservado": 304,
+        "candidatoClave": "candidato4",
+        "estado": "NoElegible",
+        "escenarioDocumentos": "RechazadoObligatorio",
+        "numero": "POS-2026-000004",
+        "motivoNoElegible": "Documentación incompleta",
+        "documentosFaltantes": [
+          "ConstanciaAcademica"
+        ]
+      },
+      {
+        "clave": "evaluacionPendiente",
+        "numeroReservado": 305,
+        "candidatoClave": "candidato5",
+        "estado": "EnEvaluacion",
+        "escenarioDocumentos": "Aprobados",
+        "numero": "POS-2026-000005"
+      }
+    ]
+  },
+  "cicloConsolidado": {
+    "numeroReservado": 201,
+    "periodoAnteriorCodigo": "2025-2",
+    "cupo": 1,
+    "presupuestoDisponible": 50000,
+    "montoEstimado": 1000,
+    "vigenciaListaDeEsperaDias": 30,
+    "aperturaDias": -120,
+    "cierreDias": -90,
+    "limiteSubsanacionDias": -80,
+    "documentos": [
+      {
+        "tipo": "ConstanciaAcademica",
+        "obligatorio": true
+      },
+      {
+        "tipo": "Identificacion",
+        "obligatorio": true
+      },
+      {
+        "tipo": "Referencia",
+        "obligatorio": false
+      }
+    ],
+    "postulaciones": [
+      {
+        "clave": "consolidada1",
+        "numeroReservado": 306,
+        "candidatoClave": "candidato1",
+        "numero": "POS-2025-000101",
+        "nota": 9.0
+      },
+      {
+        "clave": "consolidada2",
+        "numeroReservado": 307,
+        "candidatoClave": "candidato2",
+        "numero": "POS-2025-000102",
+        "nota": 8.0
+      },
+      {
+        "clave": "consolidada3",
+        "numeroReservado": 308,
+        "candidatoClave": "candidato3",
+        "numero": "POS-2025-000103",
+        "nota": 7.0
+      },
+      {
+        "clave": "consolidada4",
+        "numeroReservado": 309,
+        "candidatoClave": "candidato5",
+        "numero": "POS-2025-000104",
+        "nota": 5.0
+      }
+    ]
+  },
+  "evaluacion": {
+    "evaluador1Nombre": "Evaluador Interno Demo",
+    "evaluador2Nombre": "Evaluador Externo Demo",
+    "umbralDiscrepancia": 20,
+    "puntajeMinimoAprobacion": 60,
+    "rubrica": [
+      {
+        "nombre": "Rendimiento académico",
+        "descripcion": "Calificaciones del último periodo",
+        "peso": 40,
+        "minimo": 0,
+        "maximo": 10
+      },
+      {
+        "nombre": "Situación socioeconómica",
+        "descripcion": "Necesidad económica verificada",
+        "peso": 35,
+        "minimo": 0,
+        "maximo": 10
+      },
+      {
+        "nombre": "Participación y compromiso",
+        "descripcion": "Participación comunitaria y compromiso",
+        "peso": 25,
+        "minimo": 0,
+        "maximo": 10
+      }
+    ],
+    "evaluacionesCicloEnCurso": [
+      {
+        "postulacionClave": "evaluacionDiscrepancia",
+        "evaluador": "evaluador1",
+        "nota": 9.0,
+        "comentario": "Desempeño destacado",
+        "estado": "Enviada"
+      },
+      {
+        "postulacionClave": "evaluacionDiscrepancia",
+        "evaluador": "evaluador2",
+        "nota": 5.0,
+        "comentario": "Requiere refuerzo",
+        "estado": "Enviada"
+      },
+      {
+        "postulacionClave": "evaluacionPendiente",
+        "evaluador": "evaluador1",
+        "nota": 8.0,
+        "comentario": "Buen desempeño",
+        "estado": "Enviada"
+      },
+      {
+        "postulacionClave": "evaluacionPendiente",
+        "evaluador": "evaluador2",
+        "nota": null,
+        "comentario": null,
+        "estado": "Asignada"
+      }
+    ]
+  }
+}

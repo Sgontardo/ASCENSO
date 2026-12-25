@@ -354,6 +354,7 @@ services:
         NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION: ${NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION:-false}
         NEXT_PUBLIC_COMUNICACIONES_API_URL: ${NEXT_PUBLIC_COMUNICACIONES_API_URL:-http://localhost:${COMUNICACIONES_PORT:-5006}}
         NEXT_PUBLIC_REPORTERIA_API_URL: ${NEXT_PUBLIC_REPORTERIA_API_URL:-http://localhost:${REPORTERIA_PORT:-5008}}
+        NEXT_PUBLIC_ADMINISTRACION_API_URL: ${NEXT_PUBLIC_ADMINISTRACION_API_URL:-http://localhost:${ADMINISTRACION_PORT:-5007}}
     container_name: ascenso-web
     environment:
       PORT: "3000"
@@ -369,6 +370,9 @@ services:
       programas: { condition: service_started }
       desembolsos: { condition: service_started }
       gestion-de-becas: { condition: service_started }
+      comunicaciones: { condition: service_started }
+      reporteria: { condition: service_started }
+      administracion: { condition: service_started }
       keycloak: { condition: service_started }
     restart: unless-stopped
 

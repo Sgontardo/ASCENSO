@@ -8,7 +8,6 @@ export const ROLES_DEL_PERSONAL: RolAscenso[] = [
   "MiembroDelComite",
   "Direccion",
   "AdministradorFinanciero",
-  "Auditor",
 ];
 
 export function exigeSegundoFactor(usuario: UsuarioSesion): boolean {

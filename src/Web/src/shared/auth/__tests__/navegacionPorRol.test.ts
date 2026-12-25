@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { navegacionPorRol } from "@/shared/auth/navegacionPorRol";
+import { NAVEGACION, navegacionPorRol } from "@/shared/auth/navegacionPorRol";
 import type { RolAscenso, UsuarioSesion } from "@/shared/auth/tipos";
 
 function usuario(roles: RolAscenso[], esJefaturaDelComite = false): UsuarioSesion {
@@ -101,6 +101,43 @@ describe("navegacionPorRol", () => {
 
   it("sin sesión no hay navegación", () => {
     expect(navegacionPorRol(null)).toEqual([]);
+  });
+
+  it("NavegacionPorRol_CatalogoCompleto_SinReferenciasAlRolAuditor", () => {
+    // Arrange
+    const entradas = NAVEGACION.map((item) => ({
+      clave: item.clave,
+      roles: item.roles as string[],
+    }));
+
+    // Act
+    const entradasConAuditor = entradas.filter((item) => item.roles.includes("Auditor"));
+
+    // Assert
+    expect(entradasConAuditor).toEqual([]);
+  });
+
+  it("NavegacionPorRol_Comunicaciones_SoloPermiteDireccion", () => {
+    // Arrange
+    const entradaComunicaciones = NAVEGACION.find((item) => item.clave === "comunicaciones");
+    const rolesSolicitados = [
+      "Postulante",
+      "Becario",
+      "Coordinador",
+      "MiembroDelComite",
+      "AdministradorFinanciero",
+    ] as const;
+
+    // Act
+    const clavesDireccion = navegacionPorRol(usuario(["Direccion"])).map((item) => item.clave);
+    const clavesNoDireccion = rolesSolicitados.map((rol) =>
+      navegacionPorRol(usuario([rol])).some((item) => item.clave === "comunicaciones"),
+    );
+
+    // Assert
+    expect(entradaComunicaciones?.roles).toEqual(["Direccion"]);
+    expect(clavesDireccion).toContain("comunicaciones");
+    expect(clavesNoDireccion).toEqual(rolesSolicitados.map(() => false));
   });
 });
 
