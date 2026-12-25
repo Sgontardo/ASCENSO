@@ -1,0 +1,1040 @@
+{
+  "info": {
+    "_postman_id": "b3f1a2c4-5d6e-4f70-8a91-0c2d3e4f5a6b",
+    "name": "ASCENSO — Universidad Aliada Mock (HU-52)",
+    "description": "Colección Postman v2.1 para el Mock de Universidad Aliada de ASCENSO (HU-52 · Área 5 · Gestión de Becas). Incluye los dos contratos heterogéneos que traduce la fábrica de proveedores (Universidad A en español, escala 0–10; Universidad B en inglés anidado, escala 0–20), el Push M2M del reporte certificado y la verificación de salud del API Gateway YARP. No contiene secretos: complete los tokens y credenciales solo en su entorno local de Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Universidad A — Pull (Escala 0-10 · Español · ProveedorUniversidadA)",
+      "description": "Contrato de la Universidad A: request en español con `identificacion` y `periodo`; response plana con `estadoMatricula`, `promedio` en escala 0–10, `aprobadas`, `reprobadas`, `version` y `referencia`. Implementado por `ProveedorUniversidadA` (Proveedores.cs). Las 6 Saved Examples cubren Certificada, Retiro, Desconocido, Configuracion, Fallo e Invalida para usar con un Postman Mock Server.",
+      "item": [
+        {
+          "name": "1.1 POST Reporte académico — Universidad A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Campos obligatorios del proveedor A', () => {",
+                  "  pm.expect(body).to.have.property('identificacion');",
+                  "  pm.expect(body).to.have.property('universidadId');",
+                  "  pm.expect(body).to.have.property('periodo');",
+                  "  pm.expect(body).to.have.property('estadoMatricula');",
+                  "  pm.expect(body).to.have.property('promedio');",
+                  "  pm.expect(body).to.have.property('aprobadas');",
+                  "  pm.expect(body).to.have.property('reprobadas');",
+                  "  pm.expect(body).to.have.property('version');",
+                  "  pm.expect(body).to.have.property('referencia');",
+                  "});",
+                  "pm.test('Promedio en escala 0..10', () => {",
+                  "  pm.expect(body.promedio).to.be.a('number');",
+                  "  pm.expect(body.promedio).to.be.at.least(0);",
+                  "  pm.expect(body.promedio).to.be.at.most(10);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{universidad_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{universidad_a_url}}",
+              "host": [
+                "{{universidad_a_url}}"
+              ],
+              "path": []
+            },
+            "description": "Pull contra la Universidad A (escala 0–10, español). `ProveedorUniversidadA` envía `{ identificacion, periodo }` con `Authorization: Bearer <token>` y exige como máximo 64 KiB de respuesta, HTTPS fuera de Development y coincidencia exacta de identificación, universidad y periodo."
+          },
+          "response": [
+            {
+              "name": "200 OK — Certificada (Inscrito)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_a_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_a_url}}",
+                  "host": [
+                    "{{universidad_a_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"universidadId\": \"{{universidad_a_id}}\",\n  \"periodo\": \"{{periodo}}\",\n  \"estadoMatricula\": \"Inscrito\",\n  \"promedio\": 8.75,\n  \"aprobadas\": 5,\n  \"reprobadas\": 0,\n  \"version\": 1,\n  \"referencia\": \"UNIVA-2026-2-001\",\n  \"valores\": {}\n}"
+            },
+            {
+              "name": "200 OK — Retiro sin promedio (EstadoConsulta.Retiro)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_a_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_a_url}}",
+                  "host": [
+                    "{{universidad_a_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"universidadId\": \"{{universidad_a_id}}\",\n  \"periodo\": \"{{periodo}}\",\n  \"estadoMatricula\": \"Retirado\",\n  \"version\": 1,\n  \"referencia\": \"UNIVA-2026-2-RETIRO\",\n  \"valores\": {}\n}"
+            },
+            {
+              "name": "404 Not Found — Becario no reconocido (EstadoConsulta.Desconocido)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_a_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_a_url}}",
+                  "host": [
+                    "{{universidad_a_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Becario no reconocido\"\n}"
+            },
+            {
+              "name": "401 Unauthorized — Token inválido (EstadoConsulta.Configuracion)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_a_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_a_url}}",
+                  "host": [
+                    "{{universidad_a_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Token inválido\"\n}"
+            },
+            {
+              "name": "500 Internal Server Error — Fallo del proveedor (EstadoConsulta.Fallo)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_a_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_a_url}}",
+                  "host": [
+                    "{{universidad_a_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "Internal Server Error",
+              "code": 500,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Fallo del proveedor\"\n}"
+            },
+            {
+              "name": "200 OK — Payload inválido / inconsistente (EstadoConsulta.Invalida)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_a_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_a_url}}",
+                  "host": [
+                    "{{universidad_a_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"identificacion\": \"{{identificacion}}\",\n  \"universidadId\": \"00000000-0000-4000-8000-000000000000\",\n  \"periodo\": \"{{periodo}}\",\n  \"estadoMatricula\": \"Inscrito\",\n  \"promedio\": 15,\n  \"aprobadas\": 5,\n  \"reprobadas\": 0,\n  \"version\": 1,\n  \"referencia\": \"UNIVA-2026-2-INVALIDA\",\n  \"valores\": {}\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Universidad B — Pull (Escala 0-20 · Inglés anidado · ProveedorUniversidadB)",
+      "description": "Contrato de la Universidad B: request en inglés y anidado (`student.document`, `periodo`); response con `enrollment.status` (`active` → Inscrito, `inactive` → NoInscrito, `withdrawn` → Retirado), `academic.average` en escala 0–20, `subjects.passed`, `subjects.failed`, `version` y `referencia`. Implementado por `ProveedorUniversidadB` (Proveedores.cs). Las 6 Saved Examples cubren Certificada, Retiro, Desconocido, Configuracion, Fallo e Invalida para usar con un Postman Mock Server.",
+      "item": [
+        {
+          "name": "2.1 POST Reporte académico — Universidad B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Campos obligatorios del proveedor B', () => {",
+                  "  pm.expect(body).to.have.nested.property('student.document');",
+                  "  pm.expect(body).to.have.property('universidadId');",
+                  "  pm.expect(body).to.have.property('periodo');",
+                  "  pm.expect(body).to.have.nested.property('enrollment.status');",
+                  "  pm.expect(body).to.have.nested.property('academic.average');",
+                  "  pm.expect(body).to.have.nested.property('subjects.passed');",
+                  "  pm.expect(body).to.have.nested.property('subjects.failed');",
+                  "  pm.expect(body).to.have.property('version');",
+                  "  pm.expect(body).to.have.property('referencia');",
+                  "});",
+                  "pm.test('Estado de matrícula válido (active|inactive|withdrawn)', () => {",
+                  "  pm.expect(['active', 'inactive', 'withdrawn']).to.include(body.enrollment.status);",
+                  "});",
+                  "pm.test('Promedio en escala 0..20', () => {",
+                  "  pm.expect(body.academic.average).to.be.a('number');",
+                  "  pm.expect(body.academic.average).to.be.at.least(0);",
+                  "  pm.expect(body.academic.average).to.be.at.most(20);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{universidad_b_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{universidad_b_url}}",
+              "host": [
+                "{{universidad_b_url}}"
+              ],
+              "path": []
+            },
+            "description": "Pull contra la Universidad B (escala 0–20, inglés anidado). `ProveedorUniversidadB` envía `{ student: { document }, periodo }` con `Authorization: Bearer <token>` y normaliza el estado de matrícula y los campos anidados al modelo común `EstatusAcademicoNormalizado`."
+          },
+          "response": [
+            {
+              "name": "200 OK — Certificada (active → Inscrito)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_b_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_b_url}}",
+                  "host": [
+                    "{{universidad_b_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"student\": { \"document\": \"{{identificacion}}\" },\n  \"universidadId\": \"{{universidad_b_id}}\",\n  \"periodo\": \"{{periodo}}\",\n  \"enrollment\": { \"status\": \"active\" },\n  \"academic\": { \"average\": 17.5 },\n  \"subjects\": { \"passed\": 5, \"failed\": 0 },\n  \"version\": 1,\n  \"referencia\": \"UNIVB-2026-2-001\",\n  \"valores\": {}\n}"
+            },
+            {
+              "name": "200 OK — Retiro (withdrawn sin academic → EstadoConsulta.Retiro)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_b_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_b_url}}",
+                  "host": [
+                    "{{universidad_b_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"student\": { \"document\": \"{{identificacion}}\" },\n  \"universidadId\": \"{{universidad_b_id}}\",\n  \"periodo\": \"{{periodo}}\",\n  \"enrollment\": { \"status\": \"withdrawn\" },\n  \"version\": 1,\n  \"referencia\": \"UNIVB-2026-2-RETIRO\",\n  \"valores\": {}\n}"
+            },
+            {
+              "name": "404 Not Found — Estudiante no reconocido (EstadoConsulta.Desconocido)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_b_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_b_url}}",
+                  "host": [
+                    "{{universidad_b_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Estudiante no reconocido\"\n}"
+            },
+            {
+              "name": "401 Unauthorized — Token inválido (EstadoConsulta.Configuracion)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_b_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_b_url}}",
+                  "host": [
+                    "{{universidad_b_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Token inválido\"\n}"
+            },
+            {
+              "name": "500 Internal Server Error — Fallo del proveedor (EstadoConsulta.Fallo)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_b_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_b_url}}",
+                  "host": [
+                    "{{universidad_b_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "Internal Server Error",
+              "code": 500,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Fallo del proveedor\"\n}"
+            },
+            {
+              "name": "200 OK — Payload inválido (EstadoConsulta.Invalida)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{universidad_b_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": {\n    \"document\": \"{{identificacion}}\"\n  },\n  \"periodo\": \"{{periodo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{universidad_b_url}}",
+                  "host": [
+                    "{{universidad_b_url}}"
+                  ],
+                  "path": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"student\": { \"document\": \"{{identificacion}}\" },\n  \"universidadId\": \"{{universidad_b_id}}\",\n  \"periodo\": \"{{periodo}}\",\n  \"enrollment\": { \"status\": \"unknown\" },\n  \"academic\": { \"average\": 25 },\n  \"subjects\": { \"passed\": 5, \"failed\": 0 },\n  \"version\": 1,\n  \"referencia\": \"UNIVB-2026-2-INVALIDA\",\n  \"valores\": {}\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. ASCENSO — Push M2M y Salud (HU-52 · Gestión de Becas + Gateway)",
+      "description": "Flujo interno de ASCENSO para HU-52. Primero se obtiene un token M2M con `client_credentials` en Keycloak; luego se registra el reporte académico certificado con `PUT /internos/becas/{becaId}/periodos/{periodoId}/reporte-certificado` directo contra Gestión de Becas (`:5005`); finalmente se verifica la salud del API Gateway YARP (`:5000`). Las rutas `/internos/*` están bloqueadas por diseño en el Gateway (404), por eso el Push M2M no pasa por `:5000`.",
+      "item": [
+        {
+          "name": "3.1 POST Token M2M (Keycloak client_credentials)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token M2M emitido (HTTP 200)', () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('access_token presente', () => {",
+                  "  pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "if (body.access_token) {",
+                  "  pm.environment.set('m2m_access_token', body.access_token);",
+                  "}",
+                  "pm.test('m2m_access_token guardado en el entorno', () => {",
+                  "  pm.expect(pm.environment.get('m2m_access_token')).to.eql(body.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{m2m_client_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{m2m_client_secret}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak_token_url}}",
+              "host": [
+                "{{keycloak_token_url}}"
+              ],
+              "path": []
+            },
+            "description": "Solicita un token de cuenta de servicio a Keycloak. El cliente M2M debe tener `serviceAccountsEnabled`, rol de realm `Integracion` (o `ServicioInterno`) y audiencia `gestion-becas-api`. El script guarda `access_token` en la variable de entorno `m2m_access_token`."
+          },
+          "response": []
+        },
+        {
+          "name": "3.2 PUT Reporte académico certificado (M2M directo a Gestión de Becas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reporte registrado (HTTP 204)', () => {",
+                  "  pm.expect(pm.response.code).to.eql(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{m2m_access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"universidadId\": \"{{universidad_a_id}}\",\n  \"promedio\": 8.75,\n  \"escalaMaxima\": 10,\n  \"materiasAprobadas\": 5,\n  \"materiasReprobadas\": 0,\n  \"matriculaVigente\": true,\n  \"referenciaDeCertificacion\": \"UNIVA-2026-2-001\",\n  \"valores\": {\n    \"creditosInscritos\": { \"numero\": 18 }\n  },\n  \"estadoMatricula\": \"Inscrito\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{gestion_becas_url}}/internos/becas/{{beca_id}}/periodos/{{periodo_id}}/reporte-certificado",
+              "host": [
+                "{{gestion_becas_url}}"
+              ],
+              "path": [
+                "internos",
+                "becas",
+                "{{beca_id}}",
+                "periodos",
+                "{{periodo_id}}",
+                "reporte-certificado"
+              ]
+            },
+            "description": "Registra el reporte académico certificado por la universidad (HU-52). Body alineado con `ReporteAcademicoCertificado` (`Persistencia/ReportesAcademicosCertificados.cs`); `valores` usa `ValorAcademico` (`numero`, `siNo`, `texto`, `archivo`). La API valida la política `Integracion` y que el claim `azp` del JWT coincida con `GESTION_BECAS_REPORTES_CLIENTES:{universidadId}`. Apunta directo a `gestion-de-becas` (`:5005`) porque el Gateway bloquea `/internos/*` con 404."
+          },
+          "response": [
+            {
+              "name": "204 No Content — Reporte registrado",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{m2m_access_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version\": 1,\n  \"universidadId\": \"{{universidad_a_id}}\",\n  \"promedio\": 8.75,\n  \"escalaMaxima\": 10,\n  \"materiasAprobadas\": 5,\n  \"materiasReprobadas\": 0,\n  \"matriculaVigente\": true,\n  \"referenciaDeCertificacion\": \"UNIVA-2026-2-001\",\n  \"valores\": {\n    \"creditosInscritos\": { \"numero\": 18 }\n  },\n  \"estadoMatricula\": \"Inscrito\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{gestion_becas_url}}/internos/becas/{{beca_id}}/periodos/{{periodo_id}}/reporte-certificado",
+                  "host": [
+                    "{{gestion_becas_url}}"
+                  ],
+                  "path": [
+                    "internos",
+                    "becas",
+                    "{{beca_id}}",
+                    "periodos",
+                    "{{periodo_id}}",
+                    "reporte-certificado"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            },
+            {
+              "name": "403 Forbidden — azp distinto al configurado en GESTION_BECAS_REPORTES_CLIENTES:<universidadId>",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{m2m_access_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version\": 1,\n  \"universidadId\": \"{{universidad_a_id}}\",\n  \"promedio\": 8.75,\n  \"escalaMaxima\": 10,\n  \"materiasAprobadas\": 5,\n  \"materiasReprobadas\": 0,\n  \"matriculaVigente\": true,\n  \"referenciaDeCertificacion\": \"UNIVA-2026-2-001\",\n  \"valores\": {\n    \"creditosInscritos\": { \"numero\": 18 }\n  },\n  \"estadoMatricula\": \"Inscrito\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{gestion_becas_url}}/internos/becas/{{beca_id}}/periodos/{{periodo_id}}/reporte-certificado",
+                  "host": [
+                    "{{gestion_becas_url}}"
+                  ],
+                  "path": [
+                    "internos",
+                    "becas",
+                    "{{beca_id}}",
+                    "periodos",
+                    "{{periodo_id}}",
+                    "reporte-certificado"
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            },
+            {
+              "name": "409 Conflict — Versión obsoleta o inválida",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{m2m_access_token}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"version\": 1,\n  \"universidadId\": \"{{universidad_a_id}}\",\n  \"promedio\": 8.75,\n  \"escalaMaxima\": 10,\n  \"materiasAprobadas\": 5,\n  \"materiasReprobadas\": 0,\n  \"matriculaVigente\": true,\n  \"referenciaDeCertificacion\": \"UNIVA-2026-2-001\",\n  \"valores\": {\n    \"creditosInscritos\": { \"numero\": 18 }\n  },\n  \"estadoMatricula\": \"Inscrito\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{gestion_becas_url}}/internos/becas/{{beca_id}}/periodos/{{periodo_id}}/reporte-certificado",
+                  "host": [
+                    "{{gestion_becas_url}}"
+                  ],
+                  "path": [
+                    "internos",
+                    "becas",
+                    "{{beca_id}}",
+                    "periodos",
+                    "{{periodo_id}}",
+                    "reporte-certificado"
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "3.3 GET Salud del API Gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway saludable (HTTP 200)', () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "pm.test('Cabecera X-Correlation-Id presente', () => {",
+                  "  pm.expect(pm.response.headers.has('X-Correlation-Id')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-Correlation-Id')).to.not.be.empty;",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta de salud del Gateway', () => {",
+                  "  pm.expect(body.estado).to.eql('Saludable');",
+                  "  pm.expect(body.servicio).to.eql('Ascenso.Gateway.Api');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/salud",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "salud"
+              ]
+            },
+            "description": "Comprueba que el API Gateway YARP responde en `:5000`: HTTP 200, cabecera `X-Correlation-Id` y cuerpo con `estado: Saludable` y `servicio: Ascenso.Gateway.Api`. Nota: las rutas `/internos/*` (incluido `/internos/becas/.../reporte-certificado`) están bloqueadas por diseño en el Gateway con 404 mediante `BloqueoSuperficieInternaMiddleware`; por eso el Push M2M del request 3.2 apunta directamente a `gestion-de-becas` (`:5005`), que expone la superficie interna y el YARP solo publica `/api/seguimiento/**`."
+          },
+          "response": [
+            {
+              "name": "200 OK — Gateway saludable",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gateway_url}}/salud",
+                  "host": [
+                    "{{gateway_url}}"
+                  ],
+                  "path": [
+                    "salud"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Correlation-Id",
+                  "value": "correlacion-demo-001"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"estado\": \"Saludable\",\n  \"servicio\": \"Ascenso.Gateway.Api\",\n  \"clusters\": [\n    \"postulaciones\",\n    \"evaluacion\",\n    \"programas\",\n    \"desembolsos\",\n    \"gestion-de-becas\",\n    \"comunicaciones\",\n    \"reporteria\",\n    \"administracion\"\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -30,6 +30,59 @@ src/Evaluacion/
 
 El dominio no conoce el reloj del sistema: los métodos reciben `DateTimeOffset ahora`, que el handler obtiene de `IReloj`.
 
+## Vista hexagonal del microservicio
+
+```mermaid
+flowchart LR
+    subgraph ENTRADA["Adaptadores de entrada"]
+        CTRL["Controladores HTTP en Ascenso.Evaluacion.Api"]
+        JWT["Autenticación JWT Keycloak, políticas y ContextoDeUsuarioMiddleware"]
+        JOBS["Trabajos Hangfire: despacho de outbox, alertas de revisión y vencimiento, cierre de listas"]
+    end
+
+    subgraph APP["Capa Application"]
+        BEH["Pipeline MediatR, FluentValidation y behaviors: RegistroTecnico, Autorizacion, AlcanceDelPrograma, Validacion, Transaccion"]
+        HAND["Handlers de comandos y consultas"]
+        PORTS["Puertos de salida: repositorios, lecturas CQRS, IAutorizacion, IDirectorioDeEvaluadores, catálogos, condiciones, conflictos, unidad de trabajo y publicación"]
+    end
+
+    subgraph DOM["Capa Domain sin dependencias externas"]
+        AGG["Agregados: ComiteEvaluador, CicloDeEvaluacion, Evaluacion, Ranking, ListaDeEspera"]
+        VO["Value Objects: Puntaje, Justificacion, Dinero e identificadores tipados"]
+        EVT["Eventos de dominio e IEventoDeDominio"]
+        SRV["Servicios de dominio: ServicioDeAsignacion, ServicioDeConsolidacion, PoliticaDeLineaDeCorte, PoliticaDeVisibilidad"]
+    end
+
+    subgraph INFRA["Capa Infrastructure"]
+        EF["EvaluacionDbContext, EF Core, Npgsql, esquema evaluacion y migraciones"]
+        REPO["Repositorios, lecturas CQRS y RegistroDeEventosProcesados"]
+        UOW["UnidadDeTrabajo: SaveChanges, bitácora y outbox en la misma transacción"]
+        OUTBOX["DespachadorDeOutbox, Hangfire PostgreSQL, PublicadorDeIntegracionHttp y PublicadorDeEventosAutenticados"]
+        ACL["Adaptadores ACL: CatalogoDeCiclosHttp, CatalogoDePostulacionesHttp, ConsultaDeExpedienteHttp, CondicionesDelProgramaHttp, ConflictosDelCoordinadorHttp, AutorizacionHttp y DirectorioDeEvaluadoresKeycloak"]
+        SIM["Adaptadores simulados solo en Development: AutorizacionSimulada, directorios y catálogos simulados"]
+    end
+
+    CTRL --> BEH
+    JWT --> CTRL
+    JOBS -->|"ISender"| BEH
+    BEH --> HAND
+    HAND --> AGG
+    HAND --> PORTS
+    AGG --> VO
+    AGG --> EVT
+    AGG --> SRV
+    PORTS -.->|"implementados por"| REPO
+    PORTS -.->|"implementados por"| UOW
+    PORTS -.->|"implementados por"| ACL
+    REPO --> EF
+    UOW --> EF
+    OUTBOX --> EF
+    ACL -->|"HTTP y Keycloak hacia Áreas 1, 3 y 7"| EXT["Servicios externos"]
+    SIM -.->|"reemplazan en Development"| ACL
+```
+
+El dominio no referencia `Application`, `Infrastructure`, ASP.NET Core ni EF Core; lo protege `DependenciasEntreCapasTests` con NetArchTest. Las dependencias apuntan hacia el dominio y la infraestructura implementa los puertos definidos en la capa de aplicación.
+
 Regla protegida con un test (Clase 09, slide 31):
 
 ```csharp

@@ -39,6 +39,8 @@ jobs:
             solucion: src/Reporteria/Ascenso.Reporteria.sln
           - servicio: Administracion
             solucion: src/Administracion/Ascenso.Administracion.sln
+          - servicio: Gateway
+            solucion: src/Gateway/Ascenso.Gateway.sln
     steps:
       - name: Checkout
         uses: actions/checkout@v4

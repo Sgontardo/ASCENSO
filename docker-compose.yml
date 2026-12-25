@@ -327,11 +327,32 @@ services:
     depends_on: { postgres: { condition: service_healthy }, keycloak: { condition: service_started } }
     restart: unless-stopped
 
-  # gateway:              # API Gateway (YARP) · :5000 · fase 5
-  #   build: ./src/Gateway
-  #   env_file: .env
-  #   ports: ["5000:8080"]
-  #   depends_on: [postulacion, evaluacion, programas, desembolsos, seguimiento, comunicaciones, reporteria, administracion]
+  gateway:                # API Gateway (YARP) · :5000 · fase 5
+    build: ./src/Gateway
+    container_name: ascenso-gateway
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GATEWAY_CORS_ORIGENES: ${GATEWAY_CORS_ORIGENES:-http://localhost:3000}
+      ReverseProxy__Clusters__postulaciones__Destinations__principal__Address: http://postulacion:8080
+      ReverseProxy__Clusters__evaluacion__Destinations__principal__Address: http://evaluacion:8080
+      ReverseProxy__Clusters__programas__Destinations__principal__Address: http://programas:8080
+      ReverseProxy__Clusters__desembolsos__Destinations__principal__Address: http://desembolsos:8080
+      ReverseProxy__Clusters__gestion-de-becas__Destinations__principal__Address: http://gestion-de-becas:8080
+      ReverseProxy__Clusters__comunicaciones__Destinations__principal__Address: http://comunicaciones:8080
+      ReverseProxy__Clusters__reporteria__Destinations__principal__Address: http://reporteria:8080
+      ReverseProxy__Clusters__administracion__Destinations__principal__Address: http://administracion:8080
+    ports: ["${GATEWAY_PORT:-5000}:8080"]
+    depends_on:
+      postulacion: { condition: service_started }
+      evaluacion: { condition: service_started }
+      programas: { condition: service_started }
+      desembolsos: { condition: service_started }
+      gestion-de-becas: { condition: service_started }
+      comunicaciones: { condition: service_started }
+      reporteria: { condition: service_started }
+      administracion: { condition: service_started }
+    restart: unless-stopped
 
   web:                    # Portal (React + Next.js) · :3000 · rewrites /api/postulaciones y /api/programas
     build:

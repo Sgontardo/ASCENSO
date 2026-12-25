@@ -74,3 +74,30 @@ Asignada ──GuardarBorrador──► EnBorrador ──Enviar──► Enviada
 - **Fábrica:** `Evaluacion.Asignar(cicloId, programaId, postulacionId, postulanteId, evaluadorId, fechaLimite, ahora)` (HU-16: nace Asignada → `EvaluadorAsignado` con la fecha límite) y `Evaluacion.AsignarAdicional(cicloId, programaId, postulacionId, postulanteId, evaluadorId, fechaLimite, ahora)` (HU-22 → `EvaluacionAdicionalSolicitada` con `ProgramaId` y `CicloId`, sin abrir ni alterar el periodo de revisión).
 - La regla de qué evaluadores pueden asignarse (activos, sin conflicto en el ciclo, sin una evaluación previa de la postulación, mínimo o excepción) vive en `ServicioDeAsignacion` (12), no en este agregado.
 - Por D-A2-02, los `…Exception` de este archivo se implementan como `Error` dentro de un `Result`, y los métodos reciben `ahora`, no `IReloj` (17).
+
+## Máquina de estados de Evaluacion
+
+```mermaid
+stateDiagram-v2
+    [*] --> Asignada : Evaluacion.Asignar o AsignarAdicional
+    Asignada --> Asignada : DeclararSinConflicto
+    Asignada --> EnBorrador : GuardarBorrador
+    Asignada --> Enviada : Enviar con notas completas
+    Asignada --> Anulada : DeclararConflicto o AnularPorDesactivacionDelMiembro
+    EnBorrador --> EnBorrador : GuardarBorrador reemplaza notas
+    EnBorrador --> Enviada : Enviar con notas completas y en rango
+    EnBorrador --> Anulada : DeclararConflicto o AnularPorDesactivacionDelMiembro
+    Enviada --> Anulada : DeclararConflicto con revisión abierta o adicional vigente
+    Anulada --> [*]
+    note right of Enviada
+      Inmodificable: GuardarBorrador y Enviar devuelven YaEnviada.
+      La discrepancia no es estado de Evaluacion: la detecta Ranking al consolidar
+      con DiscrepanciaDetectada y se resuelve en Ranking por decisión o evaluación adicional.
+    end note
+    note right of Anulada
+      MotivoDeAnulacion: Conflicto o MiembroDesactivado.
+      No cuenta para el mínimo ni para el consolidado.
+      Una evaluación adicional vencida conserva su estado y registra
+      EvaluacionAdicionalVencida una sola vez.
+    end note
+```

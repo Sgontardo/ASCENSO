@@ -47,6 +47,30 @@ Dentro de este contexto, **Postulación** significa solo esto: *algo que se eval
         Núcleo compartido (Shared Kernel) con A3 y A4: el Value Object `Dinero`.
 ```
 
+### Context Map en Mermaid
+
+```mermaid
+flowchart LR
+  ADM["Administración · Área 7: Identidad, Autorización, Conflictos y Calendario"]
+  POS["Postulaciones · Área 1"]
+  PRO["Programas y Fondos · Área 3"]
+  EVA["Evaluación · Área 2"]
+  COM["Comunicaciones · Área 6"]
+  REP["Reportería y Auditoría · Área 6"]
+
+  ADM -->|"Conformist: JWT, rol y 2FA"| EVA
+  ADM -->|"OHS + ACL: autorización dinámica y conflictos del Coordinador"| EVA
+  POS -->|"Customer-Supplier: PostulacionEnEvaluacion, catálogo de ciclos y expediente"| EVA
+  EVA -->|"Published Language: RankingEmitido, PostulacionRechazada y ListaDeEsperaCerrada"| POS
+  PRO -->|"Customer-Supplier + ACL: condiciones de otorgamiento, cupo y presupuesto"| EVA
+  EVA -->|"Published Language: RankingEmitido y PostulanteDeListaDeEsperaPropuesto"| PRO
+  PRO -->|"Published Language: OfertaEmitida, OfertaRechazada, OfertaExpirada y BecaRevocada"| EVA
+  EVA -->|"Published Language: eventos de dominio por outbox"| COM
+  EVA -->|"Published Language: eventos y RegistroDeBitacora"| REP
+```
+
+Relaciones del diagrama: Evaluación consume de Postulaciones y Programas por puertos con capa anticorrupción (`ICatalogoDeCiclos`, `ICatalogoDePostulaciones`, `IConsultaDeExpediente`, `ICondicionesDelPrograma`), de Administración toma identidad/autorización como conformista y conflictos por ACL (`IConflictosDelCoordinador`), y publica hechos hacia Postulaciones, Programas, Comunicaciones y Reportería. Con Desembolsos no existe integración directa.
+
 | Relación | Patrón | Qué fluye | Notas de implementación |
 |---|---|---|---|
 | Postulación ↔ Evaluación | **Sociedad** (Partnership) | A1 → A2: `PostulacionEnEvaluacion` (también tras la anulación de No elegible, HU-11). A2 → A1: `RankingEmitido` (rechazadas por puntaje mínimo), `ListaDeEsperaCerrada`. | El mismo equipo coordina la máquina de estados de la postulación. **Solo A1 cambia el estado** de la postulación: al recibir los eventos de A2, su agregado `Postulacion` pasa a Rechazada y registra `PostulacionRechazada`. |
