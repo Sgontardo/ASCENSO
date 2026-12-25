@@ -43,11 +43,13 @@ public sealed class PostulanteTests
 
         evento.Identificacion.Should().Be("V-12345678");
         var json = System.Text.Json.JsonSerializer.Serialize(evento, evento.GetType());
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        doc.RootElement.EnumerateObject().Select(p => p.Name)
+            .Should().BeEquivalentTo(["EventoId", "PostulanteId", "CuentaId", "Identificacion", "OcurridoEn"]);
         json.Should().Contain("V-12345678")
             .And.NotContain("ana@correo.com")
             .And.NotContain("04121234567")
             .And.NotContain("Calle 1")
-            .And.NotContain("500")
             .And.NotContain("ingresoFamiliar")
             .And.NotContain("integrantes");
     }
@@ -61,7 +63,7 @@ public sealed class PostulanteTests
             postulante.Identificacion,
             DatosDeContacto.Crear("otra@correo.com", "04990001122", "Calle 2").Valor,
             postulante.Academicos,
-            DatosSocioeconomicos.Crear(999m, 6).Valor);
+            DatosSocioeconomicos.Crear(98765.43m, 6).Valor);
 
         postulante.Actualizar(nuevosDatos, Ahora.AddMinutes(5));
         var evento = postulante.Eventos.Should().ContainSingle()
@@ -69,12 +71,14 @@ public sealed class PostulanteTests
 
         evento.Identificacion.Should().Be("V-12345678");
         var json = System.Text.Json.JsonSerializer.Serialize(evento, evento.GetType());
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        doc.RootElement.EnumerateObject().Select(p => p.Name)
+            .Should().BeEquivalentTo(["EventoId", "PostulanteId", "CuentaId", "Identificacion", "CamposCambiados", "OcurridoEn"]);
         json.Should().Contain("V-12345678")
             .And.NotContain("otra@correo.com")
             .And.NotContain("04990001122")
             .And.NotContain("Calle 2")
-            .And.NotContain("999")
-            .And.NotContain("1000");
+            .And.NotContain("98765.43");
     }
 
     [Fact]
