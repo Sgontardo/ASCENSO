@@ -54,3 +54,47 @@ Reglas de `ResolverCasoLimite` (HU-23, `RD-96` a `RD-100`):
 - Cada seleccionada lleva `Justificacion` no vacía (si falta → `"Es obligatorio justificar la decisión final"`, CA-23.3, FA-3).
 - La suma de montos cabe en el presupuesto restante (FA-5).
 - En presupuesto insuficiente se permite dejar el cupo sin asignar (con justificación general no vacía, FA-1) o elegir una o más posteriores que sí caben; las seleccionadas pasan a `DentroDelCorte`, las que no cupieron (o empatadas no elegidas) encabezan `ListaDeEspera`, se renumeran posiciones y se recalcula `LineaDeCorte` (CA-23.4, RD-97, RD-98).
+
+## Estados del ranking
+
+```mermaid
+stateDiagram-v2
+    [*] --> Preliminar : Ranking.Consolidar con revisión Cerrada
+    Preliminar --> Preliminar : Recalcular
+    Preliminar --> Preliminar : ResolverDiscrepanciaPorDecision o por evaluación adicional
+    Preliminar --> Preliminar : ResolverCasoLimite
+    Preliminar --> Emitido : Emitir sin discrepancias ni empates bloqueantes
+    Emitido --> [*]
+    note right of Emitido
+      Emitido es definitivo e inmodificable.
+      RankingEmitido crea ListaDeEspera.Conformar y PostulacionRechazada
+      para las posiciones BajoPuntajeMinimo.
+    end note
+```
+
+## Cálculo, desempate y línea de corte
+
+```mermaid
+flowchart LR
+    A["Evaluaciones Enviadas por postulación"] --> B["ServicioDeConsolidacion: promedio simple sin Anuladas"]
+    B --> C{"¿Diferencia mayor al umbral de la rúbrica?"}
+    C -->|"Sí"| D["Posición con Discrepancia sin resolver"]
+    C -->|"No"| E["Orden: puntaje descendente, RecibidaEn ascendente y PostulacionId"]
+    D --> E
+    E --> F{"¿Puntaje mínimo de aprobación configurado?"}
+    F -->|"No lo alcanza"| G["Ubicación BajoPuntajeMinimo"]
+    F -->|"Lo alcanza o no configurado"| H["PoliticaDeLineaDeCorte agrupa por puntaje"]
+    H --> I{"¿El grupo cabe en cupo y presupuesto?"}
+    I -->|"Sí"| J["Ubicación DentroDelCorte"]
+    I -->|"No y hay empate"| K["CasoLimite Empate"]
+    I -->|"No cabe en presupuesto"| L["CasoLimite PresupuestoInsuficiente"]
+    H -->|"Sin cupo o presupuesto"| M["Corte en cero con alerta y todos a ListaDeEspera"]
+    J --> N["Ranking Preliminar"]
+    K --> N
+    L --> N
+    M --> N
+    G --> N
+    N --> O{"¿PuedeEmitirse?"}
+    O -->|"Sin discrepancias y sin Empate pendiente"| P["Ranking Emitido"]
+    O -->|"No"| Q["Resolver discrepancias o casos límite antes de emitir"]
+```

@@ -69,3 +69,42 @@ public class Rubrica
 - **Fábrica:** `CicloDeEvaluacion.Abrir(cicloId, programaId, aperturaDelCiclo)` crea el ciclo con rúbrica en Borrador. La crea el caso de uso `GuardarRubricaDelCiclo` la primera vez, después de comprobar el ciclo de postulación con `ICatalogoDeCiclos` (RD-46).
 - **Copia del ciclo anterior (HU-15 paso 2):** es la consulta `ObtenerRubricaDelCicloAnterior` (RD-45), no una fábrica. Devuelve la rúbrica Vigente o Congelada del ciclo más reciente del programa, con el puntaje mínimo, y no crea un Borrador.
 - La rúbrica se fija **por ciclo** para no alterar evaluaciones de ciclos pasados (nota de HU-15).
+
+## Estados de la rúbrica
+
+```mermaid
+stateDiagram-v2
+    [*] --> Borrador : CicloDeEvaluacion.Abrir
+    Borrador --> Vigente : GuardarRubrica valida y suma de pesos igual a 100
+    Vigente --> Vigente : GuardarRubrica con cambios emite RubricaModificada
+    Vigente --> Vigente : GuardarRubrica sin cambios no emite evento
+    Vigente --> Congelada : RegistrarAsignacion primera congela la rúbrica
+    Congelada --> [*]
+    note right of Borrador
+      GuardarRubrica valida criterios, umbral y suma exacta de pesos igual a 100.
+      Si falla, la rúbrica no cambia.
+    end note
+    note right of Congelada
+      GuardarRubrica devuelve Rubrica.Congelada y no modifica nada.
+      La primera asignación exige fecha límite futura y abre el periodo.
+    end note
+```
+
+## Estados del periodo de revisión
+
+```mermaid
+stateDiagram-v2
+    [*] --> NoIniciado : Abrir ciclo con rúbrica en Borrador
+    NoIniciado --> Abierto : primera asignación con fecha límite futura
+    Abierto --> Abierto : asignaciones siguientes sin cambiar la fecha límite
+    Abierto --> Abierto : alerta única de vencimiento con evaluaciones pendientes
+    Abierto --> Cerrado : cierre sin pendientes y con mínimos enviados
+    Cerrado --> [*]
+    note right of Abierto
+      La fecha límite vencida no cierra el periodo.
+      RegistrarVencimientoDeLaRevision marca VencimientoNotificadoEn una sola vez.
+    end note
+    note right of Cerrado
+      Habilita Ranking.Consolidar. El cierre es definitivo y no se reabre.
+    end note
+```

@@ -26,3 +26,43 @@ public class ListaDeEspera : RaizDeAgregado
 - Si `EstaCerrada` o `Vigencia.Vencio(hoy)` (`hoy >= Vigencia.Hasta`), no propone a nadie (`FA-3`, `CA-25.4`, `RD-105`).
 - `RegistrarOfertaEmitida` marca `Llamada` sin renumerar posiciones (`RD-104`) y es idempotente si la postulación no pertenece a la lista.
 - `Cerrar` exige `Vigencia.Vencio(hoy)` (`hoy >= Vigencia.Hasta`); pasa a `Rechazada` solo las entradas pendientes (`EnEspera` o `Propuesta`) y registra `ListaDeEsperaCerrada` y `PostulacionRechazada` con motivo `"No otorgada por falta de cupo o presupuesto"` (`CA-25.1`, `RD-108`, `RD-109`). Las `Llamada` (ya con oferta emitida/otorgada) no se tocan (`CA-25.3`, `FA-2`). Si ya estaba cerrada, devuelve lista vacía sin emitir eventos (`FA-3`, `RD-110`).
+
+## Estados de la lista de espera
+
+```mermaid
+stateDiagram-v2
+    [*] --> Abierta : ListaDeEspera.Conformar con Ranking Emitido
+    Abierta --> Abierta : ProponerSiguiente registra propuesta o eventos sin cerrar
+    Abierta --> Abierta : RegistrarOfertaEmitida marca una entrada Llamada
+    Abierta --> Cerrada : Cerrar al llegar Vigencia.Hasta
+    Cerrada --> [*]
+    note right of Cerrada
+      Cerrar es idempotente.
+      Las entradas Llamada se conservan; las pendientes pasan a Rechazada
+      y se emite PostulacionRechazada con motivo de cierre.
+    end note
+```
+
+## Estados de una entrada de lista de espera
+
+```mermaid
+stateDiagram-v2
+    [*] --> EnEspera : Conformar con posición y vigencia
+    EnEspera --> Propuesta : ProponerSiguiente con monto liberado suficiente
+    EnEspera --> Rechazada : Cerrar lista vencida
+    Propuesta --> Llamada : RegistrarOfertaEmitida
+    Propuesta --> Rechazada : Cerrar lista vencida
+    Llamada --> Propuesta : RevertirOfertaEmitida si tenía propuesta
+    Llamada --> EnEspera : RevertirOfertaEmitida si no tenía propuesta
+    Llamada --> [*]
+    Rechazada --> [*]
+    note right of EnEspera
+      Si la lista está cerrada o Vigencia.Vencio es verdadero no propone ni registra eventos.
+      Si ninguna entrada cabe registra PresupuestoLiberadoInsuficienteParaListaDeEspera.
+      Si no hay entradas EnEspera registra CupoReintegradoPorListaVacia.
+    end note
+    note right of Llamada
+      Al cerrar la lista las entradas Llamada se conservan.
+      La posición notificada no se renumera.
+    end note
+```
