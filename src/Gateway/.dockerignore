@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/.vs
+**/TestResults
+tests/
+Ascenso.Gateway.sln
+Dockerfile
+.dockerignore
