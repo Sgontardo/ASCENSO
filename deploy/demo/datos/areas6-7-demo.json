@@ -1,0 +1,312 @@
+{
+  "calendario": {
+    "actual": {
+      "numeroReservado": 1,
+      "codigo": "2026-2",
+      "inicioDias": -75,
+      "finDias": 75
+    },
+    "futuro": {
+      "numeroReservado": 2,
+      "codigo": "2027-1",
+      "inicioDias": 76,
+      "finDias": 200
+    }
+  },
+  "comunicaciones": {
+    "politica": {
+      "antelacionesDias": [7, 3],
+      "antelacionesDelComiteHoras": [72, 24],
+      "diasSinRespuesta": 2
+    },
+    "notificaciones": [
+      {
+        "numeroReservado": 10,
+        "eventoNumero": 110,
+        "eventoNombre": "PostulacionRecibida",
+        "tipo": "PostulacionRecibida",
+        "destinatario": "postulante",
+        "nombre": "Postulante Demo",
+        "correo": "postulante.demo@ascenso.test",
+        "telefono": "+58 412-5550200",
+        "queOcurrio": "Tu postulación fue recibida y quedó registrada para verificación documental.",
+        "accion": "Revisa el estado de tu postulación y los documentos solicitados.",
+        "fechaLimiteDias": 5,
+        "enlace": "/postulaciones",
+        "dias": -5,
+        "leida": true,
+        "sms": false
+      },
+      {
+        "numeroReservado": 11,
+        "eventoNumero": 111,
+        "eventoNombre": "DocumentoRechazado",
+        "tipo": "DocumentoRechazado",
+        "destinatario": "postulante",
+        "nombre": "Postulante Demo",
+        "correo": "postulante.demo@ascenso.test",
+        "telefono": "+58 412-5550200",
+        "queOcurrio": "La constancia académica fue rechazada porque no acredita la inscripción vigente.",
+        "accion": "Sube una constancia académica corregida antes del cierre de subsanación.",
+        "fechaLimiteDias": 5,
+        "enlace": "/postulaciones",
+        "dias": -2,
+        "leida": false,
+        "sms": true
+      },
+      {
+        "numeroReservado": 12,
+        "eventoNumero": 112,
+        "eventoNombre": "BecaSuspendida",
+        "tipo": "BecaSuspendida",
+        "destinatario": "becario",
+        "nombre": "Becario Demo",
+        "correo": "becario.demo@ascenso.test",
+        "telefono": "+58 412-5550300",
+        "queOcurrio": "Se suspendió temporalmente tu beca por una revisión académica.",
+        "accion": "Presenta la constancia de matrícula para habilitar la revisión.",
+        "fechaLimiteDias": 7,
+        "enlace": "/becas/45de0000-0000-4000-8000-000000000100",
+        "dias": -1,
+        "leida": false,
+        "sms": true
+      },
+      {
+        "numeroReservado": 13,
+        "eventoNumero": 113,
+        "eventoNombre": "DesembolsoPagado",
+        "tipo": "DesembolsoPagado",
+        "destinatario": "becario",
+        "nombre": "Becario Demo",
+        "correo": "becario.demo@ascenso.test",
+        "telefono": "+58 412-5550300",
+        "queOcurrio": "Se confirmó el pago de tu primera cuota de desembolso.",
+        "accion": "Consulta el comprobante del pago en el detalle de tu beca.",
+        "fechaLimiteDias": null,
+        "enlace": "/becas/45de0000-0000-4000-8000-000000000100",
+        "dias": -10,
+        "leida": true,
+        "sms": false
+      }
+    ],
+    "consulta": {
+      "numeroReservado": 30,
+      "mensajeNumero": 31,
+      "expedienteNumero": 300,
+      "personaNumero": 100,
+      "asunto": "Consulta sobre requisitos de la convocatoria",
+      "mensaje": "Hola, quisiera confirmar si la constancia académica puede cargarse luego de subsanar un documento rechazado.",
+      "dias": -2
+    }
+  },
+  "reporteria": {
+    "donante": {
+      "donanteId": "123d0000-0000-4000-8000-000000000500",
+      "nombre": "Fundación Demo Ascenso",
+      "tipo": "Empresa"
+    },
+    "aporte": {
+      "aporteId": "123d0000-0000-4000-8000-000000000501",
+      "donanteId": "123d0000-0000-4000-8000-000000000500",
+      "monto": 50000,
+      "dias": -45
+    },
+    "presupuesto": {
+      "total": 50000,
+      "comprometido": 7680,
+      "desembolsado": 200,
+      "disponible": 42120,
+      "dias": -1
+    },
+    "becas": [
+      {
+        "becaId": "123d0000-0000-4000-8000-000000000533",
+        "ofertaId": "123d0000-0000-4000-8000-000000000530",
+        "becarioId": "123d0000-0000-4000-8000-000000000534",
+        "estado": "Activa",
+        "otorgadaDias": -35
+      },
+      {
+        "becaId": "45de0000-0000-4000-8000-000000000100",
+        "ofertaId": "45de0000-0000-4000-8000-000000000102",
+        "becarioId": "beca4100-0000-4000-8000-000000000001",
+        "estado": "Activa",
+        "otorgadaDias": -120
+      },
+      {
+        "becaId": "45de0000-0000-4000-8000-000000000200",
+        "ofertaId": "45de0000-0000-4000-8000-000000000202",
+        "becarioId": "beca4100-0000-4000-8000-000000000001",
+        "estado": "Suspendida",
+        "otorgadaDias": -120
+      }
+    ],
+    "becarios": [
+      {
+        "becarioId": "123d0000-0000-4000-8000-000000000534",
+        "usuario": "becario",
+        "postulanteId": "123d0000-0000-4000-8000-000000000105",
+        "nombre": "Becario Demo"
+      },
+      {
+        "becarioId": "beca4100-0000-4000-8000-000000000001",
+        "usuario": "becario",
+        "postulanteId": null,
+        "nombre": "Becario Demo"
+      }
+    ],
+    "desembolsos": [
+      {
+        "desembolsoId": "45de0000-0000-4000-8000-000000000011",
+        "becaId": "45de0000-0000-4000-8000-000000000100",
+        "monto": 100,
+        "moneda": "USD",
+        "referencia": "DEMO-1",
+        "destinatarioTipo": "Becario",
+        "destinatarioId": "beca4100-0000-4000-8000-000000000001",
+        "cuentaEnmascarada": "4501",
+        "pagadoDias": -90,
+        "montoDevuelto": 0,
+        "devueltoDias": null
+      },
+      {
+        "desembolsoId": "45de0000-0000-4000-8000-000000000012",
+        "becaId": "45de0000-0000-4000-8000-000000000100",
+        "monto": 100,
+        "moneda": "USD",
+        "referencia": "DEMO-2",
+        "destinatarioTipo": "Becario",
+        "destinatarioId": "beca4100-0000-4000-8000-000000000001",
+        "cuentaEnmascarada": "4501",
+        "pagadoDias": -60,
+        "montoDevuelto": 0,
+        "devueltoDias": null
+      },
+      {
+        "desembolsoId": "45de0000-0000-4000-8000-000000000014",
+        "becaId": "45de0000-0000-4000-8000-000000000100",
+        "monto": 100,
+        "moneda": "USD",
+        "referencia": "DEMO-4",
+        "destinatarioTipo": "Becario",
+        "destinatarioId": "beca4100-0000-4000-8000-000000000001",
+        "cuentaEnmascarada": "4501",
+        "pagadoDias": -15,
+        "montoDevuelto": 100,
+        "devueltoDias": -14
+      }
+    ],
+    "postulaciones": [
+      {
+        "postulacionId": "123d0000-0000-4000-8000-000000000300",
+        "estado": "EnPreparacion",
+        "dias": -2
+      },
+      {
+        "postulacionId": "123d0000-0000-4000-8000-000000000301",
+        "estado": "Recibida",
+        "dias": -5
+      },
+      {
+        "postulacionId": "123d0000-0000-4000-8000-000000000302",
+        "estado": "EnVerificacion",
+        "dias": -5
+      },
+      {
+        "postulacionId": "123d0000-0000-4000-8000-000000000303",
+        "estado": "EnEvaluacion",
+        "dias": -5
+      },
+      {
+        "postulacionId": "123d0000-0000-4000-8000-000000000304",
+        "estado": "NoElegible",
+        "dias": -5
+      },
+      {
+        "postulacionId": "123d0000-0000-4000-8000-000000000305",
+        "estado": "EnEvaluacion",
+        "dias": -5
+      }
+    ],
+    "cicloId": "123d0000-0000-4000-8000-000000000200",
+    "universidadId": "123d0000-0000-4000-8000-000000000510",
+    "carreraId": "123d0000-0000-4000-8000-000000000512",
+    "riesgos": [
+      {
+        "becaId": "45de0000-0000-4000-8000-000000000100",
+        "permanenciaIncumplida": false,
+        "compromisoVencido": false,
+        "reporteVencido": true
+      },
+      {
+        "becaId": "45de0000-0000-4000-8000-000000000200",
+        "permanenciaIncumplida": true,
+        "compromisoVencido": false,
+        "reporteVencido": false
+      }
+    ],
+    "consentimiento": {
+      "becaId": "45de0000-0000-4000-8000-000000000100",
+      "becarioId": "beca4100-0000-4000-8000-000000000001",
+      "datos": ["Nombre", "Universidad", "Carrera", "Promedio", "Testimonio"],
+      "testimonio": "La beca me permitió continuar mis estudios y mantener mi promedio académico.",
+      "dias": -12
+    },
+    "bitacora": [
+      {
+        "numeroReservado": 701,
+        "origen": "Ascenso.Desembolsos",
+        "dias": -90,
+        "actorTipo": "Sistema",
+        "actorUsuario": null,
+        "actorRol": "Sistema",
+        "actorNombre": "PasarelaDePagosDemo",
+        "accion": "DesembolsoPagado",
+        "entidadTipo": "Desembolso",
+        "entidadId": "45de0000-0000-4000-8000-000000000011",
+        "personaAfectadaId": "beca4100-0000-4000-8000-000000000001",
+        "estadoAnterior": "Programado",
+        "estadoNuevo": "Pagado",
+        "justificacion": null,
+        "datos": "{\"desembolsoId\":\"45de0000-0000-4000-8000-000000000011\",\"monto\":100,\"moneda\":\"USD\",\"referencia\":\"DEMO-1\"}",
+        "correlacion": "demo-areas67-desembolso-1"
+      },
+      {
+        "numeroReservado": 702,
+        "origen": "Ascenso.Reporteria",
+        "dias": -12,
+        "actorTipo": "Usuario",
+        "actorUsuario": "becario",
+        "actorRol": "Becario",
+        "actorNombre": "Becario Demo",
+        "accion": "ConsentimientoOtorgado",
+        "entidadTipo": "ConsentimientoDePresentacion",
+        "entidadId": "45de0000-0000-4000-8000-000000000100",
+        "personaAfectadaId": "beca4100-0000-4000-8000-000000000001",
+        "estadoAnterior": null,
+        "estadoNuevo": "Otorgado",
+        "justificacion": null,
+        "datos": "{\"becaId\":\"45de0000-0000-4000-8000-000000000100\",\"datosAutorizados\":[\"Nombre\",\"Universidad\",\"Carrera\",\"Promedio\",\"Testimonio\"]}",
+        "correlacion": "demo-areas67-consentimiento"
+      },
+      {
+        "numeroReservado": 703,
+        "origen": "Ascenso.GestionDeBecas",
+        "dias": -10,
+        "actorTipo": "Usuario",
+        "actorUsuario": "coordinador",
+        "actorRol": "Coordinador",
+        "actorNombre": "Coordinador Demo",
+        "accion": "BecaSuspendida",
+        "entidadTipo": "Beca",
+        "entidadId": "45de0000-0000-4000-8000-000000000200",
+        "personaAfectadaId": "beca4100-0000-4000-8000-000000000001",
+        "estadoAnterior": "Activa",
+        "estadoNuevo": "Suspendida",
+        "justificacion": "Revisión académica de demostración",
+        "datos": "{\"becaId\":\"45de0000-0000-4000-8000-000000000200\",\"motivo\":\"Revisión académica\",\"accionEsperada\":\"Presentar constancia de matrícula\"}",
+        "correlacion": "demo-areas67-suspension"
+      }
+    ]
+  }
+}
