@@ -89,21 +89,34 @@ public static class DependencyInjection
         {
             services.AddSingleton<AutorizacionSimulada>();
             services.AddSingleton<IAutorizacion>(sp => sp.GetRequiredService<AutorizacionSimulada>());
+            services.AddSingleton<IRegistroDeAccesosDenegados, RegistroDeAccesosDenegadosEnLog>();
         }
         else if (configuracion[AutorizacionHttp.ClaveUrl] is { Length: > 0 } url)
-            services.AddHttpClient<IAutorizacion, AutorizacionHttp>(http =>
-                {
-                    http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
-                    http.Timeout = TimeSpan.FromSeconds(5);
-                })
+        {
+            services.AddHttpClient<IAutorizacion, AutorizacionHttp>(http => ConfigurarArea7(http, url))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-                .AddHttpMessageHandler(sp => new ManejadorTokenDeServicio(
-                    sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
-                    ClaveClientIdAdministracion, ClaveClientSecretAdministracion,
-                    sp.GetRequiredService<IHostEnvironment>()));
+                .AddHttpMessageHandler(sp => TokenDeAdministracion(sp, configuracion));
+            // HU-77 (CA-77.4): las denegaciones que decide este servicio se informan al Área 7 para la bitácora.
+            services.AddHttpClient<IRegistroDeAccesosDenegados, RegistroDeAccesosDenegadosHttp>(http => ConfigurarArea7(http, url))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler(sp => TokenDeAdministracion(sp, configuracion));
+        }
         else
+        {
             services.AddSingleton<IAutorizacion, AutorizacionNoDisponible>();
+            services.AddSingleton<IRegistroDeAccesosDenegados, RegistroDeAccesosDenegadosEnLog>();
+        }
     }
+
+    private static void ConfigurarArea7(HttpClient http, string url)
+    {
+        http.BaseAddress = new Uri(url.TrimEnd('/') + "/");
+        http.Timeout = TimeSpan.FromSeconds(5);
+    }
+
+    private static ManejadorTokenDeServicio TokenDeAdministracion(IServiceProvider sp, IConfiguration configuracion) =>
+        new(sp.GetRequiredService<ProveedorDeTokenDeServicio>(), configuracion,
+            ClaveClientIdAdministracion, ClaveClientSecretAdministracion, sp.GetRequiredService<IHostEnvironment>());
 
     private const string ClaveClientIdAdministracion = "REPORTERIA_ADMINISTRACION_CLIENT_ID";
     private const string ClaveClientSecretAdministracion = "REPORTERIA_ADMINISTRACION_CLIENT_SECRET";

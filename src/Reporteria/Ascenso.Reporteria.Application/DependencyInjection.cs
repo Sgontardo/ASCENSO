@@ -18,6 +18,7 @@ public static class DependencyInjection
         {
             cfg.RegisterServicesFromAssembly(ensamblado);
             cfg.AddOpenBehavior(typeof(RegistroTecnicoBehavior<,>));
+            cfg.AddOpenBehavior(typeof(AccesoDenegadoBehavior<,>));
             cfg.AddOpenBehavior(typeof(ValidacionBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransaccionBehavior<,>));
         });
