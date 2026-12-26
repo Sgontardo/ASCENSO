@@ -8,7 +8,7 @@ namespace Ascenso.Postulaciones.Integration.Tests.Persistencia;
 public sealed class FirmaFirebaseTests
 {
     [Fact]
-    public async Task GeneraUnaUrlV4DeCincoMinutosConUnaLlaveDePrueba()
+    public async Task FirmarDescarga_LlaveDePrueba_GeneraUrlV4CincoMinutos()
     {
         using var llave = RSA.Create(2048);
         var ruta = Path.GetTempFileName();

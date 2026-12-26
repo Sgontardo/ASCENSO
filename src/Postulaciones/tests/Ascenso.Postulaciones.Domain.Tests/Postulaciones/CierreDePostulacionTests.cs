@@ -13,7 +13,7 @@ public sealed class CierreDePostulacionTests
     [InlineData(EstadoPostulacion.Retirada, EstadoCiclo.Cerrado, EstadoPostulacion.Retirada)]
     [InlineData(EstadoPostulacion.EnEvaluacion, EstadoCiclo.Cerrado, EstadoPostulacion.EnEvaluacion)]
     [InlineData(EstadoPostulacion.Recibida, EstadoCiclo.Abierto, EstadoPostulacion.Recibida)]
-    public void SoloAplicaLasTransicionesDelCierre(EstadoPostulacion origen, EstadoCiclo ciclo, EstadoPostulacion esperado)
+    public void Cerrar_SegunEstado_AplicaTransicionesPermitidas(EstadoPostulacion origen, EstadoCiclo ciclo, EstadoPostulacion esperado)
     {
         var postulacion = Postulacion.Restaurar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             null, origen, null, null, []);
@@ -29,7 +29,7 @@ public sealed class CierreDePostulacionTests
     }
 
     [Fact]
-    public void ElAgregadoDelCicloSoloAceptaUnResumenTrasCerrar()
+    public void RegistrarResumen_CicloCerrado_AceptaSoloUno()
     {
         var ciclo = CicloPostulacion.Restaurar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "2037-1",
             Ahora.AddDays(-1), Ahora, Ahora.AddDays(5), 20, null, null, [], new([], [], "Total", "4"), EstadoCiclo.Abierto);
