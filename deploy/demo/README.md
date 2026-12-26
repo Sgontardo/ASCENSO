@@ -48,6 +48,10 @@ Ejemplos de uso combinado:
 
 ## Scripts individuales y pruebas aisladas
 
+### Certificación del Área 1 (HU-01 a HU-13)
+
+Véase [la guía de certificación del Área 1](certificacion-area1.md). Compose utiliza por defecto los adaptadores reales de Programas y Administración (`Postulaciones__UsarAdaptadoresSimulados=false`). Si un `.env` existente tiene `true`, debe cambiarse explícitamente y recrearse el servicio. El almacén documental en memoria es independiente y solo está habilitado en Development para la demo local sin Firebase; no certifica persistencia real.
+
 Cada área puede prepararse o verificarse por separado. Los scripts de siembra persistente exigen `-DemoLocal` para evitar ejecuciones accidentales; `-Aislado` ejecuta una prueba desechable con PostgreSQL 16 (Testcontainers) y destruye el entorno al salir.
 
 | Script | Uso | Flags principales | Verificador |

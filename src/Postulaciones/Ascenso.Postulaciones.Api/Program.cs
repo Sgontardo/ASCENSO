@@ -14,8 +14,10 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(
     builder.Configuration,
     usarAdaptadoresSimulados: builder.Environment.IsEnvironment("Testing") ||
-        (builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Postulaciones:UsarAdaptadoresSimulados", true)),
-    permitirClaveDeCifradoEfimera: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"));
+        (builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Postulaciones:UsarAdaptadoresSimulados", false)),
+    permitirClaveDeCifradoEfimera: builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"),
+    usarAlmacenEnMemoria: builder.Environment.IsDevelopment() &&
+        builder.Configuration.GetValue("Postulaciones:UsarAlmacenEnMemoria", false));
 
 builder.Services.AddSeguridadKeycloak(builder.Configuration);
 builder.Services.AddControllers(options =>

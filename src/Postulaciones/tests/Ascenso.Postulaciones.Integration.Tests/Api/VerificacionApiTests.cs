@@ -27,7 +27,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     private readonly RankingControlado _ranking = new();
 
     [Fact]
-    public async Task RevisaLaVersionVigenteYPublicaUnaSolaDecisionConPlazoPropio()
+    public async Task Revisar_VersionVigente_PublicaUnaDecisionConPlazo()
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);
@@ -76,7 +76,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task RechazaUnaDecisionMientrasSeConfirmaElReemplazoBajoElMismoBloqueo()
+    public async Task Revisar_ReemplazoConcurrente_RechazaDecision()
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);
@@ -110,7 +110,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     [Theory]
     [InlineData(false, "evaluacion-prueba")]
     [InlineData(true, "administracion-prueba")]
-    public async Task ElConflictoFiltraLaBandejaYBloqueaElAccesoDirecto(bool sobreComun, string servicio)
+    public async Task ConsultarExpediente_ConflictoDeInteres_FiltraYBloquea(bool sobreComun, string servicio)
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);
@@ -150,7 +150,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task ReabreConPlazoPropioYVuelveAAdmitirTrasReevaluarSinAlterarVersionesNiBitacora()
+    public async Task Reabrir_PlazoPropio_AdmiteTrasReevaluarYConservaHistorial()
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);
@@ -249,7 +249,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task LaReservaConcurrenteVerificaLosExpedientesDespuesDeLaAnulacion()
+    public async Task ReservarExpedientes_AnulacionConcurrente_VerificaDespues()
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);
@@ -286,7 +286,7 @@ public sealed class VerificacionApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task BloqueaPorReservaPorRankingAunSinEventoYPorConflictoDeInteres()
+    public async Task Anular_ReservaRankingOConflictoDeInteres_Bloquea()
     {
         using var api = new ApiDePrueba(bd);
         using var host = api.WithWebHostBuilder(Configurar);

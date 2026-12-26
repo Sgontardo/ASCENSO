@@ -95,7 +95,7 @@ public sealed class VerificadorDeDobleBeneficioTests
     }
 
     [Fact]
-    public async Task PeriodoDelCicloSinIdNoSeComparaConElIdDelHistorial()
+    public async Task Verificar_PeriodoDelCicloSinId_ComparaPorCodigo()
     {
         var periodo = Guid.NewGuid();
         _historial.BecasPorIdentificacionAsync(_postulante.Identificacion, Arg.Any<CancellationToken>())
@@ -111,7 +111,7 @@ public sealed class VerificadorDeDobleBeneficioTests
     }
 
     [Fact]
-    public async Task LaReglaBNoNecesitaElIdDelPeriodoDelCiclo()
+    public async Task Verificar_ReglaBSinIdDelPeriodo_Bloquea()
     {
         var periodo = Guid.NewGuid();
         _programas.ObtenerProgramaAsync(ProgramaId, Arg.Any<CancellationToken>())

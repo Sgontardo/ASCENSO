@@ -6,7 +6,7 @@ namespace Ascenso.Postulaciones.Integration.Tests.Api;
 public sealed class NombreInternoTests
 {
     [Fact]
-    public void ElNombreDeUnaPersonaSeExponeSoloConLaPoliticaDeServicioInterno()
+    public void ObtenerNombre_PoliticaDeServicioInterno_RestringeAcceso()
     {
         var accion = typeof(PostulantesController).GetMethod("NombreInterno");
         Assert.NotNull(accion);

@@ -56,7 +56,7 @@ public class PerfilApiTests
         JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
 
     [Fact]
-    public async Task GuardarPerfilUsaElPeriodoActualYRegistraSuCambioAlActualizar()
+    public async Task GuardarPerfil_CambioDePeriodo_UsaActualYRegistraCambio()
     {
         using var calendario = new RespuestaDeCalendario { Contenido = "{\"codigo\":\"2026-1\"}" };
         using var api = new ApiDePrueba(_bd);
@@ -91,7 +91,7 @@ public class PerfilApiTests
     [InlineData(HttpStatusCode.OK, "{}")]
     [InlineData(HttpStatusCode.OK, "no-es-json")]
     [InlineData(HttpStatusCode.ServiceUnavailable, "{}")]
-    public async Task CalendarioSinPeriodoValidoDevuelve503YConservaElPerfil(HttpStatusCode estado, string contenido)
+    public async Task ActualizarPerfil_CalendarioSinPeriodoValido_Devuelve503YConservaPerfil(HttpStatusCode estado, string contenido)
     {
         using var calendario = new RespuestaDeCalendario { Contenido = "{\"codigo\":\"2026-1\"}" };
         using var api = new ApiDePrueba(_bd);
@@ -287,7 +287,7 @@ public class PerfilApiTests
     }
 
     [Fact]
-    public async Task PostPerfil_EmiteIdentificacionNormalizadaEnElEventoDeRegistro()
+    public async Task RegistrarPerfil_IdentificacionConFormato_EmiteIdentificacionNormalizada()
     {
         using var api = new ApiDePrueba(_bd);
         var sub = $"sub-alta-id-{Guid.NewGuid():N}";

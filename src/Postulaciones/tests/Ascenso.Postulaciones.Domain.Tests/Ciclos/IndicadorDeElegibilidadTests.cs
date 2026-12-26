@@ -5,7 +5,7 @@ namespace Ascenso.Postulaciones.Domain.Tests.Ciclos;
 public sealed class IndicadorDeElegibilidadTests
 {
     [Fact]
-    public void ComparaLaCarreraDentroDeLaUniversidadDelPerfil()
+    public void Evaluar_CarreraDeOtraUniversidad_NoCoincide()
     {
         var primera = Guid.NewGuid();
         var segunda = Guid.NewGuid();
