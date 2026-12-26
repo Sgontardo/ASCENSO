@@ -15,7 +15,7 @@ namespace Ascenso.Postulaciones.Integration.Tests.Api;
 public sealed class ConvocatoriasApiTests(BaseDeDatosFixture bd)
 {
     [Fact]
-    public async Task ConsultarConvocatoria_AnonimaYPersonalizada_UsaMismaVentana()
+    public async Task ConsultaAnonimaYPersonalizadaUsanLaMismaVentanaDelCiclo()
     {
         var reloj = new RelojDePrueba { AhoraUtc = new(2040, 6, 3, 12, 0, 0, TimeSpan.Zero) };
         var elegible = new UniversidadDelCiclo(ConveniosSimuladoAdapter.UniversidadDemoId,

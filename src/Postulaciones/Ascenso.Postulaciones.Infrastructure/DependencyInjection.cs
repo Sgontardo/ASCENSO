@@ -31,8 +31,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration,
         bool usarAdaptadoresSimulados = false,
-        bool permitirClaveDeCifradoEfimera = false,
-        bool usarAlmacenEnMemoria = false)
+        bool permitirClaveDeCifradoEfimera = false)
     {
         var connectionString = CadenaDeConexion.Desde(configuration);
 
@@ -90,7 +89,7 @@ public static class DependencyInjection
         var credenciales = configuration["FIREBASE_CREDENTIALS_PATH"];
         if (!string.IsNullOrWhiteSpace(bucket) && !string.IsNullOrWhiteSpace(credenciales))
             services.AddSingleton<IAlmacenDeArchivos>(_ => new AlmacenFirebase(bucket, credenciales));
-        else if (usarAdaptadoresSimulados || usarAlmacenEnMemoria)
+        else if (usarAdaptadoresSimulados)
             services.AddSingleton<IAlmacenDeArchivos, AlmacenEnMemoria>();
         else
             services.AddSingleton<IAlmacenDeArchivos, AlmacenSinConfiguracion>();

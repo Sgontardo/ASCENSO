@@ -11,7 +11,7 @@ public sealed class DocumentosDeSoporteTests
     [InlineData(null, true, true, true)]
     [InlineData(null, true, false, false)]
     [InlineData(null, false, true, false)]
-    public void ValidarSubsanacion_RechazoOFaltanteEnReapertura_PermiteCarga(
+    public void SubsanacionExigeRechazoOUnObligatorioFaltanteDuranteReapertura(
         EstadoDocumento? vigente, bool obligatorio, bool reabierta, bool permitido)
     {
         var limite = DateTimeOffset.UnixEpoch.AddDays(1);
@@ -24,7 +24,7 @@ public sealed class DocumentosDeSoporteTests
     [InlineData("archivo.pdf", "application/pdf", "255044462D")]
     [InlineData("archivo.JPG", "image/jpeg", "FFD8FF00")]
     [InlineData("archivo.png", "image/png", "89504E470D0A1A0A")]
-    public async Task ValidarArchivo_FirmasValidas_RestablecePosicion(string nombre, string mime, string firma)
+    public async Task ReconoceFirmasYRestableceLaPosicion(string nombre, string mime, string firma)
     {
         using var flujo = new MemoryStream(Convert.FromHexString(firma));
         var resultado = await ValidadorArchivo.ValidarAsync(flujo, nombre, mime, 5, default);
@@ -38,14 +38,14 @@ public sealed class DocumentosDeSoporteTests
     [InlineData("contenido.docx", "application/pdf", "255044462D")]
     [InlineData("contenido.pdf", "application/pdf", "4D5A0090")]
     [InlineData("contenido.jpg", "image/png", "FFD8FF00")]
-    public async Task ValidarArchivo_FirmasOMetadatosContradictorios_Rechaza(string nombre, string mime, string firma)
+    public async Task RechazaFirmasOMetadatosContradictorios(string nombre, string mime, string firma)
     {
         using var flujo = new MemoryStream(Convert.FromHexString(firma));
         Assert.Equal("Documento.FormatoNoPermitido", (await ValidadorArchivo.ValidarAsync(flujo, nombre, mime, 5, default)).Error.Codigo);
     }
 
     [Fact]
-    public async Task ValidarArchivo_TamanoLimite_AceptaExactoYRechazaExceso()
+    public async Task LimiteExactoDeTamano()
     {
         using var justo = new MemoryStream(new byte[1024 * 1024]);
         justo.Write("%PDF-"u8);

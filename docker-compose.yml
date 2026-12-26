@@ -91,8 +91,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Postulaciones__AplicarMigracionesAlIniciar: "true"
-      Postulaciones__UsarAdaptadoresSimulados: ${Postulaciones__UsarAdaptadoresSimulados:-false}
-      Postulaciones__UsarAlmacenEnMemoria: ${Postulaciones__UsarAlmacenEnMemoria:-true}
+      Postulaciones__UsarAdaptadoresSimulados: ${Postulaciones__UsarAdaptadoresSimulados:-true}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ascenso_postulacion
@@ -100,10 +99,6 @@ services:
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-postulaciones-api}
       POSTULACIONES_KEYCLOAK_ISSUER: ${POSTULACIONES_KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8080}/realms/${KEYCLOAK_REALM:-ascenso}}
       AREA3_PROGRAMAS_URL: http://programas:8080/api/programas
-      POSTULACIONES_CONVENIOS_CLIENT_ID: ${POSTULACIONES_CONVENIOS_CLIENT_ID:-postulaciones-convenios}
-      AREA2_RANKING_URL: http://evaluacion:8080/api/evaluacion
-      POSTULACIONES_RANKING_CLIENT_ID: ${POSTULACIONES_RANKING_CLIENT_ID:-postulaciones-ranking}
-      POSTULACIONES_EVALUACION_CLIENT_ID: ${POSTULACIONES_EVALUACION_CLIENT_ID:-evaluacion-postulaciones}
       AREA7_CALENDARIO_URL: http://administracion:8080
       AREA7_AUTORIZACION_URL: http://administracion:8080
       POSTULACIONES_ADMINISTRACION_CLIENT_ID: ${POSTULACIONES_ADMINISTRACION_CLIENT_ID:-postulaciones-administracion}
@@ -133,7 +128,6 @@ services:
       AREA7_CONFLICTOS_URL: ${AREA7_CONFLICTOS_URL:-http://administracion:8080/api}   # conflictos del Coordinador (HU-22)
       AREA7_AUTORIZACION_URL: http://administracion:8080   # autorización dinámica D-A7-08 (HU-76/HU-77)
       EVALUACION_ADMINISTRACION_CLIENT_ID: ${EVALUACION_ADMINISTRACION_CLIENT_ID:-evaluacion-administracion}
-      EVALUACION_RANKING_POSTULACIONES_CLIENT_ID: ${EVALUACION_RANKING_POSTULACIONES_CLIENT_ID:-postulaciones-ranking}
       EVALUACION_EVENTOS_CLIENT_ID: ${EVALUACION_EVENTOS_CLIENT_ID:-evaluacion-eventos}
       EVALUACION_PROGRAMAS_EVENTOS_URL: ${EVALUACION_PROGRAMAS_EVENTOS_URL:-http://programas:8080/internos/eventos}
       EVENTOS_DESTINOS: "http://comunicaciones:8080/internos/eventos;http://reporteria:8080/internos/eventos;${EVENTOS_DESTINOS:-};${EVALUACION_EVENTOS_DESTINO_URL:-}"

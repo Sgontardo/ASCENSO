@@ -170,23 +170,6 @@ public sealed class SembradoAreas123Tests : IClassFixture<PostgresAreas123Fixtur
     }
 
     [Fact]
-    public async Task Sembrado_Hu02_BecarioRealCoincideConHistorialYProgramaNoAcumula()
-    {
-        await using var postulaciones = _fixture.Contexto.CrearContextoPostulacion(_fixture.Cadenas.Postulacion);
-        await using var programas = _fixture.Contexto.CrearContextoProgramas(_fixture.Cadenas.Programas);
-        var perfil = await postulaciones.Postulantes.AsNoTracking()
-            .SingleAsync(p => p.CuentaId == _fixture.Contexto.Identidades.BecarioCuentaId.ToString());
-        var historial = await programas.HistorialBecas.AsNoTracking().SingleAsync(h => h.BecaId == Ids.BecaId);
-        var programa = await programas.Programas.AsNoTracking().SingleAsync(p => p.Id == _fixture.Contexto.ProgramaId);
-
-        $"{perfil.TipoIdentificacion}-{perfil.NumeroIdentificacion}".Should().Be(historial.Identificacion);
-        historial.PostulanteId.Should().Be(perfil.Id);
-        historial.PeriodoAcademicoId.Should().Be(_fixture.Contexto.PeriodoActual.Id);
-        historial.Estado.Should().Be("Activa");
-        programa.PermiteAcumulacion.Should().BeFalse();
-    }
-
-    [Fact]
     public async Task Sembrado_Area2_RubricaSumaCienYRankingEmitidoConListaVigente()
     {
         // Arrange

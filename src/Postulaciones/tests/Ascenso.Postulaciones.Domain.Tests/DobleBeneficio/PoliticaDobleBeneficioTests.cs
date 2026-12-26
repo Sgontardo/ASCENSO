@@ -20,7 +20,7 @@ public sealed class PoliticaDobleBeneficioTests
         new(Guid.NewGuid(), Guid.NewGuid(), nombrePrograma, periodo, cobertura, estado);
 
     [Fact]
-    public void Evaluar_ReglaAConIdDelPeriodo_UsaCodigoEnMensaje()
+    public void ReglaAComparaElIdDelPeriodoYUsaElCodigoDelCicloEnElMensaje()
     {
         var periodoId = Guid.NewGuid();
         var beca = Beca(periodo: periodoId.ToString()) with { PeriodoAcademicoId = periodoId };

@@ -10,7 +10,7 @@ public sealed class RetiroDePostulacionTests
     [Theory]
     [InlineData(EstadoPostulacion.Recibida, false)]
     [InlineData(EstadoPostulacion.EnVerificacion, true)]
-    public void Retirar_EstadoPermitido_RegistraRetiroTerminal(EstadoPostulacion anterior, bool avisarCoordinador)
+    public void RegistraElRetiroYEsTerminal(EstadoPostulacion anterior, bool avisarCoordinador)
     {
         var post = Crear(anterior);
         var resultado = post.Retirar("  Cambié de universidad  ", "cuenta-autenticada", Ahora);
@@ -32,7 +32,7 @@ public sealed class RetiroDePostulacionTests
     [InlineData(EstadoPostulacion.NoElegible)]
     [InlineData(EstadoPostulacion.SinEfecto)]
     [InlineData(EstadoPostulacion.Retirada)]
-    public void Retirar_EstadoNoPermitido_Rechaza(EstadoPostulacion estado)
+    public void ImpideRetirarFueraDeLosEstadosPermitidos(EstadoPostulacion estado)
     {
         var post = Crear(estado);
         Assert.True(post.Retirar(null, "cuenta-autenticada", Ahora).EsFallido);
@@ -41,7 +41,7 @@ public sealed class RetiroDePostulacionTests
     }
 
     [Fact]
-    public void Retirar_MotivoOpcionalOLargo_RespetaLimite()
+    public void AceptaMotivoOpcionalYSoloHastaQuinientosCaracteres()
     {
         var post = Crear(EstadoPostulacion.Recibida);
         Assert.True(post.Retirar(new string('x', 501), "cuenta-autenticada", Ahora).EsFallido);

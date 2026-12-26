@@ -9,7 +9,7 @@ public sealed class AnulacionTests
     [Theory]
     [InlineData(DestinoDeAnulacion.Admitir, EstadoPostulacion.EnEvaluacion)]
     [InlineData(DestinoDeAnulacion.Reabrir, EstadoPostulacion.EnVerificacion)]
-    public void Anular_ConJustificacion_ConservaDocumentos(DestinoDeAnulacion destino, EstadoPostulacion estado)
+    public void AnulaConJustificacionYConservaDocumentos(DestinoDeAnulacion destino, EstadoPostulacion estado)
     {
         var post = Crear();
         var documentos = post.Documentos;
@@ -30,7 +30,7 @@ public sealed class AnulacionTests
     }
 
     [Fact]
-    public void Anular_JustificacionPlazoRankingOEstadoInvalidos_Rechaza()
+    public void RechazaJustificacionVaciaFechaVencidaRankingEmitidoYEstadoDistinto()
     {
         var post = Crear();
         var coordinador = Guid.NewGuid();

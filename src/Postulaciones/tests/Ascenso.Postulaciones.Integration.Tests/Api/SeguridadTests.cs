@@ -15,7 +15,7 @@ public class SeguridadTests
     public SeguridadTests(BaseDeDatosFixture bd) => _bd = bd;
 
     [Fact]
-    public async Task Autorizar_SinToken_Retorna401()
+    public async Task SinToken_Retorna401()
     {
         using var api = new ApiDePrueba(_bd);
         using var cliente = api.CreateClient();
@@ -26,7 +26,7 @@ public class SeguridadTests
     }
 
     [Fact]
-    public async Task Autorizar_TokenSinCorreoVerificado_Retorna403()
+    public async Task ConTokenSinCorreoVerificado_Retorna403()
     {
         using var api = new ApiDePrueba(_bd);
         using var cliente = api.ConToken(ApiDePrueba.Token(
@@ -40,7 +40,7 @@ public class SeguridadTests
     }
 
     [Fact]
-    public async Task Autorizar_RolEnRealmAccessYCorreoVerificado_PermiteAcceso()
+    public async Task ConRolEnRealmAccessYCorreoVerificado_LaPoliticaDejaPasar()
     {
         using var api = new ApiDePrueba(_bd);
         using var cliente = api.ConToken(ApiDePrueba.Token(
@@ -54,7 +54,7 @@ public class SeguridadTests
     }
 
     [Fact]
-    public async Task Autorizar_CorreoVerificadoEnMayusculas_PermiteAcceso()
+    public async Task ConElCorreoVerificadoEnMayusculas_LaPoliticaTambienDejaPasar()
     {
         using var api = new ApiDePrueba(_bd);
         using var cliente = api.ConToken(ApiDePrueba.Token(
@@ -69,7 +69,7 @@ public class SeguridadTests
     }
 
     [Fact]
-    public async Task Autorizar_SinRolDePostulante_Retorna403()
+    public async Task SinElRolDePostulante_Retorna403()
     {
         using var api = new ApiDePrueba(_bd);
         using var cliente = api.ConToken(ApiDePrueba.Token(

@@ -66,8 +66,6 @@ $script:EnvModificado = $false
 
 # Variables de `.env` donde se publica el secreto de cada cliente de servicio.
 $script:VariablesDeSecreto = @{
-    'postulaciones-convenios'      = 'POSTULACIONES_CONVENIOS_CLIENT_SECRET'
-    'postulaciones-ranking'        = 'POSTULACIONES_RANKING_CLIENT_SECRET'
     'evaluacion-programas'          = 'EVALUACION_PROGRAMAS_CLIENT_SECRET'
     'evaluacion-postulaciones'      = 'EVALUACION_POSTULACIONES_CLIENT_SECRET'
     'programas-evaluacion'          = 'PROGRAMAS_EVALUACION_CLIENT_SECRET'
@@ -554,8 +552,6 @@ try {
 
     # -- Clientes de servicio ---------------------------------------------------
     $clientesDeServicio = @(
-        'postulaciones-convenios',
-        'postulaciones-ranking',
         'evaluacion-programas', 'evaluacion-postulaciones', 'programas-evaluacion', 'gestion-becas-programas',
         'gestion-becas-desembolsos',
         'desembolsos-programas', 'desembolsos-seguimiento',

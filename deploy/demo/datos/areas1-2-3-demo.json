@@ -4,7 +4,7 @@
     "descripcion": "Programa de demostración para certificación en vivo de las Áreas 1, 2 y 3.",
     "cupo": 10,
     "duracionEnPeriodos": 4,
-    "permiteAcumulacion": false,
+    "permiteAcumulacion": true,
     "exigeCompromiso": true,
     "cobertura": {
       "tipo": "Parcial",
@@ -84,7 +84,7 @@
     "cartaTamanoEnBytes": 1024
   },
   "becaActiva": {
-    "identificacionBecario": "V-20000001",
+    "identificacionBecario": "V-30111222",
     "nombreBecario": "Becario Demo",
     "montoReservado": 3840,
     "compromisoArchivoRuta": "demo/areas123/compromiso-demo.pdf",
@@ -164,11 +164,11 @@
     {
       "clave": "candidato5",
       "numeroReservado": 105,
-      "nombre": "Becario Demo",
+      "nombre": "María Candidata",
       "cuentaEsReal": false,
       "tipoIdentificacion": "V",
-      "numeroIdentificacion": "20000001",
-      "correo": "becario.demo@ascenso.test",
+      "numeroIdentificacion": "31111222",
+      "correo": "candidato5.demo@ascenso.test",
       "telefono": "+58 412-5550205",
       "direccion": "Av. Sur, Mérida",
       "ingresoFamiliar": 1100.0,

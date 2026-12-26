@@ -14,7 +14,7 @@ public sealed class ConveniosHttpTests
     [InlineData("https://programas.example")]
     [InlineData("https://programas.example/api")]
     [InlineData("https://programas.example/api/programas/")]
-    public async Task ConsultarConvenios_CatalogosReales_UsaContratoYToken(string urlProgramas)
+    public async Task ConsultaAmbosCatalogosConElContratoYTokenDeServicio(string urlProgramas)
     {
         var universidadId = Guid.NewGuid();
         var carreraId = Guid.NewGuid();
@@ -53,7 +53,7 @@ public sealed class ConveniosHttpTests
     }
 
     [Fact]
-    public async Task ConsultarConvenios_CredencialesRechazadas_NoConsultaProgramas()
+    public async Task SiKeycloakRechazaLasCredencialesNoConsultaProgramas()
     {
         await using var servicios = CrearServicios(
             "https://programas.example/api/programas",
@@ -69,7 +69,7 @@ public sealed class ConveniosHttpTests
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "Universidad.NoEncontrada")]
     [InlineData(HttpStatusCode.ServiceUnavailable, "Area3.NoDisponible")]
-    public async Task ConsultarConvenios_UniversidadAusenteOCaida_DistingueErrores(HttpStatusCode estado, string codigo)
+    public async Task DistingueUniversidadNoEncontradaDeUnaCaidaDeProgramas(HttpStatusCode estado, string codigo)
     {
         await using var servicios = CrearServicios(
             "https://programas.example/api/programas",

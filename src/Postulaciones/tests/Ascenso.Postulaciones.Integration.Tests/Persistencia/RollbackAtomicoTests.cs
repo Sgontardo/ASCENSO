@@ -17,7 +17,7 @@ public class RollbackAtomicoTests
     public RollbackAtomicoTests(BaseDeDatosFixture bd) => _bd = bd;
 
     [Fact]
-    public async Task Registrar_GuardadoFallido_NoQuedaPerfilNiBitacoraNiOutbox()
+    public async Task SiFallaElGuardado_NoQuedaPerfilNiBitacoraNiOutbox()
     {
         await using var servicios = _bd.CrearServicios();
         var numero = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0).ToString();

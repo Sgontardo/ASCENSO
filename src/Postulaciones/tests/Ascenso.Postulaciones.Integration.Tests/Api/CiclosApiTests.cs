@@ -24,7 +24,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     private readonly RelojDePrueba _reloj = new();
 
     [Fact]
-    public async Task PublicarYEditar_CicloSinPlanificador_RespetaVentana()
+    public async Task PublicaEditaYAdmiteSoloDuranteLaVentanaAunqueNoCorraElTrabajo()
     {
         using var api = CrearApi();
         using var coordinador = Cliente(api, _coordinador, "Coordinador de programa", segundoFactor: true);
@@ -74,7 +74,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Publicar_CoordinadorNoAutorizadoOCicloInvalido_Rechaza()
+    public async Task RechazaCoordinadoresSinAutorizacionYCiclosInvalidos()
     {
         using var api = CrearApi();
         using var sinOtp = Cliente(api, _coordinador, "Coordinador de programa");
@@ -118,7 +118,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     [InlineData("apertura")]
     [InlineData("cierre")]
     [InlineData("limiteSubsanacion")]
-    public async Task Publicar_FechaInvalida_InformaCampo(string campo)
+    public async Task InformaElCampoDeFechaQueInvalidaLaVentana(string campo)
     {
         using var api = CrearApi();
         using var coordinador = Cliente(api, _coordinador, "Coordinador de programa", segundoFactor: true);
@@ -135,7 +135,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Publicar_ProgramaSinAprobacion_Rechaza()
+    public async Task ExigeLaAprobacionAntesDeOfrecerYPublicarLaConvocatoria()
     {
         using var api = CrearApi("PendienteDeAprobacion");
         using var coordinador = Cliente(api, _coordinador, "Coordinador de programa", segundoFactor: true);
@@ -147,7 +147,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Publicar_VentanasConsecutivas_AplicaCambiosUnaVez()
+    public async Task PermiteVentanasConsecutivasYAplicaLosCambiosDeEstadoUnaSolaVez()
     {
         using var api = CrearApi();
         using var coordinador = Cliente(api, _coordinador, "Coordinador de programa", segundoFactor: true);
@@ -185,7 +185,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Publicar_VentanasConcurrentes_PostgresImpideSuperposicion()
+    public async Task PostgresImpideDosPublicacionesSuperpuestasTrasValidacionesConcurrentes()
     {
         using var api = CrearApi();
         await using var primero = api.Services.CreateAsyncScope();
@@ -215,7 +215,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Editar_MismaVersionConcurrente_RechazaSegundaEdicion()
+    public async Task RechazaLaSegundaEdicionSiAmbasLeyeronLaMismaVersion()
     {
         using var api = CrearApi();
         using var coordinador = Cliente(api, _coordinador, "Coordinador de programa", segundoFactor: true);
@@ -246,7 +246,7 @@ public sealed class CiclosApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Publicar_AperturaInmediata_UsaHoraServidor()
+    public async Task UsaLaHoraDelServidorParaPublicarConAperturaInmediata()
     {
         using var api = CrearApi();
         using var coordinador = Cliente(api, _coordinador, "Coordinador de programa", segundoFactor: true);

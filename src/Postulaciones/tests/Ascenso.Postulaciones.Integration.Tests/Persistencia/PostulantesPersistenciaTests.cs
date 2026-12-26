@@ -20,7 +20,7 @@ public class PostulantesPersistenciaTests
     public PostulantesPersistenciaTests(BaseDeDatosFixture bd) => _bd = bd;
 
     [Fact]
-    public async Task Migrar_BaseInicial_CreaIndicesYTriggerDeBitacora()
+    public async Task LaMigracionInicialEstaAplicadaConSusIndicesYElTriggerDeBitacora()
     {
         await using var servicios = _bd.CrearServicios();
         await using var alcance = servicios.CreateAsyncScope();
@@ -41,7 +41,7 @@ public class PostulantesPersistenciaTests
     }
 
     [Fact]
-    public async Task GuardarPerfil_DatosSocioeconomicos_CifraSinTextoPlano()
+    public async Task LosDatosSocioeconomicosSeGuardanCifradosSinTextoPlanoNiBase64Simple()
     {
         await using var servicios = _bd.CrearServicios();
         var cuenta = $"sub-cifrado-{Guid.NewGuid():N}";
@@ -79,7 +79,7 @@ public class PostulantesPersistenciaTests
     }
 
     [Fact]
-    public async Task Registrar_DosRegistrosSimultaneosConMismaIdentificacion_DejaSoloUno_CA014()
+    public async Task DosRegistrosSimultaneosConLaMismaIdentificacionDejanSoloUno_CA014()
     {
         await using var servicios = _bd.CrearServicios();
         var numero = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0).ToString(CultureInfo.InvariantCulture);

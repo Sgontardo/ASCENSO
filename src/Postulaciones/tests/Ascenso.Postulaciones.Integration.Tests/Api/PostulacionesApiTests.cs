@@ -62,7 +62,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task CargarDocumento_ReemplazoTrasEnvio_ConservaCopia()
+    public async Task CargaEnElFlujoRealYReemplazaDespuesDeEnviarSinAlterarLaCopia()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -134,7 +134,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task ResolverCompletitud_CierreDeCiclo_EntregaSoloEnEvaluacion()
+    public async Task CompletitudEsperaElCierreYEntregaSoloExpedientesEnEvaluacion()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -224,7 +224,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Subsanar_OpcionalDosVeces_ConservaMotivos()
+    public async Task SubsanaUnOpcionalDosVecesYConservaLosMotivosDeLasVersiones()
     {
         using var api = new ApiDePrueba(bd);
         var almacen = new AlmacenControlado(_reloj);
@@ -298,7 +298,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Subsanar_ObligatorioFaltante_PermiteSoloConPlazoPropio()
+    public async Task SoloPermiteLaPrimeraCargaDeUnObligatorioConPlazoPropio()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -325,7 +325,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task CargarDocumento_FallaSinConfirmacion_ConservaEstadoYLimpiaHuerfanos()
+    public async Task ConservaEstadoAnteFallaYEliminaArchivosSinConfirmacionDespuesDeUnDia()
     {
         using var api = new ApiDePrueba(bd);
         var almacen = new AlmacenControlado(_reloj);
@@ -373,7 +373,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task CargarDocumento_DosCargasConcurrentes_ConservaUnaVersionVigente()
+    public async Task DosCargasConcurrentesConservanUnaSolaVersionVigente()
     {
         using var api = new ApiDePrueba(bd);
         var almacen = new AlmacenControlado(_reloj);
@@ -418,7 +418,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Enviar_FlujoCompleto_ConfirmaUnaVezConCopiaYEventos()
+    public async Task PublicaConsultaYEnviaUnaSolaVezConCopiaCifradaYEventos()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -515,7 +515,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Iniciar_BecaMismoPeriodoOCierre_BloqueaSinPlanificador()
+    public async Task BloqueaPorBecaDelMismoPeriodoYRespetaElInstanteDeCierreSinPlanificador()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: false);
@@ -550,7 +550,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     [InlineData(EstadoBeca.Concluida, HttpStatusCode.Created)]
     [InlineData(EstadoBeca.Revocada, HttpStatusCode.Created)]
     [InlineData(EstadoBeca.Activa, HttpStatusCode.UnprocessableEntity)]
-    public async Task Iniciar_CoberturaCompleta_BloqueaSoloBecaCompletaVigente(
+    public async Task InicioConCoberturaCompletaSoloBloqueaSiLaBecaCompletaAnteriorSigueVigente(
         EstadoBeca estadoAnterior, HttpStatusCode estadoEsperado)
     {
         var anterior = new BecaExistente(_beca, Guid.NewGuid(), "Beca anterior", "2025-2",
@@ -584,7 +584,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task ConsultarSeguimiento_CicloVencido_ListaPropiasYOcultaContinuar()
+    public async Task SeguimientoListaSoloLoPropioYOcultaContinuarAlVencerElCiclo()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -626,7 +626,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     [InlineData("OfertaEmitida", "ascenso-programas-prueba", "Otorgada")]
     [InlineData("PostulacionRechazadaPorDobleBeneficio", "ascenso-programas-prueba", "Rechazada")]
     [InlineData("PostulacionRechazada", "ascenso-evaluacion-prueba", "Rechazada")]
-    public async Task ActualizarSeguimiento_EventoEnEvaluacion_AplicaSoloUnaVez(string tipo, string emisor, string destino)
+    public async Task SeguimientoAplicaElEventoRealUnaVezYSoloEnEvaluacion(string tipo, string emisor, string destino)
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -689,7 +689,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Retirar_PostulacionPropia_PermiteOtraEnCicloAbierto()
+    public async Task RetiraSoloLaPropiaYPermiteOtraEnElMismoCicloAbierto()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -745,7 +745,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Retirar_CierreTrasConfirmacion_InvalidaYAvisaConNuevoRetiro()
+    public async Task ElCierreInvalidaLaConfirmacionYElNuevoRetiroAvisaAlCoordinador()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);
@@ -781,7 +781,7 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RetirarYResolverCompletitud_Concurrencia_ImpideResultadosIncompatibles(bool completitudPrimero)
+    public async Task ElRetiroYLaCompletitudNuncaConfirmanResultadosIncompatibles(bool completitudPrimero)
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = Preparar(api, acumula: true);

@@ -5,7 +5,7 @@ namespace Ascenso.Postulaciones.Domain.Tests.Postulaciones;
 public sealed class RevisionDocumentalTests
 {
     [Fact]
-    public void CrearMotivo_EspaciosYLongitud_RecortaYValidaLimite()
+    public void MotivoRecortaEspaciosYValidaElLimite()
     {
         Assert.Equal("Falta el sello", MotivoRechazo.Crear("  Falta el sello  ").Valor.Valor);
         Assert.Equal("Documento.MotivoObligatorio", MotivoRechazo.Crear("   ").Error.Codigo);
@@ -14,7 +14,7 @@ public sealed class RevisionDocumentalTests
     }
 
     [Fact]
-    public void Revisar_VersionCargadaVigenteAntesDelCierre_PermiteDecision()
+    public void SoloPermiteLaVersionCargadaVigenteAntesDelCierre()
     {
         var limite = new DateTimeOffset(2038, 3, 1, 12, 0, 0, TimeSpan.Zero);
         Assert.True(RevisionDocumental.ValidarPlazo(EstadoPostulacion.EnVerificacion, limite, limite.AddTicks(-1)).EsExitoso);

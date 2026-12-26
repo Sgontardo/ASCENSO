@@ -24,7 +24,7 @@ public sealed class CierreDeCicloTests(BaseDeDatosFixture bd)
     private readonly ProgramaDeCierre _programas = new();
 
     [Fact]
-    public async Task ProcesarCierre_TrabajoInterrumpido_ReanudaYEmiteResumen()
+    public async Task ReanudaElTrabajoYEmiteUnResumenConLosCambiosPrevios()
     {
         await using var servicios = CrearServicios();
         await using var scope = servicios.CreateAsyncScope();
@@ -75,7 +75,7 @@ public sealed class CierreDeCicloTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task PlanificarCierre_TrabajosPendientes_ReencolaYPermiteSolicitud()
+    public async Task ElPlanificadorReencolaPendientesYSoportePuedeSolicitarElMismoTrabajo()
     {
         var cola = new ColaDePrueba();
         using var api = new ApiDePrueba(bd);
@@ -124,7 +124,7 @@ public sealed class CierreDeCicloTests(BaseDeDatosFixture bd)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task CerrarYRetirar_TransicionesConcurrentes_ConservaPrimera(bool retiroPrimero)
+    public async Task LaPrimeraTransicionRegistradaGanaFrenteAUnaConfirmacionDeRetiroDesdeRecibida(bool retiroPrimero)
     {
         await using var servicios = CrearServicios();
         await using var scope = servicios.CreateAsyncScope();
@@ -168,7 +168,7 @@ public sealed class CierreDeCicloTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task ProcesarCierre_TrabajoHangfire_ProcesaCiclo()
+    public async Task UnTrabajoEncoladoEnHangfireRealProcesaElCierre()
     {
         using var api = new ApiDePrueba(bd);
         using var servidor = api.WithWebHostBuilder(builder =>
@@ -192,7 +192,7 @@ public sealed class CierreDeCicloTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task Iniciar_CicloCerradoTrasValidacion_ImpideInsercion()
+    public async Task UnInicioYaValidadoNoPuedeInsertarseDespuesDelCierre()
     {
         await using var servicios = CrearServicios();
         await using var scope = servicios.CreateAsyncScope();
@@ -217,7 +217,7 @@ public sealed class CierreDeCicloTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task ProcesarCierre_MilRecibidas_ProcesaLotesYResumenUnico()
+    public async Task ProcesaMilRecibidasEnLotesYUnSoloResumen()
     {
         await using var servicios = CrearServicios();
         await using var scope = servicios.CreateAsyncScope();

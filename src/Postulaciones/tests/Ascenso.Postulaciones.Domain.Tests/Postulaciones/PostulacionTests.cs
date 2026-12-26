@@ -16,11 +16,11 @@ public sealed class PostulacionTests
     [InlineData(EstadoPostulacion.EnPreparacion, EstadoPostulacion.EnEvaluacion, false)]
     [InlineData(EstadoPostulacion.Recibida, EstadoPostulacion.EnPreparacion, false)]
     [InlineData(EstadoPostulacion.Retirada, EstadoPostulacion.Recibida, false)]
-    public void Transicionar_EtapasDePostulacion_NoPermiteSaltos(EstadoPostulacion origen, EstadoPostulacion destino, bool permite) =>
+    public void AplicaTransicionesSinSaltarEtapas(EstadoPostulacion origen, EstadoPostulacion destino, bool permite) =>
         Assert.Equal(permite, TransicionesDePostulacion.Permite(origen, destino));
 
     [Fact]
-    public void Enviar_ConAcumulacionYObligatorios_ConservaCopia()
+    public void ConservaAcumulacionYCopiaAlEnviarConSoloObligatorios()
     {
         var perfil = Perfil(Carrera);
         var ciclo = Ciclo();
@@ -39,7 +39,7 @@ public sealed class PostulacionTests
     }
 
     [Fact]
-    public void Enviar_CarreraDocumentosYCierre_RevalidaReglas()
+    public void VuelveAValidarCarreraObligatoriosYCierreExacto()
     {
         var perfil = Perfil(Carrera);
         var ciclo = Ciclo();

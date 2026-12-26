@@ -42,7 +42,7 @@ public class DespachadorDeOutboxTests
     }
 
     [Fact]
-    public async Task Despachar_MensajePendiente_PublicaYMarca()
+    public async Task ElRegistroDejaUnMensajePendienteYElDespachoLoPublicaYLoMarca()
     {
         await using var servicios = Servicios();
         var cuenta = $"sub-outbox-{Guid.NewGuid():N}";
@@ -74,7 +74,7 @@ public class DespachadorDeOutboxTests
     }
 
     [Fact]
-    public async Task Despachar_PublicacionFallida_MensajeQuedaPendiente()
+    public async Task SiLaPublicacionFalla_ElMensajeQuedaPendiente()
     {
         _publicador.Publicar(default!, default)
             .ThrowsAsyncForAnyArgs(new HttpRequestException("El destino no responde"));
@@ -92,7 +92,7 @@ public class DespachadorDeOutboxTests
     }
 
     [Fact]
-    public void RegistrarTrabajo_Hangfire_UsaIdentificador()
+    public void ElTrabajoDeHangfireEstaRegistradoConSuIdentificador()
     {
         TrabajoDespacharOutbox.Id.Should().Be("postulaciones-despachar-outbox");
     }

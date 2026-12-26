@@ -413,62 +413,6 @@
       "fullScopeAllowed": true
     },
     {
-      "clientId": "postulaciones-ranking",
-      "name": "Postulaciones: consulta de emisión del ranking hacia Evaluación",
-      "enabled": true,
-      "publicClient": false,
-      "protocol": "openid-connect",
-      "clientAuthenticatorType": "client-secret",
-      "standardFlowEnabled": false,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true,
-      "defaultClientScopes": ["roles", "basic"],
-      "protocolMappers": [
-        {
-          "name": "audiencia evaluacion-api",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "consentRequired": false,
-          "config": {
-            "included.custom.audience": "evaluacion-api",
-            "access.token.claim": "true",
-            "id.token.claim": "false",
-            "introspection.token.claim": "true"
-          }
-        }
-      ]
-    },
-    {
-      "clientId": "postulaciones-convenios",
-      "name": "Postulaciones: convenios y doble beneficio hacia Programas",
-      "enabled": true,
-      "publicClient": false,
-      "protocol": "openid-connect",
-      "clientAuthenticatorType": "client-secret",
-      "standardFlowEnabled": false,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true,
-      "defaultClientScopes": ["roles", "basic"],
-      "protocolMappers": [
-        {
-          "name": "audiencia programas-api",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "consentRequired": false,
-          "config": {
-            "included.custom.audience": "programas-api",
-            "access.token.claim": "true",
-            "id.token.claim": "false",
-            "introspection.token.claim": "true"
-          }
-        }
-      ]
-    },
-    {
       "clientId": "evaluacion-programas",
       "name": "Evaluación: cuenta de servicio hacia Programas",
       "enabled": true,
@@ -1723,18 +1667,6 @@
           "view-realm"
         ]
       }
-    },
-    {
-      "username": "service-account-postulaciones-ranking",
-      "enabled": true,
-      "serviceAccountClientId": "postulaciones-ranking",
-      "realmRoles": ["ServicioInterno"]
-    },
-    {
-      "username": "service-account-postulaciones-convenios",
-      "enabled": true,
-      "serviceAccountClientId": "postulaciones-convenios",
-      "realmRoles": ["Integracion"]
     },
     {
       "username": "service-account-evaluacion-programas",

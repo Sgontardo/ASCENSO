@@ -7,7 +7,7 @@ public sealed class CompletitudDocumentalTests
     private static readonly DateTimeOffset Limite = new(2037, 6, 10, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void EvaluarCompletitud_AprobadosYCargados_ReportaSinRevisar()
+    public void AceptaAprobadosYReportaSoloLosCargadosSinRevisar()
     {
         Assert.Empty(PoliticaCompletitudDocumental.Evaluar([
             new("A", EstadoDocumento.Aprobado), new("B", EstadoDocumento.Aprobado), new("C", EstadoDocumento.Aprobado)
@@ -20,7 +20,7 @@ public sealed class CompletitudDocumentalTests
     }
 
     [Fact]
-    public void EvaluarCompletitud_RechazadosYSinVersion_ReportaFaltantes()
+    public void RechazadosYSinVersionSeConsideranFaltantes()
     {
         var resultado = PoliticaCompletitudDocumental.Evaluar([
             new("Ausente", null), new("Rechazado", EstadoDocumento.Rechazado), new("Presente", EstadoDocumento.Cargado)
@@ -33,7 +33,7 @@ public sealed class CompletitudDocumentalTests
     [InlineData(EstadoPostulacion.Recibida, EstadoPostulacion.Recibida)]
     [InlineData(EstadoPostulacion.Retirada, EstadoPostulacion.Retirada)]
     [InlineData(EstadoPostulacion.EnVerificacion, EstadoPostulacion.EnEvaluacion)]
-    public void ResolverCompletitud_EnVerificacion_ResuelveDesdeVencimiento(EstadoPostulacion origen, EstadoPostulacion destino)
+    public void SoloResuelveEnVerificacionDesdeElVencimiento(EstadoPostulacion origen, EstadoPostulacion destino)
     {
         var post = Postulacion.Restaurar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             null, origen, null, null, []);
