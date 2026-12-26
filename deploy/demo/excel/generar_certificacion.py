@@ -208,14 +208,14 @@ CERTIFICACION: dict[str, tuple[str, str, str, str, str]] = {
         "postulante.demo@ascenso.test",
         "Completar Mi perfil con identificación V-26111222, Universidad Aliada Demo, Ingeniería Informática, 2026-2 y datos socioeconómicos; guardar y reabrir.",
         "Perfil registrado y habilitado para postular; valida campos mínimos, ingreso ≥ 0, integrantes ≥ 1 e identificación única V-26111222; solo evaluadores/decisores autorizados ven datos socioeconómicos; evento PerfilDePostulanteRegistrado.",
-        "Semilla: perfil de postulante.demo con V-26111222; probar confidencialidad con otro rol y copia del perfil al enviar (CA-01.6).",
+        "Semilla: perfil de postulante.demo con V-26111222; Postulaciones__UsarAdaptadoresSimulados=false; probar confidencialidad con otro rol y copia del perfil al enviar (CA-01.6).",
     ),
     "HU-02": (
         "GET /ciclos/{cicloId}/verificacion-doble-beneficio · POST /ciclos/{cicloId}/postulaciones",
         "postulante.demo@ascenso.test / becario.demo@ascenso.test",
-        "Sobre el ciclo 2026-2 de Beca Ascenso Demo 2026, consultar doble beneficio e intentar iniciar postulación con una cuenta sin beca y con una cuenta con beca Activa/Suspendida semilla.",
+        "Consultar doble beneficio del ciclo 2026-2 con ambas cuentas demo. Para probar POST, publicar un ciclo de otro programa sin acumulación del mismo periodo, en el que ninguna cuenta tenga una postulación previa.",
         "Sin beca vigente permite continuar; con beca vigente en el mismo periodo sin acumulación bloquea y muestra motivo; dos coberturas completas bloquea aunque permita acumulación; Suspendida cuenta y Concluida/Revocada no; evento PostulacionBloqueadaPorDobleBeneficio.",
-        "Programa semilla permiteAcumulacion=true con cobertura Parcial 80%; becas semilla 45de0000-0000-4000-8000-000000000100 (Activa) y ...000200 (Suspendida).",
+        "Demo nueva: Postulaciones__UsarAdaptadoresSimulados=false; programa sin acumulación, cobertura Parcial 80%; becario.demo V-20000001 con beca Activa en historial de Programas. Otros estados/regla B requieren escenarios adicionales.",
     ),
     "HU-03": (
         "GET /programas/{programaId}/nuevo-ciclo · GET /programas/{programaId}/nuevo-ciclo/periodos · POST /programas/{programaId}/ciclos · PUT /ciclos/{cicloId}",
@@ -243,7 +243,7 @@ CERTIFICACION: dict[str, tuple[str, str, str, str, str]] = {
         "postulante.demo@ascenso.test",
         "En la postulación en preparación subir PDF de ConstanciaAcademica e Identificacion; intentar un .docx y un archivo mayor al límite; reemplazar un documento.",
         "Documento queda Cargado en Firebase asociado a la postulación y tipo; acepta PDF/JPG/PNG dentro del tamaño; conserva versión anterior; actualiza avance de obligatorios; acceso de otro postulante denegado.",
-        "Semilla: documentos ConstanciaAcademica e Identificacion obligatorios; Referencia opcional; la postulación 300 inicia SinCargar.",
+        "Semilla: ConstanciaAcademica e Identificacion obligatorios; Referencia opcional; la 300 inicia SinCargar. Firebase real es necesario para acreditar persistencia; memoria local solo prueba el flujo.",
     ),
     "HU-07": (
         "Job Hangfire abrir-y-cerrar-ciclos · POST /ciclos/{cicloId}/cierre/reprocesar · GET /ciclos/{id}/verificacion",
@@ -264,7 +264,7 @@ CERTIFICACION: dict[str, tuple[str, str, str, str, str]] = {
         "postulante.demo@ascenso.test",
         "Sobre la postulación con documento rechazado, abrir el aviso, ver motivo y fecha límite, y reemplazar la constancia por un PDF válido.",
         "Nueva versión Cargado y versión rechazada conservada con su motivo; solo en plazo y sobre documento Rechazado; notifica al coordinador; fuera de plazo o documento Aprobado bloquea; evento DocumentoReemplazado.",
-        "Semilla: notificación DocumentoRechazado (67de0000-0000-4000-8000-000000000011) y POS-2026-000002; respetar fecha límite de subsanación.",
+        "Usar un expediente propio llevado a EnVerificacion y rechazado por el coordinador; la 302 semilla pertenece a una cuenta sintética. Respetar fecha límite de subsanación.",
     ),
     "HU-10": (
         "Job Hangfire resolver-completitud-vencida · GET /mis-postulaciones/{id}",
@@ -283,16 +283,16 @@ CERTIFICACION: dict[str, tuple[str, str, str, str, str]] = {
     "HU-12": (
         "GET /mis-postulaciones · GET /mis-postulaciones/{id}",
         "postulante.demo@ascenso.test",
-        "Consultar Mis postulaciones y abrir el detalle de las postulaciones semilla 301 (Recibida), 302 (EnVerificacion) y 304 (NoElegible).",
+        "Consultar Mis postulaciones y abrir el detalle del expediente propio 300 después de enviarlo, o de otro expediente propio llevado al estado requerido. Probar un identificador ajeno.",
         "Lista estado actual y último cambio; detalle con secuencia de etapas, fechas y documentos; documento rechazado muestra motivo y fecha límite; no expone puntuaciones, comentarios ni evaluadores; acceso a postulación ajena denegado.",
-        "Semilla POS-2026-000001/000002/000004/000005; verificar que el postulante no vea evaluaciones.",
+        "Semilla 300 pertenece a postulante.demo; 301/302/304 son de cuentas sintéticas. Verificar que el postulante no vea expedientes ajenos ni evaluaciones.",
     ),
     "HU-13": (
         "POST /mis-postulaciones/{id}/retiro",
         "postulante.demo@ascenso.test",
         "Sobre una postulación propia Recibida o EnVerificacion (usar una de prueba), ejecutar Retirar postulación con confirmación y motivo opcional.",
         "Cambia a Retirada una sola vez e irreversiblemente, con evento PostulacionRetirada y notificaciones; bloqueado en EnEvaluacion; concurrencia no pisa la transición; aparece en historial y reportes.",
-        "No retirar la postulación que se usará en el flujo E2E; semilla 301/302 disponibles para prueba.",
+        "No retirar la postulación que se usará en el flujo E2E; crear y enviar otro expediente propio de prueba. 301/302 no pertenecen a postulante.demo.",
     ),
     "HU-14": (
         "GET/POST /api/evaluacion/programas/{programaId}/comite · /comite/miembros · POST /comite/miembros/{usuarioId}/desactivacion · PUT /comite/jefatura · GET /comite/candidatos",
