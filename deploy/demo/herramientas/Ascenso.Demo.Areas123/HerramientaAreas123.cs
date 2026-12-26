@@ -106,6 +106,8 @@ public static class HerramientaAreas123
             errores.Add($"Área 3: el programa principal está en estado {programa.Estado}.");
         if (programa.Configuracion is null)
             errores.Add("Área 3: el programa principal no tiene configuración guardada.");
+        if (programa.PermiteAcumulacion != m.Programa.PermiteAcumulacion)
+            errores.Add("Área 3: la política de acumulación no coincide con la semilla HU-02; use una demo nueva.");
         if (programa.Aportes.Count != 1 || programa.Aportes.Single().Monto.Valor != m.Aporte.Monto)
             errores.Add("Área 3: falta el aporte del donante o su monto no coincide.");
         if (!await db.Donantes.AsNoTracking().AnyAsync(d => d.Id == Ids.DonanteId, ct))
@@ -181,6 +183,10 @@ public static class HerramientaAreas123
     {
         var m = contexto.Manifiesto;
         var candidatoDemo = m.Candidato("demo");
+        var cuentaBecario = contexto.Identidades.BecarioCuentaId.ToString();
+        var perfilBecario = await db.Postulantes.AsNoTracking().SingleOrDefaultAsync(p => p.CuentaId == cuentaBecario, ct);
+        if (perfilBecario is null || $"{perfilBecario.TipoIdentificacion}-{perfilBecario.NumeroIdentificacion}" != m.BecaActiva.IdentificacionBecario)
+            errores.Add("Área 1: el perfil de becario.demo no coincide con la identificación del historial de becas; use una demo nueva.");
         var cuentaId = contexto.Identidades.PostulanteCuentaId.ToString();
         var perfil = await db.Postulantes.AsNoTracking().SingleOrDefaultAsync(p => p.CuentaId == cuentaId, ct);
         if (perfil is null)

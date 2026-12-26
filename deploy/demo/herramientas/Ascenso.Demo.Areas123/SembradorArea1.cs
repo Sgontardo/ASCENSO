@@ -80,7 +80,10 @@ internal static class SembradorArea1
     private static PostulanteRegistro CrearPerfil(
         CandidatoManifiesto candidato, Guid postulanteId, ContextoAreas123 contexto, DateTimeOffset ahora)
     {
-        var cuentaId = candidato.CuentaEsReal
+        var esBecario = $"{candidato.TipoIdentificacion}-{candidato.NumeroIdentificacion}" == contexto.Manifiesto.BecaActiva.IdentificacionBecario;
+        var cuentaId = esBecario
+            ? contexto.Identidades.BecarioCuentaId.ToString()
+            : candidato.CuentaEsReal
             ? contexto.Identidades.PostulanteCuentaId.ToString()
             : Ids.CuentaSintetica(candidato.NumeroReservado).ToString();
         var cifrador = contexto.CifradorDePostulaciones;
