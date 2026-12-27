@@ -16,7 +16,7 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task FinDeBecaRevierteTodoYReintentaUnaVez(bool fallaBitacora)
+    public async Task FinDeBeca_AnteFalloDePersistencia_RevierteTodoYReintentaUnaVez(bool fallaBitacora)
     {
         var (id, becario, programa, cal, pagado) = await SembrarCalendarioProgramadoAsync();
         var datos = new FinDeBeca(Guid.NewGuid(), id.Valor, becario.Valor, programa, 3, 2, Ahora.AddSeconds(-2));

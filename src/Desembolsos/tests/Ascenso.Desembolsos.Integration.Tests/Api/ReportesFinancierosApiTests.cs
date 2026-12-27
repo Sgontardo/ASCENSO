@@ -18,7 +18,7 @@ public class ReportesFinancierosApiTests(PostgresFixture pg)
 {
     const string Ruta = "/api/desembolsos/reportes/financiero";
     [Fact]
-    public async Task ConsultaSinArchivoConservaFiltros()
+    public async Task ReportesFinancierosApi_ConsultaSinArchivo_ConservaFiltros()
     {
         using var api = new ApiDePrueba(pg);
         using var host = api.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
@@ -54,7 +54,7 @@ public class ReportesFinancierosApiTests(PostgresFixture pg)
     [InlineData("MiembroComite", true)]
     [InlineData("Direccion", false)]
     [InlineData("AdministradorFinanciero", false)]
-    public async Task Deniega(string rol, bool otp)
+    public async Task ReportesFinancierosApi_SinPermisoValido_DeniegaAcceso(string rol, bool otp)
     {
         using var api = new ApiDePrueba(pg);
         using var client = api.ConToken(ApiDePrueba.Token(UsuarioId.Nuevo(), [rol], null, segundoFactor: otp));
@@ -64,7 +64,7 @@ public class ReportesFinancierosApiTests(PostgresFixture pg)
     [Theory]
     [InlineData("PDF", false)]
     [InlineData("CSV", true)]
-    public async Task ExportaYRevalida(string formato, bool grande)
+    public async Task ReportesFinancierosApi_AlExportarReporte_ExportaYRevalida(string formato, bool grande)
     {
         using var api = new ApiDePrueba(pg);
         var cola = Substitute.For<IEncoladorDeReportes>();
@@ -113,7 +113,7 @@ public class ReportesFinancierosApiTests(PostgresFixture pg)
     }
 
     [Fact]
-    public async Task HangfireNoBloqueaConfirmacion()
+    public async Task ReportesFinancierosApi_ConTrabajoEnSegundoPlano_NoBloqueaConfirmacion()
     {
         using var api = new ApiDePrueba(pg);
         var inicio = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

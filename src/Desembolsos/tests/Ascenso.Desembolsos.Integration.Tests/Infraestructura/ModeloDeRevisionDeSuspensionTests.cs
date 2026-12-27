@@ -12,7 +12,7 @@ namespace Ascenso.Desembolsos.Integration.Tests.Infraestructura;
 public sealed class ModeloDeRevisionDeSuspensionTests
 {
     [Fact]
-    public void LaProgramacionUsaCaracasALasOchoYPuedeCambiarPorConfiguracion()
+    public void ProgramacionDeRevisiones_PorDefectoYConfigurada_UsaCaracasALasOchoYPermiteCambio()
     {
         var defecto = ConfiguracionDeRevisiones.Leer(new ConfigurationBuilder().Build());
         Assert.Equal("0 8 * * *", defecto.Cron);
@@ -30,7 +30,7 @@ public sealed class ModeloDeRevisionDeSuspensionTests
     [InlineData("BecaReactivada", typeof(ResolverRevisionesPorEstadoDeBeca))]
     [InlineData("BecaRevocada", typeof(Ascenso.Desembolsos.Application.Calendario.AplicarRevocacionDeBeca))]
     [InlineData("BecaConcluida", typeof(Ascenso.Desembolsos.Application.Calendario.AplicarConclusionDeBeca))]
-    public void TraduceLosEventosDeSeguimiento(string tipo, Type comando)
+    public void TraductorDeEventos_DesdeSeguimiento_TraduceEventosDeRevision(string tipo, Type comando)
     {
         var sobre = new SobreDeEvento(Guid.NewGuid(), tipo, "Ascenso.GestionDeBecas", DateTimeOffset.UtcNow, null,
             JsonSerializer.SerializeToElement(new { becaId = Guid.NewGuid(), suspensionId = Guid.NewGuid(),
@@ -42,7 +42,7 @@ public sealed class ModeloDeRevisionDeSuspensionTests
     }
 
     [Fact]
-    public void ElModeloRegistraElHistorialDiarioYLaConcurrenciaOptimista()
+    public void ModeloDeRevision_AlPersistir_RegistraHistorialDiarioYConcurrenciaOptimista()
     {
         using var db = new DesembolsosDbContext(new DbContextOptionsBuilder<DesembolsosDbContext>()
             .UseNpgsql().Options);

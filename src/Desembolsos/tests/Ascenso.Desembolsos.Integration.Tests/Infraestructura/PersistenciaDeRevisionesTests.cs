@@ -16,7 +16,7 @@ namespace Ascenso.Desembolsos.Integration.Tests.Infraestructura;
 public sealed class PersistenciaDeRevisionesTests(PostgresFixture postgres)
 {
     [Fact]
-    public async Task LaPosposicionSobreviveEntreTransaccionesYElEventoObsoletoNoLaRevierte()
+    public async Task PersistenciaDeRevisiones_ConPosposicionYEventoObsoleto_ConservaPosposicion()
     {
         var beca = Guid.NewGuid();
         var suspension = Guid.NewGuid();
@@ -52,7 +52,7 @@ public sealed class PersistenciaDeRevisionesTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task XminImpideQueDosCorridasGuardenElMismoAviso()
+    public async Task PersistenciaDeRevisiones_ConConcurrenciaXmin_ImpideDuplicarAviso()
     {
         await using var primero = postgres.CrearContexto();
         await using var segundo = postgres.CrearContexto();
@@ -75,7 +75,7 @@ public sealed class PersistenciaDeRevisionesTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task UnaFallaEnBitacoraRevierteElContadorLaAlertaYElOutbox()
+    public async Task PersistenciaDeRevisiones_AnteFallaEnBitacora_RevierteContadorAlertaYOutbox()
     {
         await using var db = postgres.CrearContexto();
         var suspension = Guid.NewGuid();
@@ -111,7 +111,7 @@ public sealed class PersistenciaDeRevisionesTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task LosTresAvisosGeneranBitacoraDelSistemaYOutboxConDatosDeCorreo()
+    public async Task PersistenciaDeRevisiones_ConTresAvisos_GeneraBitacoraYOutboxDeCorreo()
     {
         var suspension = Guid.NewGuid();
         var beca = Guid.NewGuid();
@@ -172,7 +172,7 @@ public sealed class PersistenciaDeRevisionesTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task LaSeleccionYElPanelExigenLaSuspensionActualDeLaReplica()
+    public async Task PersistenciaDeRevisiones_AlConsultarPanel_ExigeSuspensionActualDeReplica()
     {
         await using var db = postgres.CrearContexto();
         var hoy = new DateOnly(2027, 1, 15);

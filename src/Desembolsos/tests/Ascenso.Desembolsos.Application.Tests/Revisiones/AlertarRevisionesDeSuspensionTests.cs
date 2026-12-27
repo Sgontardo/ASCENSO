@@ -10,7 +10,7 @@ namespace Ascenso.Desembolsos.Application.Tests.Revisiones;
 public sealed class AlertarRevisionesDeSuspensionTests
 {
     [Fact]
-    public async Task ConsultaElDiaLocalYContinuaDespuesDeUnFalloYUnaExcepcion()
+    public async Task AlertarRevisiones_ConFalloYExcepcion_ConsultaDiaLocalYContinua()
     {
         var reloj = Substitute.For<IReloj>();
         reloj.Ahora.Returns(new DateTimeOffset(2027, 1, 16, 2, 0, 0, TimeSpan.Zero));

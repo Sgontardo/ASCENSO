@@ -12,7 +12,7 @@ public sealed class BecaSuspenderTests
     [Theory]
     [InlineData(EstadoBeca.Revocada)]
     [InlineData(EstadoBeca.Concluida)]
-    public void NoReabreEstadosFinales(EstadoBeca estado)
+    public void Suspender_DesdeEstadoFinal_NoReabreBeca(EstadoBeca estado)
     {
         var b = Beca.Reconstituir(BecaDePrueba.Datos(), estado, 7, 2, true, versionFinanciera: 7);
         var v = VerificacionDeMatricula.Crear(b.Id.Valor, b.PeriodoAcademicoId, b.PeriodoActual, true).Valor;
@@ -23,7 +23,7 @@ public sealed class BecaSuspenderTests
     [Theory]
     [InlineData(EstadoBeca.Renovada)]
     [InlineData(EstadoBeca.Activa)]
-    public void ReactivarRespetaPredecesorFinanciero(EstadoBeca estado)
+    public void Reactivar_DesdeBecaSuspendida_RespetaPredecesorFinanciero(EstadoBeca estado)
     {
         var b = Beca.Reconstituir(BecaDePrueba.Datos(), estado, 7, 2, true, versionFinanciera: 7);
         var decision = BecaDePrueba.Decision("Matrícula comprobada");
@@ -41,7 +41,7 @@ public sealed class BecaSuspenderTests
     [Theory]
     [InlineData(TipoDeSuspension.PausaSolicitada, false)]
     [InlineData(TipoDeSuspension.PorIncumplimientoORevision, true)]
-    public void PosponerCambiaLaRevisionYPreservaLaSuspension(TipoDeSuspension tipo, bool indefinida)
+    public void PosponerRevision_ConNuevaFecha_CambiaRevisionYPreservaSuspension(TipoDeSuspension tipo, bool indefinida)
     {
         var beca = Beca.Reconstituir(BecaDePrueba.Datos(), EstadoBeca.Activa, 7, 2, true, versionFinanciera: 7);
         var decision = BecaDePrueba.Decision("Posponer revisión");

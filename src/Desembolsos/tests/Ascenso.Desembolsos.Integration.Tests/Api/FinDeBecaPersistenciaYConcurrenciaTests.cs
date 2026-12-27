@@ -11,7 +11,7 @@ namespace Ascenso.Desembolsos.Integration.Tests.Api;
 public class FinDeBecaPersistenciaYConcurrenciaTests(PostgresFixture postgres)
 {
     [Fact]
-    public async Task RevocacionAntesDeOtorgamientoDevuelve409YAdmiteReintento()
+    public async Task EventosDeBecaApi_RevocacionAntesDeOtorgamiento_Devuelve409YAdmiteReintento()
     {
         await using var api = new ApiDePrueba(postgres);
         using var http = api.ConToken(ApiDePrueba.Token(UsuarioId.Nuevo(), ["Integracion"], null));

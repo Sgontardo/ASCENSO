@@ -9,7 +9,7 @@ public class CancelarPendientesPorFinDeBecaTests
     [Theory]
     [InlineData(CausaDeCancelacion.Revocacion)]
     [InlineData(CausaDeCancelacion.Conclusion)]
-    public void PreservaPagadoYEmiteSoloPorLosPendientes(CausaDeCancelacion causa)
+    public void CancelarPendientes_PorFinDeBeca_PreservaPagadoYEmitePorPendientes(CausaDeCancelacion causa)
     {
         var cal = CalendarioDePrueba.Rehidratado((600m, EstadoDesembolso.Pagado),
             (300m, EstadoDesembolso.Programado), (300m, EstadoDesembolso.Programado));
@@ -24,7 +24,7 @@ public class CancelarPendientesPorFinDeBecaTests
     [InlineData(EstadoDesembolso.Fallido)]
     [InlineData(EstadoDesembolso.Devuelto)]
     [InlineData(EstadoDesembolso.Detenido)]
-    public void CancelaPendientes(EstadoDesembolso estado)
+    public void CancelarPendientes_ConCuotasProgramadas_CancelaPendientes(EstadoDesembolso estado)
     {
         var cal = CalendarioDePrueba.Rehidratado((300m, estado));
         Assert.True(cal.CancelarPendientesPorFinDeBeca(CausaDeCancelacion.PeriodoCerrado, CalendarioDePrueba.Ahora).EsFallo);
@@ -34,7 +34,7 @@ public class CancelarPendientesPorFinDeBecaTests
     }
 
     [Fact]
-    public void ConservaOrigenResuelto()
+    public void CancelarPendientes_ConOrigenResuelto_ConservaOrigen()
     {
         var cal = CalendarioDePrueba.Rehidratado((300m, EstadoDesembolso.Programado));
         var id = cal.Desembolsos[0].Id;

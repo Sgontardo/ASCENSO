@@ -154,10 +154,9 @@ async Task Cargar(NpgsqlConnectionStringBuilder cs, IConfiguration cfg, Guid per
     // Cada área confirma por separado. Una repetición puede completar una proyección pendiente.
     await using var tg = await g.Database.BeginTransactionAsync();
     await using var td = await d.Database.BeginTransactionAsync();
-    foreach (var suspendida in new[] { false, true })
+    foreach (var (clave, n, suspendida) in new[] { ("Activa", 100, false), ("Suspendida", 200, true), ("Cancelable", 300, false) })
     {
-        // Reserva dos rangos de identificadores para no depender de secuencias de las bases.
-        var n = suspendida ? 200 : 100;
+        // Reserva tres rangos de identificadores (100 activa, 200 suspendida, 300 cancelable E2E-02) para no depender de secuencias de las bases.
         var id = Id(n);
         var cal = Id(n + 1);
         var estado = suspendida ? "Suspendida" : "Activa";
@@ -257,7 +256,7 @@ async Task Cargar(NpgsqlConnectionStringBuilder cs, IConfiguration cfg, Guid per
                 CreadoEn = ahora.AddDays(-110),
                 ActualizadoEn = ahora
             });
-            foreach (var c in cuotas.Where(c => c.Beca == estado))
+            foreach (var c in cuotas.Where(c => c.Beca == clave))
             {
                 var fecha = hoy.AddDays(c.Dias);
                 var instante = ahora.AddDays(c.Dias);
@@ -295,7 +294,7 @@ async Task Cargar(NpgsqlConnectionStringBuilder cs, IConfiguration cfg, Guid per
         var historia = ProyectorDeHitos.Proyectar(ficha, hechos, new([], false), NivelDeDetalle.Becario, null, null);
         var esperados = new[] { "BecaOtorgada", "BecaActivada", "BecaSuspendida" }.Take(version);
         if (!esperados.SequenceEqual(historia.Hitos.Take(version).Select(h => h.Tipo)) ||
-            cuotas.Where(c => c.Beca == estado).Any(c => !filas.Any(x => x.DesembolsoId == Id(10 + c.CuotaId) && x.Monto == c.Monto && x.Estado == c.Estado))
+            cuotas.Where(c => c.Beca == clave).Any(c => !filas.Any(x => x.DesembolsoId == Id(10 + c.CuotaId) && x.Monto == c.Monto && x.Estado == c.Estado))
             || b.Estado != estado || !await d.BecasParaPagos.AnyAsync(x => x.BecaId == id && x.Estado == estado)
             || suspendida && !await d.Set<RevisionDeSuspension>().AnyAsync(x => x.BecaId == id && x.FechaDeRevision <= hoy))
             throw new Exception("Escenario incompleto o modificado. Se preservan los datos anteriores.");
@@ -306,7 +305,8 @@ async Task Cargar(NpgsqlConnectionStringBuilder cs, IConfiguration cfg, Guid per
     var cuentas = new DatosDePagoRepository(d, protector, registro);
     var calendarios = new CalendarioDesembolsosRepository(d, registro, new RelojDelSistema());
     if (await cuentas.ObtenerPorBecarioAsync(new BecarioId(becario), default) == null ||
-       (await calendarios.ObtenerPorDesembolsoAsync(new DesembolsoId(Id(11)), default))?.Desembolsos.Count != 6)
+       (await calendarios.ObtenerPorDesembolsoAsync(new DesembolsoId(Id(11)), default))?.Desembolsos.Count != 6 ||
+       (await calendarios.ObtenerPorDesembolsoAsync(new DesembolsoId(Id(18)), default))?.Desembolsos.Count != 2)
         throw new Exception("No fue posible reconstruir los agregados financieros.");
     var revisiones = new RevisionesDeSuspensionRepository(d, registro);
     var candidatas = await revisiones.CandidatasParaAviso(hoy, new PoliticaDeAvisos(), default);
@@ -318,6 +318,6 @@ async Task Cargar(NpgsqlConnectionStringBuilder cs, IConfiguration cfg, Guid per
         throw new Exception("Falta la constancia de matrícula vigente de HU-47.");
     await tg.CommitAsync();
     await td.CommitAsync();
-    Console.WriteLine("Verificadas dos becas, sus hitos, la revisión vencida, siete cuotas y la cuenta protegida.");
+    Console.WriteLine("Verificadas tres becas (activa, suspendida y cancelable para E2E-02), sus hitos, la revisión vencida, nueve cuotas y la cuenta protegida.");
 }
 record Cuota([property: System.Text.Json.Serialization.JsonPropertyName("Cuota")] int CuotaId, string Beca, int Dias, string Estado, decimal Monto);

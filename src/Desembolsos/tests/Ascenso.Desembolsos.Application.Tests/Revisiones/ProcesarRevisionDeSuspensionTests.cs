@@ -32,7 +32,7 @@ public sealed class ProcesarRevisionDeSuspensionTests
     }
 
     [Fact]
-    public async Task ConservaUnaPosposicionAnteriorAlAltaYAplicaLaVersionMasNueva()
+    public async Task ProcesarRevision_ConPosposicionPrevia_ConservaYAplicaVersionMasNueva()
     {
         var handler = new ProcesarRevisionDeSuspensionHandler(_revisiones, _procesados);
         var cambio = new AplicarFechaDeRevisionModificada(Guid.NewGuid(), _becaId, _suspensionId,
@@ -54,7 +54,7 @@ public sealed class ProcesarRevisionDeSuspensionTests
     [InlineData("BecaReactivada")]
     [InlineData("BecaRevocada")]
     [InlineData("BecaConcluida")]
-    public async Task ElCierreSoloResuelveRevisionesAnteriores(string tipo)
+    public async Task ProcesarRevision_AlCerrarSuspension_ResuelveSoloRevisionesAnteriores(string tipo)
     {
         var anterior = RevisionDeSuspension.Registrar(_suspensionId, _becaId, _programaId,
             "PausaSolicitada", "Motivo", _fecha, DateTimeOffset.UtcNow, 3).Valor;
@@ -72,7 +72,7 @@ public sealed class ProcesarRevisionDeSuspensionTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RegistraLaSuspensionConSuFechaOComoIndefinida(bool indefinida)
+    public async Task ProcesarRevision_AlRecibirSuspension_RegistraFechaOIndefinida(bool indefinida)
     {
         var handler = new ProcesarRevisionDeSuspensionHandler(_revisiones, _procesados);
         var fecha = indefinida ? (DateOnly?)null : _fecha;
@@ -84,7 +84,7 @@ public sealed class ProcesarRevisionDeSuspensionTests
     }
 
     [Fact]
-    public async Task LaReentregaDelEventoNoRegistraOtraSuspension()
+    public async Task ProcesarRevision_ConEventoReentregado_NoDuplicaSuspension()
     {
         var handler = new ProcesarRevisionDeSuspensionHandler(_revisiones, _procesados);
         var id = Guid.NewGuid();

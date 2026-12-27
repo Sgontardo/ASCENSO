@@ -16,7 +16,7 @@ public class EventosDeBecaApiTests
     public EventosDeBecaApiTests(PostgresFixture pg) => _pg = pg;
 
     [Fact]
-    public async Task ReactivacionSinPeriodoOPredecesorNoAdelantaElCierre()
+    public async Task EventosDeBecaApi_ReactivacionSinPeriodoOPredecesor_NoAdelantaCierre()
     {
         await using var api = new ApiDePrueba(_pg);
         using var http = api.ConToken(TokenDeIntegracion());

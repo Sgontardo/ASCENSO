@@ -9,7 +9,7 @@ public class DetenerProgramadosTests
     [InlineData("2026-I", EstadoDesembolso.Programado, 2)]
     [InlineData("2026-2", EstadoDesembolso.Cancelado, 2)]
     [InlineData("2025-2", EstadoDesembolso.Detenido, 0)]
-    public void ReanudaSoloDetenidos(string codigo, EstadoDesembolso esperado, int eventos)
+    public void ReanudarDesembolsos_AlReactivarBeca_ReanudaSoloDetenidos(string codigo, EstadoDesembolso esperado, int eventos)
     {
         var c = Rehidratado((200, EstadoDesembolso.Detenido), (300, EstadoDesembolso.Detenido),
             (100, EstadoDesembolso.Pagado), (100, EstadoDesembolso.Fallido), (100, EstadoDesembolso.Devuelto));

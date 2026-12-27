@@ -11,7 +11,7 @@ namespace Ascenso.GestionDeBecas.Integration.Tests.Infraestructura;
 public class ServicioOtpRevocacionTests
 {
     [Fact]
-    public async Task SimulacionConsumeTresIntentosYVinculaActorOperacionYHuella()
+    public async Task ServicioOtpRevocacion_EnModoSimulado_ConsumeTresIntentosYVinculaContexto()
     {
         var almacen = new AlmacenDeOtpSimulado();
         var reloj = NSubstitute.Substitute.For<IReloj>();

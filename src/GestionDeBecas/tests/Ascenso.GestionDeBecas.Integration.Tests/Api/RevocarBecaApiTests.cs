@@ -27,7 +27,7 @@ public partial class GestionDeBecasApiTests
     [InlineData("invalido", 422)]
     [InlineData("fallaBitacora", 500)]
     [InlineData("limite", 429)]
-    public async Task RevocarBecaConOtp(string caso, int esperado)
+    public async Task RevocarBeca_ConOtpValido_RevocaCorrectamente(string caso, int esperado)
     {
         string? huella = null;
         var persona = Guid.NewGuid();

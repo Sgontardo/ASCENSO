@@ -8,7 +8,7 @@ using UglyToad.PdfPig;
 public class ExportadoresTests
 {
     [Fact]
-    public void MismosImportes()
+    public void ExportadoresDeReportes_CsvYPdf_ReflejanMismosImportes()
     {
         var r = new ReporteFinancieroDto(new(Guid.NewGuid(), "Programa", "2026-1", "USD", 50000, 20000, 0, 0, 0, []), new(12000, [], [], 0, 0));
         var corte = DateTimeOffset.UtcNow;
@@ -24,7 +24,7 @@ public class ExportadoresTests
     }
 
     [Fact]
-    public void CsvNeutralizaFormulasYSoportaNulos()
+    public void ExportadorCsv_ConFormulasYNulos_NeutralizaFormulasYSoportaNulos()
     {
         var r = new ReporteFinancieroDto(
             new(Guid.NewGuid(), "=1+1", "2026-1", "USD", 100, 0, 0, 0, 0, [new(Guid.NewGuid(), null!, 100)]),
@@ -35,7 +35,7 @@ public class ExportadoresTests
     }
 
     [Fact]
-    public void PdfSinFilasGeneraDocumentoValido()
+    public void ExportadorPdf_SinFilas_GeneraDocumentoValido()
     {
         var bytes = new ExportadorPdf().Generar([], DateTimeOffset.UtcNow);
         using var pdf = PdfDocument.Open(bytes);

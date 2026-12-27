@@ -10,7 +10,7 @@ public sealed class ContextoDeBecaAdapterTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ResuelveElTitularYConsultaLosDosServiciosConToken(bool sinPerfil)
+    public async Task ContextoDeBecaAdapter_AlConsultarBeca_ResuelveTitularYConsultaServiciosConToken(bool sinPerfil)
     {
         var becaId = Guid.NewGuid();
         var programaId = Guid.NewGuid();
@@ -50,7 +50,7 @@ public sealed class ContextoDeBecaAdapterTests
     }
 
     [Fact]
-    public async Task UsaCredencialesSeparadasPorDestinoCuandoSeConfiguran()
+    public async Task ContextoDeBecaAdapter_ConCredencialesPorDestino_UsaCredencialesSeparadas()
     {
         var becaId = Guid.NewGuid();
         var programaId = Guid.NewGuid();

@@ -8,7 +8,7 @@ namespace Ascenso.Desembolsos.Application.Tests.Revisiones;
 public sealed class ObtenerAlertasDeRevisionTests
 {
     [Fact]
-    public async Task UsaLosProgramasVigentesDelCoordinador()
+    public async Task ObtenerAlertasDeRevision_ConCoordinadorAutorizado_UsaProgramasVigentes()
     {
         var actual = Substitute.For<IUsuarioActual>();
         actual.UsuarioId.Returns(new UsuarioId(Guid.NewGuid()));
@@ -25,7 +25,7 @@ public sealed class ObtenerAlertasDeRevisionTests
     }
 
     [Fact]
-    public async Task UnCoordinadorSinSegundoFactorNoConsultaAlertas()
+    public async Task ObtenerAlertasDeRevision_SinSegundoFactor_DeniegaConsulta()
     {
         var actual = Substitute.For<IUsuarioActual>();
         actual.TieneRol("Coordinador").Returns(true);

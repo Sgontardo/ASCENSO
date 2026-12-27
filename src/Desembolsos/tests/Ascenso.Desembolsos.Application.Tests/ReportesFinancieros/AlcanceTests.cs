@@ -6,7 +6,7 @@ using NSubstitute;
 public class AlcanceTests
 {
     [Fact]
-    public void Coordinador()
+    public void AlcanceDeReportes_ParaCoordinador_FiltraSusProgramas()
     {
         var propio = Guid.NewGuid();
         Assert.Null(AlcanceDelProgramaBehavior.Filtrar([Guid.NewGuid()], [propio]));

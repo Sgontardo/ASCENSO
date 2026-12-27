@@ -35,7 +35,7 @@ public sealed class RegistrarAvisoDeRevisionVencidaTests
         "https://portal.example/seguimiento/becas/{becaId}");
 
     [Fact]
-    public async Task GeneraAvisoDePausaConDiasCalculadosEnLaZonaDeNegocio()
+    public async Task RegistrarAvisoDeRevision_ParaPausaVencida_CalculaDiasEnZonaDeNegocio()
     {
         var coordinador = Guid.NewGuid();
         _contexto.Obtener(_revision.BecaId, _revision.ProgramaId, default)
@@ -52,7 +52,7 @@ public sealed class RegistrarAvisoDeRevisionVencidaTests
     }
 
     [Fact]
-    public async Task UnFalloDeContextoNoCuentaNiGeneraAviso()
+    public async Task RegistrarAvisoDeRevision_ConFalloDeContexto_NoCuentaNiGeneraAviso()
     {
         _contexto.Obtener(_revision.BecaId, _revision.ProgramaId, default)
             .Returns(Result.Fallo<ContextoDeBeca>(Error.NoEncontrado("Contexto")));
@@ -64,7 +64,7 @@ public sealed class RegistrarAvisoDeRevisionVencidaTests
     }
 
     [Fact]
-    public async Task UnaSuspensionAnteriorNoAvisa()
+    public async Task RegistrarAvisoDeRevision_ConSuspensionAnterior_NoGeneraAviso()
     {
         _becas.ObtenerAsync(_replica.BecaId, default)
             .Returns(_replica with { Suspension = _replica.Suspension! with { SuspensionId = Guid.NewGuid() } });
@@ -75,7 +75,7 @@ public sealed class RegistrarAvisoDeRevisionVencidaTests
     }
 
     [Fact]
-    public async Task RepiteSinCambiarLaReplicaNiElCalendarioDePagos()
+    public async Task RegistrarAvisoDeRevision_AlRepetirse_NoModificaReplicaNiCalendario()
     {
         var diaInicial = _reloj.Ahora;
         _contexto.Obtener(_revision.BecaId, _revision.ProgramaId, default)
