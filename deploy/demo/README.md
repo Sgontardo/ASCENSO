@@ -92,6 +92,16 @@ El verificador acepta las mismas rutas de entorno y claves. Ejecútelo antes de 
 - Con `coordinador.demo`, verifique el periodo vigente y use el origen **Constancia** con referencia **DEMO-HU47-4501** para reactivar. La evidencia sintética corresponde a matrícula inscrita. El calendario de Área 7 y la autorización del coordinador deben estar disponibles. La propagación financiera depende de los servicios de eventos configurados.
 - La fecha cero de las cuotas es la fecha de carga de Caracas. El [libro de Excel de Áreas 4 y 5](excel/ASCENSO-Demo-Areas-4-y-5.xlsx) sirve de guía. Para regenerarlo con Python y openpyxl 3.1 ejecute `python deploy/demo/excel/generar.py`. El libro y el ejecutable leen [las cuotas comunes](datos/areas4-5-demo.json). Los identificadores de cuentas se resuelven al ejecutar.
 
+## Casos de demostración HU-02 (área 1)
+
+La semilla de áreas 1-3 incluye `Beca Demo HU02 - Sin acumulacion`, un programa vigente independiente del principal, con cobertura parcial del 80 %, dos cupos y un ciclo abierto del periodo académico actual (ID `123d0000-0000-4000-8000-000000000904`). No es necesario publicar otro ciclo para probar estos casos. En una demo recién sembrada no hay postulaciones en esta convocatoria. Se conserva la beca activa del becario en el programa principal y el perfil del postulante sin beneficio.
+
+1. Con `becario.demo@ascenso.test`, abra **Mis postulaciones → Ver convocatorias abiertas → Beca Demo HU02 - Sin acumulacion → Postular**. Debe bloquearse la nueva postulación por regla A (beca vigente en el mismo periodo, sin acumulación) y mostrar el motivo. No se debe crear una postulación.
+2. Con `postulante.demo@ascenso.test`, repita el recorrido. Debe abrirse **Mi postulación**, en estado **No enviada** (`EnPreparacion`). No es necesario enviar la solicitud ni cargar documentos para esta comprobación.
+3. Verifique que el intento bloqueado haya registrado `PostulacionBloqueadaPorDobleBeneficio` en `postulaciones.bitacora`. El campo `datos_json` debe contener `regla: A`, el ciclo, el programa y la beca causante. La consulta GET de verificación es de solo lectura y no genera dicho evento; el POST de inicio sí lo genera cuando se bloquea.
+
+La siembra es idempotente: no reinicia los estados, no modifica las fechas de ciclos existentes y no elimina los borradores o entradas de bitácora de pruebas anteriores. Si el postulante tiene ya un borrador en ese ciclo, HU-05 recupera el existente; para repetir una creación desde cero use otro entorno de demo recién preparado o publique un nuevo ciclo en otro programa de prueba. Si la ventana de la convocatoria venció, el verificador lo informa; no se reabre automáticamente. Los casos con acumulación permitida, estados alternativos o dos coberturas completas (regla B) necesitan escenarios independientes.
+
 ## Libros de Excel
 
 - **[ASCENSO-Certificacion-80-HU.xlsx](excel/ASCENSO-Certificacion-80-HU.xlsx)**: libro maestro de certificación con 6 hojas: `Resumen`, `Usuarios_y_Entorno`, `Certificacion_80_HU` (HU-01 a HU-80 con rutas, responsables, usuarios demo y resultado desplegable), `Casos_Seguridad_401_403` (escenarios por área y rutas internas M2M), `Flujos_Integracion_E2E` y `Controles`. Regénere este libro con Python y openpyxl 3.1 ejecutando:

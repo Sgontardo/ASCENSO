@@ -106,8 +106,26 @@ public static class HerramientaAreas123
             errores.Add($"Área 3: el programa principal está en estado {programa.Estado}.");
         if (programa.Configuracion is null)
             errores.Add("Área 3: el programa principal no tiene configuración guardada.");
+        if (programa.PermiteAcumulacion != m.Programa.PermiteAcumulacion)
+            errores.Add("Área 3: la política de acumulación no coincide con la semilla HU-02; use una demo nueva.");
         if (programa.Aportes.Count != 1 || programa.Aportes.Single().Monto.Valor != m.Aporte.Monto)
             errores.Add("Área 3: falta el aporte del donante o su monto no coincide.");
+
+        var programaHu02 = await db.Programas.AsNoTracking().Include(p => p.Aportes)
+            .SingleOrDefaultAsync(p => p.Id == Ids.ProgramaHu02Id, ct);
+        if (programaHu02 is null || programaHu02.Estado != EstadoPrograma.Vigente ||
+            programaHu02.PermiteAcumulacion || programaHu02.Configuracion is null ||
+            programaHu02.PeriodoInicioId != contexto.PeriodoActual.Id ||
+            programaHu02.Cupo.Valor != m.Hu02.Cupo || programaHu02.Nombre.Valor != m.Hu02.Nombre ||
+            programaHu02.Cobertura != programa.Cobertura ||
+            !programaHu02.Aportes.Any(a => a.Id == Ids.AporteHu02Id))
+            errores.Add("HU-02: falta el programa independiente vigente sin acumulación o su configuración no coincide.");
+
+        var control = m.Candidato("demo");
+        if (await db.HistorialBecas.AsNoTracking().AnyAsync(h =>
+                h.PostulanteId == Identificadores.Id(control.NumeroReservado) &&
+                (h.Estado == "Otorgada" || h.Estado == "Activa" || h.Estado == "Suspendida" || h.Estado == "Renovada"), ct))
+            errores.Add("HU-02: el postulante de control ya tiene una beca vigente; use una demo nueva para el caso permitido.");
         if (!await db.Donantes.AsNoTracking().AnyAsync(d => d.Id == Ids.DonanteId, ct))
             errores.Add("Área 3: falta el donante de demostración.");
 
@@ -181,6 +199,10 @@ public static class HerramientaAreas123
     {
         var m = contexto.Manifiesto;
         var candidatoDemo = m.Candidato("demo");
+        var cuentaBecario = contexto.Identidades.BecarioCuentaId.ToString();
+        var perfilBecario = await db.Postulantes.AsNoTracking().SingleOrDefaultAsync(p => p.CuentaId == cuentaBecario, ct);
+        if (perfilBecario is null || $"{perfilBecario.TipoIdentificacion}-{perfilBecario.NumeroIdentificacion}" != m.BecaActiva.IdentificacionBecario)
+            errores.Add("Área 1: el perfil de becario.demo no coincide con la identificación del historial de becas; use una demo nueva.");
         var cuentaId = contexto.Identidades.PostulanteCuentaId.ToString();
         var perfil = await db.Postulantes.AsNoTracking().SingleOrDefaultAsync(p => p.CuentaId == cuentaId, ct);
         if (perfil is null)
@@ -226,6 +248,12 @@ public static class HerramientaAreas123
             errores.Add("Área 1: falta el ciclo consolidado de demostración.");
         else if (cicloConsolidado.Estado != EstadoCiclo.Cerrado)
             errores.Add("Área 1: el ciclo consolidado no está cerrado.");
+
+        var cicloHu02 = await db.Ciclos.AsNoTracking().SingleOrDefaultAsync(c => c.Id == Ids.CicloHu02Id, ct);
+        if (cicloHu02 is null || cicloHu02.ProgramaId != Ids.ProgramaHu02Id ||
+            cicloHu02.PeriodoAcademicoId != contexto.PeriodoActual.Id || cicloHu02.Cupo != m.Hu02.Cupo ||
+            cicloHu02.Estado != EstadoCiclo.Abierto || cicloHu02.Apertura > contexto.Ahora || cicloHu02.Cierre <= contexto.Ahora)
+            errores.Add("HU-02: falta el ciclo abierto del programa de prueba en el periodo actual o su ventana venció.");
 
         var postulaciones = await db.Postulaciones.AsNoTracking()
             .Include(p => p.Documentos)

@@ -10,6 +10,7 @@ using Ascenso.Postulaciones.Domain.Postulaciones;
 using Ascenso.Programas.Domain.Compromisos;
 using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Domain.Programas;
+using DobleBeneficio = Ascenso.Postulaciones.Domain.DobleBeneficio;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -95,7 +96,7 @@ public sealed class SembradoAreas123Tests : IClassFixture<PostgresAreas123Fixtur
         resumen.Errores.Should().BeEmpty(string.Join("; ", resumen.Errores));
         resumen.EsValida.Should().BeTrue();
         conteosEstables.Should().BeTrue();
-        resumen.Programas.Should().Be(1);
+        resumen.Programas.Should().Be(2);
         resumen.Postulaciones.Should().Be(10);
         resumen.Evaluaciones.Should().Be(12);
         resumen.PosicionesRanking.Should().Be(4);
@@ -167,6 +168,74 @@ public sealed class SembradoAreas123Tests : IClassFixture<PostgresAreas123Fixtur
         compromiso.Versiones.Should().ContainSingle();
         estadoBeca.Estado.Should().Be("Activa");
         (await db.Becarios.AsNoTracking().AnyAsync(b => b.Id == Ids.BecarioId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Sembrado_Hu02_BecarioRealCoincideConHistorialYProgramaNoAcumula()
+    {
+        await using var postulaciones = _fixture.Contexto.CrearContextoPostulacion(_fixture.Cadenas.Postulacion);
+        await using var programas = _fixture.Contexto.CrearContextoProgramas(_fixture.Cadenas.Programas);
+        var perfil = await postulaciones.Postulantes.AsNoTracking()
+            .SingleAsync(p => p.CuentaId == _fixture.Contexto.Identidades.BecarioCuentaId.ToString());
+        var historial = await programas.HistorialBecas.AsNoTracking().SingleAsync(h => h.BecaId == Ids.BecaId);
+        var programa = await programas.Programas.AsNoTracking().SingleAsync(p => p.Id == _fixture.Contexto.ProgramaId);
+
+        $"{perfil.TipoIdentificacion}-{perfil.NumeroIdentificacion}".Should().Be(historial.Identificacion);
+        historial.PostulanteId.Should().Be(perfil.Id);
+        historial.PeriodoAcademicoId.Should().Be(_fixture.Contexto.PeriodoActual.Id);
+        historial.Estado.Should().Be("Activa");
+        programa.PermiteAcumulacion.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Sembrado_Hu02_CicloNuevoPermiteControlYBloqueaBecarioSinPostulacionesPrevias()
+    {
+        await using var postulaciones = _fixture.Contexto.CrearContextoPostulacion(_fixture.Cadenas.Postulacion);
+        await using var programas = _fixture.Contexto.CrearContextoProgramas(_fixture.Cadenas.Programas);
+        var contexto = _fixture.Contexto;
+        var ciclo = await postulaciones.Ciclos.AsNoTracking().SingleAsync(c => c.Id == Ids.CicloHu02Id);
+        var programa = await programas.Programas.AsNoTracking().Include(p => p.Aportes)
+            .SingleAsync(p => p.Id == Ids.ProgramaHu02Id);
+        var becario = await postulaciones.Postulantes.AsNoTracking()
+            .SingleAsync(p => p.CuentaId == contexto.Identidades.BecarioCuentaId.ToString());
+        var control = await postulaciones.Postulantes.AsNoTracking()
+            .SingleAsync(p => p.CuentaId == contexto.Identidades.PostulanteCuentaId.ToString());
+        var historial = await programas.HistorialBecas.AsNoTracking()
+            .Where(h => h.PostulanteId == becario.Id || h.PostulanteId == control.Id).ToListAsync();
+
+        programa.Estado.Should().Be(EstadoPrograma.Vigente);
+        programa.Configuracion.Should().NotBeNull();
+        programa.PermiteAcumulacion.Should().BeFalse();
+        programa.Cobertura.Should().Be(new CoberturaParcial(80));
+        programa.Aportes.Should().ContainSingle(a => a.Id == Ids.AporteHu02Id);
+        programa.Id.Should().NotBe(contexto.ProgramaId);
+        ciclo.ProgramaId.Should().Be(programa.Id);
+        ciclo.PeriodoAcademicoId.Should().Be(contexto.PeriodoActual.Id);
+        ciclo.Estado.Should().Be(Ascenso.Postulaciones.Domain.Ciclos.EstadoCiclo.Abierto);
+        ciclo.Apertura.Should().BeBefore(contexto.Ahora);
+        ciclo.Cierre.Should().BeAfter(contexto.Ahora);
+        ciclo.Cupo.Should().Be(2);
+        using var elegibilidad = System.Text.Json.JsonDocument.Parse(ciclo.Elegibilidad);
+        elegibilidad.RootElement.GetProperty("nombrePrograma").GetString().Should().Be(contexto.Manifiesto.Hu02.Nombre);
+        (await postulaciones.Ciclos.CountAsync()).Should().Be(3);
+        (await postulaciones.Postulaciones.AnyAsync(p => p.CicloId == ciclo.Id)).Should().BeFalse();
+        (await postulaciones.Bitacora.AnyAsync(b => b.Evento == "PostulacionBloqueadaPorDobleBeneficio")).Should().BeFalse();
+
+        DobleBeneficio.BecaExistente[] Beneficios(Guid postulanteId) => historial
+            .Where(h => h.PostulanteId == postulanteId)
+            .Select(h => new DobleBeneficio.BecaExistente(h.BecaId, h.ProgramaId, contexto.Manifiesto.Programa.Nombre,
+                ciclo.PeriodoAcademico, h.EsCompleta ? DobleBeneficio.TipoCobertura.Completa : DobleBeneficio.TipoCobertura.Parcial,
+                Enum.Parse<DobleBeneficio.EstadoBeca>(h.Estado), h.PeriodoAcademicoId)).ToArray();
+        var destino = new DobleBeneficio.DestinoDePostulacion(programa.Id, ciclo.PeriodoAcademico,
+            DobleBeneficio.TipoCobertura.Parcial, programa.PermiteAcumulacion, ciclo.PeriodoAcademicoId);
+
+        var bloqueado = DobleBeneficio.PoliticaDobleBeneficio.Evaluar(Beneficios(becario.Id), destino);
+        bloqueado.Permitido.Should().BeFalse();
+        bloqueado.ReglaBloqueo.Should().Be(DobleBeneficio.ReglaDobleBeneficio.A);
+        bloqueado.BecaCausanteId.Should().Be(Ids.BecaId);
+        var permitido = DobleBeneficio.PoliticaDobleBeneficio.Evaluar(Beneficios(control.Id), destino);
+        permitido.Permitido.Should().BeTrue();
+        permitido.ConAcumulacion.Should().BeFalse();
     }
 
     [Fact]

@@ -290,6 +290,8 @@ try {
 
     # ── Clientes de servicio ─────────────────────────────────────────────────
     $clientesDeServicio = @(
+        @{ ClientId = 'postulaciones-convenios'; Rol = 'Integracion'; Audiencia = 'programas-api' },
+        @{ ClientId = 'postulaciones-ranking'; Rol = 'ServicioInterno'; Audiencia = 'evaluacion-api' },
         @{ ClientId = 'evaluacion-programas'; Rol = 'Integracion'; Audiencia = 'programas-api' },
         @{ ClientId = 'evaluacion-postulaciones'; Rol = 'ServicioInterno'; Audiencia = 'postulaciones-api' },
         @{ ClientId = 'programas-evaluacion'; Rol = 'Integracion'; Audiencia = 'evaluacion-api' },

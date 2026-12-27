@@ -5,6 +5,7 @@ namespace Ascenso.Demo.Areas123;
 public sealed class ManifiestoAreas123
 {
     public ProgramaManifiesto Programa { get; set; } = new();
+    public Hu02Manifiesto Hu02 { get; set; } = new();
     public DonanteManifiesto Donante { get; set; } = new();
     public AporteManifiesto Aporte { get; set; } = new();
     public UniversidadManifiesto Universidad { get; set; } = new();
@@ -51,6 +52,15 @@ public sealed class ManifiestoAreas123
         }
         return enSalida;
     }
+}
+
+public sealed class Hu02Manifiesto
+{
+    public string Nombre { get; set; } = string.Empty;
+    public int Cupo { get; set; }
+    public int AperturaDias { get; set; }
+    public int CierreDias { get; set; }
+    public int LimiteSubsanacionDias { get; set; }
 }
 
 public sealed class ProgramaManifiesto

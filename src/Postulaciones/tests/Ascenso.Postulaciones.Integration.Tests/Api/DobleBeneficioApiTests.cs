@@ -25,7 +25,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
     private static readonly Guid PeriodoId = Guid.NewGuid();
 
     [Fact]
-    public async Task EnConfiguracionRealLeeElPeriodoYLaVentanaDelCicloPersistido()
+    public async Task VerificarDobleBeneficio_ConfiguracionReal_LeeCicloPersistido()
     {
         var ciclo = await CrearCicloAsync();
         var cicloFuturo = await CrearCicloAsync(enVentana: false);
@@ -46,7 +46,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
     [Theory]
     [InlineData(false, "DobleBeneficio.Bloqueado")]
     [InlineData(true, "DobleBeneficio.VerificacionNoDisponible")]
-    public async Task AdaptadoresHTTPUsanElContratoDeProgramasYFallaCerrada(bool respuestaInvalida, string codigo)
+    public async Task ConsultarHistorial_AdaptadoresHttp_UsaContratoYFallaCerrada(bool respuestaInvalida, string codigo)
     {
         var postulante = await CrearPerfilAsync();
         var programa = Guid.NewGuid();
@@ -112,7 +112,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
     [InlineData("acumula", HttpStatusCode.OK)]
     [InlineData("bloquea", HttpStatusCode.UnprocessableEntity)]
     [InlineData("historial-caido", HttpStatusCode.ServiceUnavailable)]
-    public async Task ConsultaAplicaElResultadoSinEscribirBitacora(string escenario, HttpStatusCode estadoEsperado)
+    public async Task ConsultarDobleBeneficio_ResultadoDeRegla_NoEscribeBitacora(string escenario, HttpStatusCode estadoEsperado)
     {
         using var api = new ApiDePrueba(bd);
         using var apiConDatos = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -157,7 +157,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task VerificaDeNuevoLaVigenciaCuandoProgramasActualizaElHistorial()
+    public async Task VerificarDobleBeneficio_HistorialActualizado_ReevaluaVigencia()
     {
         var ciclo = await CrearCicloAsync();
         var postulante = await CrearPerfilAsync();
@@ -202,7 +202,7 @@ public sealed class DobleBeneficioApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
-    public async Task IntentoBloqueadoPersisteBitacoraConElDetalleDeLaRegla()
+    public async Task Iniciar_DobleBeneficioBloqueado_PersisteDetalleDeRegla()
     {
         using var api = new ApiDePrueba(bd);
         using var apiConDatos = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>

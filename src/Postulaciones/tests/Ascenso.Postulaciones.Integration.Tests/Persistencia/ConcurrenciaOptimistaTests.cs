@@ -22,7 +22,7 @@ public class ConcurrenciaOptimistaTests
     public ConcurrenciaOptimistaTests(BaseDeDatosFixture bd) => _bd = bd;
 
     [Fact]
-    public async Task SiOtraSolicitudModificoElPerfil_ElGuardadoSeTraduceEn409()
+    public async Task GuardarPerfil_OtraSolicitudModificoPerfil_Retorna409()
     {
         await using var servicios = _bd.CrearServicios();
         var cuenta = $"sub-concurrencia-{Guid.NewGuid():N}";
@@ -66,7 +66,7 @@ public class ConcurrenciaOptimistaTests
     /// repositorio releyera la fila al actualizar, el cambio concurrente se pisaría en silencio.
     /// </summary>
     [Fact]
-    public async Task SiElPerfilCambiaEntreLaLecturaYElGuardadoDelCasoDeUso_SeDetectaElConflicto()
+    public async Task GuardarPerfil_CambioEntreLecturaYGuardado_DetectaConflicto()
     {
         await using var servicios = _bd.CrearServicios();
         var cuenta = $"sub-concurrencia-caso-de-uso-{Guid.NewGuid():N}";

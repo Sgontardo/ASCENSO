@@ -4,12 +4,19 @@
     "descripcion": "Programa de demostración para certificación en vivo de las Áreas 1, 2 y 3.",
     "cupo": 10,
     "duracionEnPeriodos": 4,
-    "permiteAcumulacion": true,
+    "permiteAcumulacion": false,
     "exigeCompromiso": true,
     "cobertura": {
       "tipo": "Parcial",
       "porcentaje": 80
     }
+  },
+  "hu02": {
+    "nombre": "Beca Demo HU02 - Sin acumulacion",
+    "cupo": 2,
+    "aperturaDias": -1,
+    "cierreDias": 14,
+    "limiteSubsanacionDias": 21
   },
   "donante": {
     "nombre": "Fundación Demo Ascenso",
@@ -84,7 +91,7 @@
     "cartaTamanoEnBytes": 1024
   },
   "becaActiva": {
-    "identificacionBecario": "V-30111222",
+    "identificacionBecario": "V-20000001",
     "nombreBecario": "Becario Demo",
     "montoReservado": 3840,
     "compromisoArchivoRuta": "demo/areas123/compromiso-demo.pdf",
@@ -164,11 +171,11 @@
     {
       "clave": "candidato5",
       "numeroReservado": 105,
-      "nombre": "María Candidata",
+      "nombre": "Becario Demo",
       "cuentaEsReal": false,
       "tipoIdentificacion": "V",
-      "numeroIdentificacion": "31111222",
-      "correo": "candidato5.demo@ascenso.test",
+      "numeroIdentificacion": "20000001",
+      "correo": "becario.demo@ascenso.test",
       "telefono": "+58 412-5550205",
       "direccion": "Av. Sur, Mérida",
       "ingresoFamiliar": 1100.0,

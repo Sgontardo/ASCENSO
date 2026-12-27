@@ -16,10 +16,10 @@ public sealed class SeguimientoTests
     [InlineData(EstadoPostulacion.Otorgada, "Otorgada")]
     [InlineData(EstadoPostulacion.Rechazada, "Rechazada")]
     [InlineData(EstadoPostulacion.Retirada, "Retirada")]
-    public void UsaLosNombresDelPrd(EstadoPostulacion estado, string nombre) => Assert.Equal(nombre, EstadoVisibleDePostulacion.Nombre(estado));
+    public void NombreVisible_EstadosDePostulacion_UsaNombresDelPrd(EstadoPostulacion estado, string nombre) => Assert.Equal(nombre, EstadoVisibleDePostulacion.Nombre(estado));
 
     [Fact]
-    public void SoloIndicaCorreccionesPermitidasEnElPlazoVigente()
+    public void EvaluarAcciones_PlazoVigente_IndicaCorreccionesPermitidas()
     {
         var fecha = Ahora.AddDays(1);
         DocumentoParaSeguimiento[] documentos = [new("Ingresos", true, EstadoDocumento.Rechazado), new("Identificación", true, null)];
@@ -37,7 +37,7 @@ public sealed class SeguimientoTests
     [InlineData(EstadoPostulacion.EnEvaluacion, true)]
     [InlineData(EstadoPostulacion.Recibida, false)]
     [InlineData(EstadoPostulacion.Retirada, false)]
-    public void SoloAplicaResultadosDesdeEvaluacion(EstadoPostulacion estado, bool permitido)
+    public void AplicarResultado_EstadoEnEvaluacion_PermiteResultado(EstadoPostulacion estado, bool permitido)
     {
         Postulacion Crear() => Postulacion.Restaurar(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null,
             estado, null, Ahora.AddDays(-3), []);

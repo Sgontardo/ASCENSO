@@ -28,7 +28,7 @@ public class BitacoraInmutableTests
     }
 
     [Fact]
-    public async Task ElRegistroQuedaEnBitacoraConActorYHoraDelServidor_RN03()
+    public async Task Registrar_OperacionAuditada_BitacoraConActorYHoraDelServidor_RN03()
     {
         await using var servicios = _bd.CrearServicios();
         var cuenta = $"sub-bitacora-registro-{Guid.NewGuid():N}";
@@ -46,7 +46,7 @@ public class BitacoraInmutableTests
     }
 
     [Fact]
-    public async Task NoSePuedeActualizarUnaEntradaDeBitacora()
+    public async Task ActualizarBitacora_EntradaExistente_RechazaMutacion()
     {
         await using var servicios = _bd.CrearServicios();
         var postulanteId = await RegistrarPerfilAsync(servicios, $"sub-bitacora-update-{Guid.NewGuid():N}");
@@ -62,7 +62,7 @@ public class BitacoraInmutableTests
     }
 
     [Fact]
-    public async Task NoSePuedeEliminarUnaEntradaDeBitacora()
+    public async Task EliminarBitacora_EntradaExistente_RechazaMutacion()
     {
         await using var servicios = _bd.CrearServicios();
         var postulanteId = await RegistrarPerfilAsync(servicios, $"sub-bitacora-delete-{Guid.NewGuid():N}");
