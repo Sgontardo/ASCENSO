@@ -38,6 +38,15 @@ internal static class SembradorArea1
             m.CicloEnCurso.Documentos, contexto, m);
         if (!ciclosExistentes.Contains(cicloEnCurso.Id)) db.Ciclos.Add(cicloEnCurso);
 
+        // Sin postulaciones sembradas: ambos usuarios deben pasar por la validación HU-02 al iniciar.
+        var hu02 = m.Hu02;
+        if (!ciclosExistentes.Contains(Ids.CicloHu02Id))
+            db.Ciclos.Add(CrearCiclo(
+                Ids.CicloHu02Id, Ids.ProgramaHu02Id, contexto.PeriodoActual.Id, contexto.PeriodoActual.Codigo,
+                hu02.Cupo, ahora.AddDays(hu02.AperturaDias), ahora.AddDays(hu02.CierreDias),
+                ahora.AddDays(hu02.LimiteSubsanacionDias), EstadoCiclo.Abierto, false, false,
+                m.CicloEnCurso.Documentos, contexto, m, hu02.Nombre));
+
         var cicloConsolidado = CrearCiclo(
             Ids.CicloConsolidadoId, contexto.ProgramaId, contexto.PeriodoAnteriorId, contexto.PeriodoAnteriorCodigo,
             m.CicloConsolidado.Cupo, ahora.AddDays(m.CicloConsolidado.AperturaDias), ahora.AddDays(m.CicloConsolidado.CierreDias),
@@ -121,7 +130,8 @@ internal static class SembradorArea1
         bool subsanacionProcesada,
         List<DocumentoManifiesto> documentosManifiesto,
         ContextoAreas123 contexto,
-        ManifiestoAreas123 m)
+        ManifiestoAreas123 m,
+        string? nombrePrograma = null)
     {
         var documentos = documentosManifiesto
             .Select(d => new DocumentoRequerido(d.Tipo, d.Obligatorio))
@@ -138,7 +148,7 @@ internal static class SembradorArea1
                 "Llamado de atención")],
             m.Programa.Cobertura.Porcentaje,
             m.Programa.Cobertura.Monto,
-            m.Programa.Nombre);
+            nombrePrograma ?? m.Programa.Nombre);
 
         return new CicloRegistro
         {

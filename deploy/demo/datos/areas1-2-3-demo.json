@@ -11,6 +11,13 @@
       "porcentaje": 80
     }
   },
+  "hu02": {
+    "nombre": "Beca Demo HU02 - Sin acumulacion",
+    "cupo": 2,
+    "aperturaDias": -1,
+    "cierreDias": 14,
+    "limiteSubsanacionDias": 21
+  },
   "donante": {
     "nombre": "Fundación Demo Ascenso",
     "tipo": "Empresa",

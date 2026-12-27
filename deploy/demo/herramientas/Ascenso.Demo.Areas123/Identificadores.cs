@@ -72,6 +72,11 @@ public static class Ids
     public static readonly Guid CicloEnCursoId = Identificadores.Id(200);
     public static readonly Guid CicloConsolidadoId = Identificadores.Id(201);
 
+    // Escenario HU-02 separado del ciclo con postulaciones preexistentes.
+    public static readonly Guid ProgramaHu02Id = Identificadores.Id(902);
+    public static readonly Guid AporteHu02Id = Identificadores.Id(903);
+    public static readonly Guid CicloHu02Id = Identificadores.Id(904);
+
     public static Guid Documento(int numeroPostulacion, int indiceDocumento) =>
         Identificadores.Id(numeroPostulacion * 10 + indiceDocumento);
 

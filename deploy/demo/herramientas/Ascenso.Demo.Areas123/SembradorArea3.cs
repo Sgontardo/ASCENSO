@@ -25,6 +25,7 @@ internal static class SembradorArea3
         await AsegurarDonanteAsync(db, m, ahora, ct);
         await AsegurarUniversidadAsync(db, contexto, ahora, ct);
         await AsegurarProgramaAsync(db, contexto, ahora, ct);
+        await AsegurarProgramaHu02Async(db, contexto, ahora, ct);
 
         var postulacionDiscrepancia = m.PostulacionEnCurso("evaluacionDiscrepancia");
         var candidatoDiscrepancia = m.Candidato(postulacionDiscrepancia.CandidatoClave);
@@ -155,41 +156,8 @@ internal static class SembradorArea3
 
         var m = contexto.Manifiesto;
         var p = m.Programa;
-        var cobertura = CrearCobertura(p.Cobertura);
-        var nuevoAporte = new NuevoAporte(
-            Ids.DonanteId,
-            Valor(Dinero.Crear(m.Aporte.Monto), "monto del aporte"),
-            contexto.PeriodoActual.Id,
-            ahora,
-            m.Aporte.Referencia);
-        var programa = Valor(ProgramaDeBeca.Registrar(
-            Valor(NombrePrograma.Crear(p.Nombre), "nombre del programa"),
-            p.Descripcion,
-            contexto.PeriodoActual.Id,
-            cobertura,
-            Valor(Cupo.Crear(p.Cupo), "cupo del programa"),
-            Valor(DuracionEnPeriodos.Crear(p.DuracionEnPeriodos), "duración del programa"),
-            p.PermiteAcumulacion,
-            p.ExigeCompromiso,
-            contexto.Identidades.CoordinadorId,
-            [nuevoAporte],
-            ahora), "registrar programa");
-
-        ReflexionDeEntidades.FijarId(programa, contexto.ProgramaId);
-        foreach (var aporte in programa.Aportes)
-        {
-            ReflexionDeEntidades.FijarId(aporte, Ids.AporteId);
-            ReflexionDeEntidades.Fijar(aporte, "ProgramaId", contexto.ProgramaId);
-            ReflexionDeEntidades.Fijar(aporte, "RegistradoPor", contexto.Identidades.CoordinadorId);
-        }
-
-        var configuracion = CrearConfiguracion(m, contexto);
-        Exigir(programa.GuardarConfiguracion(configuracion, contexto.Identidades.CoordinadorId, ahora),
-            "guardar configuración del programa");
-        Exigir(programa.EnviarAAprobacion(contexto.Identidades.CoordinadorId, ahora),
-            "enviar programa a aprobación");
-        Exigir(programa.Aprobar(contexto.Identidades.DireccionId, programa.VersionDeRevision,
-            "Programa aprobado para demostración.", ahora), "aprobar programa");
+        var programa = CrearProgramaVigente(contexto, contexto.ProgramaId, Ids.AporteId,
+            p.Nombre, p.Descripcion, p.Cupo, p.PermiteAcumulacion, m.Aporte.Referencia, ahora);
 
         var montoOfertaEmitida = m.Oferta.MontoPorPeriodo * m.Oferta.DuracionEnPeriodos;
         var reservaEmitida = programa.Reservar(new SolicitudDeReserva(
@@ -209,6 +177,50 @@ internal static class SembradorArea3
         Exigir(programa.VincularReservaABeca(Ids.ReservaBecaId, Ids.OfertaAceptadaId, Ids.BecaId),
             "vincular reserva a la beca activa");
         db.Programas.Add(programa);
+    }
+
+    private static async Task AsegurarProgramaHu02Async(
+        Ascenso.Programas.Infrastructure.Persistence.BecasDbContext db,
+        ContextoAreas123 contexto, DateTimeOffset ahora, CancellationToken ct)
+    {
+        if (await db.Programas.AnyAsync(p => p.Id == Ids.ProgramaHu02Id, ct)) return;
+
+        var hu02 = contexto.Manifiesto.Hu02;
+        db.Programas.Add(CrearProgramaVigente(contexto, Ids.ProgramaHu02Id, Ids.AporteHu02Id,
+            hu02.Nombre, "Programa local de prueba HU02; no corresponde a una beca real.",
+            hu02.Cupo, false, "DEMO LOCAL HU02", ahora));
+    }
+
+    private static ProgramaDeBeca CrearProgramaVigente(ContextoAreas123 contexto, Guid programaId, Guid aporteId,
+        string nombre, string descripcion, int cupo, bool permiteAcumulacion, string referenciaAporte,
+        DateTimeOffset ahora)
+    {
+        var m = contexto.Manifiesto;
+        var p = m.Programa;
+        var nuevoAporte = new NuevoAporte(Ids.DonanteId,
+            Valor(Dinero.Crear(m.Aporte.Monto), "monto del aporte"), contexto.PeriodoActual.Id,
+            ahora, referenciaAporte);
+        var programa = Valor(ProgramaDeBeca.Registrar(
+            Valor(NombrePrograma.Crear(nombre), "nombre del programa"), descripcion, contexto.PeriodoActual.Id,
+            CrearCobertura(p.Cobertura), Valor(Cupo.Crear(cupo), "cupo del programa"),
+            Valor(DuracionEnPeriodos.Crear(p.DuracionEnPeriodos), "duración del programa"),
+            permiteAcumulacion, p.ExigeCompromiso, contexto.Identidades.CoordinadorId,
+            [nuevoAporte], ahora), "registrar programa");
+
+        ReflexionDeEntidades.FijarId(programa, programaId);
+        foreach (var aporte in programa.Aportes)
+        {
+            ReflexionDeEntidades.FijarId(aporte, aporteId);
+            ReflexionDeEntidades.Fijar(aporte, "ProgramaId", programaId);
+            ReflexionDeEntidades.Fijar(aporte, "RegistradoPor", contexto.Identidades.CoordinadorId);
+        }
+
+        Exigir(programa.GuardarConfiguracion(CrearConfiguracion(m, contexto), contexto.Identidades.CoordinadorId, ahora),
+            "guardar configuración del programa");
+        Exigir(programa.EnviarAAprobacion(contexto.Identidades.CoordinadorId, ahora), "enviar programa a aprobación");
+        Exigir(programa.Aprobar(contexto.Identidades.DireccionId, programa.VersionDeRevision,
+            "Programa aprobado para demostración.", ahora), "aprobar programa");
+        return programa;
     }
 
     private static Cobertura CrearCobertura(CoberturaManifiesto cobertura) =>
