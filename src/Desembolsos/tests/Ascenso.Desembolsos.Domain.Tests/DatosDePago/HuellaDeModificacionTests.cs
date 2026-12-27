@@ -17,7 +17,7 @@ public class HuellaDeModificacionTests
     }
 
     [Fact]
-    public void Es_determinista()
+    public void HuellaDeModificacion_ConMismosDatos_EsDeterminista()
         => HuellaDeModificacion.Calcular(Becario, Bancarios(), false)
             .Should().Be(HuellaDeModificacion.Calcular(Becario, Bancarios(), false));
 

@@ -31,7 +31,7 @@ public class OperacionesDeRenovacionTests
     [InlineData(4, 30)]
     [InlineData(5, 60)]
     [InlineData(15, 60)]
-    public void Recuperacion_progresiva(int intento, int minutos) =>
+    public void OperacionesDeRenovacion_AnteFalloParcial_AplicaRecuperacionProgresiva(int intento, int minutos) =>
         GestionarReservaDeRenovacion.Espera(intento).Should().Be(TimeSpan.FromMinutes(minutos));
 
     [Fact]

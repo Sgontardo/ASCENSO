@@ -54,7 +54,7 @@ public partial class GestionDeBecasApiTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task Hu55_revocacion(bool ajustar, bool invalido)
+    public async Task OtpDeConsecuenciaApi_AlConfirmarRevocacionHu55_RevocaBeca(bool ajustar, bool invalido)
     {
         string? emitida = null;
         await using var fabrica = await CrearHostAsync();

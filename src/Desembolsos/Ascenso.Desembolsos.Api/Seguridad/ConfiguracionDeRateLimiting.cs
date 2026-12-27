@@ -10,10 +10,12 @@ public static class ConfiguracionDeRateLimiting
     public const string Solicitud = "OtpSolicitud";
     public const string Confirmacion = "OtpConfirmacion";
 
-    public static void AgregarLimitesOtp(this IServiceCollection servicios, IConfiguration config)
+    public static void AgregarLimitesOtp(this IServiceCollection servicios, IConfiguration config, bool esDesarrollo = true)
     {
         const string prefijo = "DESEMBOLSOS_OTP_RATE_LIMIT_";
         var activo = Ascenso.Desembolsos.Infrastructure.Integracion.ConfiguracionSegura.LeerBooleano(config, prefijo + "HABILITADO", porDefecto: true);
+        if (!activo && !esDesarrollo)
+            throw new InvalidOperationException($"{prefijo}HABILITADO no puede desactivarse fuera de Development.");
         int Leer(string clave, int defecto)
         {
             var valor = config.GetValue<int?>(prefijo + clave) ?? defecto;

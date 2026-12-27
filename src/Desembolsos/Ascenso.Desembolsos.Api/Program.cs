@@ -25,7 +25,7 @@ builder.Services.AgregarAplicacion();
 builder.Services.AgregarInfraestructura(builder.Configuration, esDesarrollo);
 builder.Services.AgregarSeguridad(builder.Configuration);
 
-builder.Services.AgregarLimitesOtp(builder.Configuration);
+builder.Services.AgregarLimitesOtp(builder.Configuration, esDesarrollo);
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(swagger =>
@@ -72,10 +72,17 @@ if (esDesarrollo)
 }
 
 app.UseExceptionHandler();
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapControllers();
 
 app.Run();

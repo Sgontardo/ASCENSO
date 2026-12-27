@@ -79,7 +79,7 @@ public partial class GestionDeBecasApiTests
     [InlineData("Concluida", 200, "NoAplicable")]
     [InlineData("simultanea", 200, "Confirmada")]
     [InlineData("rollback", 500, "Pendiente")]
-    public async Task Hu55_decision(string caso, int esperado, string estado)
+    public async Task ConsecuenciasApi_AlRegistrarDecisionHu55_AplicaConsecuencia(string caso, int esperado, string estado)
     {
         await using var fabrica = await CrearHostAsync();
         await using var host = fabrica.WithWebHostBuilder(b => b.ConfigureServices(s => PermitirCaso(s, caso)));

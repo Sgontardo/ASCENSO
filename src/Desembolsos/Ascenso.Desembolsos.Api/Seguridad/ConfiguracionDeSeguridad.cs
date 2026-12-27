@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ascenso.Desembolsos.Api.Seguridad;
 
@@ -52,6 +53,10 @@ public static class ConfiguracionDeSeguridad
 
         services.AddAuthorization(autorizacion =>
         {
+            autorizacion.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build();
+
             autorizacion.AddPolicy(ClaimsDeAscenso.Reportes, p => p.RequireAuthenticatedUser()
                 .RequireRole(ClaimsDeAscenso.RolAdministradorFinanciero, "Direccion", "Coordinador")
                 .RequireAssertion(c => TieneSegundoFactor(c.User)));

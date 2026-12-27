@@ -23,7 +23,7 @@ public class IdentificadoresTests
     }
 
     [Fact]
-    public void IdsDeDistintoTipo_NoSeConfunden()
+    public void Identificadores_DeDistintoTipo_NoSeConfunden()
     {
         var guid = Guid.NewGuid();
         object becario = new BecarioId(guid);
@@ -36,7 +36,7 @@ public class IdentificadoresTests
     }
 
     [Fact]
-    public void TodosLosIds_ExponenSuValor()
+    public void Identificadores_AlCrearse_ExponenSuValor()
     {
         var guid = Guid.NewGuid();
 

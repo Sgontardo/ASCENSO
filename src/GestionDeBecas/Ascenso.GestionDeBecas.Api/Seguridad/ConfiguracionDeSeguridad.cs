@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ascenso.GestionDeBecas.Api.Seguridad;
 
@@ -59,6 +60,7 @@ public static class ConfiguracionDeSeguridad
         services.AddHttpContextAccessor();
         services.AddScoped<Application.Seguimiento.IUsuarioActual, UsuarioActual>();
         services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
             .AddPolicy("Becario", p => p.RequireAuthenticatedUser().RequireRole("Becario")
                 .RequireAssertion(c => Guid.TryParse(c.User.FindFirstValue("sub"), out var id) && id != Guid.Empty))
             .AddPolicy("SuspenderBeca", policy => policy.RequireAuthenticatedUser().RequireRole("Coordinador")
