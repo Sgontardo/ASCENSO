@@ -317,6 +317,82 @@ public sealed class EndpointsInternosApiTests(BaseDeDatosFixture bd)
         respuesta.GetArrayLength().Should().Be(20);
     }
 
+    // ── GET /postulantes/buscar (ruta pública HU-79) ────────────────────────
+
+    [Fact]
+    public async Task BuscarPublico_PersonalConSegundoFactor_DevuelveProyeccionMinima200()
+    {
+        // Arrange
+        var numero = NuevoNumero();
+        var semilla = await SembrarBusquedaAsync(1, "Lucía Paredes", numeroFijo: numero);
+        using var api = new ApiDePrueba(bd);
+        using var host = HostConNombres(api, semilla.Nombres);
+        using var cliente = host.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", ApiDePrueba.Token(
+            Guid.NewGuid().ToString(), ["Coordinador"], programas: [semilla.ProgramaId], segundoFactor: true));
+
+        // Act
+        using var respuesta = await cliente.GetAsync($"/postulantes/buscar?termino=V-{numero}");
+
+        // Assert
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var texto = await respuesta.Content.ReadAsStringAsync();
+        using var cuerpo = JsonDocument.Parse(texto);
+        cuerpo.RootElement.GetArrayLength().Should().Be(1);
+        var fila = cuerpo.RootElement[0];
+        fila.GetProperty("personaId").GetGuid().Should().Be(semilla.PersonaIds[0]);
+        fila.GetProperty("nombre").GetString().Should().Be("Lucía Paredes 1");
+        fila.GetProperty("identificacion").GetString().Should().Be($"V-{numero}");
+        fila.GetProperty("programaId").GetGuid().Should().Be(semilla.ProgramaId);
+        fila.GetProperty("nombrePrograma").GetString().Should().Be("Programa Excelencia");
+        fila.GetProperty("postulacionId").GetGuid().Should().NotBeEmpty();
+        texto.Should().NotContain("ingresoFamiliar")
+            .And.NotContain("integrantes")
+            .And.NotContain("composicionFamiliar")
+            .And.NotContain("correo")
+            .And.NotContain("telefono")
+            .And.NotContain("direccion")
+            .And.NotContain("Calle Secreta")
+            .And.NotContain("buscado");
+    }
+
+    [Fact]
+    public async Task BuscarPublico_PostulanteOSinSegundoFactor_Devuelve403()
+    {
+        // Arrange
+        using var api = new ApiDePrueba(bd);
+        using var postulante = api.ConToken(ApiDePrueba.Token(
+            Guid.NewGuid().ToString(), ["Postulante"], correoVerificado: true));
+        using var sinSegundoFactor = api.ConToken(ApiDePrueba.Token(
+            Guid.NewGuid().ToString(), ["Coordinador"], segundoFactor: false));
+        using var servicioInterno = api.ConToken(ApiDePrueba.Token(
+            "servicio-busca", ["ServicioInterno"]));
+
+        // Act
+        var respPostulante = await postulante.GetAsync("/postulantes/buscar?termino=V-123");
+        var respSin2Fa = await sinSegundoFactor.GetAsync("/postulantes/buscar?termino=V-123");
+        var respServicio = await servicioInterno.GetAsync("/postulantes/buscar?termino=V-123");
+
+        // Assert
+        respPostulante.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        respSin2Fa.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        respServicio.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task BuscarPublico_SinToken_Devuelve401()
+    {
+        // Arrange
+        using var api = new ApiDePrueba(bd);
+        using var anonimo = api.CreateClient();
+
+        // Act
+        var respuesta = await anonimo.GetAsync("/postulantes/buscar?termino=V-123");
+
+        // Assert
+        respuesta.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     // ── GET /internos/periodos/{codigo}/en-uso ──────────────────────────────
 
     [Fact]

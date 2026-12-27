@@ -57,7 +57,7 @@ describe("crearApiDeConflictos — HU-79", () => {
 
     await crearApiDeConflictos(administracion.cliente, postulaciones.cliente).buscarPostulantes(" V-123 ");
 
-    expect(postulaciones.fetch.mock.calls[0][0]).toBe("/api/postulaciones/internos/postulantes/buscar?termino=V-123");
+    expect(postulaciones.fetch.mock.calls[0][0]).toBe("/api/postulaciones/postulantes/buscar?termino=V-123");
     expect(administracion.fetch).not.toHaveBeenCalled();
   });
 

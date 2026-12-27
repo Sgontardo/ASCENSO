@@ -34,6 +34,15 @@ public sealed class PostulantesController(ISender sender) : ControllerBase
         ResultadoHttp.AActionResult(await sender.Send(
             new BuscarPostulantesParaConflictoQuery(termino, programaId, User.IsInRole("ServicioInterno")), ct));
 
+    [HttpGet("postulantes/buscar")]
+    [Authorize(Policy = PoliticasDeAutorizacion.PersonalConSegundoFactor)]
+    public async Task<IActionResult> BuscarPostulantesPublico(
+        [FromQuery] string? termino,
+        [FromQuery] Guid? programaId,
+        CancellationToken ct) =>
+        ResultadoHttp.AActionResult(await sender.Send(
+            new BuscarPostulantesParaConflictoQuery(termino, programaId, false), ct));
+
     [HttpGet("universidades")]
     [Authorize(Policy = PoliticasDeAutorizacion.Postulante)]
     public async Task<IActionResult> ListarUniversidades(CancellationToken cancellationToken)

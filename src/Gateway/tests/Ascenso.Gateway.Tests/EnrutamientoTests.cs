@@ -95,4 +95,23 @@ public sealed class EnrutamientoTests : IClassFixture<GatewayEscenario>
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         _escenario.Backend.UltimaPeticion.Authorization.Should().Be("Bearer token-sintetico-de-prueba");
     }
+
+    [Fact]
+    public async Task Unidad_PostulacionesBusquedaPublicaHu79_EliminaPrefijoYPreservaAuthorization()
+    {
+        // Arrange
+        _escenario.Backend.Reiniciar();
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/postulaciones/postulantes/buscar?termino=V-123");
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "token-hu79");
+
+        // Act
+        using var respuesta = await _escenario.Cliente.SendAsync(peticion);
+
+        // Assert
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var capturada = _escenario.Backend.UltimaPeticion;
+        capturada.Ruta.Should().Be("/postulantes/buscar");
+        capturada.Consulta.Should().Be("?termino=V-123");
+        capturada.Authorization.Should().Be("Bearer token-hu79");
+    }
 }

@@ -86,7 +86,7 @@ export function crearApiDeConflictos(administracion: ClienteHttp, postulaciones:
   return {
     buscarPostulantes: (termino) =>
       postulaciones.obtener<PostulanteParaConflicto[]>(
-        `/internos/postulantes/buscar?termino=${segmento(termino.trim())}`,
+        `/postulantes/buscar?termino=${segmento(termino.trim())}`,
         { cache: "no-store" },
       ),
     declarar: (d) =>

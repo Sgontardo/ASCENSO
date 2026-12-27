@@ -9,7 +9,7 @@ El workflow vive en `.github/workflows/ci.yml` y se ejecuta en cada
 
 | Job | Nombre en GitHub | Qué hace |
 |---|---|---|
-| `backend` | `Backend (<servicio>)` | Restaura, compila en Release y ejecuta las pruebas de cada una de las 8 soluciones `.NET` (incluye las pruebas de integración con Testcontainers). Sube los reportes `.trx` como artefacto. |
+| `backend` | `Backend (<servicio>)` | Restaura, compila en Release y ejecuta las pruebas de cada una de las 9 soluciones `.NET` (los 8 microservicios y el API Gateway; incluye las pruebas de integración con Testcontainers). Sube los reportes `.trx` como artefacto. |
 | `frontend` | `Frontend (Web)` | En `src/Web`: `npm ci`, lint, verificación de tipos, pruebas y build. |
 | `ci-gate` | **`CI Verde`** | Resume los dos jobs anteriores. Solo termina en verde si backend y frontend terminaron en verde. |
 
