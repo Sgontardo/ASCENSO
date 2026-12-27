@@ -202,7 +202,8 @@ export const NAVEGACION: ItemDeNavegacion[] = [
     etiqueta: "Bandeja de consultas",
     ruta: "/comunicaciones/bandeja",
     area: "comunicaciones",
-    roles: ["Coordinador", "Direccion", "AdministradorFinanciero"],
+    // Solo quien tiene ResponderConsultas: Coordinador y Administrador financiero (no la Dirección).
+    roles: ["Coordinador", "AdministradorFinanciero"],
   },
   {
     clave: "recordatorios-y-avisos",

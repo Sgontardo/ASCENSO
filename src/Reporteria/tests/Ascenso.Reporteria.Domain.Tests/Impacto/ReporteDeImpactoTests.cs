@@ -131,6 +131,29 @@ public class ReporteDeImpactoTests
             .Contenido.Programas.Single().PromedioAgregado.Should().BeNull();
 
     [Fact]
+    public void Generar_UmbralPorDefecto_ConservaGrupoDeCincoYAgrupaMenoresEnOtras()
+    {
+        // Arrange
+        var becas = Becas(10, "UCV", "Ingeniería")
+            .Concat(Becas(5, "UCAB", "Derecho"))
+            .Concat(Becas(3, "ULA", "Medicina"))
+            .Concat(Becas(2, "USB", "Física"))
+            .ToList();
+        var programa = new ProgramaParaElReporte(Guid.NewGuid(), 1000m, 0, 0, becas);
+
+        // Act
+        var universidades = Generar(new[] { programa }, umbral: PoliticaDeAnonimizacion.UmbralPorDefecto)
+            .Valor.Contenido.Programas.Single().PorUniversidad;
+
+        // Assert
+        universidades.Should().Equal(
+            new GrupoDelReporte("UCV", 10),
+            new GrupoDelReporte("UCAB", 5),
+            new GrupoDelReporte(PoliticaDeAnonimizacion.Otras, 5));
+        universidades.Select(g => g.Nombre).Should().NotContain("ULA").And.NotContain("USB");
+    }
+
+    [Fact]
     public void Generar_Tasas_SeCalculanSobreLosBecariosDelPrograma()
     {
         var becas = Becas(10, "UCV", "Ingeniería");

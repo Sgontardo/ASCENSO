@@ -578,7 +578,7 @@ El catálogo tiene **33 entradas** visibles (`navegacionPorRol` filtra por rol y
 | `comunicaciones` | Comunicaciones | `/comunicaciones` | `comunicaciones` | `Direccion` | No | No — redirige a bandeja/notificaciones |
 | `notificaciones` | Notificaciones | `/comunicaciones/notificaciones` | `comunicaciones` | `Postulante`, `Becario`, `Coordinador`, `Direccion`, `AdministradorFinanciero` | No | No — solo sesión del layout |
 | `mis-consultas` | Mis consultas | `/comunicaciones/consultas` | `comunicaciones` | `Postulante`, `Becario` | No | No — `GuardiaDeRuta` solo valida roles |
-| `bandeja-de-consultas` | Bandeja de consultas | `/comunicaciones/bandeja` | `comunicaciones` | `Coordinador`, `Direccion`, `AdministradorFinanciero` | No | No — `GuardiaDeRuta` solo valida roles |
+| `bandeja-de-consultas` | Bandeja de consultas | `/comunicaciones/bandeja` | `comunicaciones` | `Coordinador`, `AdministradorFinanciero` | No | No — `GuardiaDeRuta` solo valida roles |
 | `recordatorios-y-avisos` | Recordatorios y avisos | `/comunicaciones/recordatorios` | `comunicaciones` | `Coordinador`, `Direccion` | No | No — `GuardiaDeRuta` solo valida roles |
 | `identidad` | Identidad | `/identidad` | `identidad` | `Direccion` | No | Parcial — subpáginas con `GuardiaDeIdentidad` (2FA) |
 | `mi-privacidad` | Mi privacidad | `/reporteria/privacidad` | `reporteria` | `Becario` | No | No — `GuardiaDeRuta` solo valida roles |
@@ -591,7 +591,7 @@ El catálogo tiene **33 entradas** visibles (`navegacionPorRol` filtra por rol y
 **Notas de coherencia del menú:**
 - Ninguna entrada contiene el rol `Auditor`; `comunicaciones` queda restringida a `Direccion`.
 - `/evaluacion` concentra dos entradas (`evaluacion` para `Coordinador`/`Direccion` y `mis-evaluaciones` para `MiembroDelComite`); la página no usa `GuardiaDeRuta`, pero `PanelEvaluacion` exige 2FA tanto al Coordinador como al MiembroDelComite y muestra `AccesoDenegado` si falta `conSegundoFactor`.
-- `/identidad` muestra secciones filtradas por rol en `PanelIdentidad`; cada subpágina usa `GuardiaDeIdentidad` que exige 2FA. La entrada `conflictos-de-interes` declara solo `Coordinador` en el menú, mientras la página acepta `Coordinador`, `MiembroDelComite` y `Direccion`; `bandeja-de-consultas` declara `Coordinador`, `Direccion`, `AdministradorFinanciero` y la página suma `MiembroDelComite`.
+- `/identidad` muestra secciones filtradas por rol en `PanelIdentidad`; cada subpágina usa `GuardiaDeIdentidad` que exige 2FA. La entrada `conflictos-de-interes` declara solo `Coordinador` en el menú, mientras la página acepta `Coordinador`, `MiembroDelComite` y `Direccion`; `bandeja-de-consultas` declara `Coordinador` y `AdministradorFinanciero` tanto en el menú como en `GuardiaDeRuta`.
 - Algunas páginas de Comunicaciones, Reportería, Programas e Identidad no declaran `requiereSegundoFactor` en `GuardiaDeRuta`, pero sus endpoints backend exigen 2FA al personal (`Personal`, `UsuarioDelPortal` + `SesionConDosPasosMiddleware`); en Programas varios componentes muestran `AvisoDeSegundoFactor`. La autorización definitiva siempre se valida en la API con el JWT.
 
 ## 5. Escenarios base `401` / `403` por área

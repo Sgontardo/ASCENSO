@@ -32,6 +32,21 @@ public class ConsultaTests
             .Error.Codigo.Should().StartWith("Validacion.");
 
     [Fact]
+    public void Abrir_AsuntoDeTresCaracteresExactos_SeAcepta()
+    {
+        // Arrange
+        var solicitante = new Solicitante(Cuenta, TipoDeSolicitante.Postulante, Guid.NewGuid(), null);
+        var expediente = new ReferenciaDeExpediente(TipoDeExpediente.Postulacion, Guid.NewGuid(), Guid.NewGuid());
+
+        // Act
+        var resultado = Consulta.Abrir(solicitante, expediente, "ABC", "Consulta válida", null, null, Ahora);
+
+        // Assert
+        resultado.EsExito.Should().BeTrue();
+        resultado.Valor.Asunto.Should().Be("ABC");
+    }
+
+    [Fact]
     public void Abrir_RechazaUnMensajeDeMasDe4000Caracteres() =>
         Consulta.Abrir(new Solicitante(Cuenta, TipoDeSolicitante.Postulante, Guid.NewGuid(), null),
                 new ReferenciaDeExpediente(TipoDeExpediente.Beca, Guid.NewGuid(), Guid.NewGuid()), "Asunto", new string('a', 4001), null, null, Ahora)

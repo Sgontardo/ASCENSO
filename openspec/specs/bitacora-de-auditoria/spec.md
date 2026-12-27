@@ -218,3 +218,21 @@ Al despachar eventos hacia un destino cuyo host contiene `reporteria` o hacia `P
 #### Scenario: Consulta de autorización envía token M2M e invalida ante 401
 - **WHEN** `AutorizacionHttp` consulta `/internos/autorizacion/contexto/{usuarioId}` y recibe `401` en el primer intento
 - **THEN** Reportería envía el token Bearer obtenido de Keycloak, invalida la entrada de caché tras el `401` y renueva el token en la siguiente llamada
+
+### Requirement: Actor legible en la bitácora
+El registro de bitácora MUST identificar como actor a la persona que realizó la acción con su rol y su nombre cuando se conoce, incluso si el evento llega desde un proceso o servicio. Solo las decisiones de un proceso programado MUST usar actor "Sistema", y la pantalla de bitácora MUST cargar la primera página al abrirse. (HU-70, HU-71, HU-74, HU-77)
+
+#### Scenario: Inicio de sesión con dos pasos
+- **GIVEN** un Coordinador que inicia sesión con dos pasos
+- **WHEN** Administración traduce el evento de Keycloak
+- **THEN** la bitácora registra SesionIniciadaConDosPasos con el Coordinador como actor, con su nombre y su rol
+
+#### Scenario: Acceso denegado informado por otro servicio
+- **GIVEN** un Administrador financiero que consulta la bitácora sin permiso
+- **WHEN** Reportería informa la denegación al Área 7
+- **THEN** la bitácora registra AccesoDenegado con el Administrador financiero como actor, no con la cuenta de servicio
+
+#### Scenario: Abrir la bitácora
+- **GIVEN** la Dirección
+- **WHEN** abre la pantalla de bitácora
+- **THEN** ve la primera página de registros sin pulsar Buscar

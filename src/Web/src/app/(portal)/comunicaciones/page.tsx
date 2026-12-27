@@ -5,7 +5,8 @@ import { useEffect } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
 
-const ROLES_DE_LA_BANDEJA = ["Coordinador", "Direccion", "AdministradorFinanciero", "MiembroDelComite"];
+// Solo quien tiene ResponderConsultas (Coordinador y Administrador financiero); el resto va a sus notificaciones.
+const ROLES_DE_LA_BANDEJA = ["Coordinador", "AdministradorFinanciero"];
 
 /** Entrada del Área 6: el personal va a su bandeja y el resto a su centro de notificaciones. */
 export default function PaginaDeComunicaciones() {
