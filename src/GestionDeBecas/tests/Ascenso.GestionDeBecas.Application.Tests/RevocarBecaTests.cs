@@ -13,7 +13,7 @@ public sealed class RevocarBecaTests
     [InlineData("", true)]
     [InlineData("Motivo", false)]
     [InlineData("Motivo", true)]
-    public async Task ExigeMotivoYPermisoAntesDeEmitir(string motivo, bool autorizado)
+    public async Task SolicitarOtpDeRevocacion_SinMotivoOPermiso_RechazaAntesDeEmitir(string motivo, bool autorizado)
     {
         var actor = Guid.NewGuid();
         var decision = ContextoDeDecision.Crear(actor, "Coordinador", DateTimeOffset.UtcNow, "Revisión").Valor;

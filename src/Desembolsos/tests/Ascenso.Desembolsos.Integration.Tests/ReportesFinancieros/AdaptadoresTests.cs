@@ -10,7 +10,7 @@ using System.Net.Http.Json;
 public class AdaptadoresTests
 {
     [Fact]
-    public async Task SimulacionSoloAsignaAlUsuarioIndicado()
+    public async Task AdaptadorDeReportes_EnModoSimulado_SoloAsignaAlUsuarioIndicado()
     {
         var id = Guid.NewGuid();
         var programa = Guid.NewGuid();
@@ -20,7 +20,7 @@ public class AdaptadoresTests
     }
 
     [Fact]
-    public async Task AceptaSoloImportesDelPeriodoConfirmado()
+    public async Task AdaptadorDeReportes_AlLeerPresupuesto_AceptaSoloImportesDelPeriodoConfirmado()
     {
         var id = Guid.NewGuid();
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -53,7 +53,7 @@ public class AdaptadoresTests
             => Task.FromResult(new HttpResponseMessage { Content = JsonContent.Create(datos) });
     }
     [Fact]
-    public async Task ContextoYResumen()
+    public async Task AdaptadorDeReportes_AlConsultarPrograma_ObtieneContextoYResumen()
     {
         var id = Guid.NewGuid();
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -79,7 +79,7 @@ public class AdaptadoresTests
     }
 
     [Fact]
-    public async Task AlmacenesFallanConHttpRequestException()
+    public async Task AdaptadorDeReportes_AnteErrorHttpEnAlmacen_LanzaHttpRequestException()
     {
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["FIREBASE_STORAGE_BUCKET"] = "bucket-prueba" }).Build();

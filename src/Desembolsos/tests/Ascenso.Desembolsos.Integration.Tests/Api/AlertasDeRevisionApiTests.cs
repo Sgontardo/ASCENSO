@@ -20,7 +20,7 @@ public sealed class AlertasDeRevisionApiTests(PostgresFixture postgres)
     private const string Ruta = "/api/desembolsos/alertas/revision-de-suspension";
 
     [Fact]
-    public async Task FiltraTresProgramasPorAlcanceYQuitaElAvisoAlCerrar()
+    public async Task AlertasDeRevisionApi_ConAlcanceDeProgramas_FiltraYQuitaAvisoAlCerrar()
     {
         using var api = new ApiDePrueba(postgres);
         var coordinador = UsuarioId.Nuevo();
@@ -77,7 +77,7 @@ public sealed class AlertasDeRevisionApiTests(PostgresFixture postgres)
     [InlineData(null, false, HttpStatusCode.Unauthorized)]
     [InlineData("Becario", true, HttpStatusCode.Forbidden)]
     [InlineData("Coordinador", false, HttpStatusCode.Forbidden)]
-    public async Task ExigeCoordinadorConSegundoFactor(string? rol, bool otp, HttpStatusCode esperado)
+    public async Task AlertasDeRevisionApi_SinCoordinadorConSegundoFactor_DeniegaAcceso(string? rol, bool otp, HttpStatusCode esperado)
     {
         using var api = new ApiDePrueba(postgres);
         using var cliente = rol is null ? api.CreateClient() :

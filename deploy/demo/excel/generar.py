@@ -41,35 +41,38 @@ hoja('Instrucciones', ['ASCENSO · Áreas 4 y 5', 'Guía de demostración'], [
     ['2 · Portal', 'Para la demo local siga deploy/demo/README.md.'],
     ['3 · Fechas', 'Día 0 corresponde a la primera carga en horario de Caracas.'],
     ['4 · Alcance', 'Libro de referencia. La herramienta toma las cuotas del JSON.'],
-    ['5 · HU-61', 'Seleccione una de las dos becas del titular al consultar su historial.']])
+    ['5 · HU-61', 'Seleccione una de las tres becas del titular al consultar su historial (A activa, B suspendida, C cancelable para E2E-02).']])
 hoja('Becarios', ['Usuario', 'Identidad', 'Programa'], [
     ['becario.demo', 'Cuenta activa del Área 7', 'Primero de KEYCLOAK_DEMO_PROGRAMAS']])
 hoja('Becas', ['Beca', 'Titular', 'Estado', 'Periodo', 'Tope USD'], [
-    [i, 'becario.demo', estado, 'Periodo actual', 600] for i, estado in [('A','Activa'), ('B','Suspendida')]])
+    [i, 'becario.demo', estado, 'Periodo actual', 600] for i, estado in [('A', 'Activa'), ('B', 'Suspendida'), ('C', 'Activa (cancelable E2E-02)')]])
 hoja('DatosPago', ['Titular', 'Banco', 'Tipo', 'Cuenta'], [['becario.demo','Banco Demo','Corriente','•••• 4501']])
 hoja('Calendarios', ['Beca','Modalidad','Tope USD','Creación (día)'], [
-    [b, 'Mensual', f'=Becas!E{i}', -110] for i,b in enumerate('AB',2)])
+    [b, 'Mensual', f'=Becas!E{i}', -110] for i, b in enumerate('ABC', 2)])
+mapa_beca = {'Activa': 'A', 'Suspendida': 'B', 'Cancelable': 'C'}
 h = hoja('Desembolsos', ['Cuota','Beca','Día relativo','Estado','Importe USD','Referencia'], [
-    [q['Cuota'], 'A' if q['Beca']=='Activa' else 'B', q['Dias'], q['Estado'], q['Monto'],
+    [q['Cuota'], mapa_beca[q['Beca']], q['Dias'], q['Estado'], q['Monto'],
      f"DEMO-{q['Cuota']}" if q['Estado'] in ('Devuelto','Pagado') else '—'] for q in cuotas])
 dv = DataValidation(type='list', formula1='"Pagado,Programado,Fallido,Devuelto,Detenido,Cancelado"', showErrorMessage=True)
 h.add_data_validation(dv)
-dv.add('D2:D8')
+dv.add('D2:D10')
 hoja('Suspensiones',['Beca','Inicio (día)','Revisión (día)','Motivo','Acción esperada'],[
     ['B',-10,-1,'Revisión académica','Presentar constancia de matrícula']])
 hoja('Seguimiento',['Beca','Periodo','Límite (día)','Reporte del titular','Constancia HU-47'],[
     ['A','Periodo actual',15,'Pendiente','—'],
-    ['B','Periodo actual',15,'Pendiente','DEMO-HU47-4501']])
+    ['B','Periodo actual',15,'Pendiente','DEMO-HU47-4501'],
+    ['C','Periodo actual',15,'Pendiente','—']])
 hoja('Hitos',['Beca','Evento','Día relativo'],[
-    [b,t,d] for b in 'AB' for t,d in [('BecaOtorgada',-120),('BecaActivada',-119),('BecaSuspendida',-10)]
+    [b,t,d] for b in 'ABC' for t,d in [('BecaOtorgada',-120),('BecaActivada',-119),('BecaSuspendida',-10)]
     if b=='B' or d!=-10])
 hoja('Validaciones',['Control','Resultado','Esperado','Verificación'],[
-    ['Cuotas','=COUNT(Desembolsos!A2:A8)',7,'=B2=C2'],
-    ['Pagado USD','=SUMIF(Desembolsos!D2:D8,"Pagado",Desembolsos!E2:E8)',200,'=B3=C3'],
-    ['Calendario A USD','=SUMIF(Desembolsos!B2:B8,"A",Desembolsos!E2:E8)','=Calendarios!C2','=B4<=C4'],
-    ['Calendario B USD','=SUMIF(Desembolsos!B2:B8,"B",Desembolsos!E2:E8)','=Calendarios!C3','=B5<=C5']])
+    ['Cuotas','=COUNT(Desembolsos!A2:A10)',9,'=B2=C2'],
+    ['Pagado USD','=SUMIF(Desembolsos!D2:D10,"Pagado",Desembolsos!E2:E10)',300,'=B3=C3'],
+    ['Calendario A USD','=SUMIF(Desembolsos!B2:B10,"A",Desembolsos!E2:E10)','=Calendarios!C2','=B4<=C4'],
+    ['Calendario B USD','=SUMIF(Desembolsos!B2:B10,"B",Desembolsos!E2:E10)','=Calendarios!C3','=B5<=C5'],
+    ['Calendario C USD','=SUMIF(Desembolsos!B2:B10,"C",Desembolsos!E2:E10)','=Calendarios!C4','=B6<=C6']])
 archivo = base / 'ASCENSO-Demo-Areas-4-y-5.xlsx'
 libro.save(archivo)
 control = load_workbook(archivo)
-assert len(control.sheetnames) == 10 and control['Desembolsos'].max_row == 8
-assert sum(r[4] for r in list(control['Desembolsos'].values)[1:] if r[3]=='Pagado') == 200
+assert len(control.sheetnames) == 10 and control['Desembolsos'].max_row == 10
+assert sum(r[4] for r in list(control['Desembolsos'].values)[1:] if r[3]=='Pagado') == 300

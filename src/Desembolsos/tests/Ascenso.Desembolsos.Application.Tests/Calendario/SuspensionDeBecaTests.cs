@@ -46,7 +46,7 @@ public class SuspensionDeBecaTests
         new(Guid.NewGuid(), "PorIncumplimientoORevision", "Motivo", "Entregar informe", null, true));
 
     [Fact]
-    public async Task ReactivacionEsCausalYNoDuplicaElCierre()
+    public async Task ReactivarBeca_ConEventosRepetidos_EsCausalYNoDuplicaCierre()
     {
         var periodos = Substitute.For<IConsultaDePeriodo>();
         var revisiones = Substitute.For<IRevisionDeSuspensionRepository>();

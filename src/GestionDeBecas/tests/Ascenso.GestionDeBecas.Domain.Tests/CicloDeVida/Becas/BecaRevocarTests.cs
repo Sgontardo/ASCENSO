@@ -10,7 +10,7 @@ public sealed class BecaRevocarTests
     [Theory]
     [InlineData(EstadoBeca.Revocada)]
     [InlineData(EstadoBeca.Concluida)]
-    public void RechazaAmbosEstadosFinales(EstadoBeca estado)
+    public void Revocar_DesdeEstadoFinal_RechazaOperacion(EstadoBeca estado)
     {
         var b = Beca.Reconstituir(BecaDePrueba.Datos(), estado, 4, 2, true, versionFinanciera: 4);
         Assert.True(b.Revocar(CausaDeRevocacion.Otra, "Motivo", Otp(), "h", BecaDePrueba.Decision()).EsFallo);
@@ -19,7 +19,7 @@ public sealed class BecaRevocarTests
     }
 
     [Fact]
-    public void RechazaComprobanteAjenoODeOtraOperacion()
+    public void Revocar_ConComprobanteAjenoODeOtraOperacion_RechazaOperacion()
     {
         var b = BecaDePrueba.Otorgada();
         foreach (var otp in new[] {
@@ -37,7 +37,7 @@ public sealed class BecaRevocarTests
     [InlineData(EstadoBeca.Activa)]
     [InlineData(EstadoBeca.Suspendida)]
     [InlineData(EstadoBeca.Renovada)]
-    public void RevocaUnaVez(EstadoBeca estado)
+    public void Revocar_ConComprobanteValido_RevocaUnaSolaVez(EstadoBeca estado)
     {
         var b = estado == EstadoBeca.Renovada
             ? Beca.Reconstituir(BecaDePrueba.Datos(), estado, 4, 2, true, versionFinanciera: 4)
@@ -64,7 +64,7 @@ public sealed class BecaRevocarTests
     [InlineData(99, "Motivo", "h")]
     [InlineData(5, " ", "h")]
     [InlineData(5, "Motivo", "otra")]
-    public void NoMutaSiFalla(int causa, string motivo, string huella)
+    public void Revocar_CuandoFallaValidacion_NoMutaEstado(int causa, string motivo, string huella)
     {
         var b = BecaDePrueba.Otorgada();
         Assert.True(b.Revocar((CausaDeRevocacion)causa, motivo, Otp(huella), "h", BecaDePrueba.Decision("Motivo")).EsFallo);

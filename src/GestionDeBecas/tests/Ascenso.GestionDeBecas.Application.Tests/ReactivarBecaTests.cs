@@ -16,7 +16,7 @@ public class ReactivarBecaTests
     [InlineData("Retirado", true, true, false)]
     [InlineData("Inscrito", false, true, false)]
     [InlineData("Inscrito", true, false, false)]
-    public async Task VerificaPermisoConvenioYMatricula(string estado, bool autorizado, bool convenio, bool exito)
+    public async Task ReactivarBeca_ConRequisitosValidos_VerificaPermisoConvenioYMatricula(string estado, bool autorizado, bool convenio, bool exito)
     {
         var actor = Guid.NewGuid();
         var decision = ContextoDeDecision.Crear(actor, "Coordinador", DateTimeOffset.UtcNow, "Revisión").Valor;

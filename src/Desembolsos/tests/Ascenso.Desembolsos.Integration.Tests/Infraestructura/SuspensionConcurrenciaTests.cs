@@ -28,7 +28,7 @@ public partial class ConfirmacionPersistenciaYConcurrenciaTests
     }
 
     [Fact]
-    public async Task ReactivacionRevierteBitacoraYReintentaAmbosPeriodosUnaVez()
+    public async Task SuspensionConcurrencia_AlReactivarConConflicto_RevierteBitacoraYReintentaUnaVez()
     {
         var (id, becario, programa, cal, _) = await SembrarCalendarioProgramadoAsync();
         var (db, repo) = CrearRepositorio();

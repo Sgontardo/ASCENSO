@@ -13,7 +13,7 @@ public class LecturaTests(PostgresFixture pg)
     [Theory]
     [InlineData(300, 0)]
     [InlineData(100, 200)]
-    public async Task Devuelto(int monto, int neto)
+    public async Task LecturaDeReportes_ConDesembolsoDevuelto_IncluyeImporteDevuelto(int monto, int neto)
     {
         await using var db = pg.CrearContexto();
         var p = Guid.NewGuid();

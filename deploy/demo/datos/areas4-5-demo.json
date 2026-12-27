@@ -47,5 +47,19 @@
     "Dias": 10,
     "Estado": "Detenido",
     "Monto": 100
+  },
+  {
+    "Cuota": 8,
+    "Beca": "Cancelable",
+    "Dias": -30,
+    "Estado": "Pagado",
+    "Monto": 100
+  },
+  {
+    "Cuota": 9,
+    "Beca": "Cancelable",
+    "Dias": 20,
+    "Estado": "Programado",
+    "Monto": 100
   }
 ]

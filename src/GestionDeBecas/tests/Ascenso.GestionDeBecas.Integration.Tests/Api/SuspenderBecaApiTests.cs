@@ -18,7 +18,7 @@ namespace Ascenso.GestionDeBecas.Integration.Tests.Api;
 public partial class GestionDeBecasApiTests
 {
     [Fact]
-    public async Task ReactivarSinTokenDevuelve401()
+    public async Task ReactivarBeca_SinToken_Devuelve401()
     {
         await using var host = await CrearHostAsync();
         using var cliente = host.CreateClient();
@@ -28,7 +28,7 @@ public partial class GestionDeBecasApiTests
     }
 
     [Fact]
-    public async Task PosponerRevisionSinTokenDevuelve401()
+    public async Task PosponerRevision_SinToken_Devuelve401()
     {
         await using var host = await CrearHostAsync();
         using var cliente = host.CreateClient();

@@ -14,7 +14,7 @@ public class CancelarDesembolsosDeBecaTerminadaTests
     [InlineData(EstadoDeLaBeca.Activa, 3, false)]
     [InlineData(EstadoDeLaBeca.Revocada, 1, false)]
     [InlineData(EstadoDeLaBeca.Concluida, 1, false)]
-    public async Task FinDeBecaRespetaVersionYEstadoFinal(EstadoDeLaBeca estado, long version, bool aplica)
+    public async Task CancelarDesembolsos_AlTerminarBeca_RespetaVersionYEstadoFinal(EstadoDeLaBeca estado, long version, bool aplica)
     {
         var repo = Substitute.For<IRepositorioDeSuspensiones>();
         var becas = Substitute.For<IBecasParaPagosRepository>();

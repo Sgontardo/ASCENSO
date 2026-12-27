@@ -5,7 +5,7 @@ using NSubstitute;
 public class CalculadorTests
 {
     [Fact]
-    public void EstadosYSaldos()
+    public void CalculadorDeReporte_ConDesembolsosVarios_CalculaEstadosYSaldos()
     {
         var p = new Presupuesto(Guid.NewGuid(), "Programa", "2026-1", "USD", 50000, 10000, 9600, 400, 600, []);
         var r = Calculador.Consolidar(p, new(12000, new() { ["Suspendida"] = 1, ["Revocada"] = 1 },
@@ -18,7 +18,7 @@ public class CalculadorTests
     }
 
     [Fact]
-    public void DonanteSoloDosDeCinco()
+    public void CalculadorDeReporte_ConAportesPorDonante_IncluyeSoloDosDeCinco()
     {
         var id = Guid.NewGuid();
         var filas = Enumerable.Range(0, 5).Select(i => Calculador.Consolidar(
@@ -28,7 +28,7 @@ public class CalculadorTests
     }
 
     [Fact]
-    public void FormatoYTamano()
+    public void CalculadorDeReporte_AlValidarExportacion_VerificaFormatoYTamano()
     {
         var c = new Criterios([Guid.NewGuid()], ["2026-1"], null, true, null);
         Assert.False(c.Valido);

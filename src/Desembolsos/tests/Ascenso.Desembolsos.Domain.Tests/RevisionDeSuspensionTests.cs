@@ -15,7 +15,7 @@ public sealed class RevisionDeSuspensionTests
     [InlineData(-1, false)]
     [InlineData(0, true)]
     [InlineData(3, true)]
-    public void PrimerAvisoPuedeGenerarseDesdeLaFechaDeRevision(int atraso, bool seAvisa)
+    public void RevisionDeSuspension_EnFechaDeRevision_PermitePrimerAviso(int atraso, bool seAvisa)
     {
         var revision = Registrar(Vence);
         var decision = revision.RegistrarAvisoSiCorresponde(Vence.AddDays(atraso), new(), Inicio).Valor;
@@ -32,7 +32,7 @@ public sealed class RevisionDeSuspensionTests
     }
 
     [Fact]
-    public void UnaSuspensionIndefinidaNoAvisa()
+    public void RevisionDeSuspension_CuandoEsIndefinida_NoGeneraAviso()
     {
         var revision = Registrar(null);
 
@@ -41,7 +41,7 @@ public sealed class RevisionDeSuspensionTests
     }
 
     [Fact]
-    public void PosponerReiniciaElContadorYPreservaLaUnicidadDiaria()
+    public void PosponerRevision_ConNuevaFecha_ReiniciaContadorYPreservaUnicidadDiaria()
     {
         var revision = Registrar(Vence);
         revision.RegistrarAvisoSiCorresponde(Vence, new(), Inicio);
@@ -54,7 +54,7 @@ public sealed class RevisionDeSuspensionTests
     }
 
     [Fact]
-    public void PuedeFecharUnaIndefinidaEIgnoraUnaPosposicionObsoleta()
+    public void PosponerRevision_SobreIndefinidaYObsoleta_FechaEIgnoraObsoleta()
     {
         var revision = Registrar(null);
         Assert.True(revision.PosponerRevision(Vence.AddDays(2), 5).EsExito);
@@ -64,7 +64,7 @@ public sealed class RevisionDeSuspensionTests
     }
 
     [Fact]
-    public void ResolverEsIdempotenteYUnaResueltaNoSePosponeNiAvisa()
+    public void ResolverRevision_AlRepetirse_EsIdempotenteYBloqueaPosposicionOAviso()
     {
         var revision = Registrar(Vence);
         Assert.True(revision.Resolver(4).EsExito);
@@ -77,7 +77,7 @@ public sealed class RevisionDeSuspensionTests
     [Theory]
     [InlineData(7)]
     [InlineData(3)]
-    public void RepiteAlCumplirElIntervaloYEscalaDesdeElTercero(int intervalo)
+    public void RevisionDeSuspension_AlCumplirIntervalo_RepiteYEscalaDesdeElTercero(int intervalo)
     {
         var revision = Registrar(Vence);
         var politica = new PoliticaDeAvisos(intervalo);
