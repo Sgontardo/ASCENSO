@@ -109,4 +109,15 @@ describe("Política de comunicación (HU-63, HU-64, HU-66)", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guardar antelación" })).not.toBeInTheDocument();
   });
+
+  it("Politica_SinProgramas_InformaQueNoHayNadaQueConfigurar", async () => {
+    const fuente = fuenteSimuladaDeComunicaciones(null);
+    vi.spyOn(fuente, "programas").mockResolvedValue([]);
+    const politica = vi.spyOn(fuente, "politica");
+    montar(fuente);
+
+    expect(await screen.findByText("Todavía no hay programas registrados para configurar.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Programa")).not.toBeInTheDocument();
+    expect(politica).not.toHaveBeenCalled();
+  });
 });

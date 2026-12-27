@@ -51,6 +51,7 @@ internal sealed class UnidadDeTrabajo : IUnidadDeTrabajo
 
             foreach (var evento in entrada.Entity.EventosPendientes)
             {
+                var actor = await ActorDeAsync(evento, ct);
                 var contenido = _serializador.Serializar(evento);
                 var tipo = SerializadorDeEventos.NombreDe(evento.GetType());
 
@@ -59,8 +60,8 @@ internal sealed class UnidadDeTrabajo : IUnidadDeTrabajo
                     EventoId = evento.EventoId,
                     Evento = tipo,
                     Agregado = entrada.Entity.GetType().Name,
-                    ActorId = _usuario.Id.Valor,
-                    ActorRol = _usuario.Rol,
+                    ActorId = actor.Id,
+                    ActorRol = actor.Rol,
                     Datos = contenido,
                     OcurridoEn = evento.OcurridoEn,
                     RegistradoEn = registradoEn,
@@ -87,8 +88,9 @@ internal sealed class UnidadDeTrabajo : IUnidadDeTrabajo
                         eventoId = evento.EventoId,
                         evento = tipo,
                         agregado = entrada.Entity.GetType().Name,
-                        actorId = _usuario.Id.Valor,
-                        actorRol = _usuario.Rol,
+                        actorId = actor.Id,
+                        actorRol = actor.Rol,
+                        actorNombre = actor.Nombre,
                         ocurridoEn = evento.OcurridoEn,
                         datos = contenido
                     }, SerializadorDeEventos.Opciones),
@@ -115,6 +117,43 @@ internal sealed class UnidadDeTrabajo : IUnidadDeTrabajo
         foreach (var entrada in conEventos)
             entrada.Entity.LimpiarEventos();
     }
+
+    /// <summary>
+    /// Quién aparece en la bitácora (HU-70 paso 2, HU-71): quien llama, con su nombre; o, en un hecho de la propia
+    /// persona que trae un proceso o un servicio (sesión con dos pasos que llega de Keycloak, acceso denegado que
+    /// informa Reportería), esa persona con su rol y su nombre.
+    /// </summary>
+    private async Task<ActorDeLaBitacora> ActorDeAsync(IEventoDeDominio evento, CancellationToken ct)
+    {
+        if (evento is IHechoDeLaPersona hecho && hecho.UsuarioId != _usuario.Id)
+        {
+            var persona = await PersonaAsync(hecho.UsuarioId.Valor, ct);
+            return new ActorDeLaBitacora(hecho.UsuarioId.Valor, persona?.Rol ?? RolDesconocido, persona?.Nombre);
+        }
+
+        return new ActorDeLaBitacora(_usuario.Id.Valor, _usuario.Rol, (await PersonaAsync(_usuario.Id.Valor, ct))?.Nombre);
+    }
+
+    private const string RolDesconocido = "Desconocido";
+    private readonly Dictionary<Guid, Persona?> _personas = new();
+
+    private async Task<Persona?> PersonaAsync(Guid id, CancellationToken ct)
+    {
+        if (id == Guid.Empty) return null;
+        if (_personas.TryGetValue(id, out var conocida)) return conocida;
+
+        var usuarioId = new UsuarioId(id);
+        var persona = await _db.Usuarios.AsNoTracking().Where(u => u.Id == usuarioId)
+                          .Select(u => new Persona(u.Tipo, u.Nombre)).FirstOrDefaultAsync(ct)
+                      ?? await _db.Cuentas.AsNoTracking().Where(c => c.Id == usuarioId)
+                          .Select(c => new Persona(c.EsBecario ? "Becario" : "Postulante", c.Nombre)).FirstOrDefaultAsync(ct);
+        _personas[id] = persona;
+        return persona;
+    }
+
+    private sealed record ActorDeLaBitacora(Guid Id, string Rol, string? Nombre);
+
+    private sealed record Persona(string Rol, string Nombre);
 
     private sealed class TransaccionEf : ITransaccion
     {
