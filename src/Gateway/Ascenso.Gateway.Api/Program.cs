@@ -1,4 +1,6 @@
 using Ascenso.Gateway.Api.Middleware;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Yarp.ReverseProxy.Transforms;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,13 +20,43 @@ builder.Services.AddCors(opciones =>
                 "X-Correlation-Id",
                 "X-Requested-With",
                 "X-SignalR-User-Agent")
+            .WithExposedHeaders("Content-Disposition", "X-Correlation-Id")
             .AllowCredentials();
     });
 });
 
 builder.Services
     .AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
+    .AddTransforms(builderContext =>
+    {
+        builderContext.AddResponseTransform(async transformContext =>
+        {
+            if (transformContext.ProxyResponse is null)
+            {
+                return;
+            }
+
+            var headers = transformContext.HttpContext.Response.Headers;
+            var corsHeaders = headers.Keys
+                .Where(clave => clave.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            foreach (var clave in corsHeaders)
+            {
+                headers.Remove(clave);
+            }
+
+            var proveedores = transformContext.HttpContext.RequestServices;
+            var policyProvider = proveedores.GetRequiredService<ICorsPolicyProvider>();
+            var corsService = proveedores.GetRequiredService<ICorsService>();
+            var politica = await policyProvider.GetPolicyAsync(transformContext.HttpContext, PoliticaCorsPortalWeb);
+            if (politica is not null)
+            {
+                var resultado = corsService.EvaluatePolicy(transformContext.HttpContext, politica);
+                corsService.ApplyResult(resultado, transformContext.HttpContext.Response);
+            }
+        });
+    });
 
 var app = builder.Build();
 

@@ -21,6 +21,8 @@ public sealed class BackendFalso : IAsyncDisposable
 
     public string Url { get; private set; } = string.Empty;
 
+    public Action<HttpResponse>? ConfigurarRespuesta { get; set; }
+
     private BackendFalso(WebApplication app)
     {
         _app = app;
@@ -45,6 +47,7 @@ public sealed class BackendFalso : IAsyncDisposable
 
             contexto.Response.StatusCode = StatusCodes.Status200OK;
             contexto.Response.ContentType = "application/json";
+            backend.ConfigurarRespuesta?.Invoke(contexto.Response);
             await contexto.Response.WriteAsync("{\"ok\":true}");
         });
 
@@ -60,6 +63,7 @@ public sealed class BackendFalso : IAsyncDisposable
 
     public void Reiniciar()
     {
+        ConfigurarRespuesta = null;
         while (_peticiones.TryDequeue(out _))
         {
         }

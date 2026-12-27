@@ -367,31 +367,32 @@ services:
       # NEXT_PUBLIC_* se incrusta en el bundle del navegador y las rewrites se resuelven al construir:
       # un cambio de estos valores exige reconstruir la imagen (docker compose build web).
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${EVALUACION_PORT:-5002}}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${GATEWAY_PORT:-5000}}
         NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:-http://localhost:${KEYCLOAK_PORT:-8080}}
         NEXT_PUBLIC_KEYCLOAK_REALM: ${NEXT_PUBLIC_KEYCLOAK_REALM:-ascenso}
         NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-ascenso-web}
         NEXT_PUBLIC_AUTH_MODO: ${NEXT_PUBLIC_AUTH_MODO:-real}
         NEXT_PUBLIC_EVALUACION_PROGRAMA_DEFECTO: ${NEXT_PUBLIC_EVALUACION_PROGRAMA_DEFECTO:-}
         NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO: ${NEXT_PUBLIC_EVALUACION_CICLO_DEFECTO:-}
-        POSTULACIONES_API_URL: http://postulacion:8080
-        PROGRAMAS_API_URL: http://programas:8080
-        DESEMBOLSOS_API_URL: http://desembolsos:8080
-        GESTION_BECAS_API_URL: http://gestion-de-becas:8080
+        POSTULACIONES_API_URL: http://gateway:8080/api/postulaciones
+        PROGRAMAS_API_URL: http://gateway:8080
+        DESEMBOLSOS_API_URL: http://gateway:8080
+        GESTION_BECAS_API_URL: http://gateway:8080
         NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION: ${NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION:-false}
-        NEXT_PUBLIC_COMUNICACIONES_API_URL: ${NEXT_PUBLIC_COMUNICACIONES_API_URL:-http://localhost:${COMUNICACIONES_PORT:-5006}}
-        NEXT_PUBLIC_REPORTERIA_API_URL: ${NEXT_PUBLIC_REPORTERIA_API_URL:-http://localhost:${REPORTERIA_PORT:-5008}}
-        NEXT_PUBLIC_ADMINISTRACION_API_URL: ${NEXT_PUBLIC_ADMINISTRACION_API_URL:-http://localhost:${ADMINISTRACION_PORT:-5007}}
+        NEXT_PUBLIC_COMUNICACIONES_API_URL: ${NEXT_PUBLIC_COMUNICACIONES_API_URL:-http://localhost:${GATEWAY_PORT:-5000}}
+        NEXT_PUBLIC_REPORTERIA_API_URL: ${NEXT_PUBLIC_REPORTERIA_API_URL:-http://localhost:${GATEWAY_PORT:-5000}}
+        NEXT_PUBLIC_ADMINISTRACION_API_URL: ${NEXT_PUBLIC_ADMINISTRACION_API_URL:-http://localhost:${GATEWAY_PORT:-5000}}
     container_name: ascenso-web
     environment:
       PORT: "3000"
       HOSTNAME: 0.0.0.0
-      POSTULACIONES_API_URL: http://postulacion:8080
-      PROGRAMAS_API_URL: http://programas:8080
-      DESEMBOLSOS_API_URL: http://desembolsos:8080
-      GESTION_BECAS_API_URL: http://gestion-de-becas:8080
+      POSTULACIONES_API_URL: http://gateway:8080/api/postulaciones
+      PROGRAMAS_API_URL: http://gateway:8080
+      DESEMBOLSOS_API_URL: http://gateway:8080
+      GESTION_BECAS_API_URL: http://gateway:8080
     ports: ["${WEB_PORT:-3000}:3000"]
     depends_on:
+      gateway: { condition: service_started }
       postulacion: { condition: service_started }
       evaluacion: { condition: service_started }
       programas: { condition: service_started }

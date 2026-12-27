@@ -9,6 +9,7 @@ it.each([
   "/programas/67516306-58d5-49e5-afad-bd668e6b3ff0/nuevo-ciclo",
   "/programas/67516306-58d5-49e5-afad-bd668e6b3ff0/nuevo-ciclo/periodos",
   "/programas/67516306-58d5-49e5-afad-bd668e6b3ff0/ciclos",
+  "/postulantes/buscar",
 ])("reenvía %s al servicio de Postulaciones", async (ruta) => {
   const servicio = new URL(process.env.POSTULACIONES_API_URL ?? "http://127.0.0.1:5001");
   const respuesta = await unstable_getResponseFromNextConfig({
