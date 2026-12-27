@@ -28,7 +28,7 @@ public class PausasTests
     [InlineData(-1,1,10,false)]
     [InlineData(0,0,10,false)]
     [InlineData(2,1,10,false)]
-    public void Dias_inclusivos(int inicio, int fin, int max, bool acepta) =>
+    public void PausaDeBeca_AlCalcularDuracion_CuentaDiasInclusivos(int inicio, int fin, int max, bool acepta) =>
         Assert.Equal(acepta, PoliticaDeDuracionDePausa.Validar(Hoy, Hoy.AddDays(inicio), Hoy.AddDays(fin), max, []).EsExito);
 
     [Theory]

@@ -16,7 +16,7 @@ public partial class GestionDeBecasApiTests
     [InlineData("LlamadoDeAtencion")]
     [InlineData("Suspension")]
     [InlineData("Revocacion")]
-    public Task Hu54_permanencia(string esperado) => VerificarEntrega(false, [
+    public Task PermanenciaApi_AlConsultarPermanenciaHu54_DevuelveEvaluacion(string esperado) => VerificarEntrega(false, [
         new("Nota",1,true,true,15),
         new("Reprobadas",1,true,Maximo:1,CampoAcademico:"Reprobadas",Consecuencia:ConsecuenciaDePermanencia.Revocacion),
         new("Horas",1,true,Minimo:esperado=="Cumple" ? 15 : 40,

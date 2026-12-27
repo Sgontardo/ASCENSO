@@ -7,7 +7,7 @@ public class ResultTests
     private static readonly Error ErrorDePrueba = new("Prueba.Error", "Error de prueba.");
 
     [Fact]
-    public void Exito_NoTieneError()
+    public void Result_CuandoEsExito_NoTieneError()
     {
         var resultado = Result.Exito();
 
@@ -17,7 +17,7 @@ public class ResultTests
     }
 
     [Fact]
-    public void Fallo_ConservaElError()
+    public void Result_CuandoEsFallo_ConservaElError()
     {
         var resultado = Result.Fallo(ErrorDePrueba);
 

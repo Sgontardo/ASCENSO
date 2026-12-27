@@ -23,7 +23,7 @@ public class ConsultasTests
     }
 
     [Fact]
-    public async Task Intentos_configurables()
+    public async Task ConsultasAcademicas_ConReintentosConfigurados_RespetaIntentos()
     {
         var f = Substitute.For<IFabricaDeProveedores>();
         var api = Substitute.For<IProveedorEstatusAcademico>();

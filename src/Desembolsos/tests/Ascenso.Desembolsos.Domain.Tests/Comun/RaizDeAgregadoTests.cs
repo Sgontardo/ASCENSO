@@ -12,7 +12,7 @@ public class RaizDeAgregadoTests
     }
 
     [Fact]
-    public void Registrar_AgregaElEventoAPendientes()
+    public void RegistrarEvento_EnRaizDeAgregado_AgregaAPendientes()
     {
         var agregado = new AgregadoDePrueba();
         var ahora = DateTimeOffset.UtcNow;
@@ -25,7 +25,7 @@ public class RaizDeAgregadoTests
     }
 
     [Fact]
-    public void CadaEvento_TieneUnIdentificadorUnico()
+    public void EventosDeDominio_AlRegistrarse_TienenIdentificadorUnico()
     {
         var agregado = new AgregadoDePrueba();
 
@@ -36,7 +36,7 @@ public class RaizDeAgregadoTests
     }
 
     [Fact]
-    public void ExtraerEventos_DevuelveLosEventosYDejarPendientesVacio()
+    public void ExtraerEventos_ConEventosPendientes_DevuelveYDejaPendientesVacio()
     {
         var agregado = new AgregadoDePrueba();
         agregado.HacerAlgo(DateTimeOffset.UtcNow);
@@ -49,7 +49,7 @@ public class RaizDeAgregadoTests
     }
 
     [Fact]
-    public void LimpiarEventos_VaciaLosPendientes()
+    public void LimpiarEventos_ConEventosPendientes_VaciaLaLista()
     {
         var agregado = new AgregadoDePrueba();
         agregado.HacerAlgo(DateTimeOffset.UtcNow);

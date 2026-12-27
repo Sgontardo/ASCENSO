@@ -13,13 +13,13 @@ public class UrgenciaDePausaTests
     [InlineData(3, 4, false)]
     [InlineData(7, 6, true)]
     [InlineData(7, 7, false)]
-    public void Limite_exclusivo(int umbral, int dias, bool urgente)
+    public void UrgenciaDePausa_EnElLimite_AplicaLimiteExclusivo(int umbral, int dias, bool urgente)
     {
         var hoy = new DateOnly(2027,12,31);
         Assert.Equal(urgente, new PoliticaDeUrgenciaDePausa(umbral).EsUrgente(hoy, hoy.AddDays(dias)));
     }
 
     [Fact]
-    public void Rechaza_negativos() =>
+    public void UrgenciaDePausa_ConValoresNegativos_RechazaOperacion() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new PoliticaDeUrgenciaDePausa(-1));
 }
