@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { RegistroDePerfil } from "@/features/postulacion/RegistroDePerfil";
+import { GuardiaDeRuta } from "@/shared/auth/GuardiaDeRuta";
 
 type Parametros = Promise<{ convocatoria?: string | string[] }>;
 
@@ -12,8 +13,10 @@ async function Perfil({ searchParams }: { searchParams: Parametros }) {
 
 export default function PaginaDePerfil({ searchParams }: { searchParams: Parametros }) {
   return (
-    <Suspense fallback={<p role="status">Consultando perfil…</p>}>
-      <Perfil searchParams={searchParams} />
-    </Suspense>
+    <GuardiaDeRuta rolesPermitidos={["Postulante"]}>
+      <Suspense fallback={<p role="status">Consultando perfil…</p>}>
+        <Perfil searchParams={searchParams} />
+      </Suspense>
+    </GuardiaDeRuta>
   );
 }

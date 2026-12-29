@@ -39,6 +39,23 @@ public sealed class PostulacionTests
     }
 
     [Fact]
+    public void ActualizarPerfil_PostulacionRecibida_ConservaCarreraOriginal_CA016()
+    {
+        var perfil = Perfil(Carrera);
+        var ciclo = Ciclo();
+        var postulacion = CargarObligatorio(Postulacion.Iniciar(perfil, ciclo, null, Ahora).Valor);
+        Assert.True(postulacion.Enviar(perfil, ciclo, NumeroPostulacion.Crear(2038, 8), Ahora).EsExitoso);
+        var carreraNueva = Guid.NewGuid();
+
+        perfil.Actualizar(new DatosPerfilPostulante(perfil.Identificacion, perfil.Contacto,
+            DatosAcademicos.Crear(new(Universidad), new(carreraNueva), "2038-1", CondicionAcademica.Admitido).Valor,
+            perfil.Socioeconomicos), Ahora.AddMinutes(1));
+
+        Assert.Equal(carreraNueva, perfil.Academicos.CarreraId.Valor);
+        Assert.Equal(Carrera, postulacion.Copia!.CarreraId);
+    }
+
+    [Fact]
     public void Enviar_CarreraDocumentosYCierre_RevalidaReglas()
     {
         var perfil = Perfil(Carrera);

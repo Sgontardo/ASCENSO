@@ -28,6 +28,13 @@ export interface ItemDeNavegacion {
  */
 export const NAVEGACION: ItemDeNavegacion[] = [
   {
+    clave: "mi-perfil",
+    etiqueta: "Mi perfil",
+    ruta: "/mi-perfil",
+    area: "postulacion",
+    roles: ["Postulante"],
+  },
+  {
     clave: "postulacion",
     etiqueta: "Mis postulaciones",
     ruta: "/postulacion",

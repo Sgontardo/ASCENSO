@@ -115,6 +115,45 @@ public sealed class ObtenerPerfilTests
     }
 
     [Fact]
+    public async Task Consulta_PerfilDirectoDelComite_OcultaSocioeconomicosAunqueTengaPrograma()
+    {
+        var postulante = CrearPostulante();
+        var programaId = Guid.NewGuid();
+        var usuario = Substitute.For<IContextoDeUsuario>();
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
+        usuario.Roles.Returns(new[] { "MiembroDelComite" });
+        var repo = Substitute.For<IRepositorioDePostulantes>();
+        repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
+        repo.TienePostulacionEnviadaEnProgramasAsync(postulante.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(true);
+        var autorizacion = Autorizacion(true, new[] { PermisosDePostulaciones.VerDatosSocioeconomicos }, false, programaId);
+
+        var resultado = await new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion)
+            .Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
+
+        resultado.EsExitoso.Should().BeTrue();
+        resultado.Valor.IngresoFamiliar.Should().BeNull();
+        resultado.Valor.Integrantes.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Consulta_AlcanceGlobalSinProgramaVinculado_OcultaSocioeconomicos()
+    {
+        var postulante = CrearPostulante();
+        var usuario = Substitute.For<IContextoDeUsuario>();
+        usuario.CuentaId.Returns(Guid.NewGuid().ToString());
+        var repo = Substitute.For<IRepositorioDePostulantes>();
+        repo.ObtenerPorIdAsync(postulante.Id, Arg.Any<CancellationToken>()).Returns(postulante);
+        var autorizacion = Autorizacion(true, new[] { PermisosDePostulaciones.VerDatosSocioeconomicos }, true);
+
+        var resultado = await new ObtenerPerfilPostulanteQueryHandler(usuario, repo, autorizacion)
+            .Handle(new ObtenerPerfilPostulanteQuery(postulante.Id.Valor), CancellationToken.None);
+
+        resultado.EsExitoso.Should().BeTrue();
+        resultado.Valor.IngresoFamiliar.Should().BeNull();
+        resultado.Valor.Integrantes.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Usuario_inactivo_devuelve_403_sin_datos()
     {
         var postulante = CrearPostulante();

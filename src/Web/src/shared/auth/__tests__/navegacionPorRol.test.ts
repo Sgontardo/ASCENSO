@@ -38,7 +38,7 @@ describe("navegacionPorRol", () => {
   it("el Postulante solo ve postulación y seguimiento", () => {
     const rutas = navegacionPorRol(usuario(["Postulante"])).map((item) => item.ruta);
 
-    expect(rutas).toEqual(expect.arrayContaining(["/postulacion", "/seguimiento"]));
+    expect(rutas).toEqual(expect.arrayContaining(["/mi-perfil", "/postulacion", "/seguimiento"]));
     expect(rutas).not.toContain("/evaluacion");
     expect(rutas).not.toContain("/desembolsos");
   });
@@ -49,6 +49,7 @@ describe("navegacionPorRol", () => {
     expect(rutas).toEqual(expect.arrayContaining(["/evaluacion", "/programas"]));
     expect(rutas).not.toContain("/desembolsos");
     expect(rutas).not.toContain("/postulacion");
+    expect(rutas).not.toContain("/mi-perfil");
   });
 
   it("el MiembroDelComite sin Jefatura solo ve Mis evaluaciones", () => {
