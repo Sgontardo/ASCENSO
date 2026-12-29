@@ -20,6 +20,9 @@ RUN dotnet publish Ascenso.Programas.Api/Ascenso.Programas.Api.csproj -c Release
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS ejecucion
 WORKDIR /app
+# Docker hereda el propietario de esta carpeta al inicializar el volumen local de documentos.
+RUN mkdir -p /tmp/ascenso-programas-documentos \
+    && chown $APP_UID:$APP_UID /tmp/ascenso-programas-documentos
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 COPY --from=compilacion /publicado .

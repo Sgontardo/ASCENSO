@@ -62,7 +62,7 @@ public class RevisionDelCompromisoTests
     }
 
     [Fact]
-    public void MotivoDemasiadoLargo()
+    public void Rechazar_MotivoDemasiadoLargo_DevuelveError()
         => EnRevision().Rechazar(Coordinador, new string('x', 1_001), Ahora).Error.Should().Be(CompromisoErrors.MotivoDemasiadoLargo);
 
     [Fact]

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Ascenso.Programas.Application.Abstractions;
+using Ascenso.Programas.Application.Autorizacion;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ascenso.Programas.Api.Seguridad;
 
@@ -20,11 +22,23 @@ public sealed class UsuarioActualDesdeClaims : IUsuarioActual
     public Guid UsuarioId =>
         Guid.TryParse(Usuario?.FindFirst(ClaimsDeAscenso.Sujeto)?.Value, out var id) ? id : Guid.Empty;
 
-    public string Rol =>
-        Usuario?.FindAll(ClaimTypes.Role)
-            .Select(c => c.Value)
-            .FirstOrDefault(r => ClaimsDeAscenso.TiposDeUsuarioDelArea.Contains(r))
-        ?? string.Empty;
+    public string Rol
+    {
+        get
+        {
+            var usuario = Usuario;
+            if (usuario is null) return string.Empty;
+            // Keycloak conserva Postulante al habilitar Becario. El orden del JWT no define el rol de la operación.
+            if (usuario.IsInRole(TiposDeUsuario.Postulante) && usuario.IsInRole(TiposDeUsuario.Becario))
+            {
+                var politica = _accesor.HttpContext?.GetEndpoint()?.Metadata.GetMetadata<IAuthorizeData>()?.Policy;
+                if (politica == ClaimsDeAscenso.PoliticaPostulante) return TiposDeUsuario.Postulante;
+                if (politica == ClaimsDeAscenso.PoliticaBecario) return TiposDeUsuario.Becario;
+            }
+            return usuario.FindAll(ClaimTypes.Role).Select(c => c.Value)
+                .FirstOrDefault(ClaimsDeAscenso.TiposDeUsuarioDelArea.Contains) ?? string.Empty;
+        }
+    }
 
     public bool Tiene2FA => Usuario is { } u && ConfiguracionDeSeguridad.TieneSegundoFactor(u);
 }

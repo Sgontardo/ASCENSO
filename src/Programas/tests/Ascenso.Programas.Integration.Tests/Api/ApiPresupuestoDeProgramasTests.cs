@@ -133,7 +133,7 @@ public class ApiPresupuestoDeProgramasTests : IClassFixture<ApiDePrueba>
     [InlineData("BecaRevocada", false)]
     [InlineData("BecaConcluida", true)]
     [InlineData("BecaConcluida", false)]
-    public async Task FinDeBecaConParcialYPagoTardio(string terminal, bool cierrePrimero)
+    public async Task FinDeBeca_ConPagoParcial_ContabilizaPagoTardio(string terminal, bool cierrePrimero)
     {
         var p = await _api.RegistrarProgramaVigenteAsync(5_000m, cupo: 1);
         var ahora = DateTimeOffset.UtcNow.AddMinutes(-3);

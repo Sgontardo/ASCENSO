@@ -134,7 +134,8 @@ internal sealed class FuenteLocalDeLineaDeTiempo(GestionDeBecasDbContext db, ILe
                 !version.ArchivoRuta.Contains(".."))
                 archivos.Add(Documento(f.EventoId,"compromiso",version.ArchivoRuta,version.ArchivoTipo));
             if (tipo == "BecaOtorgada" && oferta != null &&
-                (oferta.Carta == $"cartas/{b.ProgramaId}/{b.OfertaId}.pdf" || oferta.Carta == $"cartas/ensayo/{b.ProgramaId}/{b.OfertaId}.pdf"))
+                (oferta.Carta == $"cartas/{b.ProgramaId}/{b.OfertaId}.pdf" || oferta.Carta == $"cartas/ensayo/{b.ProgramaId}/{b.OfertaId}.pdf"
+                 || oferta.Carta == EmisionDeEnsayo.ReferenciaDeGestion(b.ProgramaId, b.OfertaId)))
                 archivos.Add(Documento(f.EventoId,"carta",oferta.Carta));
             resultado.Add(new(f.EventoId,b.Id,tipo,f.OcurridoEn,periodo,f.ActorId,f.ActorRol,f.Justificacion,
                 Texto(datos,"motivo"),Texto(datos,"accionEsperada"),archivos.ToArray()));

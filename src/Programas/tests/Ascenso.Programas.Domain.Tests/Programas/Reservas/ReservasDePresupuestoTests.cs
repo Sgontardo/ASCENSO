@@ -14,7 +14,7 @@ public class ReservasDePresupuestoTests
     [InlineData(-2, true)]
     [InlineData(0, true)]
     [InlineData(2, false)]
-    public void FinDeBecaSoloAdmiteElPagoConfirmadoHastaElCierre(int segundos, bool valido)
+    public void Imputar_FinDeBeca_SoloAdmitePagosConfirmadosHastaElCierre(int segundos, bool valido)
     {
         var p = Vigente();
         var (beca, reserva) = ReservarParaBeca(p, 1200m);
@@ -32,7 +32,7 @@ public class ReservasDePresupuestoTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ElCierreYPeriodoCerradoLiberanSoloElRemanente(bool primeroParcial)
+    public void Liberar_CierreYPeriodoCerrado_SoloLiberaElRemanente(bool primeroParcial)
     {
         var p = Vigente();
         var (beca, reserva) = ReservarParaBeca(p, 1200m);
@@ -70,7 +70,7 @@ public class ReservasDePresupuestoTests
     // ── Reservar (CA-33.1) ────────────────────────────────────────────────────
 
     [Fact]
-    public void PeriodoCerradoSoloLiberaSaldoUnaVez()
+    public void Liberar_PeriodoCerrado_SoloLiberaUnaVez()
     {
         var p = Vigente();
         var (beca, reserva) = ReservarParaBeca(p, 1200m);
@@ -371,7 +371,7 @@ public class ReservasDePresupuestoTests
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(1.001)]
-    public void MontosInvalidosNoCambianElPresupuesto(decimal monto)
+    public void Asentar_MontosInvalidos_ConservaElPresupuesto(decimal monto)
     {
         var p = Vigente();
         var (_, reserva) = ReservarParaBeca(p, 100m);
@@ -387,7 +387,7 @@ public class ReservasDePresupuestoTests
     }
 
     [Fact]
-    public void NoImputaDesembolsosAUnaOfertaPendienteOReservaDesconocida()
+    public void Imputar_OfertaPendienteOReservaDesconocida_RechazaElDesembolso()
     {
         var p = Vigente();
         var reserva = p.Reservar(Oferta(100m), Ahora).Valor.ReservaId!.Value;

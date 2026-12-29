@@ -73,7 +73,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
         string emisor = Emisor,
         DateTime? expira = null,
         SecurityKey? clave = null,
-        string? cliente = null)
+        string? cliente = null,
+        params string[] otrosRoles)
     {
         var vence = expira ?? DateTime.UtcNow.AddMinutes(10);
         var claims = new Dictionary<string, object>
@@ -81,7 +82,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>
             ["sub"] = (usuarioId ?? Guid.NewGuid()).ToString(),
             ["realm_access"] = new Dictionary<string, object>
             {
-                ["roles"] = new[] { "default-roles-ascenso", "offline_access", tipoDeUsuario }
+                ["roles"] = new[] { "default-roles-ascenso", "offline_access", tipoDeUsuario }.Concat(otrosRoles).ToArray()
             },
             ["amr"] = con2FA ? new[] { "pwd", "otp" } : new[] { "pwd" }
         };

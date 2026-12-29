@@ -38,3 +38,6 @@ Thumbs.db
 
 # OpenCode (configuración local del agente, no versionar)
 .opencode/
+
+# Python
+__pycache__/

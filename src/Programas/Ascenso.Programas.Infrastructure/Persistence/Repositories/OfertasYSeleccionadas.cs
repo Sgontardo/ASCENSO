@@ -94,6 +94,11 @@ public sealed class PostulacionesSeleccionadasReader : IPostulacionesSeleccionad
         => await _context.PostulacionesSeleccionadas.AsNoTracking()
             .Where(p => p.PostulacionId == postulacionId).Select(p => p.Identificacion).FirstOrDefaultAsync(ct);
 
+    public Task<string?> IdentificacionDelTitularAsync(Guid postulacionId, Guid programaId, Guid postulanteId, CancellationToken ct)
+        => _context.PostulacionesSeleccionadas.AsNoTracking()
+            .Where(p => p.PostulacionId == postulacionId && p.ProgramaId == programaId && p.PostulanteId == postulanteId)
+            .Select(p => p.Identificacion).FirstOrDefaultAsync(ct);
+
     public async Task<string?> ObtenerNombreAsync(Guid postulacionId, CancellationToken ct = default)
     {
         var fila = await _context.PostulacionesSeleccionadas.AsNoTracking()

@@ -182,7 +182,7 @@ public class ApiUniversidadesAliadasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task BuscarYDetalle()
+    public async Task Buscar_PorRif_DevuelveUniversidadYDetalle()
     {
         var universidad = await _api.RegistrarUniversidadAsync();
         var cliente = _api.Cliente("Direccion");

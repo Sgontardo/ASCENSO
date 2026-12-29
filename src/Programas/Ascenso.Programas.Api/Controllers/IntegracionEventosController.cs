@@ -16,12 +16,8 @@ namespace Ascenso.Programas.Api.Controllers;
 [Route("internos/eventos")]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaIntegracionDeEventos)]
 [ApiExplorerSettings(IgnoreApi = true)]
-public class IntegracionEventosController : ControllerBase
+public class IntegracionEventosController(ReceptorDeEventos receptor, IConfiguration configuracion) : ControllerBase
 {
-    private readonly ReceptorDeEventos _receptor;
-
-    public IntegracionEventosController(ReceptorDeEventos receptor) => _receptor = receptor;
-
     [HttpPost]
     public async Task<IActionResult> Recibir([FromBody] SobreRecibido? sobre, CancellationToken ct)
     {
@@ -33,7 +29,16 @@ public class IntegracionEventosController : ControllerBase
                 Detail = "El sobre debe traer eventoId y tipo."
             });
 
-        var procesado = await _receptor.RecibirAsync(new SobreDeEvento(
+        if (sobre.Tipo == "OfertaEmitida")
+        {
+            if (configuracion["GESTION_BECAS_PROGRAMAS_CLIENT_ID"] is not { Length: > 0 } cliente
+                || !User.HasClaim("azp", cliente) || sobre.Origen != "Ascenso.GestionDeBecas")
+                return Forbid();
+            if (!Infrastructure.DependencyInjection.EscrituraDeOtorgamientoPausada(configuracion))
+                return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        var procesado = await receptor.RecibirAsync(new SobreDeEvento(
             id,
             sobre.Tipo,
             sobre.Origen ?? string.Empty,

@@ -178,7 +178,7 @@ public class EmitirOfertaHandlerTests
     }
 
     [Fact]
-    public async Task LaDireccionNoNecesitaSerResponsable()
+    public async Task Emitir_DireccionSinAsignacion_PermiteLaEmision()
     {
         _coordinador.Rol.Returns(TiposDeUsuario.Direccion);
         _coordinador.UsuarioId.Returns(Guid.NewGuid());

@@ -59,6 +59,19 @@ public class ApiRespuestaDeOfertaTests : IClassFixture<ApiDePrueba>
 
     private HttpClient Postulante(OfertaDePrueba o) => _api.Cliente("Postulante", con2FA: false, usuarioId: o.PostulanteId);
 
+    [Theory]
+    [InlineData("Becario", "Postulante")]
+    [InlineData("Postulante", "Becario")]
+    public async Task DescargarCarta_DosRolesExternos_SoloPermiteAlTitular(string primero, string segundo)
+    {
+        var oferta = await OfertaEmitidaAsync();
+        var ruta = $"/api/programas/ofertas/{oferta.OfertaId}/carta";
+        using var titular = _api.ConToken(ApiDePrueba.Token(primero, false, oferta.PostulanteId, otrosRoles: [segundo]));
+        using var ajeno = _api.ConToken(ApiDePrueba.Token(primero, false, Guid.NewGuid(), otrosRoles: [segundo]));
+        (await titular.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ajeno.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     private static async Task VerificarEventoDeAceptacion(BecasDbContext db, OfertaDePrueba oferta, Guid becaId, bool exigeCompromiso)
     {
         var mensajes = await db.Set<MensajeDeOutbox>().AsNoTracking().Where(m => m.Tipo == "OfertaAceptada")

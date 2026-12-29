@@ -16,7 +16,7 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 public sealed class ApiBeneficiosParaPostularTests(ApiDePrueba api) : IClassFixture<ApiDePrueba>
 {
     [Fact]
-    public async Task HU02ExponeLaConfiguracionYLosBeneficiosVigentesSoloAlServicio()
+    public async Task HU02_ConfiguracionYBeneficiosVigentes_SoloAutorizaAlServicio()
     {
         var universidad = await api.RegistrarUniversidadAsync();
         var programa = await api.RegistrarProgramaVigenteAsync(5_000m, 3, null, true, universidad);

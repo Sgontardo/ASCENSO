@@ -269,6 +269,7 @@ public sealed class DespachadorDeOutbox(
         var hayDestinosGenerales = destinos.Length > 0;
         var hayDestinoAcademico = comunicaciones != null || reporteria != null;
         var hayDestinoProgramas = destinoProgramas is not null;
+        var enviarBandeja = hayDestinoProgramas && EmisionDeEnsayo.EscritorHabilitado(configuracion);
         var hayDestinoEvaluacion = destinoEvaluacion is not null;
         if (!hayDestinoAcademico && !hayDestinosGenerales && !hayDestinoProgramas && !hayDestinoEvaluacion && destinoAdministracion is null)
             return 0;
@@ -278,6 +279,8 @@ public sealed class DespachadorDeOutbox(
                 $"""
                 SELECT * FROM outbox_mensajes
                 WHERE procesado_en IS NULL AND (
+                    ({enviarBandeja} AND origen = {EmisionDeEnsayo.OrigenBandeja} AND tipo = {EmisionDeEnsayo.EventoDeEmision})
+                    OR
                     (origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
                         AND {hayDestinoEvaluacion} AND tipo IN ('OfertaExpirada', 'OfertaEmitida', 'OfertaRechazada', 'OfertaRevertida'))
                     OR ({destinoAdministracion is not null} AND origen = {EmisionDeEnsayo.OrigenRespuestasDeEnsayo}
@@ -460,6 +463,9 @@ public sealed class DespachadorDeOutbox(
                         envio.EnsureSuccessStatusCode();
                     }
                 }
+                else if (mensaje.Origen == EmisionDeEnsayo.OrigenBandeja && mensaje.Tipo == EmisionDeEnsayo.EventoDeEmision)
+                    await EntregarConJwtAsync(destinoProgramas!, PrefijoProgramas,
+                        sobre with { Origen = TraductorDeEventosDeOutbox.OrigenDelServicio }, ct);
                 else if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo && mensaje.Tipo == "OfertaAceptada")
                     await EntregarConJwtAsync(destinoAdministracion!, PrefijoAdministracion, sobre, ct);
                 else if (mensaje.Origen == EmisionDeEnsayo.OrigenRespuestasDeEnsayo)

@@ -5,6 +5,20 @@ Programas, fondos y otorgamiento de becas del Área 3: programas de beca y su co
 
 ## Requirements
 
+### Requirement: Verificación bancaria por Identidad (RF-14, HU-30)
+
+Programas MUST solicitar y validar el código de un solo uso a través de Identidad cuando se configura Administración, utilizando el actor autenticado, la operación y la huella de los datos bancarios de la universidad.
+
+#### Scenario: Confirmación de los mismos datos
+
+- **WHEN** Dirección confirma con un código válido para el mismo actor, operación y huella
+- **THEN** Programas utiliza la fecha de verificación de Identidad y permite aplicar el cambio
+
+#### Scenario: Servicio no disponible o comprobante incompleto
+
+- **WHEN** falla la autenticación de servicio o Identidad no confirma la verificación
+- **THEN** Programas conserva los datos bancarios y no sustituye el código por uno simulado
+
 ### Requirement: Registro de un programa de becas
 El sistema MUST permitir a la Dirección registrar un programa de becas con nombre, descripción, periodo académico de inicio, tipo de cobertura, cupo, duración en periodos, si permite acumulación (RF-01), si exige compromiso (RF-17), un Coordinador responsable y al menos un aporte de un donante. El programa MUST quedar en estado En configuración, MUST registrar `ProgramaDeBecaRegistrado` y MUST notificar al Coordinador responsable que debe completar la configuración (HU-27). (RF-11, HU-26)
 

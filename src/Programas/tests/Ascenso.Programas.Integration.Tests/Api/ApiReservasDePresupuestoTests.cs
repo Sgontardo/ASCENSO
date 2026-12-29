@@ -137,7 +137,7 @@ public class ApiReservasDePresupuestoTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task PagosYDevolucionesConservanSuIdempotenciaAlRecargarElPrograma()
+    public async Task RecargarPrograma_PagosYDevoluciones_ConservaIdempotencia()
     {
         var programa = await _api.RegistrarProgramaVigenteAsync();
         var ahora = DateTimeOffset.UtcNow;

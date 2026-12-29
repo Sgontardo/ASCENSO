@@ -61,7 +61,7 @@ public class EventosDeUniversidadesTests
     }
 
     [Fact]
-    public async Task CarreraAgregadaYRetirada()
+    public async Task Carrera_AltaYRetiro_RegistraAmbosEventos()
     {
         var carrera = Guid.NewGuid();
         await new CarreraDelConvenioAgregadaBitacoraHandler(_bitacora).Handle(N(new CarreraDelConvenioAgregada(UniversidadId, carrera, "Civil", Ahora)), CancellationToken.None);

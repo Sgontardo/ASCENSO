@@ -42,7 +42,7 @@ public sealed record EmisionDeOtp(DateTimeOffset VenceEn);
 
 /// <summary>
 /// Código de un solo uso ligado a una operación y a sus datos (RN-11; mismo contrato que la HU-41 del Área 4).
-/// Lo provee Identidad y Acceso (Área 7); mientras no exista, se usa un simulado solo en desarrollo.
+/// Lo provee Identidad y Acceso (Área 7). Solo se simula en desarrollo y pruebas sin URL de Administración.
 /// </summary>
 public interface IServicioOtp
 {
@@ -52,6 +52,9 @@ public interface IServicioOtp
 
 public static class OtpErrors
 {
+    public static readonly Error NoDisponible = new("Otp.NoDisponible", "Identidad no está disponible para verificar la operación.");
+    public static readonly Error DemasiadasSolicitudes = new("Otp.DemasiadasSolicitudes", "Espere antes de solicitar otro código.");
+    public static readonly Error SinCorreo = new("Otp.SinCorreo", "La cuenta no tiene correo para recibir el código.");
     public static readonly Error Incorrecto = new("Otp.Incorrecto", "El código de un solo uso no es correcto.");
     public static readonly Error Vencido = new("Otp.Vencido", "El código de un solo uso venció; solicite uno nuevo.");
     public static readonly Error IntentosAgotados = new("Otp.IntentosAgotados", "Se agotaron los intentos; solicite un código nuevo.");

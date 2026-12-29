@@ -210,7 +210,7 @@ public class CompromisoHandlersTests
     [InlineData(typeof(CargarCompromisoCommand))]
     [InlineData(typeof(MiCompromisoQuery))]
     [InlineData(typeof(DocumentoDelCompromisoQuery))]
-    public void SoloElBecario(Type tipo)
+    public void Compromiso_ConsultaOCarga_SoloPermiteAlBecario(Type tipo)
     {
         var requisito = (RequiereTipoDeUsuarioAttribute)Attribute.GetCustomAttribute(tipo, typeof(RequiereTipoDeUsuarioAttribute))!;
         requisito.Permite(TiposDeUsuario.Becario).Should().BeTrue();

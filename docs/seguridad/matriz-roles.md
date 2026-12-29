@@ -1,13 +1,13 @@
 # Matriz de roles, endpoints y menú del portal — ASCENSO
 
 > Documento generado desde el código fuente real el **2026-12-25** para el change `seguridad-matriz-roles-y-limpieza-auditor`.
-> Fuentes: `deploy/keycloak/realm-ascenso.json`, todos los `*Controller.cs` de los 8 microservicios bajo
+> Fuentes: `deploy/keycloak/realm-ascenso.json`, todos los `*Controller*.cs` de los 8 microservicios bajo
 > `src/*/Ascenso.*.Api/Controllers/`, las políticas de `*/Seguridad/ConfiguracionDeSeguridad.cs` (y `ClaimsDeAscenso.cs`),
 > `src/Web/src/shared/auth/navegacionPorRol.ts` y las guardias de `src/Web/src/app/(portal)/**/page.tsx`.
 
 **Criterios de extracción:**
-- Se leyeron los **94 controladores** (`*Controller.cs`, 325 acciones HTTP) combinando atributos de clase y de método: `[Route]`, `[Http*]`, `[Authorize]`, `[AllowAnonymous]`, `[RequierePermiso]` y `[RequiereTipoDeUsuario]`.
-- Una plantilla con `~/` en el método sobrescribe la ruta de clase (p. ej. `CartasDeEnsayoController.Leer`).
+- Se leyeron los **97 controladores** (`*Controller*.cs`, 328 acciones HTTP) combinando atributos de clase y de método: `[Route]`, `[Http*]`, `[Authorize]`, `[AllowAnonymous]`, `[RequierePermiso]` y `[RequiereTipoDeUsuario]`.
+- Una plantilla con `~/` en el método sobrescribe la ruta de clase (p. ej. `CartasDeOtorgamientoController.Leer`).
 - Los atributos `[RequierePermiso]` y `[RequiereTipoDeUsuario]` **no aparecen en los controladores** (0 ocurrencias); residen en comandos/consultas de la capa de aplicación y se evalúan con los comportamientos de autorización. Por eso la columna *Política / Roles / Permiso* muestra la política/rol efectivo del controlador y la leyenda por servicio indica el permiso dinámico D-A7-08 cuando aplica.
 - Las políticas se muestran por su nombre real de ASP.NET Core (p. ej. `ClaimsDeAscenso.PoliticaPersonal` → `Personal`).
 - **0 endpoints internos/M2M anónimos** y **0 endpoints cuyo único requisito sea `[Authorize]` sin política, rol o permiso**.
@@ -53,13 +53,13 @@ El rol `"Auditor"` **no existe en `deploy/keycloak/realm-ascenso.json`** y fue r
 |---|---:|---:|---:|---:|---:|---:|
 | Área 1 · Postulaciones (`postulaciones`) | 42 | 40 | 2 | 14 | **0** | **0** |
 | Área 2 · Evaluación (`evaluacion`) | 36 | 36 | 0 | 5 | **0** | **0** |
-| Área 3 · Programas (`programas`) | 76 | 76 | 0 | 31 | **0** | **0** |
+| Área 3 · Programas (`programas`) | 79 | 79 | 0 | 34 | **0** | **0** |
 | Área 4 · Desembolsos (`desembolsos`) | 26 | 26 | 0 | 3 | **0** | **0** |
 | Área 5 · Gestión de Becas (`gestion-de-becas`) | 59 | 59 | 0 | 15 | **0** | **0** |
 | Área 6 · Comunicaciones (`comunicaciones`) | 16 | 16 | 0 | 1 | **0** | **0** |
 | Área 6 · Reportería (`reporteria`) | 30 | 29 | 1 | 2 | **0** | **0** |
 | Área 7 · Administración (Identidad y Calendario) (`administracion`) | 40 | 33 | 7 | 9 | **0** | **0** |
-| **Total** | **325** | **315** | **10** | **80** | **0** | **0** |
+| **Total** | **328** | **318** | **10** | **83** | **0** | **0** |
 
 ### 2.1 Públicos por diseño (10 endpoints `[AllowAnonymous]`)
 
@@ -76,7 +76,7 @@ El rol `"Auditor"` **no existe en `deploy/keycloak/realm-ascenso.json`** y fue r
 | `administracion` | `POST /api/identidad/cuentas/verificacion/reenvio` | `CuentasController.ReenviarVerificacion` | Reenvío público del correo de verificación de cuenta. |
 | `administracion` | `POST /api/identidad/cuentas/recuperacion` | `CuentasController.Recuperar` | Recuperación de contraseña pública de Keycloak. |
 
-**Verificación:** los 80 endpoints clasificados como Interno/M2M (incluidos 51 con ruta `/internos/*` o `/integracion/*`) están protegidos por política explícita (no existe ningún endpoint interno anónimo). Todos los endpoints protegidos tienen política o rol explícito; ninguno depende solo de `[Authorize]`.
+**Verificación:** los 83 endpoints clasificados como Interno/M2M (incluidos 52 con ruta `/internos/*` o `/integracion/*`) están protegidos por política explícita (no existe ningún endpoint interno anónimo). Todos los endpoints protegidos tienen política o rol explícito; ninguno depende solo de `[Authorize]`.
 
 ## 3. Inventario completo de endpoints de los 8 microservicios
 
@@ -196,7 +196,9 @@ Columnas: `Controlador.Acción | Método | Ruta | Política / Roles / Permiso | 
 | `RubricaController.ObtenerDelCicloAnterior` | GET | `/api/evaluacion/programas/{programaId:guid}/ciclos/{cicloId:guid}/rubrica/ciclo-anterior` | Política: CoordinadorDelPrograma | Sí | Portal |
 | `RubricaController.Guardar` | PUT | `/api/evaluacion/programas/{programaId:guid}/ciclos/{cicloId:guid}/rubrica` | Política: CoordinadorDelPrograma | Sí | Portal |
 
-### 3.3 Área 3 · Programas — `Ascenso.Programas.Api` (puerto 5003, 76 endpoints)
+### 3.3 Área 3 · Programas — `Ascenso.Programas.Api` (puerto 5003, 79 endpoints)
+
+La prueba `MatrizDeProgramasTests` compara acción, verbo y ruta de esta sección con el ensamblado de la API. Para recibir `OfertaEmitida` se requiere además el cliente `GESTION_BECAS_PROGRAMAS_CLIENT_ID` y la escritura de Programas pausada. El acceso a cartas de Gestión exige el cliente `GESTION_BECAS_PRESUPUESTO_CLIENT_ID`. Solo puede guardar o borrar cartas en `cartas/gestion/` con esa misma pausa.
 
 **Políticas y roles usados en este servicio**
 
@@ -232,9 +234,15 @@ Columnas: `Controlador.Acción | Método | Ruta | Política / Roles / Permiso | 
 | `AuditoriaDocumentosController.Obtener` | GET | `/internos/auditoria/documentos/{documentoId:guid}` | Política: AuditoriaInterna | No (M2M) | Interno/M2M |
 | `BeneficiosParaPostularController.ConsultarBecas` | POST | `/api/programas/beneficios-para-postular` | Política: BeneficiosParaPostular | No (M2M) | Interno/M2M |
 | `BeneficiosParaPostularController.ConsultarPrograma` | GET | `/api/programas/{programaId:guid}/configuracion-para-postular` | Política: BeneficiosParaPostular | No (M2M) | Interno/M2M |
-| `CartasDeEnsayoController.Leer` | GET | `/internos/otorgamiento/programas/{programaId:guid}/cartas/{ofertaId:guid}` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
-| `CartasDeEnsayoController.Guardar` | PUT | `/internos/ensayo/programas/{programaId:guid}/cartas/{ofertaId:guid}` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
-| `CartasDeEnsayoController.Eliminar` | DELETE | `/internos/ensayo/programas/{programaId:guid}/cartas/{ofertaId:guid}` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
+| `ResponsablesDeProgramaController.Obtener` | GET | `/internos/programas/{programaId:guid}/responsables` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
+| `ConfiguracionAcademicaController.Obtener` | GET | `/internos/programas/{programaId:guid}/universidades/{universidadId:guid}/configuracion-academica` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
+| `PeriodosEnUsoController.EnUso` | GET | `/internos/periodos/{codigo}/en-uso` | Política: ServicioInterno | No (M2M) | Interno/M2M |
+| `CartasDeOtorgamientoController.LeerDeGestion` | GET | `/internos/otorgamiento/programas/{programaId:guid}/cartas/{ofertaId:guid}/gestion` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
+| `CartasDeOtorgamientoController.GuardarDeGestion` | PUT | `/internos/otorgamiento/programas/{programaId:guid}/cartas/{ofertaId:guid}/gestion` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
+| `CartasDeOtorgamientoController.EliminarDeGestion` | DELETE | `/internos/otorgamiento/programas/{programaId:guid}/cartas/{ofertaId:guid}/gestion` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
+| `CartasDeOtorgamientoController.Leer` | GET | `/internos/otorgamiento/programas/{programaId:guid}/cartas/{ofertaId:guid}` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
+| `CartasDeOtorgamientoController.Guardar` | PUT | `/internos/ensayo/programas/{programaId:guid}/cartas/{ofertaId:guid}` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
+| `CartasDeOtorgamientoController.Eliminar` | DELETE | `/internos/ensayo/programas/{programaId:guid}/cartas/{ofertaId:guid}` | Política: ReservasDePresupuesto | No (M2M) | Interno/M2M |
 | `CompromisoDelBecarioController.Obtener` | GET | `/api/programas/becas/{becaId:guid}/compromiso` | Política: RequiereBecario | No | Portal |
 | `CompromisoDelBecarioController.Documento` | GET | `/api/programas/becas/{becaId:guid}/compromiso/documento` | Política: RequiereBecario | No | Portal |
 | `CompromisoDelBecarioController.Cargar` | POST | `/api/programas/becas/{becaId:guid}/compromiso/versiones` | Política: RequiereBecario | No | Portal |
@@ -242,9 +250,6 @@ Columnas: `Controlador.Acción | Método | Ruta | Política / Roles / Permiso | 
 | `CondicionesDeOtorgamientoController.Consultar` | POST | `/api/programas/{programaId:guid}/ciclos/{cicloId:guid}/condiciones-de-otorgamiento` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
 | `CondicionesParaCiclosController.Obtener` | GET | `/api/programas/{programaId:guid}/condiciones-para-ciclo` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
 | `ResponsableDeProgramaController.Obtener` | GET | `/internos/programas/{programaId:guid}/responsable` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
-| `ResponsablesDeProgramaController.Obtener` | GET | `/internos/programas/{programaId:guid}/responsables` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
-| `PeriodosEnUsoController.EnUso` | GET | `/internos/periodos/{codigo}/en-uso` | Política: ServicioInterno | No (M2M) | Interno/M2M |
-| `ConfiguracionAcademicaController.Obtener` | GET | `/internos/programas/{programaId:guid}/universidades/{universidadId:guid}/configuracion-academica` | Política: CondicionesParaCiclos | No (M2M) | Interno/M2M |
 | `ConfiguracionDelProgramaController.UniversidadesElegibles` | GET | `/api/programas/{id:guid}/universidades-elegibles` | Política: RequiereCoordinador2FA | Sí | Portal |
 | `ConfiguracionDelProgramaController.Obtener` | GET | `/api/programas/{id:guid}/configuracion` | Política: RequiereCoordinador2FA | Sí | Portal |
 | `ConfiguracionDelProgramaController.Guardar` | PUT | `/api/programas/{id:guid}/configuracion` | Política: RequiereCoordinador2FA | Sí | Portal |

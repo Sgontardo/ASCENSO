@@ -13,7 +13,7 @@ public class ConfiguracionDelOutboxTests
     [InlineData("   ", true)]
     [InlineData("true", true)]
     [InlineData("false", false)]
-    public void RegistraElDespachoRecurrenteSegunLaConfiguracion(string? valor, bool habilitado)
+    public void RegistrarDespacho_SegunConfiguracion_RespetaHabilitacion(string? valor, bool habilitado)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {

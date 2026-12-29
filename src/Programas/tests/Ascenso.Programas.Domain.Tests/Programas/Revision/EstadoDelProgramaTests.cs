@@ -23,7 +23,7 @@ public class EstadoDelProgramaTests
 
     [Theory]
     [MemberData(nameof(Transiciones))]
-    public void TablaDeTransiciones(EstadoPrograma actual, Accion accion, EstadoPrograma? esperado, string? error)
+    public void Transitar_SegunEstado_RespetaLaTablaDeTransiciones(EstadoPrograma actual, Accion accion, EstadoPrograma? esperado, string? error)
     {
         var estado = EstadoDelPrograma.Desde(actual);
 

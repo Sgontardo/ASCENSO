@@ -109,6 +109,17 @@ public class SeguridadYEntornoTests
     }
 
     [Fact]
+    public void Development_ConAdministracion_UsaOtpDeIdentidadSinSimulador()
+    {
+        using var api = new ApiDePrueba(_bd).WithWebHostBuilder(b =>
+            b.UseSetting("AREA7_ADMINISTRACION_URL", "https://administracion.test"));
+        using var scope = api.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<Ascenso.Programas.Application.Universidades.IServicioOtp>()
+            .Should().BeOfType<Ascenso.Programas.Infrastructure.Adapters.ServicioOtpIdentidad>();
+        scope.ServiceProvider.GetService<Ascenso.Programas.Infrastructure.Adapters.ServicioOtpSimulado>().Should().BeNull();
+    }
+
+    [Fact]
     public void Production_SinFirebaseNiOtpReal_NoArranca()
     {
         using var api = new ApiDePrueba(_bd).WithWebHostBuilder(b => b.UseEnvironment("Production"));
