@@ -104,7 +104,7 @@ public sealed class AlmacenLocalSimulado : IAlmacenDeDocumentos
 /// <summary>
 /// OTP simulado de desarrollo (mismo contrato que la HU-41 del Área 4): código de 6 dígitos ligado al actor, al
 /// propósito y a la huella de la operación; vigencia de 5 minutos, 3 intentos y uso único. En desarrollo escribe el
-/// código en el log para poder probar. Se reemplaza por la API de Identidad (Área 7) cuando exista.
+/// código en el log para poder probar. Con Administración configurada se usa Identidad (Área 7).
 /// </summary>
 public sealed class ServicioOtpSimulado : IServicioOtp
 {

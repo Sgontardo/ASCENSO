@@ -9,7 +9,7 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 public sealed class ApiCondicionesParaCiclosTests(ApiDePrueba api) : IClassFixture<ApiDePrueba>
 {
     [Fact]
-    public async Task ComparteResponsableSoloConIntegracion()
+    public async Task ConsultarResponsable_SegunRol_SoloAutorizaIntegracion()
     {
         var programa = await api.RegistrarProgramaVigenteAsync();
         var ruta = $"/internos/programas/{programa.Id}/responsable";
@@ -22,7 +22,7 @@ public sealed class ApiCondicionesParaCiclosTests(ApiDePrueba api) : IClassFixtu
     }
 
     [Fact]
-    public async Task ComparteLaConfiguracionAprobadaYElCupoDisponibleConPostulaciones()
+    public async Task ConsultarCondiciones_DesdePostulaciones_DevuelveConfiguracionAprobadaYCupo()
     {
         var universidad = await api.RegistrarUniversidadAsync();
         var programa = await api.RegistrarProgramaVigenteAsync(cupo: 3, universidadElegible: universidad);

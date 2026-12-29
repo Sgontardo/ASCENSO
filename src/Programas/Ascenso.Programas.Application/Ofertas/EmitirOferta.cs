@@ -61,6 +61,8 @@ public interface IPostulacionesSeleccionadasReader
     /// <summary>HU-35: identificación del postulante de la postulación, aunque ya se haya atendido; null si no se conoce.</summary>
     Task<string?> IdentificacionAsync(Guid postulacionId, CancellationToken ct = default);
 
+    Task<string?> IdentificacionDelTitularAsync(Guid postulacionId, Guid programaId, Guid postulanteId, CancellationToken ct);
+
     /// <summary>HU-68: nombre del postulante de la postulación, aunque ya se haya atendido; null si no se conoce.</summary>
     Task<string?> ObtenerNombreAsync(Guid postulacionId, CancellationToken ct = default);
 }

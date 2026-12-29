@@ -72,6 +72,45 @@ public class ApiOfertasTests : IClassFixture<ApiDePrueba>
 
     private static Guid IdDe(object seleccionada) => (Guid)seleccionada.GetType().GetProperty("postulacionId")!.GetValue(seleccionada)!;
 
+    [Fact]
+    public async Task OfertaEmitida_DesdeGestion_RetiraSeleccionYReenviaUnaSolaVez()
+    {
+        var e = await EscenarioAsync();
+        var postulacionId = Guid.NewGuid();
+        var postulanteId = Guid.NewGuid();
+        var cicloId = Guid.NewGuid();
+        var programaId = e.Programa.Id;
+        var ofertaId = Guid.NewGuid();
+        await EnviarEventoAsync("RankingEmitido", new { cicloId, programaId,
+            seleccionadas = new[] { Seleccionada(e, postulacionId, postulanteId) } });
+        using var host = _api.WithWebHostBuilder(b => b
+            .UseSetting("GESTION_BECAS_PROGRAMAS_CLIENT_ID", "gestion")
+            .UseSetting("GESTION_BECAS_PRESUPUESTO_CLIENT_ID", "presupuesto")
+            .UseSetting("Otorgamiento:EscrituraPausada", "true"));
+        using var cliente = host.CreateClient();
+        void Como(string id) => cliente.DefaultRequestHeaders.Authorization =
+            new("Bearer", ApiDePrueba.Token("Integracion", cliente: id));
+        var preparacion = $"/internos/otorgamiento/programas/{programaId}/postulaciones/{postulacionId}/preparacion";
+        var actor = new { actorId = e.Programa.CoordinadorId, rol = "Coordinador" };
+        Como("presupuesto");
+        (await cliente.PostAsJsonAsync(preparacion, actor)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await cliente.PostAsJsonAsync(preparacion, new { actorId = Guid.NewGuid(), actor.rol }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var evento = new { eventoId = ofertaId, tipo = "OfertaEmitida", origen = "Ascenso.GestionDeBecas",
+            ocurridoEn = DateTimeOffset.UtcNow, contenido = new { ofertaId, postulacionId, programaId, cicloId, postulanteId } };
+        (await cliente.PostAsJsonAsync("/internos/eventos", evento)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Como("gestion");
+        foreach (var primera in new[] { true, false })
+        {
+            var respuesta = await cliente.PostAsJsonAsync("/internos/eventos", evento);
+            (await Json(respuesta)).GetProperty("procesado").GetBoolean().Should().Be(primera);
+        }
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BecasDbContext>();
+        (await db.PostulacionesSeleccionadas.SingleAsync(p => p.PostulacionId == postulacionId)).AtendidaEn.Should().NotBeNull();
+        (await db.Outbox.SingleAsync(m => m.Id == ofertaId)).Tipo.Should().Be("OfertaEmitida");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -2,10 +2,10 @@ using Ascenso.Programas.Api.Seguridad;
 using Ascenso.Programas.Application.Ofertas;
 using Ascenso.Programas.Application.Compromisos;
 using Ascenso.Programas.Domain.Compromisos;
-using Ascenso.Programas.Application.Programas.Abstractions;
 using Ascenso.Programas.Application.Universidades;
-using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Domain.Programas;
+using Ascenso.Programas.Domain.Shared;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,40 +15,24 @@ namespace Ascenso.Programas.Api.Controllers;
 [ApiExplorerSettings(IgnoreApi = true)]
 [Authorize(Policy = ClaimsDeAscenso.PoliticaReservasDePresupuesto)]
 [Route("internos/otorgamiento/programas/{programaId:guid}/postulaciones/{postulacionId:guid}/preparacion")]
-public sealed class PreparacionDeOtorgamientoController(IPostulacionesSeleccionadasReader seleccionadas,
-    IProgramaRepository programas, IBecasVigentesReader becas, IUniversidadAliadaRepository universidades,
-    IBecarioRepository becarios, IConflictosDeInteres conflictos, IAlmacenDeDocumentos almacen, IGeneradorDeDocumentoDelCompromiso documentos, IConfiguration configuracion) : ControllerBase
+public sealed class PreparacionDeOtorgamientoController(ISender sender,
+    IAlmacenDeDocumentos almacen, IGeneradorDeDocumentoDelCompromiso documentos, IConfiguration configuracion) : ControllerBase
 {
     [HttpPost("~/internos/otorgamiento/programas/{programaId:guid}/preparacion-aceptacion")]
     public async Task<IActionResult> PrepararAceptacion(Guid programaId, DatosParaAceptar oferta, CancellationToken ct)
     {
         if (!CuentaAutorizada()) return NotFound();
-        var programa = await programas.ObtenerPorIdAsync(programaId, ct);
-        if (programa is null) return NotFound();
-        var vigentes = await becas.DelPostulanteAsync(oferta.PostulanteId, oferta.OfertaId, ct);
-        if (ServicioDeNoDobleBeneficio.Verificar(vigentes, oferta.CoberturaTotal, true, oferta.PeriodoAcademicoId).Impide)
-            return UnprocessableEntity();
-
-        var becario = await becarios.ObtenerPorPostulanteAsync(oferta.PostulanteId, ct);
-        return Ok(new
-        {
-            becarioId = becario?.Id,
-            programa.CoordinadorId,
-            obligaciones = programa.Configuracion?.TextoDelCompromiso,
-            diasParaEntregar = programa.Configuracion?.Plazos?.DiasParaEntregarCompromiso
-        });
+        var r = await sender.Send(new PrepararAceptacionDeOferta(programaId, oferta.OfertaId,
+            oferta.PostulanteId, oferta.PeriodoAcademicoId, oferta.CoberturaTotal), ct);
+        return r.EsExito ? Ok(r.Valor) : Fallo(r.Error);
     }
 
     [HttpPost("~/internos/otorgamiento/programas/{programaId:guid}/validar-revision")]
     public async Task<IActionResult> ValidarRevision(Guid programaId, RevisionDeGestion revision, CancellationToken ct)
     {
         if (!CuentaAutorizada()) return NotFound();
-        var programa = await programas.ObtenerPorIdAsync(programaId, ct);
-        if (programa is null) return NotFound();
-        if (!programa.EsResponsable(revision.ActorId)
-            || await conflictos.TieneConflictoAsync(revision.ActorId, revision.PostulanteId, ct))
-            return Forbid();
-        return NoContent();
+        var r = await sender.Send(new ValidarRevisionDeGestion(programaId, revision.ActorId, revision.PostulanteId), ct);
+        return r.EsExito ? NoContent() : Fallo(r.Error);
     }
 
     [HttpPut("~/internos/otorgamiento/becas/{becaId:guid}/compromisos/{archivoId:guid}")]
@@ -69,13 +53,8 @@ public sealed class PreparacionDeOtorgamientoController(IPostulacionesSelecciona
     public async Task<IActionResult> DatosCompromiso(Guid programaId, DatosDelTitular solicitud, CancellationToken ct)
     {
         if (!CuentaAutorizada()) return NotFound();
-        var programa = await programas.ObtenerPorIdAsync(programaId, ct);
-        if (programa is null) return NotFound();
-        var seleccion = await seleccionadas.ObtenerAsync(solicitud.PostulacionId, ct);
-        var becario = await becarios.ObtenerPorPostulanteAsync(solicitud.PostulanteId, ct);
-        var identificacion = becario?.Identificacion
-            ?? (seleccion?.PostulanteId == solicitud.PostulanteId ? seleccion.Identificacion : null);
-        return Ok(new { programa = programa.Nombre.Valor, identificacion = identificacion ?? "—" });
+        var r = await sender.Send(new ConsultarTitularDeCompromiso(programaId, solicitud.PostulacionId, solicitud.PostulanteId), ct);
+        return r.EsExito ? Ok(r.Valor) : Fallo(r.Error);
     }
 
     [HttpPost("~/internos/otorgamiento/compromisos/documento")]
@@ -103,45 +82,16 @@ public sealed class PreparacionDeOtorgamientoController(IPostulacionesSelecciona
         if (!CuentaAutorizada())
             return NotFound();
 
-        var programa = await programas.ObtenerPorIdAsync(programaId, ct);
-        if (programa is null) return NotFound();
-        if (actor.ActorId == Guid.Empty || (actor.Rol != "Direccion"
-            && (actor.Rol != "Coordinador" || !programa.EsResponsable(actor.ActorId))))
-            return Forbid();
+        var r = await sender.Send(new PrepararEmision(programaId, postulacionId, actor.ActorId, actor.Rol), ct);
+        return r.EsExito ? Ok(r.Valor) : Fallo(r.Error);
+    }
 
-        var seleccion = await seleccionadas.ObtenerAsync(postulacionId, ct);
-        if (seleccion is null || seleccion.ProgramaId != programaId) return NotFound();
-        if (seleccion.TieneDiscrepancia || programa.Estado != EstadoPrograma.Vigente
-            || programa.Configuracion?.Plazos?.DiasParaResponderOferta is not { } dias)
-            return Conflict();
-
-        var coberturaTotal = programa.Cobertura is CoberturaTotal;
-        var vigentes = await becas.DelPostulanteAsync(seleccion.PostulanteId, null, ct);
-        if (ServicioDeNoDobleBeneficio.Verificar(vigentes, coberturaTotal, programa.PermiteAcumulacion,
-            seleccion.PeriodoAcademicoId).Impide)
-            return UnprocessableEntity(new { motivo = "NoDobleBeneficio" });
-
-        var universidad = await universidades.ObtenerPorIdAsync(seleccion.UniversidadId, ct);
-        if (universidad is null) return NotFound();
-        var costo = universidad.ObtenerCosto(seleccion.CarreraId, seleccion.PeriodoAcademicoId)?.Monto;
-        var monto = CalculadoraDeMontoDeOferta.Calcular(programa.Cobertura, costo);
-        if (monto.EsFallo) return UnprocessableEntity(new { motivo = "CostoDeMatriculaFaltante" });
-
-        return Ok(new
-        {
-            seleccion.CicloId, seleccion.PostulanteId, seleccion.UniversidadId, seleccion.CarreraId, seleccion.PeriodoAcademicoId,
-            origen = seleccion.Origen.ToString(), tipoDeCobertura = programa.Cobertura.Tipo.ToString(),
-            monto = monto.Valor.Valor, costoDeReferencia = costo?.Valor, programa.PermiteAcumulacion,
-            diasParaResponder = dias, duracionEnPeriodos = programa.Duracion.Valor, programa.ExigeCompromiso,
-            carta = new
-            {
-                seleccion.NombreDelPostulante, seleccion.Identificacion, programa = programa.Nombre.Valor,
-                universidad = universidad.Nombre.Valor,
-                carrera = universidad.Carreras.FirstOrDefault(c => c.Id == seleccion.CarreraId)?.Nombre.Valor ?? "—",
-                cobertura = TextosDeLaCarta.TextoDeCobertura(programa.Cobertura),
-                condiciones = programa.Configuracion.Condiciones.Select(TextosDeLaCarta.TextoDeCondicion).ToArray()
-            }
-        });
+    private IActionResult Fallo(Error error)
+    {
+        if (error == ProgramaErrors.AccesoDenegado) return Forbid();
+        if (error == ErroresDePreparacion.NoEncontrado) return NotFound();
+        if (error == ErroresDePreparacion.NoDisponible) return Conflict();
+        return UnprocessableEntity(new { motivo = error.Codigo });
     }
 
     public sealed record ActorDeEmision(Guid ActorId, string Rol);

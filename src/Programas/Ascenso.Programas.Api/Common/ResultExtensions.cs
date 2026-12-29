@@ -74,6 +74,8 @@ public static class ResultExtensions
         var statusCode = error.Codigo switch
         {
             "Programa.AccesoDenegado" => StatusCodes.Status403Forbidden,
+            "Otp.NoDisponible" => StatusCodes.Status503ServiceUnavailable,
+            "Otp.DemasiadasSolicitudes" => StatusCodes.Status429TooManyRequests,
             "Integracion.AutorizacionNoDisponible" or "Integracion.AdministracionNoDisponible"
                 or "Periodo.NoDisponible" or "Auditoria.AlmacenNoDisponible" => StatusCodes.Status503ServiceUnavailable,
             "Periodo.FormatoInvalido" or "Auditoria.DocumentoInvalido" => StatusCodes.Status400BadRequest,

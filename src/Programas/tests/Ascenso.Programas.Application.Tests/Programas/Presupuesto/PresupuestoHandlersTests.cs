@@ -134,7 +134,7 @@ public class PresupuestoHandlersTests
     }
 
     [Fact]
-    public void Autorizacion()
+    public void ConsultarPresupuesto_SegunRol_AplicaPermisosDeLectura()
     {
         var lista = (RequiereTipoDeUsuarioAttribute)Attribute.GetCustomAttribute(typeof(PresupuestoDeProgramasQuery), typeof(RequiereTipoDeUsuarioAttribute))!;
         lista.Permite(TiposDeUsuario.AdministradorFinanciero).Should().BeTrue();

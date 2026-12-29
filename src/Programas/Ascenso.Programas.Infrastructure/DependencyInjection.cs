@@ -104,6 +104,7 @@ public static class DependencyInjection
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
                 ManejadorDelHistorial.Crear(tipo, sp.GetRequiredService<BecasDbContext>(), sp.GetRequiredService<IReloj>()));
         services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeConflictoDeInteresDeclarado>();
+        services.AddScoped<IManejadorDeEventoDeIntegracion, ManejadorDeOfertaDeGestion>();
         services.AddSingleton<IGeneradorDeDocumentoDelCompromiso, GeneradorDeDocumentoDelCompromisoPdf>();
         foreach (var tipo in ManejadorDeEstadoDeBeca.Estados.Keys)
             services.AddScoped<IManejadorDeEventoDeIntegracion>(sp =>
@@ -135,6 +136,20 @@ public static class DependencyInjection
             var credenciales = configuration[AlmacenFirebase.ClaveCredenciales]
                 ?? throw new InvalidOperationException($"Falta {AlmacenFirebase.ClaveCredenciales} para usar Firebase Storage. Ver .env.example.");
             services.AddSingleton<IAlmacenDeDocumentos>(_ => new AlmacenFirebase(bucket, credenciales));
+        }
+
+        var identidad = configuration["AREA7_ADMINISTRACION_URL"];
+        if (!string.IsNullOrWhiteSpace(identidad))
+        {
+            if (!Uri.TryCreate(identidad.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var url)
+                || url.Scheme is not ("http" or "https") || url.UserInfo.Length != 0
+                || url.Query.Length != 0 || url.Fragment.Length != 0)
+                throw new InvalidOperationException("AREA7_ADMINISTRACION_URL no es una URL válida de Identidad.");
+            services.AddHttpClient<IServicioOtp, ServicioOtpIdentidad>(http =>
+            {
+                http.BaseAddress = url;
+                http.Timeout = TimeSpan.FromSeconds(10);
+            }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         }
 
         AgregarOutbox(services);
@@ -294,7 +309,7 @@ public static class DependencyInjection
 
     /// <summary>
     /// HU-30 (D-A2-08): adaptadores simulados solo para Development y pruebas. Almacén de documentos en una carpeta
-    /// local (si Firebase no está configurado) y OTP simulado (hasta que el Área 7 publique su API).
+    /// local si falta Firebase y OTP simulado solo si no se configuró Administración.
     /// </summary>
     public static IServiceCollection AgregarAdaptadoresSimuladosDeDesarrollo(this IServiceCollection services, IConfiguration configuration)
     {
@@ -305,8 +320,11 @@ public static class DependencyInjection
             services.AddSingleton<IAlmacenDeDocumentos>(_ => new AlmacenLocalSimulado(carpeta));
         }
 
-        services.AddSingleton<ServicioOtpSimulado>();
-        services.AddSingleton<IServicioOtp>(sp => sp.GetRequiredService<ServicioOtpSimulado>());
+        if (services.All(d => d.ServiceType != typeof(IServicioOtp)))
+        {
+            services.AddSingleton<ServicioOtpSimulado>();
+            services.AddSingleton<IServicioOtp>(sp => sp.GetRequiredService<ServicioOtpSimulado>());
+        }
 
         services.AddHttpContextAccessor();
         var banderaAutorizacion = configuration[AutorizacionSimulada.ClaveUsar];

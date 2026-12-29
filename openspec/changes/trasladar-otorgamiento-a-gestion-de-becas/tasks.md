@@ -1,5 +1,7 @@
 ## 1. Contratos
 
+[Avance del 28 de diciembre y condiciones para repetir el corte](verificacion-traslado.md)
+
 - [x] 1.1 Especificar el límite entre Gestión de la Beca y Programas, la compatibilidad de eventos y las condiciones de corte.
 - [ ] 1.2 Validar el inventario de rutas, trabajos y consumidores con las pruebas de los dos contextos.
 
@@ -10,6 +12,8 @@
 - [x] 2.2.1 Recuperar automáticamente en el ensayo una emisión sin respuesta y una compensación sin respuesta, incluso si la oferta ganadora se revierte antes del reintento.
 - [x] 2.3.1 Registrar la referencia a la carta, la bitácora y `OfertaEmitida` en el outbox en la misma transacción de confirmación en la ruta de ensayo. Mantener la entrega deshabilitada antes del corte.
 - [ ] 2.3.2 Integrar las reglas completas de emisión, generación y almacenamiento de la carta, y la entrega autenticada a los consumidores desde el escritor definitivo.
+  - [x] Separar el PDF de Gestión de los archivos de ensayo, verificar el reintento tras un 503 y conservar actor y rol en bitácora.
+  - [x] Probar la entrega autenticada de OfertaEmitida a Programas y el retiro idempotente de la bandeja con reenvío por outbox.
   - [x] Verificar en Compose la generación del PDF de ensayo mediante una cuenta de servicio de Keycloak, la referencia en bitácora y outbox, el reintento y el borrado del archivo al revertir la reserva.
 
 ## 3. Ensayo de traslado
@@ -19,7 +23,7 @@
 - [x] 3.0.2 Copiar ofertas, compromisos, versiones y reservas a tablas temporales en la base de ensayo de Gestión, comparar las filas completas y comprobar la reversión de la transacción.
 - [x] 3.0.3 Confirmar un lote de importación en el esquema de ensayo, validar su contenido desde otra conexión y revertir ese lote.
 - [x] 3.1 Importar en una base aislada a las tablas de ofertas, compromisos y versiones de Gestión. Comparar filas completas y validar las referencias a las reservas del origen. Verificar un reintento y la reversión de una transacción con datos divergentes.
-- [ ] 3.2 Ensayar el cambio a un único escritor y la reversión, con pruebas de aceptación, expiración y reemplazo en Compose.
+- [x] 3.2 Ensayar el cambio a un único escritor y la reversión, con pruebas de aceptación, expiración y reemplazo en Compose. [Resultados del corte y el retorno en el clon](ensayo-corte-retorno.md).
   - [x] Verificar en una sola corrida de Compose la aceptación y el vencimiento sobre ofertas importadas, la emisión de reemplazo para un candidato de ensayo y la reversión del reemplazo. Conservar los sobres en el outbox de ensayo.
   - [x] Verificar en una sola corrida aislada de Compose que el outbox de Gestión entregue el vencimiento y la emisión del reemplazo con JWT, y que Evaluación cambie la misma postulación de `EnEspera` a `Propuesta` y luego a `Llamada`.
   - [x] Descargar la carta con el JWT del titular y revertir el reemplazo ya entregado, verificando que Evaluación restaure la propuesta por outbox y que Programas libere la reserva.
@@ -62,8 +66,9 @@ La corrida del 11 de diciembre de 2026 usó un período real y datos sintéticos
 
 - [x] Contrastar la instantánea de Programas en una transacción de ensayo. Coincidieron 5 ofertas, 5 reservas, 1 compromiso y 1 versión. Se verificó la reversión de la transacción.
 - [x] Conciliar los cuatro mensajes del origen. Administración procesó los dos BecarioHabilitado y Comunicaciones registró los dos eventos de compromiso con los identificadores originales.
-- [ ] Preparar el destino compartido y verificar la consistencia de las becas de las ofertas ya aceptadas. La importación de ofertas y compromisos por sí sola no reconstruye el agregado Beca.
+- [x] Preparar el destino compartido y verificar la consistencia de las becas de las ofertas ya aceptadas. El lote importado se volvió a comprobar el 28 de diciembre [en modo de solo lectura](verificacion-traslado.md#lote-local-importado).
 - [ ] Conectar los consumidores web de Otorgamiento a Gestión y verificar todas sus operaciones, incluidas la bandeja y el rechazo de compromisos.
+  - [x] Cubrir en Vitest las 13 operaciones HTTP de HU-34 a HU-38, con ambos escritores, JWT y motivo del rechazo. Falta ejecutar el recorrido completo en el navegador con los servicios activos.
 
 Se aplicaron las migraciones aditivas de Gestión en el Compose compartido con
 el escritor de Gestión deshabilitado. El proxy Web ya permite dirigir las rutas

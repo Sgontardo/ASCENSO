@@ -10,7 +10,7 @@ public class TextosYBitacoraDeOfertasTests
     private static readonly DateTimeOffset Ahora = new(2026, 11, 28, 15, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void TextoDeCobertura()
+    public void TextoDeCobertura_SegunModalidad_DescribeElBeneficio()
     {
         TextosDeLaCarta.TextoDeCobertura(Cobertura.Total()).Should().Be("Cobertura total");
         TextosDeLaCarta.TextoDeCobertura(Cobertura.Parcial(50).Valor).Should().Be("Cobertura parcial (50 %)");

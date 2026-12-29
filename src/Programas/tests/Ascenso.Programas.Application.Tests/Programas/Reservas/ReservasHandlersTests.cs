@@ -117,7 +117,7 @@ public class ReservasHandlersTests
     [Theory]
     [InlineData(typeof(ReservarPresupuestoCommand))]
     [InlineData(typeof(LiberarReservaCommand))]
-    public void SoloLaCuentaDeServicioReservaYLibera(Type comando)
+    public void Reserva_OperacionesInternas_ExigeCuentaDeServicio(Type comando)
     {
         var requisito = (RequiereTipoDeUsuarioAttribute)Attribute.GetCustomAttribute(comando, typeof(RequiereTipoDeUsuarioAttribute))!;
 
@@ -139,7 +139,7 @@ public class ReservasHandlersTests
     }
 
     [Fact]
-    public void Validadores()
+    public void Validar_ReservaOLiberacionSinDatos_IndicaCamposInvalidos()
     {
         new ReservarPresupuestoValidator().Validate(new ReservarPresupuestoCommand(Guid.Empty, OrigenDeReserva.Oferta, Guid.Empty, Guid.Empty, 0, Guid.Empty))
             .Errors.Select(e => e.PropertyName).Should().Contain(["ProgramaId", "OrigenId", "PeriodoAcademicoId", "Monto", "OperacionId"]);

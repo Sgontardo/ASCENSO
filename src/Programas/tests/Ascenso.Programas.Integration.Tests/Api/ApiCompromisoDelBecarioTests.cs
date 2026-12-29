@@ -226,7 +226,7 @@ public class ApiCompromisoDelBecarioTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task Autorizacion()
+    public async Task ConsultarCompromiso_Postulante_DevuelveProhibido()
     {
         var b = await BecaAsync();
 

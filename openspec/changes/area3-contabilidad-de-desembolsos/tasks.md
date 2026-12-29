@@ -8,4 +8,5 @@
 - [x] 1.5 Vincular la reserva de renovación a la beca y verificar con Keycloak y Calendario reales la imputación en la reserva del periodo.
 - [x] 1.6 Ejecutar confirmación y devolución desde la API de Desembolsos y observar su despacho automático y su saldo neto en Programas en Compose.
 - [x] 1.6.1 Confirmar y registrar para conciliación los movimientos que Programas no puede asentar, y entregar a los demás destinos de Desembolsos aunque Programas los rechace de forma permanente.
-- [ ] 1.7 Integrar el productor definitivo de renovaciones de Gestión de la Beca y reconciliar los datos históricos del entorno de destino antes de desplegar.
+- [x] 1.7.1 Integrar el productor de renovaciones de Gestión de la Beca. `DependencyInjection` registra `ReservaDeRenovacionHttp` como `IReservaDeRenovacion`. El adaptador envía `becaDeRenovacionId`, periodo y operación a Programas y consulta la operación al recuperar una respuesta incierta.
+- [ ] 1.7.2 Conciliar el histórico del entorno de destino antes de desplegar. Verificar por beca y periodo las reservas, pagos netos y liberaciones pendientes. Registrar las diferencias y su resolución.

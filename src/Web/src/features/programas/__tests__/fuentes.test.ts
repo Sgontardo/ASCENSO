@@ -80,6 +80,50 @@ describe("Fuente simulada de Programas", () => {
 });
 
 describe("Fuente HTTP de Programas", () => {
+  it.each([true, false])("Otorgamiento_GestionComoEscritor=%s_ConservaLasRutasYElJwt", async (gestion) => {
+    vi.stubEnv("NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION", String(gestion));
+    try {
+      const enviar = vi.fn().mockImplementation(async () => Response.json({}));
+      const cliente = new ClienteHttp({ baseUrl: "/api", obtenerToken: () => "jwt", fetch: enviar });
+      const fuente = fuenteHttpDeProgramas("jwt", cliente, enviar);
+      const base = gestion ? "/api/seguimiento" : "/api/programas";
+      await fuente.listarPostulacionesSeleccionadas("p");
+      await fuente.emitirOfertas("p", ["s"]);
+      await fuente.obtenerMiOferta("o");
+      await fuente.descargarCartaDeOferta("o");
+      await fuente.aceptarOferta("o");
+      await fuente.rechazarOferta("o", "Otro beneficio");
+      await fuente.obtenerCompromiso("b");
+      await fuente.descargarCompromiso("b");
+      await fuente.cargarCompromisoFirmado("b", new File(["%PDF"], "firma.pdf", { type: "application/pdf" }));
+      await fuente.listarCompromisosPorRevisar();
+      await fuente.descargarCompromisoFirmado("c", 1);
+      await fuente.aprobarCompromiso("c");
+      await fuente.rechazarCompromiso("c", "Falta la firma");
+
+      expect(enviar.mock.calls.map(([url, opciones]) => [opciones.method ?? "GET", url])).toEqual([
+        ["GET", "/api/programas/p/postulaciones-seleccionadas"],
+        ["POST", gestion ? "/api/seguimiento/programas/p/ofertas" : "/api/programas/p/ofertas"],
+        ["GET", base + "/ofertas/o"],
+        ["GET", base + "/ofertas/o/carta"],
+        ["POST", base + "/ofertas/o/aceptacion"],
+        ["POST", base + "/ofertas/o/rechazo"],
+        ["GET", base + "/becas/b/compromiso"],
+        ["GET", base + "/becas/b/compromiso/documento"],
+        ["POST", base + "/becas/b/compromiso/versiones"],
+        ["GET", base + "/compromisos/por-revisar"],
+        ["GET", base + "/compromisos/c/versiones/1/archivo"],
+        ["POST", base + "/compromisos/c/aprobacion"],
+        ["POST", base + "/compromisos/c/rechazo"],
+      ]);
+      for (const [, opciones] of enviar.mock.calls)
+        expect(new Headers(opciones.headers).get("Authorization")).toBe("Bearer jwt");
+      expect(JSON.parse(enviar.mock.calls[12][1].body)).toEqual({ motivo: "Falta la firma" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("consulta por el proxy /api/programas con el JWT y traduce el código del ProblemDetails", async () => {
     const fetch = vi.fn().mockResolvedValue(
       Response.json(

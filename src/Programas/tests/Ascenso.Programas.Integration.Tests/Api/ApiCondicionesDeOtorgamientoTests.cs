@@ -12,7 +12,7 @@ namespace Ascenso.Programas.Integration.Tests.Api;
 public sealed class ApiCondicionesDeOtorgamientoTests(ApiDePrueba api) : IClassFixture<ApiDePrueba>
 {
     [Fact]
-    public async Task DevuelveElCupoLimitadoPorElProgramaYElMontoDelPeriodoSinReservar()
+    public async Task ConsultarCondiciones_ConLimiteDeCupo_DevuelveMontoSinReservar()
     {
         var periodo = Guid.NewGuid();
         var universidad = await api.RegistrarUniversidadAsync(datosDeCarreras:

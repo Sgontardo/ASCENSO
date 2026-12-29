@@ -21,7 +21,8 @@ public sealed record SolicitudDeEmision(Guid ProgramaId, Guid PostulacionId, Gui
 public sealed record DatosDePublicacion(Guid CicloId, Guid PostulanteId, Guid UniversidadId, Guid CarreraId,
     int DuracionEnPeriodos, bool ExigeCompromiso, DateTimeOffset FechaLimiteDeRespuesta, string Origen, Guid ActorId = default,
     DatosDeCartaDeEnsayo? Carta = null, Guid? OfertaExpiradaId = null, string TipoDeCobertura = "MontoFijo",
-    decimal? CostoDeReferencia = null);
+    decimal? CostoDeReferencia = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RolEmisor = null);
 
 public sealed record DatosDeCartaDeEnsayo(string NombreDelPostulante, string Identificacion, string Programa,
     string Universidad, string Carrera, string Cobertura, IReadOnlyList<string> Condiciones);
@@ -37,10 +38,12 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
     internal const string TrabajoDeRecuperacion = "gestion-becas-recuperar-emisiones-de-ensayo";
     internal const string TrabajoDeVencimiento = "gestion-becas-vencer-ofertas";
     internal const string EventoDeEmision = "OfertaEmitida";
+    internal const string OrigenBandeja = "Ascenso.GestionDeBecas.Otorgamiento";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static bool Habilitado(IConfiguration configuracion, IHostEnvironment ambiente)
         => ambiente.IsDevelopment()
+            && !EscritorHabilitado(configuracion)
             && bool.TryParse(configuracion["Otorgamiento:EnsayoHabilitado"], out var habilitado)
             && habilitado;
 
@@ -105,13 +108,15 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         if (!ensayo && !escritor)
             return;
 
-        var pendientes = ensayo || escritor ? await db.Database.SqlQuery<Intento>($"""
+        var pendientes = await db.Database.SqlQuery<Intento>($"""
             SELECT * FROM intentos_de_emision
             WHERE estado IN ('Pendiente', 'PorCompensar', 'Compensando', 'Revirtiendo')
             ORDER BY oferta_id
-            """).ToListAsync(ct) : [];
+            """).ToListAsync(ct);
         foreach (var pendiente in pendientes)
         {
+            // Un ensayo no debe confirmar operaciones públicas pendientes, ni el escritor tomar datos de prueba.
+            if ((pendiente.Solicitud.Publicacion?.RolEmisor is not null) != escritor) continue;
             try
             {
                 if (pendiente.Estado is "Compensando" or "Revirtiendo")
@@ -121,7 +126,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
             }
             catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
             {
-                logger.LogWarning(ex, "Sigue pendiente la recuperación de la oferta de ensayo {OfertaId}", pendiente.OfertaId);
+                logger.LogWarning(ex, "Sigue pendiente la recuperación de la oferta {OfertaId}", pendiente.OfertaId);
             }
         }
         var respuestas = await db.Database.SqlQuery<Guid>($"""
@@ -190,6 +195,8 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         {
             var intento = await ObtenerConBloqueoAsync(ofertaId, ct);
             if (intento is null) return null;
+            var publica = intento.Solicitud.Publicacion?.RolEmisor is not null;
+            if (publica && !EscritorHabilitado(configuracion)) return null;
             if (intento.Estado == "Emitida")
             {
                 var oferta = await BloquearOfertaAsync(ofertaId, ct);
@@ -201,7 +208,8 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
                     var entregas = await db.Database.SqlQuery<int>($"""
                         SELECT intentos AS "Value" FROM outbox_mensajes WHERE id = {ofertaId} FOR UPDATE
                         """).ToListAsync(ct);
-                    if (entregas.SingleOrDefault() > 0 && intento.Solicitud.Publicacion?.OfertaExpiradaId is null)
+                    // Una emisión pública entregada también actualiza Postulaciones. Requiere conciliación antes de revertir.
+                    if (entregas.SingleOrDefault() > 0 && (publica || intento.Solicitud.Publicacion?.OfertaExpiradaId is null))
                         return new(ofertaId, intento.ReservaId, oferta.Estado);
                     await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
                         .ExecuteDeleteAsync(ct);
@@ -230,7 +238,7 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         await CambiarEstadoAsync(ofertaId, "Compensada", ct);
         await db.OutboxMensajes.Where(m => m.Id == ofertaId && m.Tipo == EventoDeEmision && m.ProcesadoEn == null)
             .ExecuteDeleteAsync(ct);
-        if (intento.Estado == "Revirtiendo" && intento.Solicitud.Publicacion is { OfertaExpiradaId: not null } datos)
+        if (intento.Estado == "Revirtiendo" && intento.Solicitud.Publicacion is { OfertaExpiradaId: not null, RolEmisor: null } datos)
         {
             db.OutboxMensajes.Add(new OutboxMensajeFila
             {
@@ -291,6 +299,8 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
             referencia = guardada?.Ruta
                 ?? throw new HttpRequestException("Programas no devolvió la ruta de la carta.");
             tamano = guardada!.Tamano;
+            if (datos.RolEmisor is not null && (referencia != intento.CartaReferencia || tamano <= 0))
+                throw new HttpRequestException("La carta devuelta no corresponde a la oferta de Gestión.");
         }
         var ahora = reloj.Ahora;
         var condiciones = datos.Carta?.Condiciones.ToArray() ?? [];
@@ -320,14 +330,15 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
         db.Bitacora.Add(new BitacoraFila
         {
             Id = Guid.NewGuid(), EventoId = intento.OfertaId, AgregadoId = intento.OfertaId,
-            TipoDeEvento = EventoDeEmision, ActorId = datos.ActorId, ActorRol = "Integracion",
-            Justificacion = "Emisión desde la ruta de ensayo.",
+            TipoDeEvento = EventoDeEmision, ActorId = datos.ActorId, ActorRol = datos.RolEmisor ?? "Integracion",
+            Justificacion = datos.RolEmisor is null ? "Emisión desde la ruta de ensayo." : "Emisión desde la bandeja de seleccionados.",
             OcurridoEn = ahora, RegistradoEn = ahora, Datos = contenido
         });
         db.OutboxMensajes.Add(new OutboxMensajeFila
         {
             Id = intento.OfertaId, Tipo = EventoDeEmision,
-            Origen = datos.OfertaExpiradaId.HasValue ? OrigenRespuestasDeEnsayo : TraductorDeEventosDeOutbox.OrigenDelServicio,
+            Origen = datos.RolEmisor is not null ? OrigenBandeja
+                : datos.OfertaExpiradaId.HasValue ? OrigenRespuestasDeEnsayo : TraductorDeEventosDeOutbox.OrigenDelServicio,
             OcurridoEn = ahora, CreadoEn = ahora, Correlacion = datos.CicloId.ToString(), Contenido = contenido
         });
         await db.SaveChangesAsync(ct);
@@ -374,17 +385,25 @@ public sealed partial class EmisionDeEnsayo(GestionDeBecasDbContext db, IHttpCli
     private Task<HttpResponseMessage> EnviarAsync(Guid programaId, string ruta, object datos, CancellationToken ct)
         => EnviarRutaAsync(HttpMethod.Post, $"/api/programas/{programaId}/reservas{ruta}", datos, ct);
 
-    private static string RutaCarta(Intento intento)
-        => $"/internos/ensayo/programas/{intento.ProgramaId}/cartas/{intento.OfertaId}";
+    internal static string ReferenciaDeGestion(Guid programaId, Guid ofertaId) => $"cartas/gestion/{programaId}/{ofertaId}.pdf";
+
+    private static string RutaDeGestion(Guid programaId, Guid ofertaId) =>
+        $"/internos/otorgamiento/programas/{programaId}/cartas/{ofertaId}/gestion";
+
+    private static string RutaCarta(Intento intento) => intento.Solicitud.Publicacion?.RolEmisor is not null
+        ? RutaDeGestion(intento.ProgramaId, intento.OfertaId)
+        : $"/internos/ensayo/programas/{intento.ProgramaId}/cartas/{intento.OfertaId}";
 
     public async Task<byte[]?> LeerCartaAsync(OfertaDelTitular oferta, CancellationToken ct)
     {
         var ensayo = oferta.Carta == $"cartas/ensayo/{oferta.ProgramaId}/{oferta.OfertaId}.pdf";
-        if (!ensayo && oferta.Carta != $"cartas/{oferta.ProgramaId}/{oferta.OfertaId}.pdf")
+        var gestion = oferta.Carta == ReferenciaDeGestion(oferta.ProgramaId, oferta.OfertaId);
+        if (!gestion && !ensayo && oferta.Carta != $"cartas/{oferta.ProgramaId}/{oferta.OfertaId}.pdf")
             return null;
 
-        using var respuesta = await EnviarRutaAsync(HttpMethod.Get,
-            $"/internos/otorgamiento/programas/{oferta.ProgramaId}/cartas/{oferta.OfertaId}?ensayo={ensayo}", null, ct);
+        var ruta = gestion ? RutaDeGestion(oferta.ProgramaId, oferta.OfertaId)
+            : $"/internos/otorgamiento/programas/{oferta.ProgramaId}/cartas/{oferta.OfertaId}?ensayo={ensayo}";
+        using var respuesta = await EnviarRutaAsync(HttpMethod.Get, ruta, null, ct);
         if (respuesta.StatusCode == HttpStatusCode.NotFound) return null;
         respuesta.EnsureSuccessStatusCode();
         return await respuesta.Content.ReadAsByteArrayAsync(ct);

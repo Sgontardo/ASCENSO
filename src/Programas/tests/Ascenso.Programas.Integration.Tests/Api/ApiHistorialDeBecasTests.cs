@@ -93,7 +93,7 @@ public class ApiHistorialDeBecasTests : IClassFixture<ApiDePrueba>
     }
 
     [Fact]
-    public async Task UnRetiroAparecePorPersonaYProgramaAunqueLaRecepcionLlegueDespues()
+    public async Task Historial_RetiroAntesDeRecepcion_ConservaPersonaYPrograma()
     {
         var postulacionId = Guid.NewGuid();
         var postulanteId = Guid.NewGuid();

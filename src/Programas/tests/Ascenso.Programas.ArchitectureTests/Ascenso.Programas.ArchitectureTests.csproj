@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Ascenso.Programas.Api\Ascenso.Programas.Api.csproj" />
+    <None Include="../../../../docs/seguridad/matriz-roles.md" Link="matriz-roles.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

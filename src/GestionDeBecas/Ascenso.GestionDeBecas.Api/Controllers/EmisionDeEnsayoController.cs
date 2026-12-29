@@ -32,7 +32,7 @@ public sealed class EmisionDeEnsayoController(EmisionDeEnsayo emision, IConfigur
                 return BadRequest();
             solicitud = solicitud with
             {
-                Publicacion = datos with { ActorId = actorId, FechaLimiteDeRespuesta = datos.FechaLimiteDeRespuesta.ToUniversalTime() }
+                Publicacion = datos with { ActorId = actorId, RolEmisor = null, FechaLimiteDeRespuesta = datos.FechaLimiteDeRespuesta.ToUniversalTime() }
             };
         }
 

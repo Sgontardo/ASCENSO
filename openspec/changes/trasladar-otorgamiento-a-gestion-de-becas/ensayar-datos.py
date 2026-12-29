@@ -145,7 +145,8 @@ def preparar_becas(usuario, origen, base_calendario, excluir_ofertas=None):
         activa = not beca["compromiso_exigido"] or beca["compromiso_aprobado"]
         beca.update(periodo_actual=periodos[beca["periodo_academico_id"]],
                     estado="Activa" if activa else "Otorgada",
-                    periodos_cubiertos=1 if activa else 0, version_de_estado=2 if activa else 1)
+                    periodos_cubiertos=1 if activa else 0, version_de_estado=2 if activa else 1,
+                    version_financiera=2 if activa else 1)
     return becas, periodos
 
 
@@ -352,7 +353,7 @@ def importar_en_tablas_de_dominio(usuario, base, sql, becas=None, exclusiones=No
         preparacion += f"""
         LOCK TABLE public.becas IN SHARE ROW EXCLUSIVE MODE;
         INSERT INTO registros (clase, id, datos)
-        SELECT 'becas', (datos->>'id')::uuid, datos
+        SELECT 'becas', (datos->>'id')::uuid, to_jsonb(jsonb_populate_record(NULL::public.becas, datos))
         FROM jsonb_array_elements(convert_from(decode('{carga_becas}', 'base64'), 'UTF8')::jsonb) AS datos;
         """
     antes_sql = ""

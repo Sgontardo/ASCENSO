@@ -60,9 +60,10 @@ public sealed partial class EmisionDeEnsayo
         var limite = new DateTimeOffset(caracas.Year, caracas.Month, caracas.Day, 23, 59, 59, caracas.Offset).ToUniversalTime();
         var datos = new DatosDePublicacion(seleccion.CicloId, seleccion.PostulanteId, seleccion.UniversidadId,
             seleccion.CarreraId, seleccion.DuracionEnPeriodos, seleccion.ExigeCompromiso, limite, seleccion.Origen,
-            actorId, seleccion.Carta, OfertaExpiradaId: anterior, TipoDeCobertura: seleccion.TipoDeCobertura, CostoDeReferencia: seleccion.CostoDeReferencia);
+            actorId, seleccion.Carta, OfertaExpiradaId: anterior, TipoDeCobertura: seleccion.TipoDeCobertura,
+            CostoDeReferencia: seleccion.CostoDeReferencia, RolEmisor: rol);
         var resultado = await EjecutarAsync(ofertaId, new SolicitudDeEmision(programaId, postulacionId,
-            seleccion.PeriodoAcademicoId, seleccion.Monto, $"cartas/ensayo/{programaId}/{ofertaId}.pdf", datos), ct);
+            seleccion.PeriodoAcademicoId, seleccion.Monto, ReferenciaDeGestion(programaId, ofertaId), datos), ct);
         return resultado?.Estado == "Emitida"
             ? new EmisionDesdeSeleccion(postulacionId, true, ofertaId, seleccion.Monto, limite, null)
             : Fallo(resultado?.Estado == "SinReserva" ? "SinReserva" : "YaExisteParaLaPostulacion");

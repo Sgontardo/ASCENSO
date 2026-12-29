@@ -7,6 +7,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ascenso.Programas.Infrastructure.Mensajeria;
 
+/// <summary>La bandeja y el reenvío a Evaluación y Postulaciones se confirman junto al evento recibido.</summary>
+public sealed class ManejadorDeOfertaDeGestion(BecasDbContext db) : IManejadorDeEventoDeIntegracion
+{
+    public string Tipo => "OfertaEmitida";
+
+    public Task ManejarAsync(JsonElement contenido, CancellationToken ct) =>
+        throw new InvalidOperationException("El reenvío de una oferta requiere el sobre original.");
+
+    public async Task ManejarSobreAsync(SobreDeEvento sobre, CancellationToken ct)
+    {
+        var datos = sobre.Contenido;
+        var postulacion = datos.GetProperty("postulacionId").GetGuid();
+        var fila = await db.PostulacionesSeleccionadas.SingleOrDefaultAsync(s => s.PostulacionId == postulacion, ct);
+        if (fila is null || fila.ProgramaId != datos.GetProperty("programaId").GetGuid()
+            || fila.PostulanteId != datos.GetProperty("postulanteId").GetGuid()
+            || fila.CicloId != datos.GetProperty("cicloId").GetGuid()
+            || datos.GetProperty("ofertaId").GetGuid() != sobre.EventoId)
+            throw new InvalidOperationException("La oferta de Gestión no corresponde a la selección de la bandeja.");
+
+        fila.AtendidaEn ??= sobre.OcurridoEn;
+        db.Outbox.Add(new MensajeDeOutbox
+        {
+            Id = sobre.EventoId, Tipo = Tipo, OcurridoEn = sobre.OcurridoEn,
+            Correlacion = sobre.Correlacion ?? fila.CicloId.ToString(), Contenido = datos.GetRawText()
+        });
+    }
+}
+
 /// <summary>
 /// HU-34 (design decisión 5): llena la bandeja con las postulaciones que el Área 2 selecciona (RankingEmitido) o
 /// propone desde la lista de espera (PostulanteDeListaDeEsperaPropuesto). Idempotente por postulación.

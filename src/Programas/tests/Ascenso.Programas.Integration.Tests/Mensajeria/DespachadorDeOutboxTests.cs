@@ -265,7 +265,7 @@ public class DespachadorDeOutboxTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task OfertaSeEntregaAPostulacionesConIdentidadDeServicioYConservaLosOtrosDestinos(bool otrosConfigurados)
+    public async Task Publicar_OfertaEmitida_AutenticaPostulacionesYConservaOtrosDestinos(bool otrosConfigurados)
     {
         var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
         var mensaje = new MensajeDeOutbox { Id = Guid.NewGuid(), Tipo = "OfertaEmitida", OcurridoEn = Ahora,
