@@ -190,7 +190,7 @@ function usuarioDesdeTokens(tokens: TokensKeycloak, anterior?: UsuarioSesion): U
       : vencimientoJwt ?? vencimientoRespuesta };
 }
 
-  return usuarioDesdeClaims(decodificarClaims(idToken), tokens.access_token, tokens.id_token);
+/** Renueva con el cliente público existente, sin almacenar credenciales ni ampliar la vigencia de Keycloak. */
 export async function renovarSesionKeycloak(configuracion: ConfiguracionKeycloak, anterior: UsuarioSesion): Promise<UsuarioSesion> {
   if (!anterior.refreshToken) throw new ErrorDeApi(401, "Sesion.Expirada", "Tu sesión expiró. Vuelve a iniciar sesión.");
   let respuesta: Response;
