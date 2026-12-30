@@ -6,17 +6,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import { clienteHttp } from "@/shared/api/clienteHttp";
+import { clienteHttp, conectarSesionHttp } from "@/shared/api/clienteHttp";
+import { ErrorDeApi } from "@/shared/api/errores";
 
 import {
   canjearCodigo,
   configuracionKeycloakDesdeEntorno,
   generarPkce,
   nuevoEstadoOAuth,
+  renovarSesionKeycloak,
   urlDeAutorizacion,
   urlDeCierreDeSesion,
   type ConfiguracionKeycloak,
@@ -73,6 +76,20 @@ export function AuthProvider({
 }) {
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(usuarioInicial);
   const [cargando, setCargando] = useState(false);
+  const [sesionExpirada, setSesionExpirada] = useState(false);
+  const sesionActual = useRef(usuarioInicial);
+  // Los clientes creados antes de una renovación pueden seguir usando su token anterior.
+  // Nunca se sustituye un token ajeno por el de otra cuenta.
+  const tokensDeSesion = useRef(new Set(usuarioInicial?.token ? [usuarioInicial.token] : []));
+  const renovacion = useRef<Promise<string | null> | null>(null);
+
+  const establecerSesion = useCallback((nueva: UsuarioSesion | null) => {
+    renovacion.current = null;
+    tokensDeSesion.current = new Set(nueva?.token ? [nueva.token] : []);
+    sesionActual.current = nueva;
+    setUsuario(nueva);
+    setSesionExpirada(false);
+  }, []);
 
   const modo = modoAuthDesdeEntorno({
     modoConfigurado: process.env.NEXT_PUBLIC_AUTH_MODO,
@@ -85,12 +102,41 @@ export function AuthProvider({
 
   /** Olvida la sesión del portal (p. ej. ante un 401); la de Keycloak sigue abierta. */
   const olvidarSesion = useCallback(() => {
-    setUsuario(null);
+    establecerSesion(null);
     if (typeof window !== "undefined") {
       sessionStorage.removeItem(CLAVE_VERIFICADOR);
       sessionStorage.removeItem(CLAVE_ESTADO);
     }
-  }, []);
+  }, [establecerSesion]);
+
+  const expirarSesion = useCallback(() => {
+    olvidarSesion();
+    setSesionExpirada(true);
+  }, [olvidarSesion]);
+
+  const obtenerTokenVigente = useCallback(async (): Promise<string | null> => {
+    const actual = sesionActual.current;
+    if (!actual?.token) return null;
+    if (modo !== "real" || !configuracion || !actual.tokenVenceEn || actual.tokenVenceEn > Date.now() + 30_000)
+      return actual.token;
+    if (renovacion.current) return renovacion.current;
+    // Una petición concurrente comparte la renovación, incluido el refresh token rotado.
+    const pendiente = renovarSesionKeycloak(configuracion, actual).then(nueva => {
+      if (sesionActual.current !== actual) return null;
+      sesionActual.current = nueva;
+      if (nueva.token) tokensDeSesion.current.add(nueva.token);
+      setUsuario(nueva);
+      return nueva.token ?? null;
+    }).catch((error: unknown) => {
+      if (sesionActual.current !== actual) return null;
+      if (error instanceof ErrorDeApi && error.estado === 401) expirarSesion();
+      throw error instanceof ErrorDeApi ? error : new ErrorDeApi(503, "Sesion.RenovacionNoDisponible", "No se pudo renovar la sesión. Intenta de nuevo.");
+    }).finally(() => {
+      if (renovacion.current === pendiente) renovacion.current = null;
+    });
+    renovacion.current = pendiente;
+    return pendiente;
+  }, [modo, configuracion, expirarSesion]);
 
   /**
    * Cierre de sesión pedido por la persona: además del portal cierra la sesión de Keycloak; si no, el siguiente
@@ -133,31 +179,42 @@ export function AuthProvider({
 
       setCargando(true);
       try {
-        setUsuario(await canjearCodigo(configuracion, codigo, verificador, redireccionDeRetorno()));
+        establecerSesion(await canjearCodigo(configuracion, codigo, verificador, redireccionDeRetorno()));
       } finally {
         sessionStorage.removeItem(CLAVE_VERIFICADOR);
         sessionStorage.removeItem(CLAVE_ESTADO);
         setCargando(false);
       }
     },
-    [modo, configuracion],
+    [modo, configuracion, establecerSesion],
   );
 
   const iniciarSesionSimulada = useCallback(
     (usuarioDePrueba: UsuarioSesion) => {
       if (modo !== "simulado") return;
-      setUsuario(usuarioDePrueba);
+      establecerSesion(usuarioDePrueba);
     },
-    [modo],
+    [modo, establecerSesion],
   );
 
-  // Conecta el cliente HTTP con la sesión: token vigente y cierre controlado ante 401.
+  // Renovación bajo demanda: no mantiene artificialmente abierta una sesión inactiva.
   useEffect(() => {
     clienteHttp.configurarSesion({
-      obtenerToken: () => usuario?.token ?? null,
-      onNoAutorizado: olvidarSesion,
+      obtenerToken: () => sesionActual.current?.token ?? null,
     });
-  }, [usuario, olvidarSesion]);
+    const desconectar = conectarSesionHttp({
+      renovar: async token => {
+        if (!tokensDeSesion.current.has(token)) return token;
+        const vigente = await obtenerTokenVigente();
+        if (!vigente) throw new ErrorDeApi(401, "Sesion.Expirada", "Tu sesión expiró. Vuelve a iniciar sesión.");
+        return vigente;
+      },
+      rechazar: token => {
+        if (sesionActual.current?.token === token) expirarSesion();
+      },
+    });
+    return () => { desconectar(); clienteHttp.configurarSesion({ obtenerToken: () => null }); };
+  }, [obtenerTokenVigente, expirarSesion]);
 
   const valor = useMemo<EstadoDeSesion>(
     () => ({
@@ -168,8 +225,10 @@ export function AuthProvider({
       cerrarSesion,
       iniciarSesionSimulada,
       procesarRetorno,
+      obtenerTokenVigente,
+      sesionExpirada,
     }),
-    [usuario, cargando, modo, iniciarSesion, cerrarSesion, iniciarSesionSimulada, procesarRetorno],
+    [usuario, cargando, modo, iniciarSesion, cerrarSesion, iniciarSesionSimulada, procesarRetorno, obtenerTokenVigente, sesionExpirada],
   );
 
   return <ContextoDeSesion.Provider value={valor}>{children}</ContextoDeSesion.Provider>;

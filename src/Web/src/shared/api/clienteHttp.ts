@@ -19,6 +19,19 @@ export type OpcionesSolicitud = Omit<RequestInit, "body" | "method" | "headers">
   headers?: HeadersInit;
 };
 
+/** Coordinación de los clientes de las áreas con la sesión del portal. Solo para tokens explícitos. */
+interface SesionHttp {
+  renovar: (token: string) => Promise<string>;
+  rechazar: (token: string) => void;
+}
+
+let sesionHttp: SesionHttp | undefined;
+
+export function conectarSesionHttp(sesion: SesionHttp): () => void {
+  sesionHttp = sesion;
+  return () => { if (sesionHttp === sesion) sesionHttp = undefined; };
+}
+
 function correlacionPorDefecto(): string {
   const cripto = globalThis.crypto;
   if (cripto && typeof cripto.randomUUID === "function") return cripto.randomUUID();
@@ -75,7 +88,9 @@ export class ClienteHttp {
     cuerpo?: unknown,
     opciones?: OpcionesSolicitud,
   ): Promise<T> {
-    const token = await this.obtenerToken();
+    const tokenOriginal = await this.obtenerToken();
+    const sesion = sesionHttp;
+    const token = tokenOriginal && sesion ? await sesion.renovar(tokenOriginal) : tokenOriginal;
     const cabeceras = new Headers(opciones?.headers);
     cabeceras.set("X-Correlation-Id", this.generarCorrelacion());
     if (token) cabeceras.set("Authorization", `Bearer ${token}`);
@@ -96,7 +111,10 @@ export class ClienteHttp {
 
     if (!respuesta.ok) {
       const error = await this.errorDe(respuesta);
-      if (respuesta.status === 401) this.onNoAutorizado?.(error);
+      if (respuesta.status === 401) {
+        if (token) sesion?.rechazar(token);
+        this.onNoAutorizado?.(error);
+      }
       throw error;
     }
 

@@ -7,12 +7,16 @@ import { apiPostulaciones } from "./api";
 type Resultado<T> = { datos: T } | { error: unknown };
 
 export function useConsulta<T>(ruta: string | null) {
-  const { usuario, cargando } = useSesion();
-  const token = usuario?.token;
+  const { usuario, cargando, obtenerTokenVigente } = useSesion();
+  const token = obtenerTokenVigente ? undefined : usuario?.token;
+  // Una renovación del JWT de la misma cuenta no invalida las consultas ni desmonta el formulario.
+  const identidad = usuario ? JSON.stringify([usuario.id, [...usuario.roles].sort(), [...usuario.programas].sort(),
+    usuario.conSegundoFactor, usuario.esJefaturaDelComite]) : null;
   const [intento, setIntento] = useState(0);
   const reintentar = useCallback(() => setIntento((anterior) => anterior + 1), []);
   const [consulta, setConsulta] = useState<{
     ruta: string;
+    identidad: string | null;
     token?: string;
     intento: number;
     resultado: Resultado<T>;
@@ -22,15 +26,15 @@ export function useConsulta<T>(ruta: string | null) {
     if (!ruta || cargando) return;
     const controlador = new AbortController();
     const guardar = (resultado: Resultado<T>) => {
-      if (!controlador.signal.aborted) setConsulta({ ruta, token, intento, resultado });
+      if (!controlador.signal.aborted) setConsulta({ ruta, identidad, token, intento, resultado });
     };
-    apiPostulaciones(token).obtener<T>(ruta, { signal: controlador.signal, cache: "no-store" })
+    apiPostulaciones(obtenerTokenVigente ?? token).obtener<T>(ruta, { signal: controlador.signal, cache: "no-store" })
       .then((datos) => guardar({ datos }), (error: unknown) => guardar({ error }));
     return () => controlador.abort();
-  }, [ruta, token, intento, cargando]);
+  }, [ruta, identidad, token, obtenerTokenVigente, intento, cargando]);
 
   return {
-    resultado: consulta && consulta.ruta === ruta && consulta.token === token && consulta.intento === intento
+    resultado: consulta && consulta.ruta === ruta && consulta.identidad === identidad && consulta.token === token && consulta.intento === intento
       ? consulta.resultado : undefined,
     reintentar,
   };

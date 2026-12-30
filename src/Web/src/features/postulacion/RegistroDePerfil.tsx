@@ -47,6 +47,8 @@ function FormularioDePerfil({ inicial, correo, token, alGuardar, alIntentar }: {
   const codigoPeriodo = periodo.resultado && "datos" in periodo.resultado ? periodo.resultado.datos.codigo : "";
   const errorUniversidades = universidades.resultado && "error" in universidades.resultado;
   const errorCarreras = carreras.resultado && "error" in carreras.resultado;
+  const errorCatalogo = universidades.resultado && "error" in universidades.resultado ? universidades.resultado.error
+    : carreras.resultado && "error" in carreras.resultado ? carreras.resultado.error : undefined;
   const errorPeriodo = periodo.resultado && !codigoPeriodo;
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
@@ -158,6 +160,7 @@ function FormularioDePerfil({ inicial, correo, token, alGuardar, alIntentar }: {
             <p className="sm:col-span-2" role="status">Consultando catálogo académico…</p>}
           {(errorUniversidades || errorCarreras) && <div className="sm:col-span-2">
             <Alerta tono="peligro" titulo="No se pudo cargar el catálogo">
+              <p>{errorCatalogo instanceof ErrorDeApi ? errorCatalogo.mensaje : "Intenta nuevamente en unos instantes."}</p>
               <Boton variante="secundario" onClick={errorUniversidades ? universidades.reintentar : carreras.reintentar}>Reintentar catálogo</Boton>
             </Alerta>
           </div>}

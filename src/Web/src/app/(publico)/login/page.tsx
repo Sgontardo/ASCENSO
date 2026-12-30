@@ -12,7 +12,7 @@ import { LogoMarca } from "@/shared/ui/LogoMarca";
 
 /** Pantalla de acceso alineada al frame "Acceso · Inicio de sesión" de Figma. */
 export default function PaginaDeLogin() {
-  const { usuario, modo, iniciarSesion, iniciarSesionSimulada, procesarRetorno } = useSesion();
+  const { usuario, modo, iniciarSesion, iniciarSesionSimulada, procesarRetorno, sesionExpirada } = useSesion();
   const router = useRouter();
   const retornoProcesado = useRef(false);
 
@@ -64,6 +64,9 @@ export default function PaginaDeLogin() {
           <p className="mt-1 text-cuerpo text-neutro-texto-2">
             Inicia sesión con tu cuenta institucional.
           </p>
+          {sesionExpirada && <Alerta tono="alerta" titulo="Tu sesión expiró">
+            Vuelve a iniciar sesión para continuar. Los cambios que ya guardaste se conservan.
+          </Alerta>}
 
           {modo === "simulado" ? (
             <div className="mt-6 flex flex-col gap-2">
