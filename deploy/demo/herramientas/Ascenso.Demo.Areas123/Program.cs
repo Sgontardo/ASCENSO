@@ -12,11 +12,18 @@ try
         return 0;
     }
 
-    if (args is ["sembrar" or "verificar", var rutaEnv, ..])
+    if (args is ["sembrar" or "verificar" or "reparar-vista-programas", var rutaEnv, ..])
     {
         var valores = LectorDeEnv.Leer(Path.GetFullPath(rutaEnv));
         var contexto = await ContextoAreas123.CrearDemoLocalAsync(valores);
         var cadenas = contexto.CrearCadenasDemoLocal();
+
+        if (args[0] == "reparar-vista-programas")
+        {
+            await HerramientaAreas123.RepararVistaProgramasAsync(cadenas, contexto);
+            Console.WriteLine("Vista de presupuesto de programas demo actualizada; sin volver a sembrar expedientes.");
+            return 0;
+        }
 
         if (args[0] == "sembrar")
         {

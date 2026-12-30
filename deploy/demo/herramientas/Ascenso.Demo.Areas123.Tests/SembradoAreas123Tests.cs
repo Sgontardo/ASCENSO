@@ -10,6 +10,7 @@ using Ascenso.Postulaciones.Domain.Postulaciones;
 using Ascenso.Programas.Domain.Compromisos;
 using Ascenso.Programas.Domain.Ofertas;
 using Ascenso.Programas.Domain.Programas;
+using Ascenso.Programas.Infrastructure.Persistence.Repositories;
 using DobleBeneficio = Ascenso.Postulaciones.Domain.DobleBeneficio;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -101,6 +102,28 @@ public sealed class SembradoAreas123Tests : IClassFixture<PostgresAreas123Fixtur
         resumen.Evaluaciones.Should().Be(12);
         resumen.PosicionesRanking.Should().Be(4);
         resumen.EntradasListaEspera.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Sembrado_YReparacionDeVista_ElCoordinadorPuedeListarSusProgramas()
+    {
+        await using (var db = _fixture.Contexto.CrearContextoProgramas(_fixture.Cadenas.Programas))
+        {
+            var vista = new VistaDePresupuesto(db);
+            var filas = await vista.ListarAsync(_fixture.Contexto.Identidades.CoordinadorId);
+            filas.Should().HaveCount(2);
+            // Simula una base existente sembrada antes de que se proyectara el presupuesto.
+            await db.VistaDePresupuesto.Where(f => f.ProgramaId == _fixture.Contexto.ProgramaId).ExecuteDeleteAsync();
+        }
+
+        await HerramientaAreas123.RepararVistaProgramasAsync(_fixture.Cadenas, _fixture.Contexto);
+        await HerramientaAreas123.RepararVistaProgramasAsync(_fixture.Cadenas, _fixture.Contexto);
+
+        await using var reparado = _fixture.Contexto.CrearContextoProgramas(_fixture.Cadenas.Programas);
+        var programas = await new VistaDePresupuesto(reparado).ListarAsync(_fixture.Contexto.Identidades.CoordinadorId);
+        programas.Should().HaveCount(2);
+        programas.Should().Contain(p => p.ProgramaId == _fixture.Contexto.ProgramaId && p.CupoDisponible > 0);
+        (await reparado.Programas.CountAsync()).Should().Be(2);
     }
 
     [Fact]

@@ -22,9 +22,8 @@ public sealed class AutorizacionHttp : IAutorizacion
     private readonly HttpClient _http;
     private readonly ILogger<AutorizacionHttp>? _logger;
 
-    public AutorizacionHttp(HttpClient http) : this(http, null) { }
-
-    public AutorizacionHttp(HttpClient http, ILogger<AutorizacionHttp>? logger)
+    // El cliente tipado de HttpClientFactory necesita un único constructor aplicable.
+    public AutorizacionHttp(HttpClient http, ILogger<AutorizacionHttp>? logger = null)
     {
         _http = http;
         _logger = logger;

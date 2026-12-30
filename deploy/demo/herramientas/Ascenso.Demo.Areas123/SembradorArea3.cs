@@ -7,6 +7,7 @@ using Ascenso.Programas.Domain.Programas.Reservas;
 using Ascenso.Programas.Domain.Shared;
 using Ascenso.Programas.Domain.Universidades;
 using Ascenso.Programas.Infrastructure.Persistence.Entities;
+using Ascenso.Programas.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Dinero = Ascenso.Programas.Domain.Programas.Dinero;
 
@@ -61,7 +62,24 @@ internal static class SembradorArea3
         await AsegurarEstadoBecaAsync(db, contexto, candidatoPendiente, ahora, ct);
 
         await db.SaveChangesAsync(ct);
+        await ActualizarVistaDemoAsync(db, contexto, ct);
         await transaccion.CommitAsync(ct);
+    }
+
+    internal static async Task ActualizarVistaDemoAsync(
+        Ascenso.Programas.Infrastructure.Persistence.BecasDbContext db,
+        ContextoAreas123 contexto, CancellationToken ct)
+    {
+        // Recargar el agregado completo, incluidos ajustes y reservas: la semilla
+        // guarda directamente con EF y no pasa por los handlers de presupuesto.
+        db.ChangeTracker.Clear();
+        var vista = new VistaDePresupuesto(db);
+        foreach (var programaId in new[] { contexto.ProgramaId, Ids.ProgramaHu02Id }.Distinct())
+        {
+            if (await vista.ProyectarAsync(programaId, contexto.Ahora, ct) is null && programaId == contexto.ProgramaId)
+                throw new InvalidOperationException("No existe el programa principal de demo; no se puede reparar su vista de presupuesto.");
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     private static async Task AsegurarDonanteAsync(
