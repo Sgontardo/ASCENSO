@@ -10,7 +10,7 @@ export function useConsulta<T>(ruta: string | null) {
   const { usuario, cargando, obtenerTokenVigente } = useSesion();
   const token = obtenerTokenVigente ? undefined : usuario?.token;
   // Una renovación del JWT de la misma cuenta no invalida las consultas ni desmonta el formulario.
-  const identidad = usuario ? JSON.stringify([usuario.id, [...usuario.roles].sort(), [...usuario.programas].sort(),
+  const identidad = usuario ? JSON.stringify([usuario.id, [...(usuario.roles ?? [])].sort(), [...(usuario.programas ?? [])].sort(),
     usuario.conSegundoFactor, usuario.esJefaturaDelComite]) : null;
   const [intento, setIntento] = useState(0);
   const reintentar = useCallback(() => setIntento((anterior) => anterior + 1), []);
