@@ -76,11 +76,14 @@ public sealed class ObtenerPerfilPostulanteQueryHandler(
         if (!acceso.Activo)
             return AutorizacionErrors.SinPermiso;
 
-        var incluirSocioeconomicos = acceso.Tiene(PermisosDePostulaciones.VerDatosSocioeconomicos) &&
-            (acceso.AlcanceTodos ||
-             (acceso.Programas.Count > 0 &&
-              await repositorio.TienePostulacionEnviadaEnProgramasAsync(
-                  postulante.Id, acceso.Programas.ToArray(), cancellationToken)));
+        // El comité consulta estos datos exclusivamente en el expediente de evaluación.
+        // Un alcance global por sí solo no acredita una postulación enviada a cargo del usuario.
+        var incluirSocioeconomicos = !string.Equals(acceso.Tipo, "MiembroDelComite", StringComparison.Ordinal) &&
+            !string.Equals(usuario.RolParaAutorizacion(), "MiembroDelComite", StringComparison.Ordinal) &&
+            acceso.Tiene(PermisosDePostulaciones.VerDatosSocioeconomicos) &&
+            acceso.Programas.Count > 0 &&
+            await repositorio.TienePostulacionEnviadaEnProgramasAsync(
+                postulante.Id, acceso.Programas.ToArray(), cancellationToken);
 
         return PerfilDto.Desde(postulante, incluirSocioeconomicos);
     }

@@ -40,6 +40,21 @@ export interface OpcionAcademica {
   nombre: string;
 }
 
+export interface PerfilPostulante {
+  id: string;
+  tipoIdentificacion: string;
+  numeroIdentificacion: string;
+  correo: string;
+  telefono: string;
+  direccion: string;
+  universidadId: string;
+  carreraId: string;
+  periodoAcademico: string;
+  condicionAcademica: string;
+  ingresoFamiliar: number | null;
+  integrantes: number | null;
+}
+
 export interface MiPostulacion {
   id: string;
   cicloId: string;

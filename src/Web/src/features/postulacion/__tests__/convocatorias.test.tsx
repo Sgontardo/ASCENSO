@@ -245,11 +245,16 @@ describe("Convocatorias", () => {
   });
 
   it("registra el perfil con los catálogos de HU-01 y mantiene la ruta de regreso", async () => {
+    let perfil: Record<string, unknown> | undefined;
     const enviar = vi.fn(async (ruta: string, solicitud: RequestInit) => {
-      if (ruta.endsWith("/perfil") && solicitud.method === "GET") return new Response(null, { status: 404 });
+      if (ruta.endsWith("/perfil") && solicitud.method === "GET") return perfil ? Response.json(perfil) : Response.json({ codigo: "Perfil.NoEncontrado" }, { status: 404 });
+      if (ruta.endsWith("/periodo-actual")) return Response.json({ codigo: "2026-2" });
       if (ruta.endsWith("/universidades")) return Response.json([{ id: "universidad", nombre: "UCAB" }]);
       if (ruta.endsWith("/carreras")) return Response.json([{ id: "carrera", nombre: "Informática" }]);
-      if (ruta.endsWith("/perfil") && solicitud.method === "POST") return Response.json({ id: "perfil" }, { status: 201 });
+      if (ruta.endsWith("/perfil") && solicitud.method === "POST") {
+        perfil = { ...JSON.parse(String(solicitud.body)), id: "perfil", periodoAcademico: "2026-2" };
+        return Response.json({ id: "perfil" }, { status: 201 });
+      }
       throw new Error(`Ruta inesperada ${ruta}`);
     });
     vi.stubGlobal("fetch", enviar);
@@ -268,7 +273,8 @@ describe("Convocatorias", () => {
     await usuario.type(screen.getByLabelText("Integrantes del hogar"), "2");
     await usuario.click(screen.getByRole("button", { name: "Guardar perfil" }));
 
-    expect(await screen.findByText("Tu perfil está registrado.")).toBeInTheDocument();
+    expect(await screen.findByText(/Tu perfil está registrado\. Ya puedes/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Guardar cambios" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Volver a la convocatoria" })).toHaveAttribute("href", "/convocatorias/ciclo");
     const solicitud = enviar.mock.calls.find(([, opciones]) => opciones.method === "POST")?.[1];
     expect(JSON.parse(String(solicitud?.body))).toMatchObject({ carreraId: "carrera", universidadId: "universidad", integrantes: 2 });

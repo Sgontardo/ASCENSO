@@ -93,7 +93,7 @@ Columnas: `Controlador.Acción | Método | Ruta | Política / Roles / Permiso | 
 | `ExpedientesDeEvaluacion` | `[Authorize(Policy = PoliticasDeAutorizacion.ExpedientesDeEvaluacion)]` | ServicioInterno + `azp` autorizado | No (M2M) | Cliente `POSTULACIONES_EVALUACION_CLIENT_ID` |
 | `LecturaDeCiclos` | `[Authorize(Policy = PoliticasDeAutorizacion.LecturaDeCiclos)]` | ServicioInterno o Coordinador con 2FA | Según rol | Lectura de ciclos para integración o coordinación |
 | `ListarDocumentos` | `[Authorize(Policy = PoliticasDeAutorizacion.ListarDocumentos)]` | Postulante verificado o Coordinador con 2FA | Según rol | Acceso documental por dueño/alcance |
-| `PersonalConSegundoFactor` | `[Authorize(Policy = PoliticasDeAutorizacion.PersonalConSegundoFactor)]` | Coordinador, MiembroDelComite, Direccion, AdministradorFinanciero o PersonalInterno | Sí | Personal con 2FA; `GET /postulantes/{id}` omite datos socioeconómicos sin permiso (CA-77.3) |
+| `PersonalConSegundoFactor` | `[Authorize(Policy = PoliticasDeAutorizacion.PersonalConSegundoFactor)]` | Coordinador, MiembroDelComite, Direccion, AdministradorFinanciero o PersonalInterno | Sí | `GET /postulantes/{id}` omite datos socioeconómicos sin permiso y sin postulación enviada en un programa asignado; el comité debe consultar el expediente de evaluación (HU-01, RD-103, CA-77.3) |
 | `Postulante` | `[Authorize(Policy = PoliticasDeAutorizacion.Postulante)]` | Postulante con `email_verified=true` (alcance propio por `sub`) | No | Política exige rol Postulante y correo verificado; sin 2FA (CA-74.5) |
 | `ReprocesarCierre` | `[Authorize(Policy = PoliticasDeAutorizacion.ReprocesarCierre)]` | ServicioInterno + `azp` autorizado | No (M2M) | Cliente `POSTULACIONES_SOPORTE_CLIENT_ID` |
 | `ServicioInterno` | `[Authorize(Policy = PoliticasDeAutorizacion.ServicioInterno)]` | ServicioInterno | No (M2M) | Llamada entre microservicios |
@@ -555,11 +555,12 @@ La prueba `MatrizDeProgramasTests` compara acción, verbo y ruta de esta secció
 
 ## 4. Matriz del menú del portal (`src/Web/src/shared/auth/navegacionPorRol.ts` + guardias)
 
-El catálogo tiene **33 entradas** visibles (`navegacionPorRol` filtra por rol y `requiereJefatura`). La columna **Guardia 2FA** refleja la guardia declarada en `page.tsx`; `GuardiaDeIdentidad` exige siempre 2FA mediante su envoltura `SegundoFactor`.
+El catálogo tiene **34 entradas** visibles (`navegacionPorRol` filtra por rol y `requiereJefatura`). La columna **Guardia 2FA** refleja la guardia declarada en `page.tsx`; `GuardiaDeIdentidad` exige siempre 2FA mediante su envoltura `SegundoFactor`.
 
 | Clave | Etiqueta | Ruta | Área | Roles | Jefatura | Guardia 2FA |
 |---|---|---|---|---|---|---|
 | `postulacion` | Mis postulaciones | `/postulacion` | `postulacion` | `Postulante` | No | No — `GuardiaDeRuta` solo valida roles |
+| `mi-perfil` | Mi perfil | `/mi-perfil` | `postulacion` | `Postulante` | No | No — `GuardiaDeRuta` solo valida roles |
 | `gestion-de-becas` | Gestión de becas | `/seguimiento/becas` | `seguimiento` | `Coordinador`, `Direccion`, `AdministradorFinanciero` | No | Sí — `GuardiaDeRuta requiereSegundoFactor` |
 | `renovaciones` | Renovaciones | `/seguimiento/renovaciones` | `seguimiento` | `Coordinador` | No | Sí — `GuardiaDeRuta requiereSegundoFactor` |
 | `solicitudes-de-pausa` | Solicitudes de pausa | `/seguimiento/pausas` | `seguimiento` | `Coordinador` | No | Sí — `GuardiaDeRuta requiereSegundoFactor` |
