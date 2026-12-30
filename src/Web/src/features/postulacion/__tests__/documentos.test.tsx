@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ContextoDeSesion } from "@/shared/auth/AuthContext";
 import type { EstadoDeSesion } from "@/shared/auth/tipos";
@@ -47,11 +47,17 @@ it("envía un multipart autenticado y refresca el avance y el historial", async 
     .mockResolvedValueOnce(expediente(true));
   vi.stubGlobal("fetch", enviar);
   mostrarDocumentos();
-  const entrada = await screen.findByLabelText(/Cargar archivo de Constancia/);
+  const boton = await screen.findByRole("button", { name: /Cargar archivo de Constancia/ });
+  const entrada = screen.getByLabelText(/Cargar archivo de Constancia/, { selector: "input" });
+  const abrirSelector = vi.spyOn(entrada, "click");
+  fireEvent.click(boton);
+  expect(abrirSelector).toHaveBeenCalledOnce();
   const archivo = new File(["%PDF-"], "constancia.pdf", { type: "application/pdf" });
   fireEvent.change(entrada, { target: { files: [archivo] } });
 
   expect(await screen.findByText("1 de 1 obligatorios cargados")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Reemplazar archivo de Constancia/ })).toBeInTheDocument();
+  expect(screen.getByText("Archivo actual:")).toHaveTextContent("constancia.pdf");
   expect(screen.getByText(/Descargar versión 1/)).toHaveTextContent("constancia.pdf");
   const [ruta, solicitud] = enviar.mock.calls[1];
   expect(ruta).toBe("/api/postulaciones/postulaciones/post/documentos/doc");
@@ -64,7 +70,7 @@ it("informa los formatos admitidos sin enviar un archivo incompatible", async ()
   const enviar = vi.fn().mockResolvedValueOnce(expediente(false));
   vi.stubGlobal("fetch", enviar);
   mostrarDocumentos();
-  fireEvent.change(await screen.findByLabelText(/Cargar archivo de Constancia/), {
+  fireEvent.change(await screen.findByLabelText(/Cargar archivo de Constancia/, { selector: "input" }), {
     target: { files: [new File(["contenido"], "archivo.docx")] },
   });
 
@@ -87,9 +93,24 @@ it.each([false, true])("muestra el rechazo y respeta el vencimiento informado po
     expect(screen.queryByLabelText(/Reemplazar documento rechazado/)).not.toBeInTheDocument();
     return;
   }
-  fireEvent.change(screen.getByLabelText(/Reemplazar documento rechazado/), {
+  fireEvent.change(screen.getByLabelText(/Reemplazar documento rechazado/, { selector: "input" }), {
     target: { files: [new File(["%PDF-"], "constancia.pdf", { type: "application/pdf" })] },
   });
   await screen.findByText(/Descargar versión 1.*constancia.pdf/);
   expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/postulaciones/post/documentos/doc/subsanacion");
+});
+
+it("identifica el archivo que falló y permite volver a elegirlo", async () => {
+  const enviar = vi.fn().mockResolvedValueOnce(expediente(false))
+    .mockResolvedValueOnce(Response.json({}, { status: 500 }))
+    .mockResolvedValueOnce(expediente(false));
+  vi.stubGlobal("fetch", enviar);
+  mostrarDocumentos();
+  fireEvent.change(await screen.findByLabelText(/Cargar archivo de Constancia/, { selector: "input" }), {
+    target: { files: [new File(["%PDF-"], "constancia.pdf", { type: "application/pdf" })] },
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar el archivo.");
+  const fila = screen.getByRole("listitem");
+  expect(within(fila).getByRole("alert")).toBeInTheDocument();
+  expect(within(fila).getByRole("button", { name: /Cargar archivo de Constancia/ })).toBeEnabled();
 });

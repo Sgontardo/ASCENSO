@@ -25,6 +25,7 @@ export function DetalleDePostulacion({ id }: { id: string }) {
   const idSeguro = encodeURIComponent(id);
   const { resultado, reintentar } = useConsulta<MiPostulacion>(`/mis-postulaciones/${idSeguro}`);
   const [enviando, setEnviando] = useState(false);
+  const [cargandoDocumento, setCargandoDocumento] = useState(false);
   const [confirmacion, setConfirmacion] = useState<{ token?: string; datos: MiPostulacion }>();
   const [error, setError] = useState<{ mensaje: string; faltantes?: string[]; cicloCerrado?: boolean }>();
   const [mensajeRetiro, setMensajeRetiro] = useState<{ token?: string; mensaje: string }>();
@@ -33,6 +34,7 @@ export function DetalleDePostulacion({ id }: { id: string }) {
   useRefrescarAlVencer(postulacion?.proximasAcciones?.find((accion) => accion.fechaLimite)?.fechaLimite ?? undefined, reintentar);
 
   async function enviar() {
+    if (cargandoDocumento || enviando) return;
     setEnviando(true);
     setError(undefined);
     try {
@@ -44,7 +46,9 @@ export function DetalleDePostulacion({ id }: { id: string }) {
         reintentar();
       } else if (fallo instanceof ErrorDeApi) {
         setError({
-          mensaje: fallo.mensaje,
+          mensaje: fallo.estado >= 500
+            ? "No se pudo confirmar el envío. Consulta el estado de tu postulación antes de reintentar."
+            : fallo.mensaje,
           faltantes: fallo.erroresPorCampo.documentosFaltantes,
           cicloCerrado: fallo.codigo === "Postulacion.FueraDeVentana" && !!fallo.erroresPorCampo.cierre?.length,
         });
@@ -119,13 +123,15 @@ export function DetalleDePostulacion({ id }: { id: string }) {
       </section>}
       <section className="space-y-3 rounded-xl border border-neutro-borde bg-white p-5">
         <DocumentosDeSoporte key={postulacion.estado} id={id} deshabilitado={enviando}
+          alCambiarActividad={setCargandoDocumento}
           alCargar={() => { setError(undefined); reintentar(); }} />
       </section>
       {enPreparacion && !postulacion.admiteEnvio && !error && (
         <Alerta tono="alerta">El ciclo cerró el {fecha(postulacion.cierre)} (hora de Caracas). Tu avance se conserva.</Alerta>
       )}
       {error && (
-        <Alerta tono="peligro" titulo={error.mensaje}>
+        <Alerta tono="peligro" titulo="No se pudo enviar la postulación">
+          <p>{error.mensaje}</p>
           {!!error.faltantes?.length && (
             <ul className="list-disc pl-5">{error.faltantes.map((tipo) => <li key={tipo}>{tipoDocumento(tipo)}</li>)}</ul>
           )}
@@ -134,7 +140,7 @@ export function DetalleDePostulacion({ id }: { id: string }) {
       )}
       {enPreparacion && postulacion.admiteEnvio && !error?.cicloCerrado && (
         <div className="space-y-2">
-          <Boton onClick={enviar} cargando={enviando}>Enviar postulación</Boton>
+          <Boton onClick={enviar} cargando={enviando} disabled={cargandoDocumento}>Enviar postulación</Boton>
         </div>
       )}
       {(postulacion.estado === "Recibida" || postulacion.estado === "EnVerificacion") &&
