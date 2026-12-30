@@ -432,8 +432,13 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
         var persistencia = alcance.ServiceProvider.GetRequiredService<IPostulacionesPersistencia>();
         await using var transaccion = await db.Database.BeginTransactionAsync();
         const int anio = 2097;
+        // Simula una postulación recibida e importada sin contador anual.
+        // La restricción de recepción exige número y fecha en la misma actualización.
         await db.Postulaciones.Where(p => p.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Numero, "POS-2097-000005"));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.Estado, EstadoPostulacion.Recibida)
+                .SetProperty(p => p.RecibidaEn, new DateTimeOffset(anio, 1, 1, 12, 0, 0, TimeSpan.Zero))
+                .SetProperty(p => p.Numero, "POS-2097-000005"));
 
         Assert.Equal(6, await persistencia.SiguienteNumeroAsync(anio, default));
         await db.Postulaciones.Where(p => p.Id == id)
