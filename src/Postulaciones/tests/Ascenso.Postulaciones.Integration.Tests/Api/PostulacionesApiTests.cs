@@ -418,6 +418,40 @@ public sealed class PostulacionesApiTests(BaseDeDatosFixture bd)
     }
 
     [Fact]
+    public async Task Numeracion_RespetaNumerosImportadosYContadorExistente()
+    {
+        using var api = new ApiDePrueba(bd);
+        using var servidor = Preparar(api, acumula: true);
+        var ciclo = await PublicarAsync(servidor);
+        using var titular = Cliente(servidor, Guid.NewGuid(), "Postulante");
+        await RegistrarPerfilAsync(titular);
+        var id = await IniciarAsync(titular, ciclo.Id);
+
+        await using var alcance = servidor.Services.CreateAsyncScope();
+        var db = alcance.ServiceProvider.GetRequiredService<PostulacionesDbContext>();
+        var persistencia = alcance.ServiceProvider.GetRequiredService<IPostulacionesPersistencia>();
+        await using var transaccion = await db.Database.BeginTransactionAsync();
+        const int anio = 2097;
+        // Simula una postulación recibida e importada sin contador anual.
+        // La restricción de recepción exige número y fecha en la misma actualización.
+        await db.Postulaciones.Where(p => p.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.Estado, EstadoPostulacion.Recibida)
+                .SetProperty(p => p.RecibidaEn, new DateTimeOffset(anio, 1, 1, 12, 0, 0, TimeSpan.Zero))
+                .SetProperty(p => p.Numero, "POS-2097-000005"));
+
+        Assert.Equal(6, await persistencia.SiguienteNumeroAsync(anio, default));
+        await db.Postulaciones.Where(p => p.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Numero, "POS-2097-000090"));
+        Assert.Equal(91, await persistencia.SiguienteNumeroAsync(anio, default));
+        Assert.Equal(92, await persistencia.SiguienteNumeroAsync(anio, default));
+        await db.Postulaciones.Where(p => p.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Numero, "POS-2097-999999"));
+        Assert.Null(await persistencia.SiguienteNumeroAsync(anio, default));
+        await transaccion.RollbackAsync();
+    }
+
+    [Fact]
     public async Task Enviar_FlujoCompleto_ConfirmaUnaVezConCopiaYEventos()
     {
         using var api = new ApiDePrueba(bd);

@@ -156,9 +156,19 @@ internal sealed class PostulacionesPersistencia(PostulacionesDbContext db, ICifr
     {
         await using var comando = db.Database.GetDbConnection().CreateCommand();
         comando.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        // Las postulaciones importadas pueden tener número sin haber actualizado el contador anual.
+        // El UPSERT conserva la asignación atómica incluso cuando llegan envíos concurrentes.
         comando.CommandText = """
-            INSERT INTO postulaciones.numeros_de_postulacion (anio, ultimo) VALUES (@anio, 1)
-            ON CONFLICT (anio) DO UPDATE SET ultimo = numeros_de_postulacion.ultimo + 1
+            INSERT INTO postulaciones.numeros_de_postulacion (anio, ultimo)
+            SELECT @anio, siguiente
+            FROM (
+                SELECT COALESCE(MAX(RIGHT(numero, 6)::integer), 0) + 1 AS siguiente
+                FROM postulaciones.postulaciones
+                WHERE numero ~ ('^POS-' || CAST(@anio AS text) || '-[0-9]{6}$')
+            ) existentes
+            WHERE siguiente <= 999999
+            ON CONFLICT (anio) DO UPDATE
+            SET ultimo = GREATEST(numeros_de_postulacion.ultimo + 1, EXCLUDED.ultimo)
             WHERE numeros_de_postulacion.ultimo < 999999
             RETURNING ultimo
             """;
