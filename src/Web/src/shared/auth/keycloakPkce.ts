@@ -1,4 +1,5 @@
 import type { RolAscenso, UsuarioSesion } from "./tipos";
+import { ErrorDeApi } from "@/shared/api/errores";
 
 export interface ConfiguracionKeycloak {
   url: string;
@@ -165,9 +166,49 @@ export async function canjearCodigo(
 
   if (!respuesta.ok) throw new Error("No se pudo completar el inicio de sesión con Keycloak.");
 
-  const tokens = (await respuesta.json()) as { id_token?: string; access_token?: string };
-  const idToken = tokens.id_token ?? tokens.access_token;
-  if (!idToken) throw new Error("Keycloak no devolvió un token de identidad.");
+  return usuarioDesdeTokens(await respuesta.json());
+}
 
-  return usuarioDesdeClaims(decodificarClaims(idToken), tokens.access_token, tokens.id_token);
+interface TokensKeycloak {
+  id_token?: string;
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+}
+
+function usuarioDesdeTokens(tokens: TokensKeycloak, anterior?: UsuarioSesion): UsuarioSesion {
+  if (!tokens.access_token) throw new Error("Keycloak no devolvió un token de acceso.");
+  const accessClaims = decodificarClaims(tokens.access_token);
+  const identidad = tokens.id_token ? decodificarClaims(tokens.id_token) : accessClaims;
+  // Los permisos y el vencimiento se toman del access token recién emitido.
+  const usuario = usuarioDesdeClaims({ ...identidad, ...accessClaims }, tokens.access_token,
+    tokens.id_token ?? anterior?.idToken);
+  const vencimientoJwt = typeof accessClaims.exp === "number" ? accessClaims.exp * 1000 : undefined;
+  const vencimientoRespuesta = typeof tokens.expires_in === "number" ? Date.now() + tokens.expires_in * 1000 : undefined;
+  return { ...usuario, refreshToken: tokens.refresh_token ?? anterior?.refreshToken,
+    tokenVenceEn: vencimientoJwt && vencimientoRespuesta ? Math.min(vencimientoJwt, vencimientoRespuesta)
+      : vencimientoJwt ?? vencimientoRespuesta };
+}
+
+/** Renueva con el cliente público existente, sin almacenar credenciales ni ampliar la vigencia de Keycloak. */
+export async function renovarSesionKeycloak(configuracion: ConfiguracionKeycloak, anterior: UsuarioSesion): Promise<UsuarioSesion> {
+  if (!anterior.refreshToken) throw new ErrorDeApi(401, "Sesion.Expirada", "Tu sesión expiró. Vuelve a iniciar sesión.");
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`${configuracion.url}/realms/${configuracion.realm}/protocol/openid-connect/token`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", client_id: configuracion.clientId,
+        refresh_token: anterior.refreshToken }),
+    });
+  } catch {
+    throw new ErrorDeApi(503, "Sesion.RenovacionNoDisponible", "No se pudo renovar la sesión. Reintenta cuando se restablezca la conexión.");
+  }
+  if (respuesta.status === 400 || respuesta.status === 401 || respuesta.status === 403)
+    throw new ErrorDeApi(401, "Sesion.Expirada", "Tu sesión expiró. Vuelve a iniciar sesión.");
+  if (!respuesta.ok)
+    throw new ErrorDeApi(503, "Sesion.RenovacionNoDisponible", "No se pudo renovar la sesión. Intenta de nuevo.");
+  const renovado = usuarioDesdeTokens(await respuesta.json(), anterior);
+  if (!renovado.id || renovado.id !== anterior.id)
+    throw new ErrorDeApi(401, "Sesion.Expirada", "Tu sesión expiró. Vuelve a iniciar sesión.");
+  return renovado;
 }

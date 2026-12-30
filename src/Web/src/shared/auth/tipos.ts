@@ -20,6 +20,10 @@ export interface UsuarioSesion {
   token?: string;
   /** id_token de Keycloak: pista para cerrar también su sesión sin pedir confirmación. */
   idToken?: string;
+  /** Token de renovación recibido de Keycloak; solo permanece en memoria del portal. */
+  refreshToken?: string;
+  /** Instante de expiración del access token (milisegundos Unix). */
+  tokenVenceEn?: number;
 }
 
 /** Contrato del contexto de sesión compartido por todo el portal. */
@@ -31,4 +35,6 @@ export interface EstadoDeSesion {
   cerrarSesion: () => void;
   iniciarSesionSimulada: (usuario: UsuarioSesion) => void;
   procesarRetorno?: (codigo: string, estado: string) => Promise<void>;
+  obtenerTokenVigente?: () => Promise<string | null>;
+  sesionExpirada?: boolean;
 }
