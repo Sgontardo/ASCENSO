@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../IdentificadoresCertificacion.cs" Link="IdentificadoresCertificacion.cs" />
     <ProjectReference Include="../../../../src/Desembolsos/Ascenso.Desembolsos.Infrastructure/Ascenso.Desembolsos.Infrastructure.csproj" />
     <ProjectReference Include="../../../../src/GestionDeBecas/Ascenso.GestionDeBecas.Infrastructure/Ascenso.GestionDeBecas.Infrastructure.csproj" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="3.10.0" />

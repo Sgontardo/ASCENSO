@@ -1,4 +1,4 @@
-﻿using Ascenso.Demo.Areas67.Tests.Apoyo;
+using Ascenso.Demo.Areas67.Tests.Apoyo;
 using Ascenso.Reporteria.Domain.Bitacora;
 using Ascenso.Reporteria.Infrastructure.Institucional;
 using Microsoft.EntityFrameworkCore;
@@ -101,7 +101,7 @@ public sealed class SembradoAreas67Tests : IClassFixture<PostgresAreas67Fixture>
         resumen.Periodos.Should().Be(2);
         resumen.Notificaciones.Should().BeGreaterOrEqualTo(3);
         resumen.NotificacionesNoLeidas.Should().BeGreaterThan(0);
-        resumen.Consultas.Should().Be(1);
+        resumen.Consultas.Should().Be(5);
         resumen.BitacoraRegistros.Should().BeGreaterThan(0);
         _fixture.Segunda.Actuales.Should().Be(1);
         _fixture.Segunda.Futuros.Should().Be(1);
@@ -118,7 +118,8 @@ public sealed class SembradoAreas67Tests : IClassFixture<PostgresAreas67Fixture>
 
         // Act
         var notificaciones = await db.Notificaciones.AsNoTracking().ToListAsync();
-        var consulta = await db.Consultas.AsNoTracking().Include(c => c.Mensajes).SingleAsync();
+        var consultas = await db.Consultas.AsNoTracking().Include(c => c.Mensajes).ToListAsync();
+        var consulta = consultas.Single(c => c.Id == Identificadores.Id(30));
         var politica = await db.PoliticasDeComunicacion.AsNoTracking()
             .SingleOrDefaultAsync(p => p.ProgramaId == _fixture.Contexto.ProgramaId);
 
@@ -131,6 +132,14 @@ public sealed class SembradoAreas67Tests : IClassFixture<PostgresAreas67Fixture>
         consulta.ProgramaId.Should().Be(_fixture.Contexto.ProgramaId);
         consulta.Mensajes.Should().NotBeEmpty();
         politica.Should().NotBeNull();
+        consultas.Single(c => c.Id == Identificadores.Id(40)).Estado.Should()
+            .Be(Ascenso.Comunicaciones.Domain.Consultas.EstadoDeConsulta.Abierta);
+        consultas.Single(c => c.Id == Identificadores.Id(43)).Estado.Should()
+            .Be(Ascenso.Comunicaciones.Domain.Consultas.EstadoDeConsulta.Respondida);
+        consultas.Single(c => c.Id == Identificadores.Id(46)).Estado.Should()
+            .Be(Ascenso.Comunicaciones.Domain.Consultas.EstadoDeConsulta.Cerrada);
+        consultas.Single(c => c.Id == Identificadores.Id(49)).DerivadaA.Should()
+            .Be(Ascenso.Comunicaciones.Domain.Consultas.Consulta.RolAdministradorFinanciero);
     }
 
     [Fact]
@@ -221,6 +230,47 @@ public sealed class SembradoAreas67Tests : IClassFixture<PostgresAreas67Fixture>
         identidad.Should().Contain("__historial_migraciones").And.NotContain("__ef_migrations_history");
         comunicaciones.Should().Contain("__historial_migraciones").And.NotContain("__ef_migrations_history");
         reporteria.Should().Contain("__historial_migraciones").And.NotContain("__ef_migrations_history");
+    }
+}
+
+public sealed class CertificacionAreas67Tests : IClassFixture<PostgresAreas67Fixture>
+{
+    private readonly PostgresAreas67Fixture _fixture;
+
+    public CertificacionAreas67Tests(PostgresAreas67Fixture fixture) => _fixture = fixture;
+
+    [Fact]
+    public async Task ConsultasPorLote_ConservanCambiosYVerificanElExpedienteDeOrigen()
+    {
+        var contexto = _fixture.Contexto;
+        var cadenas = _fixture.Cadenas;
+        var expediente1 = ReferenciasAreas.Areas123(101043);
+        var expediente2 = ReferenciasAreas.Areas123(102043);
+        var programa1 = ReferenciasAreas.Areas123(101040);
+        var programa2 = ReferenciasAreas.Areas123(102040);
+        var persona = ReferenciasAreas.Areas123(100);
+
+        await Certificacion67.Comunicaciones(cadenas, contexto, 1, expediente1, programa1, persona, false);
+        var primera = Identificadores.Id(101040);
+        var segunda = Identificadores.Id(102040);
+        await using (var db = contexto.CrearContextoComunicaciones(cadenas.Comunicaciones))
+        {
+            var consulta = await db.Consultas.AsTracking().Include(c => c.Mensajes).SingleAsync(c => c.Id == primera);
+            var cierre = consulta.Cerrar(consulta.SolicitanteId, true, contexto.Ahora);
+            cierre.EsExito.Should().BeTrue();
+            await db.SaveChangesAsync();
+        }
+
+        await Certificacion67.Comunicaciones(cadenas, contexto, 1, expediente1, programa1, persona, false);
+        await Certificacion67.Comunicaciones(cadenas, contexto, 2, expediente2, programa2, persona, false);
+        await Certificacion67.Comunicaciones(cadenas, contexto, 1, expediente1, programa1, persona, true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Certificacion67.Comunicaciones(cadenas, contexto, 1, expediente2, programa2, persona, true));
+
+        await using var lectura = contexto.CrearContextoComunicaciones(cadenas.Comunicaciones);
+        var casos = await lectura.Consultas.AsNoTracking().Where(c => c.Id == primera || c.Id == segunda).ToListAsync();
+        casos.Single(c => c.Id == primera).Estado.ToString().Should().Be("Cerrada");
+        casos.Single(c => c.Id == segunda).Estado.ToString().Should().Be("Abierta");
     }
 }
 

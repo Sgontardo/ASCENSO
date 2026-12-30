@@ -116,7 +116,7 @@ internal static class SembradorArea1
         };
     }
 
-    private static CicloRegistro CrearCiclo(
+    internal static CicloRegistro CrearCiclo(
         Guid cicloId,
         Guid programaId,
         Guid periodoId,
@@ -171,7 +171,7 @@ internal static class SembradorArea1
         };
     }
 
-    private static void AgregarPostulacion(
+    internal static void AgregarPostulacion(
         PostulacionesDbContext db,
         ContextoAreas123 contexto,
         Guid postulacionId,
@@ -199,7 +199,7 @@ internal static class SembradorArea1
             Id = postulacionId,
             PostulanteId = postulanteId,
             CicloId = ciclo.Id,
-            ProgramaId = contexto.ProgramaId,
+            ProgramaId = ciclo.ProgramaId,
             BecaAcumuladaId = null,
             FechaLimitePropia = estado == EstadoPostulacion.EnVerificacion ? ahora.AddDays(5) : null,
             MotivoNoElegible = estado == EstadoPostulacion.NoElegible

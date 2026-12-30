@@ -12,11 +12,20 @@ try
         return 0;
     }
 
-    if (args is ["sembrar" or "verificar" or "reparar-vista-programas", var rutaEnv, ..])
+    if (args is ["sembrar" or "verificar" or "reparar-vista-programas" or "certificar" or "verificar-certificacion", var rutaEnv, ..])
     {
         var valores = LectorDeEnv.Leer(Path.GetFullPath(rutaEnv));
         var contexto = await ContextoAreas123.CrearDemoLocalAsync(valores);
         var cadenas = contexto.CrearCadenasDemoLocal();
+
+        if (args[0] is "certificar" or "verificar-certificacion")
+        {
+            if (args.Length < 3 || !int.TryParse(args[2], out var lote))
+                throw new ArgumentException("Indique el número de lote.");
+            await EscenariosCertificacion.EjecutarAsync(cadenas, contexto, lote, args.Contains("--temporizados"),
+                args.Contains("--otras-areas"), args[0] == "verificar-certificacion");
+            return 0;
+        }
 
         if (args[0] == "reparar-vista-programas")
         {

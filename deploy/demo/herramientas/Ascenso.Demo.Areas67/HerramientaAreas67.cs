@@ -1,4 +1,4 @@
-﻿using Ascenso.Administracion.Domain.Calendario;
+using Ascenso.Administracion.Domain.Calendario;
 using Ascenso.Administracion.Domain.Comun;
 using Ascenso.Administracion.Infrastructure.Persistencia;
 using Ascenso.Comunicaciones.Domain.Consultas;
@@ -132,6 +132,10 @@ public static class HerramientaAreas67
                 errores.Add("Ãrea 6: la consulta de demostraciÃ³n no tiene mensajes.");
         }
 
+        foreach (var numero in new[] { 40, 43, 46, 49 })
+            if (!consultas.Any(c => c.Id == Identificadores.Id(numero) &&
+                c.SolicitanteId.Valor == contexto.CuentaPostulanteId && c.Mensajes.Count > 0))
+                errores.Add($"Área 6: falta consulta QA {numero} o su titular no coincide.");
         if (!await dbRep.Donantes.AsNoTracking().AnyAsync(d => d.DonanteId == m.Reporteria.Donante.DonanteId, ct))
             errores.Add("Ãrea 6: falta el donante proyectado.");
         if (!await dbRep.Aportes.AsNoTracking().AnyAsync(a => a.AporteId == m.Reporteria.Aporte.AporteId &&

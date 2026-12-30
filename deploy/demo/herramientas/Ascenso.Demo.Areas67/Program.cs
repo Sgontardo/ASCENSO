@@ -25,6 +25,15 @@ try
         return 0;
     }
 
+    if (args is ["certificar" or "verificar-certificacion", var rutaEnvCertificacion, var numeroLote])
+    {
+        if (!int.TryParse(numeroLote, out var lote) || lote is < 1 or > 99)
+            throw new ArgumentException("Indique un lote entre 1 y 99.");
+        var (contexto, cadenas) = await CrearDemoLocalAsync(rutaEnvCertificacion);
+        await Certificacion67.EjecutarAsync(cadenas, contexto, lote, args[0] == "verificar-certificacion");
+        return 0;
+    }
+
     if (args is ["verificar", var rutaEnvVerificar, ..])
     {
         var (contextoVerificar, cadenasVerificar) = await CrearDemoLocalAsync(rutaEnvVerificar);

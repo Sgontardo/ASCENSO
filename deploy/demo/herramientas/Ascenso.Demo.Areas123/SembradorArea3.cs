@@ -209,9 +209,9 @@ internal static class SembradorArea3
             hu02.Cupo, false, "DEMO LOCAL HU02", ahora));
     }
 
-    private static ProgramaDeBeca CrearProgramaVigente(ContextoAreas123 contexto, Guid programaId, Guid aporteId,
+    internal static ProgramaDeBeca CrearProgramaVigente(ContextoAreas123 contexto, Guid programaId, Guid aporteId,
         string nombre, string descripcion, int cupo, bool permiteAcumulacion, string referenciaAporte,
-        DateTimeOffset ahora)
+        DateTimeOffset ahora, bool pendienteAprobacion = false)
     {
         var m = contexto.Manifiesto;
         var p = m.Programa;
@@ -236,7 +236,7 @@ internal static class SembradorArea3
         Exigir(programa.GuardarConfiguracion(CrearConfiguracion(m, contexto), contexto.Identidades.CoordinadorId, ahora),
             "guardar configuración del programa");
         Exigir(programa.EnviarAAprobacion(contexto.Identidades.CoordinadorId, ahora), "enviar programa a aprobación");
-        Exigir(programa.Aprobar(contexto.Identidades.DireccionId, programa.VersionDeRevision,
+        if (!pendienteAprobacion) Exigir(programa.Aprobar(contexto.Identidades.DireccionId, programa.VersionDeRevision,
             "Programa aprobado para demostración.", ahora), "aprobar programa");
         return programa;
     }

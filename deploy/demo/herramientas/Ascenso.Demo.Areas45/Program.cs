@@ -16,7 +16,7 @@ using Testcontainers.PostgreSql;
 using G = Ascenso.GestionDeBecas.Infrastructure.Persistencia;
 
 var cuotas = JsonSerializer.Deserialize<Cuota[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "areas4-5-demo.json")))!;
-if (args is ["aislado", ..])
+if (args is ["aislado" or "certificar-aislado", ..])
 {
     await using var pg = new PostgreSqlBuilder().WithImage("postgres:16").Build();
     await pg.StartAsync();
@@ -29,12 +29,19 @@ if (args is ["aislado", ..])
     {
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["DESEMBOLSOS_CLAVES_RUTA"] = ruta.FullName }).Build();
-        for (int i = 0; i < 2; i++) await Cargar(cs, cfg, Id(1), Id(7), "V-20000001", Id(2), Id(3), Id(5), null, true, false);
+        if (args[0] == "certificar-aislado")
+            await ProbarCertificacion(cs, cfg);
+        else
+            for (int i = 0; i < 2; i++) await Cargar(cs, cfg, Id(1), Id(7), "V-20000001", Id(2), Id(3), Id(5), null, true, false);
     }
     finally { ruta.Delete(true); }
 }
-else if (args is ["sembrar" or "verificar", var archivo, ..])
+else if (args is ["sembrar" or "verificar" or "certificar" or "verificar-certificacion", var archivo, ..])
 {
+    var certificar = args[0] is "certificar" or "verificar-certificacion";
+    var lote = 0;
+    if (certificar && (args.Length < 3 || !int.TryParse(args[2], out lote) || lote is < 1 or > 99))
+        throw new ArgumentException("Indique un lote entre 1 y 99.");
     var valores = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
     foreach (var linea in File.ReadLines(archivo))
     {
@@ -45,9 +52,9 @@ else if (args is ["sembrar" or "verificar", var archivo, ..])
         if (clave.Length > 0) valores[clave] = partes[1].Trim().Trim('"', '\'');
     }
     var cfg = new ConfigurationBuilder().AddInMemoryCollection(valores).AddEnvironmentVariables().Build();
-    if (args.Length > 2 && args[2].Length > 0) cfg["DESEMBOLSOS_CLAVES_RUTA"] = args[2];
+    if (!certificar && args.Length > 2 && args[2].Length > 0) cfg["DESEMBOLSOS_CLAVES_RUTA"] = args[2];
     var ruta = cfg["DESEMBOLSOS_CLAVES_RUTA"];
-    if (!Directory.Exists(ruta) || !Directory.EnumerateFiles(ruta, "key-*.xml").Any())
+    if (!certificar && (!Directory.Exists(ruta) || !Directory.EnumerateFiles(ruta, "key-*.xml").Any()))
         throw new Exception("Se requiere el directorio de claves existente de Desembolsos.");
     var cs = new NpgsqlConnectionStringBuilder
     {
@@ -70,7 +77,11 @@ else if (args is ["sembrar" or "verificar", var archivo, ..])
     var codigo = periodo.GetString(1);
     if (await periodo.ReadAsync()) throw new Exception("Hay varios periodos actuales en Área 7.");
     var (becario, identificacion) = await ResolverBecario(cfg, persona);
-    await Cargar(cs, cfg, persona, becario, identificacion, programa, actor, periodoId, codigo, false, args[0] == "verificar");
+    if (certificar)
+        await CargarCertificacion(cs, new(persona, becario, programa, actor, periodoId, codigo),
+            lote, args.Contains("--temporizados"), args[0] == "verificar-certificacion", false);
+    else
+        await Cargar(cs, cfg, persona, becario, identificacion, programa, actor, periodoId, codigo, false, args[0] == "verificar");
 }
 else throw new Exception("Use sembrar-areas4-5-demo.ps1");
 
@@ -102,6 +113,41 @@ static async Task<(Guid, string)> ResolverBecario(IConfiguration cfg, Guid perso
 }
 
 static Guid Id(int n) => Guid.Parse($"45de0000-0000-4000-8000-{n:D12}");
+
+static async Task CargarCertificacion(NpgsqlConnectionStringBuilder cs,
+    ContextoCertificacion45 contexto, int lote, bool temporizados, bool verificar, bool aislado)
+{
+    var opciones = new DbContextOptionsBuilder<DesembolsosDbContext>();
+    var pagos = new NpgsqlConnectionStringBuilder(cs.ConnectionString);
+    if (!aislado) pagos.Database = "ascenso_desembolsos";
+    opciones.ConfigurarDesembolsos(pagos.ConnectionString);
+    await using var d = new DesembolsosDbContext(opciones.Options);
+    var destino = new NpgsqlConnectionStringBuilder(cs.ConnectionString) { Database = "ascenso_seguimiento" };
+    await using var g = new G.GestionDeBecasDbContext(new DbContextOptionsBuilder<G.GestionDeBecasDbContext>()
+        .UseNpgsql(destino.ConnectionString).UseSnakeCaseNamingConvention().Options);
+    if ((await g.Database.GetPendingMigrationsAsync()).Any() || (await d.Database.GetPendingMigrationsAsync()).Any())
+        throw new InvalidOperationException("Aplique las migraciones pendientes antes de sembrar.");
+    await Certificacion45.EjecutarAsync(g, d, contexto, lote, temporizados, verificar);
+}
+
+async Task ProbarCertificacion(NpgsqlConnectionStringBuilder cs, IConfiguration cfg)
+{
+    await Cargar(cs, cfg, Id(1), Id(7), "V-20000001", Id(2), Id(3), Id(5), "2026-2", true, false);
+    ContextoCertificacion45 contexto = new(Id(1), Id(7), Id(2), Id(3), Id(5), "2026-2");
+    await CargarCertificacion(cs, contexto, 1, true, false, true);
+    await using var con = new NpgsqlConnection(cs.ConnectionString);
+    await con.OpenAsync();
+    var id = Certificacion45.Id(1, 2);
+    await using var cmd = new NpgsqlCommand("UPDATE desembolsos.desembolsos SET estado = 'Cancelado' WHERE desembolso_id = @id", con);
+    cmd.Parameters.AddWithValue("id", Certificacion45.Id(1, 2, 3));
+    if (await cmd.ExecuteNonQueryAsync() != 1) throw new InvalidOperationException($"Falta cuota de {id}.");
+    await CargarCertificacion(cs, contexto, 1, true, false, true);
+    await CargarCertificacion(cs, contexto, 2, false, false, true);
+    await CargarCertificacion(cs, contexto, 1, true, true, true);
+    await CargarCertificacion(cs, contexto, 2, false, true, true);
+    cmd.CommandText = "SELECT estado FROM desembolsos.desembolsos WHERE desembolso_id = @id";
+    if (await cmd.ExecuteScalarAsync() is not "Cancelado") throw new InvalidOperationException("La repetición reinició la cuota.");
+}
 
 async Task Cargar(NpgsqlConnectionStringBuilder cs, IConfiguration cfg, Guid persona, Guid becario, string identificacion, Guid programa, Guid actor, Guid periodoId, string? codigo, bool aislado, bool verificar)
 {

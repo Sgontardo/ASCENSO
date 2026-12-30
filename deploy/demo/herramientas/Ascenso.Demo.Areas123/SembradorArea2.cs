@@ -50,6 +50,60 @@ internal static class SembradorArea2
             m.Evaluacion.UmbralDiscrepancia,
             m.Evaluacion.PuntajeMinimoAprobacion);
 
+    internal static async Task PrepararRevisionCertificacionAsync(CadenasDeConexion cadenas, ContextoAreas123 contexto,
+        Guid programa, Guid ciclo, (Guid Id, Guid Postulante)[] postulaciones, bool evaluacionesEnviadas,
+        bool verificar, CancellationToken ct)
+    {
+        await using var db = contexto.CrearContextoEvaluacion(cadenas.Evaluacion);
+        var programaId = new ProgramaId(programa);
+        var cicloId = new CicloId(ciclo);
+        var comite = await db.Comites.SingleOrDefaultAsync(c => c.ProgramaId == programaId, ct);
+        var revision = await db.Ciclos.SingleOrDefaultAsync(c => c.Id == cicloId, ct);
+        if (revision != null)
+        {
+            if (revision.ProgramaId != programaId || comite == null)
+                throw new InvalidOperationException($"Vínculos de evaluación incompatibles para el ciclo {ciclo}.");
+            return;
+        }
+        if (verificar) throw new InvalidOperationException($"Falta la revisión del ciclo {ciclo}.");
+
+        var ahora = contexto.Ahora;
+        var m = contexto.Manifiesto;
+        var evaluadores = new[] { new UsuarioId(contexto.Identidades.Evaluador1Id), new UsuarioId(contexto.Identidades.Evaluador2Id) };
+        if (comite == null)
+        {
+            comite = ComiteEvaluador.Conformar(programaId);
+            Exigir(comite.AgregarMiembro(new(evaluadores[0], m.Evaluacion.Evaluador1Nombre, TipoDeMiembro.Interno), ahora), "agregar evaluador QA");
+            Exigir(comite.AgregarMiembro(new(evaluadores[1], m.Evaluacion.Evaluador2Nombre, TipoDeMiembro.Externo), ahora), "agregar evaluador QA");
+            Exigir(comite.DesignarJefatura(evaluadores[0], ahora), "designar jefatura QA");
+            db.Comites.Add(comite);
+        }
+
+        var asignada = ahora.AddHours(-1);
+        revision = CicloDeEvaluacion.Abrir(cicloId, programaId, ahora.AddDays(-7));
+        Exigir(revision.GuardarRubrica(CrearDefinicion(m), asignada), "guardar rúbrica QA");
+        var limite = Valor(FechaLimite.Crear(ahora.AddDays(14), asignada), "fecha límite QA");
+        Exigir(revision.RegistrarAsignacion(limite, asignada), "abrir revisión QA");
+        db.Ciclos.Add(revision);
+        for (var i = 0; i < postulaciones.Length; i++)
+        {
+            var postulacion = postulaciones[i];
+            foreach (var evaluador in evaluadores)
+            {
+                var evaluacion = EvaluacionEntidad.Asignar(cicloId, programaId, new(postulacion.Id),
+                    new(postulacion.Postulante), evaluador, limite, asignada);
+                if (evaluacionesEnviadas)
+                {
+                    Exigir(evaluacion.DeclararSinConflicto(revision.Periodo, asignada.AddMinutes(5)), "declarar sin conflicto QA");
+                    Exigir(evaluacion.Enviar(CrearNotas(revision.Rubrica, 10 - i, "Evaluación ficticia de certificación"),
+                        revision.Rubrica, revision.Periodo, asignada.AddMinutes(10)), "enviar evaluación QA");
+                }
+                db.Evaluaciones.Add(evaluacion);
+            }
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
     private static async Task SembrarCicloEnCursoAsync(
         EvaluacionDbContext db,
         ContextoAreas123 contexto,

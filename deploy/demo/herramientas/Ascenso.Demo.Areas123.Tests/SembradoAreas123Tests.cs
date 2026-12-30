@@ -76,6 +76,8 @@ public sealed class PostgresAreas123Fixture : IAsyncLifetime
     }
 }
 
+// El adaptador de Programas mantiene la clave del contexto en estado estático del proceso.
+[Collection("Cifrado de Programas")]
 public sealed class SembradoAreas123Tests : IClassFixture<PostgresAreas123Fixture>
 {
     private readonly PostgresAreas123Fixture _fixture;

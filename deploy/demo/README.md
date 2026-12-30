@@ -116,3 +116,7 @@ La siembra es idempotente: no reinicia los estados, no modifica las fechas de ci
 - **[ASCENSO-Demo-Areas-4-y-5.xlsx](excel/ASCENSO-Demo-Areas-4-y-5.xlsx)**: guía de consulta de la demo de Desembolsos y Gestión de Becas (becas, cuotas, calendarios, suspensiones, seguimiento, hitos y validaciones). Se regenera con `python deploy/demo/excel/generar.py` y usa [las cuotas comunes](datos/areas4-5-demo.json) como fuente.
 
 Véanse también los [ensayos integrados de HU-45](hu45/README.md).
+
+## Certificación manual por lotes
+
+`sembrar-certificacion.ps1 -DemoLocal -Integral -Lote 1` usa la demo base y agrega casos de certificación con identificadores por lote. Añade `-Verificar` para comprobar los vínculos en modo de solo lectura, o usa `-Aislado` para ejecutar las pruebas de las herramientas contra PostgreSQL desechable. Consulta la [guía de sembrado e integración](CERTIFICACION.md) y la [matriz HU01–HU80](MATRIZ-CERTIFICACION.md).
