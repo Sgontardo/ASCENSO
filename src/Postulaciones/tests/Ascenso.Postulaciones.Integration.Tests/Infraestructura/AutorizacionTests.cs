@@ -2,8 +2,11 @@ using System.Net;
 using System.Text;
 using Ascenso.Postulaciones.Application.Abstracciones;
 using Ascenso.Postulaciones.Domain.Comun;
+using Ascenso.Postulaciones.Infrastructure;
 using Ascenso.Postulaciones.Infrastructure.Adaptadores;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ascenso.Postulaciones.Integration.Tests.Infraestructura;
 
@@ -26,6 +29,36 @@ public sealed class AutorizacionTests
 
     private static HttpResponseMessage Json(string contenido, HttpStatusCode estado = HttpStatusCode.OK) =>
         new(estado) { Content = new StringContent(contenido, Encoding.UTF8, "application/json") };
+
+    [Fact]
+    public async Task AutorizacionHttp_se_resuelve_con_el_cliente_tipado_registrado_en_infraestructura()
+    {
+        var programa = Guid.NewGuid();
+        var configuracion = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Postulaciones"] = "Host=localhost;Database=pruebas",
+            ["AREA7_AUTORIZACION_URL"] = "http://administracion/"
+        }).Build();
+        var manejador = new Manejador(_ => Json($$"""
+            {"activo":true,"tipo":"Coordinador","permisos":["PublicarConvocatorias"],
+             "alcance":"Programas","programas":["{{programa}}"]}
+            """));
+        var servicios = new ServiceCollection();
+        servicios.AddLogging();
+        servicios.AddSingleton<IConfiguration>(configuracion);
+        servicios.AddInfrastructure(configuracion, permitirClaveDeCifradoEfimera: true);
+        servicios.AddHttpClient(nameof(IAutorizacion)).ConfigurePrimaryHttpMessageHandler(() => manejador);
+        using var proveedor = servicios.BuildServiceProvider();
+        using var alcance = proveedor.CreateScope();
+
+        var autorizacion = alcance.ServiceProvider.GetRequiredService<IAutorizacion>();
+        var resultado = await autorizacion.ObtenerAsync(Guid.NewGuid(), "Coordinador");
+
+        resultado.EsExitoso.Should().BeTrue();
+        resultado.Valor.CubrePrograma(programa).Should().BeTrue();
+        resultado.Valor.Tiene(PermisosDePostulaciones.PublicarConvocatorias).Should().BeTrue();
+        manejador.Llamadas.Should().Be(1);
+    }
 
     [Fact]
     public async Task AutorizacionHttp_mapea_el_contexto_y_consulta_sin_cache_en_cada_operacion()

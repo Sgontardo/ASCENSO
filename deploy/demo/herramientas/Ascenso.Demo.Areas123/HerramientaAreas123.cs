@@ -55,6 +55,19 @@ public static class HerramientaAreas123
         await SembradorArea2.SembrarAsync(cadenas, contexto, ct);
     }
 
+    public static async Task RepararVistaProgramasAsync(CadenasDeConexion cadenas, ContextoAreas123 contexto, CancellationToken ct = default)
+    {
+        await using var db = contexto.CrearContextoProgramas(cadenas.Programas);
+        await AsegurarSinPendientesAsync(db, "ascenso_programas", ct);
+        await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+        var coordinador = await db.Programas.AsNoTracking().Where(p => p.Id == contexto.ProgramaId)
+            .Select(p => (Guid?)p.CoordinadorId).SingleOrDefaultAsync(ct);
+        if (coordinador != contexto.Identidades.CoordinadorId)
+            throw new InvalidOperationException("El programa principal no existe o su coordinador no coincide con coordinador.demo. No se cambió la asignación.");
+        await SembradorArea3.ActualizarVistaDemoAsync(db, contexto, ct);
+        await transaccion.CommitAsync(ct);
+    }
+
     public static async Task<ResumenVerificacion> VerificarAsync(
         CadenasDeConexion cadenas, ContextoAreas123 contexto, CancellationToken ct = default)
     {
@@ -104,6 +117,11 @@ public static class HerramientaAreas123
 
         if (programa.Estado != EstadoPrograma.Vigente)
             errores.Add($"Área 3: el programa principal está en estado {programa.Estado}.");
+        if (programa.CoordinadorId != contexto.Identidades.CoordinadorId)
+            errores.Add("Área 3: el programa principal no está asignado a coordinador.demo.");
+        if (!await db.VistaDePresupuesto.AsNoTracking().AnyAsync(f => f.ProgramaId == programa.Id &&
+                f.CoordinadorId == programa.CoordinadorId, ct))
+            errores.Add("Área 3: falta la vista de presupuesto del programa principal o su coordinador no coincide. Use -RepararVistaProgramas.");
         if (programa.Configuracion is null)
             errores.Add("Área 3: el programa principal no tiene configuración guardada.");
         if (programa.PermiteAcumulacion != m.Programa.PermiteAcumulacion)
