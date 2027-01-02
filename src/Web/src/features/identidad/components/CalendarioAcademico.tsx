@@ -12,6 +12,7 @@ import { Tabla, type ColumnaTabla } from "@/shared/ui/Tabla";
 import { useApiDelCalendario, type ApiDelCalendario, type PeriodoDto } from "../api/calendarioApi";
 import { esSegundoFactorRequerido, mensajeDeError } from "../utils/errores";
 import { useCargaInicial } from "../utils/useCargaInicial";
+import { EVENTO_CALENDARIO_ACTUALIZADO } from "./PeriodoActualDelPortal";
 import { VerificacionEnDosPasosRequerida } from "./VerificacionEnDosPasosRequerida";
 
 const FORMATO_DEL_CODIGO = /^\d{4}-[1-3]$/;
@@ -75,6 +76,7 @@ export function CalendarioAcademico({ api: apiInyectada, hoy = new Date() }: { a
   const alTerminar = (mensaje: string) => {
     setDialogo(null);
     setAviso(mensaje);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_CALENDARIO_ACTUALIZADO));
     void cargar();
   };
 

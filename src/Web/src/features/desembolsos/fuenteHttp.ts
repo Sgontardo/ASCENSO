@@ -6,16 +6,19 @@ import type { FuenteDeDesembolsos } from "./fuenteDeDesembolsos";
 import { raiz, pago, pagoFinanciero } from "./configuracion";
 export function fuenteHttpDeDesembolsos({
   token,
+  obtenerToken,
   fetch,
   onSesionVencida,
 }: {
-  token: string | null;
+  token?: string | null;
+  obtenerToken?: () => string | null | Promise<string | null>;
   fetch?: typeof globalThis.fetch;
   onSesionVencida?: () => void;
 }): FuenteDeDesembolsos {
+  const proveedorToken = obtenerToken ?? (() => token ?? null);
   const http = new ClienteHttp({
     baseUrl: "/api",
-    obtenerToken: () => token,
+    obtenerToken: proveedorToken,
     fetch,
     onNoAutorizado: onSesionVencida,
   });
@@ -25,9 +28,9 @@ export function fuenteHttpDeDesembolsos({
     confirmacion = "/modificacion/confirmacion";
   const recientes = new Map<string, Desembolso>();
   const admin = crearClienteDeAdministracion({
-    obtenerToken: () => token,
+    obtenerToken: proveedorToken,
     fetch,
-    onSesionVencida: () => onSesionVencida?.(),
+    onSesionVencida,
   });
   return {
     becasPorProgramar: (periodo) => get(raiz + "/becas-por-programar" + filtros({ periodo })),

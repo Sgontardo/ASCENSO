@@ -42,4 +42,28 @@ describe("Modal", () => {
     await userEvent.keyboard("{Escape}");
     expect(alCerrar).toHaveBeenCalledTimes(1);
   });
+
+  it("Modal_ClicEnFondoYScrollInterno_CierraEnOverlayYLimitaAltura", async () => {
+    // Arrange
+    const alCerrar = vi.fn();
+    const { container } = render(
+      <Modal abierto titulo="Confirmar" onCerrar={alCerrar}>
+        <p>Contenido largo</p>
+      </Modal>,
+    );
+    const dialogo = screen.getByRole("dialog");
+    const overlay = container.firstElementChild as HTMLElement;
+
+    // Act & Assert (clases de scroll)
+    expect(dialogo.className).toContain("max-h-[90vh]");
+    expect(screen.getByText("Contenido largo").parentElement?.className).toContain("overflow-y-auto");
+
+    // Act (clic dentro no cierra)
+    await userEvent.click(screen.getByText("Contenido largo"));
+    expect(alCerrar).not.toHaveBeenCalled();
+
+    // Act (clic en fondo cierra)
+    await userEvent.click(overlay);
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
 });

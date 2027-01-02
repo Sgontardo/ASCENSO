@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { EVENTO_NOTIFICACION_NUEVA } from "../configuracion";
+import { EVENTO_NOTIFICACIONES_ACTUALIZADAS, EVENTO_NOTIFICACION_NUEVA } from "../configuracion";
 import { useEventoEnVivo, useFuenteDeComunicaciones } from "../useComunicaciones";
 
 /**
@@ -13,6 +13,13 @@ import { useEventoEnVivo, useFuenteDeComunicaciones } from "../useComunicaciones
 export function CampanaDeNotificaciones() {
   const fuente = useFuenteDeComunicaciones();
   const [noLeidas, setNoLeidas] = useState(0);
+  const [recarga, setRecarga] = useState(0);
+
+  useEffect(() => {
+    const actualizar = () => setRecarga((valor) => valor + 1);
+    window.addEventListener(EVENTO_NOTIFICACIONES_ACTUALIZADAS, actualizar);
+    return () => window.removeEventListener(EVENTO_NOTIFICACIONES_ACTUALIZADAS, actualizar);
+  }, []);
 
   useEffect(() => {
     let vigente = true;
@@ -23,7 +30,7 @@ export function CampanaDeNotificaciones() {
     return () => {
       vigente = false;
     };
-  }, [fuente]);
+  }, [fuente, recarga]);
 
   const alLlegar = useCallback(() => setNoLeidas((n) => n + 1), []);
   useEventoEnVivo("notificaciones", EVENTO_NOTIFICACION_NUEVA, alLlegar);

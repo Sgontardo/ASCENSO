@@ -22,7 +22,7 @@ export type OpcionesSolicitud = Omit<RequestInit, "body" | "method" | "headers">
 /** Coordinación de los clientes de las áreas con la sesión del portal. Solo para tokens explícitos. */
 interface SesionHttp {
   renovar: (token: string) => Promise<string>;
-  rechazar: (token: string) => void;
+  rechazar: (token: string, error: ErrorDeApi) => void;
 }
 
 let sesionHttp: SesionHttp | undefined;
@@ -70,6 +70,11 @@ export class ClienteHttp {
     return this.solicitar<T>("GET", ruta, undefined, opciones);
   }
 
+  /** Ejecuta un GET autenticado y devuelve la respuesta HTTP cruda (descargas binarias). */
+  obtenerRespuesta(ruta: string, opciones?: OpcionesSolicitud): Promise<Response> {
+    return this.ejecutar("GET", ruta, undefined, opciones);
+  }
+
   enviarPost<T>(ruta: string, cuerpo: unknown, opciones?: OpcionesSolicitud): Promise<T> {
     return this.solicitar<T>("POST", ruta, cuerpo, opciones);
   }
@@ -82,12 +87,12 @@ export class ClienteHttp {
     return this.solicitar<T>("DELETE", ruta, undefined, opciones);
   }
 
-  private async solicitar<T>(
+  private async ejecutar(
     metodo: string,
     ruta: string,
     cuerpo?: unknown,
     opciones?: OpcionesSolicitud,
-  ): Promise<T> {
+  ): Promise<Response> {
     const tokenOriginal = await this.obtenerToken();
     const sesion = sesionHttp;
     const token = tokenOriginal && sesion ? await sesion.renovar(tokenOriginal) : tokenOriginal;
@@ -112,12 +117,22 @@ export class ClienteHttp {
     if (!respuesta.ok) {
       const error = await this.errorDe(respuesta);
       if (respuesta.status === 401) {
-        if (token) sesion?.rechazar(token);
+        if (token) sesion?.rechazar(token, error);
         this.onNoAutorizado?.(error);
       }
       throw error;
     }
 
+    return respuesta;
+  }
+
+  private async solicitar<T>(
+    metodo: string,
+    ruta: string,
+    cuerpo?: unknown,
+    opciones?: OpcionesSolicitud,
+  ): Promise<T> {
+    const respuesta = await this.ejecutar(metodo, ruta, cuerpo, opciones);
     if (respuesta.status === 204) return undefined as T;
 
     const texto = await respuesta.text();

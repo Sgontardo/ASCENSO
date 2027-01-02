@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { useSesion } from "@/shared/auth/AuthContext";
+import { ETIQUETAS_AREA, ETIQUETAS_ROL } from "@/shared/auth/etiquetas";
 import { navegacionPorRol } from "@/shared/auth/navegacionPorRol";
 import { USUARIOS_DE_PRUEBA } from "@/shared/auth/usuariosDePrueba";
 import { Campo } from "@/shared/ui/Campo";
@@ -30,7 +31,7 @@ export default function PaginaDeInicio() {
       <div className="flex flex-wrap gap-2">
         {usuario.roles.map((rol) => (
           <Insignia key={rol} tono="exito">
-            {rol}
+            {ETIQUETAS_ROL[rol]}
           </Insignia>
         ))}
         {usuario.esJefaturaDelComite && <Insignia tono="alerta">Jefatura del comité</Insignia>}
@@ -45,7 +46,7 @@ export default function PaginaDeInicio() {
             className="flex min-h-24 flex-col justify-between rounded-xl border border-neutro-borde bg-neutro-superficie p-5 transition-colors hover:border-marca-verde"
           >
             <p className="text-cuerpo-fuerte text-neutro-tinta">{item.etiqueta}</p>
-            <p className="text-pequeno text-neutro-texto-3">{item.ruta}</p>
+            <p className="text-pequeno text-neutro-texto-3">{ETIQUETAS_AREA[item.area]}</p>
           </Link>
         ))}
       </div>

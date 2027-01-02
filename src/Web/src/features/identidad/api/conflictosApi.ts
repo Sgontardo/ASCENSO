@@ -115,14 +115,18 @@ export function crearApiDeConflictos(administracion: ClienteHttp, postulaciones:
 /** API enlazada a la sesión: Administración directo y Postulaciones por el proxy `/api/postulaciones`. */
 export function useApiDeConflictos(): ApiDeConflictos {
   const administracion = useClienteDeAdministracion();
-  const { usuario } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, obtenerTokenVigente } = useSesion();
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
   return useMemo(
     () =>
       crearApiDeConflictos(
         administracion,
-        new ClienteHttp({ baseUrl: "/api/postulaciones", obtenerToken: () => token }),
+        new ClienteHttp({ baseUrl: "/api/postulaciones", obtenerToken }),
       ),
-    [administracion, token],
+    [administracion, obtenerToken],
   );
 }

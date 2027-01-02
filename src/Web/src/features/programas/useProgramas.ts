@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
+import { identidadDeSesion } from "@/shared/auth/identidadDeSesion";
 
 import type { FuenteDeProgramas } from "./fuenteDeProgramas";
 import { fuenteHttpDeProgramas } from "./fuenteHttp";
@@ -13,16 +14,19 @@ import { fuenteSimuladaDeProgramas } from "./fuenteSimulada";
  * aceptable para la API, así que usa los datos de demostración; con Keycloak se usa el HTTP.
  */
 export function useFuenteDeProgramas(): FuenteDeProgramas {
-  const { usuario, modo } = useSesion();
-  const token = usuario?.token;
-  const idUsuario = usuario?.id;
-  const rolesDeLaSesion = usuario?.roles.join(",");
+  const { usuario, modo, obtenerTokenVigente } = useSesion();
+  const identidad = identidadDeSesion(usuario);
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
 
   return useMemo(
-    () => (modo === "simulado" ? fuenteSimuladaDeProgramas(usuario) : fuenteHttpDeProgramas(token)),
+    () => (modo === "simulado" ? fuenteSimuladaDeProgramas(usuario) : fuenteHttpDeProgramas(obtenerToken)),
     // La fuente solo cambia cuando cambia la identidad efectiva de la sesión.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [modo, token, idUsuario, rolesDeLaSesion],
+    [modo, identidad, obtenerToken],
   );
 }
 

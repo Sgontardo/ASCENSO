@@ -88,7 +88,7 @@ export interface PostulacionResumen {
   puedeContinuar: boolean;
 }
 
-export function apiPostulaciones(token?: string | (() => Promise<string | null>)) {
+export function apiPostulaciones(token?: string | null | (() => string | null | Promise<string | null>)) {
   return new ClienteHttp({
     baseUrl: "/api/postulaciones",
     obtenerToken: typeof token === "function" ? token : () => token ?? null,

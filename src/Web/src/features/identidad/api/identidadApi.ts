@@ -98,14 +98,18 @@ export function crearIdentidadApi(
 /** API enlazada a la sesión: Administración directo y Programas por el rewrite `/api` del portal. */
 export function useApiDeIdentidad(): ApiDeIdentidad {
   const administracion = useClienteDeAdministracion();
-  const { usuario } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, obtenerTokenVigente } = useSesion();
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
   return useMemo(
     () =>
       crearIdentidadApi(
         administracion,
-        new ClienteHttp({ baseUrl: "/api", obtenerToken: () => token }),
+        new ClienteHttp({ baseUrl: "/api", obtenerToken }),
       ),
-    [administracion, token],
+    [administracion, obtenerToken],
   );
 }

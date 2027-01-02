@@ -1,7 +1,6 @@
 import { apiPostulaciones, type PostulacionResumen } from "@/features/postulacion/api";
 import { fuenteHttpDeProgramas } from "@/features/programas/fuenteHttp";
 import { ClienteHttp } from "@/shared/api/clienteHttp";
-import { errorDesdeRespuesta } from "@/shared/api/errores";
 
 import { URL_DE_COMUNICACIONES, URL_DE_REPORTERIA } from "./configuracion";
 import type { FuenteDeComunicaciones } from "./fuenteDeComunicaciones";
@@ -25,6 +24,7 @@ interface BecaPropia {
 
 export interface OpcionesDeLaFuenteHttp {
   token?: string | null;
+  obtenerToken?: () => string | null | Promise<string | null>;
   onSesionVencida?: () => void;
   fetch?: typeof fetch;
   baseUrl?: string;
@@ -47,28 +47,27 @@ function formulario(campos: Record<string, string | File | null | undefined>): F
 /** Adaptador HTTP hacia el servicio de Comunicaciones (llamada directa con CORS). */
 export function fuenteHttpDeComunicaciones(opciones: OpcionesDeLaFuenteHttp = {}): FuenteDeComunicaciones {
   const baseUrl = opciones.baseUrl ?? URL_DE_COMUNICACIONES;
-  const token = opciones.token ?? null;
-  const enviar = opciones.fetch ?? ((...argumentos: Parameters<typeof fetch>) => fetch(...argumentos));
+  const proveedorToken = opciones.obtenerToken ?? (() => opciones.token ?? null);
   const cliente = new ClienteHttp({
     baseUrl,
-    obtenerToken: () => token,
+    obtenerToken: proveedorToken,
     fetch: opciones.fetch,
     onNoAutorizado: () => opciones.onSesionVencida?.(),
   });
   const misPostulaciones =
     opciones.misPostulaciones ??
-    (() => apiPostulaciones(token ?? undefined).obtener<PostulacionResumen[]>("/mis-postulaciones"));
+    (() => apiPostulaciones(proveedorToken).obtener<PostulacionResumen[]>("/mis-postulaciones"));
   const misBecas =
     opciones.misBecas ??
     (() =>
-      new ClienteHttp({ baseUrl: URL_DE_REPORTERIA, obtenerToken: () => token, fetch: opciones.fetch }).obtener<
+      new ClienteHttp({ baseUrl: URL_DE_REPORTERIA, obtenerToken: proveedorToken, fetch: opciones.fetch }).obtener<
         BecaPropia[]
       >("/api/reporteria/mis-becas/privacidad"));
 
   const programas =
     opciones.programas ??
     (async () =>
-      (await fuenteHttpDeProgramas(token ?? undefined).listarProgramas()).map((p) => ({ id: p.programaId, nombre: p.nombre })));
+      (await fuenteHttpDeProgramas(proveedorToken).listarProgramas()).map((p) => ({ id: p.programaId, nombre: p.nombre })));
   const politica = (programaId: string) =>
     `/api/comunicaciones/programas/${encodeURIComponent(programaId)}/politica-de-comunicacion`;
 
@@ -118,18 +117,7 @@ export function fuenteHttpDeComunicaciones(opciones: OpcionesDeLaFuenteHttp = {}
     cerrar: (id) => cliente.enviarPost<Consulta>(`${CONSULTAS}/${id}/cierre`, undefined),
     urlDelAdjunto,
     async descargarAdjunto(consultaId, mensajeId) {
-      const respuesta = await enviar(urlDelAdjunto(consultaId, mensajeId), {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
-      if (!respuesta.ok) {
-        let cuerpo: unknown = null;
-        try {
-          cuerpo = await respuesta.json();
-        } catch {
-          cuerpo = null;
-        }
-        throw errorDesdeRespuesta(respuesta.status, cuerpo);
-      }
+      const respuesta = await cliente.obtenerRespuesta(`${CONSULTAS}/${consultaId}/mensajes/${mensajeId}/adjunto`);
       return respuesta.blob();
     },
 

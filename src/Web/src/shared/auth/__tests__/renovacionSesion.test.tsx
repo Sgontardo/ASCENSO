@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClienteHttp } from "@/shared/api/clienteHttp";
 import { RegistroDePerfil } from "@/features/postulacion/RegistroDePerfil";
 import { AuthProvider, useSesion } from "../AuthContext";
+import { identidadDeSesion } from "../identidadDeSesion";
 import { canjearCodigo } from "../keycloakPkce";
 import type { UsuarioSesion } from "../tipos";
 
@@ -154,5 +155,81 @@ describe("Renovación de sesión Keycloak", () => {
     expect(screen.getByLabelText("Número de identificación")).toHaveValue("12345678");
     expect(enviar.mock.calls.filter(([ruta]) => ruta.endsWith("/token"))).toHaveLength(1);
     expect(enviar.mock.calls.filter(([ruta]) => ruta.endsWith("/perfil"))).toHaveLength(1);
+  });
+
+  it("IdentidadDeSesion_CambioSoloDeToken_ConservaLaMismaClave", () => {
+    // Arrange
+    const base = usuario(Date.now() + 300_000);
+    const renovado: UsuarioSesion = { ...base, token: "jwt-distinto", refreshToken: "otro-refresh", tokenVenceEn: Date.now() + 600_000 };
+
+    // Act
+    const claveBase = identidadDeSesion(base);
+    const claveRenovado = identidadDeSesion(renovado);
+
+    // Assert
+    expect(claveBase).not.toBeNull();
+    expect(claveRenovado).toBe(claveBase);
+    expect(identidadDeSesion(null)).toBeNull();
+  });
+
+  it("IdentidadDeSesion_CambioDeRolOPrograma_GeneraClaveDistinta", () => {
+    // Arrange
+    const base = usuario(Date.now() + 300_000);
+
+    // Act & Assert
+    expect(identidadDeSesion({ ...base, id: "u2" })).not.toBe(identidadDeSesion(base));
+    expect(identidadDeSesion({ ...base, roles: ["Becario"] })).not.toBe(identidadDeSesion(base));
+    expect(identidadDeSesion({ ...base, programas: ["p1"] })).not.toBe(identidadDeSesion(base));
+    expect(identidadDeSesion({ ...base, conSegundoFactor: true })).not.toBe(identidadDeSesion(base));
+    expect(identidadDeSesion({ ...base, esJefaturaDelComite: true })).not.toBe(identidadDeSesion(base));
+  });
+
+  it("Consulta_Error401PorSegundoFactor_ConservaLaSesionActiva", async () => {
+    // Arrange
+    const inicial = usuario(Date.now() + 300_000);
+    const navegarA = vi.fn();
+    const enviar = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ title: "Sesion.SegundoFactorRequerido", detail: "Requiere 2FA." }), {
+        status: 401,
+        headers: { "Content-Type": "application/problem+json" },
+      }),
+    );
+    render(<AuthProvider usuarioInicial={inicial} configuracionKeycloak={configuracion} navegarA={navegarA}><Sesion /></AuthProvider>);
+    const cliente = new ClienteHttp({ obtenerToken: () => inicial.token!, fetch: enviar });
+
+    // Act
+    await act(async () => {
+      await expect(cliente.obtener("/api/identidad/usuarios")).rejects.toMatchObject({
+        estado: 401,
+        codigo: "Sesion.SegundoFactorRequerido",
+      });
+    });
+
+    // Assert
+    expect(screen.getByText("Sesión activa")).toBeInTheDocument();
+    expect(navegarA).not.toHaveBeenCalled();
+  });
+
+  it("Consulta_Error401SinSegundoFactor_ExpiraSesionSinLogoutKeycloak", async () => {
+    // Arrange
+    const inicial = usuario(Date.now() + 300_000);
+    const navegarA = vi.fn();
+    const enviar = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ title: "NoAutorizado", detail: "Token vencido." }), {
+        status: 401,
+        headers: { "Content-Type": "application/problem+json" },
+      }),
+    );
+    render(<AuthProvider usuarioInicial={inicial} configuracionKeycloak={configuracion} navegarA={navegarA}><Sesion /></AuthProvider>);
+    const cliente = new ClienteHttp({ obtenerToken: () => inicial.token!, fetch: enviar });
+
+    // Act
+    await act(async () => {
+      await expect(cliente.obtener("/api/identidad/usuarios")).rejects.toMatchObject({ estado: 401 });
+    });
+
+    // Assert
+    expect(screen.getByText("Sesión expirada")).toBeInTheDocument();
+    expect(navegarA).not.toHaveBeenCalled();
   });
 });

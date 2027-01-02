@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
-import { useSesion } from "@/shared/auth";
+import { identidadDeSesion, useSesion } from "@/shared/auth";
 import { Alerta, Boton } from "@/shared/ui";
 import { fuenteHttpDeDesembolsos } from "./fuenteHttp";
 import { fuenteSimuladaDeDesembolsos } from "./fuenteSimulada";
@@ -18,17 +18,22 @@ export function ProveedorDeDesembolsos({
 }
 export function useFuenteDeDesembolsos() {
   const inyectada = useContext(Contexto);
-  const { usuario, modo, cerrarSesion } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, modo, obtenerTokenVigente } = useSesion();
+  const identidad = identidadDeSesion(usuario);
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
   return useMemo(
     () =>
       inyectada ??
       (modo === "simulado"
         ? fuenteSimuladaDeDesembolsos()
-        : fuenteHttpDeDesembolsos({ token, onSesionVencida: cerrarSesion })),
-    // La fuente simulada pertenece a una identidad y se descarta al cambiar de sesión.
+        : fuenteHttpDeDesembolsos({ obtenerToken })),
+    // La fuente solo cambia cuando cambia la identidad efectiva de la sesión.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [inyectada, modo, token, usuario?.id],
+    [inyectada, modo, identidad, obtenerToken],
   );
 }
 export function useCarga<T>(consulta: () => Promise<T>, dependencias: unknown[]) {

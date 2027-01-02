@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { useSesion } from "./AuthContext";
+import { guardarRutaDeRetorno } from "./rutaDeRetorno";
 import type { RolAscenso } from "./tipos";
 
 /** Vista de acceso denegado (403) sin revelar datos del recurso protegido. */
@@ -17,17 +19,23 @@ export function AccesoDenegado({
       <p className="text-etiqueta uppercase text-estado-peligro">Error 403</p>
       <h1 className="text-titulo-2 text-neutro-tinta">Acceso denegado</h1>
       <p className="text-cuerpo text-neutro-texto-2">{mensaje}</p>
+      <Link
+        href="/inicio"
+        className="mt-2 inline-flex h-9 items-center justify-center rounded-lg border border-neutro-borde px-4 text-pequeno font-semibold text-neutro-tinta hover:bg-neutro-fondo"
+      >
+        Volver al inicio
+      </Link>
     </section>
   );
 }
 
 export const MENSAJE_SIN_SEGUNDO_FACTOR =
-  "Esta sección requiere verificación en dos pasos (2FA) para operar en el módulo de Evaluación. " +
+  "Esta sección requiere verificación en dos pasos (2FA) para continuar. " +
   "Vuelve a iniciar sesión e introduce tu segundo factor.";
 
 /**
- * Protege una ruta: redirige a /login sin sesión y muestra 403 si falta rol, Jefatura o el
- * segundo factor exigido (`requiereSegundoFactor`, p. ej. rutas del Área 2).
+ * Protege una ruta: redirige a /login sin sesión (guardando la ruta interna) y muestra 403 si falta
+ * rol, Jefatura o el segundo factor exigido (`requiereSegundoFactor`).
  */
 export function GuardiaDeRuta({
   children,
@@ -47,7 +55,11 @@ export function GuardiaDeRuta({
   const sinSesion = !cargando && !usuario;
 
   useEffect(() => {
-    if (sinSesion) router.replace("/login");
+    if (!sinSesion) return;
+    if (typeof window !== "undefined") {
+      guardarRutaDeRetorno(`${window.location.pathname}${window.location.search}`);
+    }
+    router.replace("/login");
   }, [sinSesion, router]);
 
   if (cargando || sinSesion || !usuario) return null;

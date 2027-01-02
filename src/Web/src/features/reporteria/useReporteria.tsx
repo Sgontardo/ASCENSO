@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
+import { identidadDeSesion } from "@/shared/auth/identidadDeSesion";
 
 import { canalInactivo, type CanalEnVivo } from "@/features/comunicaciones/canalEnVivo";
 import { canalSignalR } from "@/features/comunicaciones/canalSignalR";
@@ -39,16 +40,21 @@ export function ProveedorDeReporteria({
  */
 export function useFuenteDeReporteria(): FuenteDeReporteria {
   const inyectada = useContext(ContextoDeReporteria);
-  const { usuario, modo, cerrarSesion } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, modo, obtenerTokenVigente } = useSesion();
+  const identidad = identidadDeSesion(usuario);
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
   const porSesion = useMemo(
     () =>
       modo === "simulado"
         ? fuenteSimuladaDeReporteria()
-        : fuenteHttpDeReporteria({ token, onSesionVencida: cerrarSesion }),
+        : fuenteHttpDeReporteria({ obtenerToken }),
     // La fuente solo cambia cuando cambia la identidad efectiva de la sesión.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [modo, token, usuario?.id],
+    [modo, identidad, obtenerToken],
   );
   return inyectada?.fuente ?? porSesion;
 }
@@ -59,20 +65,28 @@ export function useFuenteDeReporteria(): FuenteDeReporteria {
  */
 export function useEventoDeIndicadores<T>(evento: string, manejador: (dato: T) => void): void {
   const inyectadas = useContext(ContextoDeReporteria);
-  const { usuario, modo } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, modo, obtenerTokenVigente } = useSesion();
+  const identidad = identidadDeSesion(usuario);
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
+  const tieneSesion = Boolean(identidad) && (Boolean(obtenerTokenVigente) || Boolean(tokenRespaldo));
 
   useEffect(() => {
     const propio = !inyectadas?.canal;
     const canal =
       inyectadas?.canal ??
-      (modo === "simulado" || !token ? canalInactivo : canalSignalR(`${URL_DE_REPORTERIA}${HUB_DE_INDICADORES}`, () => token));
+      (modo === "simulado" || !tieneSesion
+        ? canalInactivo
+        : canalSignalR(`${URL_DE_REPORTERIA}${HUB_DE_INDICADORES}`, obtenerToken));
     const cancelar = canal.suscribir<T>(evento, manejador);
     return () => {
       cancelar();
       if (propio) void canal.detener();
     };
-  }, [inyectadas, evento, manejador, modo, token]);
+  }, [inyectadas, evento, manejador, modo, tieneSesion, obtenerToken]);
 }
 
 export type EstadoDeCarga<T> =

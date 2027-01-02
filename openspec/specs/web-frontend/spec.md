@@ -1181,3 +1181,134 @@ En `docker-compose.yml`, el servicio `web` MUST apuntar al Gateway tanto las var
 
 - **WHEN** Next.js resuelve el rewrite para `/api/postulaciones/postulantes/buscar`
 - **THEN** reenvía la ruta a `${POSTULACIONES_API_URL}/postulantes/buscar`
+
+### Requirement: Estabilidad de hooks de datos ante renovación silenciosa de JWT
+
+Los hooks de acceso a datos de Programas, Desembolsos, Seguimiento, Comunicaciones, Reportería e Identidad MUST memoizar sus fuentes usando la identidad de sesión (`id`, `roles`, `programas`, `conSegundoFactor`, `esJefaturaDelComite`) y `obtenerTokenVigente`, sin recrear la fuente cuando únicamente cambia el texto del JWT.
+
+#### Scenario: Renovación del JWT no recrea la fuente HTTP
+
+- **WHEN** `AuthContext` actualiza `usuario.token` manteniendo el mismo `id`, `roles`, `programas`, `conSegundoFactor` y `esJefaturaDelComite`
+- **THEN** la referencia de la fuente devuelta por `useFuenteDeProgramas`, `useFuenteDeDesembolsos`, `useFuenteDeSeguimiento`, `useFuenteDeComunicaciones`, `useFuenteDeReporteria` y `useClienteDeAdministracion` permanece idéntica
+
+#### Scenario: Cambio de identidad o roles sí recrea la fuente HTTP
+
+- **WHEN** cambia el `id` del usuario, sus `roles`, `programas`, `conSegundoFactor` o `esJefaturaDelComite`
+- **THEN** el hook genera una nueva fuente vinculada a la identidad actualizada
+
+### Requirement: Renovación automática de token en descargas y subidas multipart
+
+`ClienteHttp` MUST exponer `obtenerRespuesta` reutilizando renovación de token, `X-Correlation-Id`, traducción de errores y manejo de `401`. Los adaptadores de Programas, Comunicaciones y Reportería MUST enviar sus descargas y subidas multipart a través de `ClienteHttp` en lugar de usar `fetch` directo.
+
+#### Scenario: Descarga autenticada renueva el JWT antes de invocar al servidor
+
+- **WHEN** el usuario descarga un documento de Programas, un adjunto de Comunicaciones o un reporte de Reportería con un token próximo a vencer
+- **THEN** `ClienteHttp.obtenerRespuesta` solicita el token vigente al interceptor de sesión, envía `Authorization: Bearer <token-renovado>` y `X-Correlation-Id`, y devuelve la respuesta binaria sin fallar con `401`
+
+#### Scenario: Subida multipart de Programas usa la tubería centralizada
+
+- **WHEN** `fuenteHttpDeProgramas` sube un convenio o un compromiso firmado como `FormData`
+- **THEN** envía la petición mediante `ClienteHttp` conservando `Authorization` actualizado y `X-Correlation-Id`, sin forzar cabecera `Content-Type: application/json`
+
+### Requirement: Renovación de token y estabilidad en conexiones SignalR
+
+El adaptador `canalSignalR` MUST aceptar un proveedor de token asíncrono en `accessTokenFactory`. Los hooks `useEventoEnVivo` y `useEventoDeIndicadores` MUST depender de la identidad de sesión y pasar `obtenerTokenVigente` para evitar reconexiones forzadas al renovarse el JWT.
+
+#### Scenario: Renovación silenciosa no reinicia la suscripción SignalR
+
+- **WHEN** el JWT de la sesión se renueva sin cambiar la identidad ni los roles del usuario
+- **THEN** los hooks de Comunicaciones y Reportería conservan la conexión activa sin ejecutar `detener()` ni reabrir el hub
+
+#### Scenario: Reconexión SignalR solicita token vigente asíncrono
+
+- **WHEN** `accessTokenFactory` es invocado por SignalR tras una caída de red o al conectar
+- **THEN** espera y devuelve el resultado de `obtenerTokenVigente()`
+
+### Requirement: Manejo unificado de sesión expirada respetando segundo factor
+
+Al recibir un HTTP `401` en una llamada autenticada, el interceptor de sesión conectado por `AuthContext` MUST expirar la sesión local mostrando el aviso de sesión expirada en `/login`, salvo cuando el código sea `Sesion.SegundoFactorRequerido` (HU-74 FA-3), en cuyo caso la sesión permanece abierta.
+
+#### Scenario: Error 401 por token vencido expira la sesión local sin logout abrupto
+
+- **WHEN** cualquiera de las áreas protegidas recibe HTTP `401` sin código `Sesion.SegundoFactorRequerido`
+- **THEN** se limpia la sesión del portal y `sesionExpirada` pasa a `true` para mostrar la alerta en `/login`, sin disparar el logout completo en Keycloak
+
+#### Scenario: Error 401 por falta de segundo factor conserva la sesión
+
+- **WHEN** una petición a Administración recibe HTTP `401` con código `Sesion.SegundoFactorRequerido`
+- **THEN** el interceptor no expira ni cierra la sesión y propaga el `ErrorDeApi` a la pantalla correspondiente
+
+### Requirement: Selector de archivo accesible y unificado en formularios del portal
+
+El portal MUST ofrecer el componente compartido `<SelectorDeArchivo>` y delegar en él desde `<Campo type="file">` para reemplazar los controles nativos crudos. El selector MUST conservar un `<input type="file">` accesible compatible con `FormData`, mostrar nombre y tamaño del archivo elegido y permitir quitar la selección.
+
+#### Scenario: Campo de tipo archivo delega al selector estilizado
+
+- **WHEN** una pantalla renderiza `<Campo id="..." etiqueta="..." type="file" accept="..." />`
+- **THEN** muestra el botón estilizado del sistema de diseño, el texto *"Ningún archivo seleccionado"* y mantiene el `<input type="file">` asociado a la etiqueta mediante `htmlFor`/`id`
+
+#### Scenario: Selección y limpieza de archivo mantienen compatibilidad con FormData
+
+- **WHEN** el usuario selecciona un archivo y luego pulsa *"Quitar"*
+- **THEN** al seleccionar se muestra el nombre y tamaño legible del archivo junto al botón *"Quitar"*, el `<input>` conserva el archivo para `FormData`, y al pulsar *"Quitar"* se limpia la selección y vuelve el texto *"Ningún archivo seleccionado"*
+
+### Requirement: Período académico dinámico y buscador rápido en el shell del portal
+
+El shell autenticado del portal MUST mostrar el período académico actual consultado desde `/api/calendario/periodo-actual` (actualizado al avanzar el calendario) y ofrecer en la barra superior un buscador que filtre y navegue a las secciones permitidas para el rol. El menú lateral MUST ser fijo con scroll vertical en escritorio y priorizar el distintivo `Becario`.
+
+#### Scenario: Período académico refleja el backend y se actualiza en vivo
+
+- **WHEN** `PeriodoActualDelPortal` monta o recibe el evento `ascenso:calendario-actualizado`
+- **THEN** consulta `/api/calendario/periodo-actual` y muestra el código vigente devuelto por Administración
+
+#### Scenario: Buscador del topbar filtra secciones permitidas y navega con Enter
+
+- **WHEN** el usuario escribe `"ranking"` en el buscador y pulsa `Enter`
+- **THEN** muestra `"Ranking y casos límite"` en la lista de resultados y navega a su ruta; si no hay coincidencias muestra `"Sin secciones coincidentes"` y `Escape` limpia la búsqueda
+
+#### Scenario: Sidebar fijo con scroll y prioridad de rol Becario
+
+- **WHEN** un usuario con roles `["Postulante", "Becario"]` renderiza el portal
+- **THEN** el distintivo muestra `Becario`, el contenedor del menú lateral tiene `overflow-y-auto` y el `<aside>` aplica posicionamiento fijo en escritorio
+
+### Requirement: Descargas de postulaciones sin pérdida de sesión y campana sincronizada
+
+Las descargas de documentos en `DocumentosDeSoporte` y `BandejaDeVerificacion` MUST abrirse en una nueva pestaña con `noopener,noreferrer` sin navegar fuera del portal. `CampanaDeNotificaciones` MUST refrescar el contador de no leídas cuando `CentroDeNotificaciones` marca una notificación como leída.
+
+#### Scenario: Descarga documental preserva la sesión en memoria
+
+- **WHEN** el usuario descarga un archivo desde `DocumentosDeSoporte` o `BandejaDeVerificacion`
+- **THEN** se invoca `window.open` con `"_blank"` y `"noopener,noreferrer"` sin llamar a `window.location.assign`
+
+#### Scenario: Marcar notificación como leída actualiza la campana
+
+- **WHEN** `CentroDeNotificaciones` completa `marcarLeida` o se despacha `ascenso:notificaciones-actualizadas`
+- **THEN** `CampanaDeNotificaciones` vuelve a consultar `misNotificaciones(1, 1)` y actualiza o oculta el contador rojo
+
+### Requirement: Páginas de error y ruta no encontrada en español y retorno post-login
+
+El portal MUST ofrecer páginas personalizadas en español para rutas no encontradas (`not-found.tsx`) y errores de ejecución (`error.tsx`). `GuardiaDeRuta` MUST guardar la ruta interna segura antes de redirigir a `/login`, y `/login` MUST redirigir allí una sola vez tras autenticarse.
+
+#### Scenario: Ruta de retorno segura valida destino y se consume una sola vez
+
+- **WHEN** se guarda `/evaluacion/ranking` y luego se consume tras el login
+- **THEN** devuelve `/evaluacion/ranking` la primera vez y `null` en lecturas siguientes, mientras que `//evil.com`, `https://evil.com` o `/login` se descartan
+
+#### Scenario: Páginas 404 y error muestran mensajes en español
+
+- **WHEN** se renderiza `not-found.tsx` o `error.tsx`
+- **THEN** muestran la marca ASCENSO, un mensaje claro en español y acciones para volver al inicio o reintentar
+
+### Requirement: Consistencia visual de inicio, guardia 2FA, modales con scroll y formularios de postulación
+
+La pantalla `/inicio` MUST mostrar etiquetas legibles de roles y áreas en lugar de identificadores técnicos o URLs. `GuardiaDeRuta` MUST usar un mensaje de 2FA general con enlace a `/inicio`. `Modal` MUST soportar scroll interno y cierre por clic en el fondo, y `BandejaDeVerificacion`/`RetiroDePostulacion` MUST usar `<Campo>`.
+
+#### Scenario: Modal largo permite scroll y cierra al hacer clic en el fondo
+
+- **WHEN** se abre un `<Modal>` y el usuario pulsa sobre el fondo semitransparente
+- **THEN** el diálogo tiene altura máxima con scroll interno en el cuerpo y se ejecuta `onCerrar` sin cerrarse al pulsar dentro del contenido
+
+#### Scenario: Guardia 2FA y pantalla de inicio usan textos humanos
+
+- **WHEN** se muestra `AccesoDenegado` por falta de 2FA o se abre `/inicio`
+- **THEN** el aviso de 2FA no queda restringido al módulo de Evaluación, incluye el enlace *"Volver al inicio"*, y `/inicio` muestra etiquetas legibles de rol y área

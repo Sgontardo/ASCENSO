@@ -7,6 +7,7 @@ export { Insignia, type TonoInsignia } from "./Insignia";
 export { LogoMarca } from "./LogoMarca";
 export { Modal } from "./Modal";
 export { PasoAPaso, type PasoDeProceso } from "./PasoAPaso";
+export { SelectorDeArchivo, type PropsSelectorDeArchivo } from "./SelectorDeArchivo";
 export {
   Tabla,
   type AlineacionColumna,

@@ -10,6 +10,7 @@ export const HUB_DE_NOTIFICACIONES = "/hubs/notificaciones";
 export const HUB_DE_CONSULTAS = "/hubs/consultas";
 export const EVENTO_NOTIFICACION_NUEVA = "notificacionNueva";
 export const EVENTO_CONSULTA_ACTUALIZADA = "consultaActualizada";
+export const EVENTO_NOTIFICACIONES_ACTUALIZADAS = "ascenso:notificaciones-actualizadas";
 
 export const TAMANO_DE_PAGINA = 20;
 

@@ -4,6 +4,8 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 
+import { SelectorDeArchivo } from "./SelectorDeArchivo";
+
 type PropsBase = {
   id: string;
   etiqueta: string;
@@ -29,6 +31,21 @@ export function Campo(props: PropsCampo) {
     className?: string;
     elemento?: "input" | "area" | "seleccion";
   };
+
+  if (elemento === "input" && (resto as InputHTMLAttributes<HTMLInputElement>).type === "file") {
+    const { type: _tipo, ...propsArchivo } = resto as InputHTMLAttributes<HTMLInputElement>;
+    void _tipo;
+    return (
+      <SelectorDeArchivo
+        id={id}
+        etiqueta={etiqueta}
+        ayuda={ayuda}
+        error={error}
+        className={className}
+        {...propsArchivo}
+      />
+    );
+  }
 
   const idAyuda = ayuda ? `${id}-ayuda` : undefined;
   const idError = error ? `${id}-error` : undefined;

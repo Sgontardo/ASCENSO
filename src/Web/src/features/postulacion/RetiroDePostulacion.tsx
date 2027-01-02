@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { ErrorDeApi } from "@/shared/api";
 import { useSesion } from "@/shared/auth/AuthContext";
-import { Alerta, Boton, Modal } from "@/shared/ui";
+import { Alerta, Boton, Campo, Modal } from "@/shared/ui";
 import { apiPostulaciones } from "./api";
 
 export type RetiroConfirmado = { id: string; estado: "Retirada"; estadoVisible: string; ultimoCambio: string };
@@ -52,10 +52,15 @@ export function RetiroDePostulacion({ id, estado, alRetirar, alCambiarEstado }: 
     <Modal abierto={!!estadoEsperado} titulo="Retirar postulación" onCerrar={cerrar}>
       <form className="space-y-4" onSubmit={confirmar}>
         <p>El retiro es irreversible. La postulación quedará Retirada y saldrá del proceso de selección.</p>
-        <label className="grid gap-1">Motivo del retiro (opcional)
-          <textarea className="rounded-lg border border-neutro-borde p-2" maxLength={500} disabled={ocupado}
-            value={motivo} onChange={(e) => escribirMotivo(e.target.value)} />
-        </label>
+        <Campo
+          id="motivo-retiro"
+          etiqueta="Motivo del retiro (opcional)"
+          elemento="area"
+          maxLength={500}
+          disabled={ocupado}
+          value={motivo}
+          onChange={(e) => escribirMotivo(e.target.value)}
+        />
         {error && <Alerta tono="peligro">{error}</Alerta>}
         <div className="flex flex-wrap justify-end gap-2">
           <Boton variante="secundario" disabled={ocupado} onClick={cerrar}>Cancelar</Boton>

@@ -6,7 +6,11 @@ import { useCallback, useState } from "react";
 import { Alerta, Boton, EstadoVacio, Insignia } from "@/shared/ui";
 import { formatearFechaYHora } from "@/shared/utils/formato";
 
-import { EVENTO_NOTIFICACION_NUEVA, TAMANO_DE_PAGINA } from "../configuracion";
+import {
+  EVENTO_NOTIFICACIONES_ACTUALIZADAS,
+  EVENTO_NOTIFICACION_NUEVA,
+  TAMANO_DE_PAGINA,
+} from "../configuracion";
 import { mensajeDeError } from "../reglas";
 import type { Notificacion } from "../tipos";
 import { useCarga, useEventoEnVivo, useFuenteDeComunicaciones } from "../useComunicaciones";
@@ -24,6 +28,7 @@ export function CentroDeNotificaciones() {
     setErrorDeAccion(null);
     try {
       await fuente.marcarLeida(notificacion.id);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_NOTIFICACIONES_ACTUALIZADAS));
       recargar();
     } catch (error) {
       setErrorDeAccion(mensajeDeError(error));

@@ -100,6 +100,34 @@ it.each([false, true])("muestra el rechazo y respeta el vencimiento informado po
   expect(enviar.mock.calls[1][0]).toBe("/api/postulaciones/postulaciones/post/documentos/doc/subsanacion");
 });
 
+it("Descarga_AbrirDocumento_UsaNuevaPestanaSinNavegarEnLaMisma", async () => {
+  // Arrange
+  const abrirVentana = vi.spyOn(window, "open").mockReturnValue({} as Window);
+  const enviar = vi
+    .fn()
+    .mockResolvedValueOnce(expediente(true))
+    .mockResolvedValueOnce(Response.json({ url: "/descargas-documentales/token-seguro" }));
+  vi.stubGlobal("fetch", enviar);
+  mostrarDocumentos();
+  const boton = await screen.findByRole("button", { name: /Descargar versión 1/ });
+
+  try {
+    // Act
+    fireEvent.click(boton);
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(abrirVentana).toHaveBeenCalledWith(
+        `${window.location.origin}/api/postulaciones/descargas-documentales/token-seguro`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    });
+  } finally {
+    abrirVentana.mockRestore();
+  }
+});
+
 it("identifica el archivo que falló y permite volver a elegirlo", async () => {
   const enviar = vi.fn().mockResolvedValueOnce(expediente(false))
     .mockResolvedValueOnce(Response.json({}, { status: 500 }))
