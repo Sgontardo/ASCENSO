@@ -30,14 +30,19 @@ export function Modal({
   if (!abierto) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutro-tinta/40 p-4">
+    <div
+      onClick={(evento) => {
+        if (evento.target === evento.currentTarget) onCerrar();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutro-tinta/40 p-4"
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className="w-full max-w-lg rounded-xl bg-neutro-superficie shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl bg-neutro-superficie shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-neutro-borde px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-neutro-borde px-5 py-3">
           <h2 id={idTitulo} className="text-titulo-3 text-neutro-tinta">
             {titulo}
           </h2>
@@ -50,7 +55,7 @@ export function Modal({
             ×
           </button>
         </div>
-        <div className="px-5 py-4 text-cuerpo text-neutro-tinta">{children}</div>
+        <div className="overflow-y-auto px-5 py-4 text-cuerpo text-neutro-tinta">{children}</div>
       </div>
     </div>
   );

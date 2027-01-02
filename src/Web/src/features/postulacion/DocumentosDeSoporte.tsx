@@ -69,7 +69,13 @@ export function DocumentosDeSoporte({ id, deshabilitado, alCargar, alCambiarActi
       const destino = new URL(url, window.location.origin);
       if (destino.protocol !== "https:" && destino.origin !== window.location.origin)
         throw new Error("Dirección de descarga inválida.");
-      window.location.assign(destino.href);
+      if (!window.open(destino.href, "_blank", "noopener,noreferrer")) {
+        const enlace = document.createElement("a");
+        enlace.href = destino.href;
+        enlace.target = "_blank";
+        enlace.rel = "noopener noreferrer";
+        enlace.click();
+      }
     } catch (fallo) {
       mostrarError({ documento: documento.id, mensaje: `No se pudo abrir la descarga. ${fallo instanceof ErrorDeApi ? fallo.mensaje : "Intenta de nuevo."}` });
     }

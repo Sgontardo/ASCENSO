@@ -113,4 +113,66 @@ describe("ShellDelPortal", () => {
     expect(screen.getByTestId("sidebar")).toHaveAttribute("data-abierto", "true");
     expect(screen.getByRole("button", { name: "Cerrar menú" })).toBeInTheDocument();
   });
+
+  it("BuscadorTopbar_FiltraSeccionesYNavegaConEnterYEscape_ComportamientoCompleto", async () => {
+    // Arrange
+    reemplazar.mockClear();
+    const usuario = userEvent.setup();
+    render(
+      <ConSesion usuario={jefatura()}>
+        <ShellDelPortal>
+          <p>Contenido</p>
+        </ShellDelPortal>
+      </ConSesion>,
+    );
+    const buscador = screen.getByRole("searchbox", { name: "Buscar" });
+
+    // Act (coincidencia y navegación)
+    await usuario.type(buscador, "ranking");
+
+    // Assert
+    const lista = screen.getByRole("listbox");
+    expect(within(lista).getByRole("option", { name: /Ranking y casos límite/i })).toBeInTheDocument();
+
+    await usuario.keyboard("{Enter}");
+    expect(reemplazar).toHaveBeenCalledWith("/evaluacion/ranking");
+
+    // Act (sin coincidencias)
+    await usuario.type(buscador, "zzzz-inexistente");
+    expect(screen.getByText("Sin secciones coincidentes")).toBeInTheDocument();
+
+    // Act (Escape limpia)
+    await usuario.keyboard("{Escape}");
+    expect(buscador).toHaveValue("");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("Sidebar_ConRolesPostulanteYBecario_EsStickyScrollableYPriorizaBecario", () => {
+    // Arrange
+    const becario: UsuarioSesion = {
+      id: "u-becario",
+      nombre: "Carlos Becario",
+      correo: "becario@ascenso.test",
+      roles: ["Postulante", "Becario"],
+      programas: [],
+      esJefaturaDelComite: false,
+      conSegundoFactor: false,
+    };
+
+    // Act
+    render(
+      <ConSesion usuario={becario}>
+        <ShellDelPortal>
+          <p>Contenido</p>
+        </ShellDelPortal>
+      </ConSesion>,
+    );
+
+    // Assert
+    const sidebar = screen.getByTestId("sidebar");
+    expect(sidebar.className).toContain("md:sticky");
+    expect(within(sidebar).getByRole("navigation").className).toContain("overflow-y-auto");
+    expect(within(sidebar).getByText("Becario")).toBeInTheDocument();
+    expect(within(sidebar).getByText("becario@ascenso.test")).toBeInTheDocument();
+  });
 });

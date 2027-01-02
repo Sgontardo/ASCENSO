@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
+import { consumirRutaDeRetorno } from "@/shared/auth/rutaDeRetorno";
 import { USUARIOS_DE_PRUEBA } from "@/shared/auth/usuariosDePrueba";
 import { Alerta } from "@/shared/ui/Alerta";
 import { Boton } from "@/shared/ui/Boton";
@@ -17,7 +18,7 @@ export default function PaginaDeLogin() {
   const retornoProcesado = useRef(false);
 
   useEffect(() => {
-    if (usuario) router.replace("/inicio");
+    if (usuario) router.replace(consumirRutaDeRetorno() ?? "/inicio");
   }, [usuario, router]);
 
   // Retorno del flujo Keycloak (?code=...&state=...); se procesa una sola vez.

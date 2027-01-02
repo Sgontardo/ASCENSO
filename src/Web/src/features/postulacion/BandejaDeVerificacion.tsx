@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { ErrorDeApi } from "@/shared/api/errores";
 import { useSesion } from "@/shared/auth/AuthContext";
-import { Alerta, Boton, Modal } from "@/shared/ui";
+import { Alerta, Boton, Campo, Modal } from "@/shared/ui";
 import { formatearFecha } from "@/shared/utils";
 import { apiPostulaciones } from "./api";
 import { useConsulta } from "./useConsulta";
@@ -44,13 +44,18 @@ export function BandejaDeVerificacion() {
       {!ciclos.resultado ? <p role="status">Consultando ciclos…</p> : "error" in ciclos.resultado
         ? <ErrorConReintento error={ciclos.resultado.error} reintentar={ciclos.reintentar} />
         : ciclos.resultado.datos.length ? (
-          <label className="grid max-w-lg gap-2 font-semibold">Ciclo
-            <select className="rounded-lg border border-neutro-borde bg-white p-2" value={ciclo}
-              onChange={(e) => { elegirCiclo(e.target.value); abrir(""); confirmar(""); }}>
+          <div className="max-w-lg">
+            <Campo
+              id="ciclo-verificacion"
+              etiqueta="Ciclo"
+              elemento="seleccion"
+              value={ciclo}
+              onChange={(e) => { elegirCiclo(e.target.value); abrir(""); confirmar(""); }}
+            >
               <option value="">Selecciona un ciclo</option>
               {ciclos.resultado.datos.map((c) => <option key={c.id} value={c.id}>{c.periodo} · Cierre {fecha(c.cierre)}</option>)}
-            </select>
-          </label>
+            </Campo>
+          </div>
         ) : <p>Los ciclos a tu cargo no tienen postulaciones en verificación ni resultados No elegible.</p>}
       {confirmacion && <Alerta tono="exito">{confirmacion}</Alerta>}
       {ciclo && !bandeja.resultado && <p role="status">Consultando postulaciones…</p>}
@@ -165,17 +170,27 @@ function AnularResultado({ id, version, alAnular, recargar }:
     {desactualizado && !abierto && <Boton variante="secundario" onClick={actualizar}>Actualizar expediente</Boton>}
     <Modal abierto={abierto} titulo="Anular resultado No elegible" onCerrar={() => { if (!ocupado) abrir(false); }}>
       <form className="space-y-4" onSubmit={confirmar}>
-        <label className="grid gap-1">Justificación
-          <textarea className="rounded-lg border border-neutro-borde p-2" required maxLength={1000}
-            value={justificacion} onChange={(e) => justificar(e.target.value)} />
-        </label>
-        <label className="grid gap-1">Destino
-          <select className="rounded-lg border border-neutro-borde p-2" required value={destino} onChange={(e) => elegir(e.target.value)}>
-            <option value="">Elige un destino</option>
-            <option value="Admitir">Admitir a evaluación</option>
-            <option value="Reabrir">Reabrir subsanación</option>
-          </select>
-        </label>
+        <Campo
+          id="justificacion-anulacion"
+          etiqueta="Justificación"
+          elemento="area"
+          required
+          maxLength={1000}
+          value={justificacion}
+          onChange={(e) => justificar(e.target.value)}
+        />
+        <Campo
+          id="destino-anulacion"
+          etiqueta="Destino"
+          elemento="seleccion"
+          required
+          value={destino}
+          onChange={(e) => elegir(e.target.value)}
+        >
+          <option value="">Elige un destino</option>
+          <option value="Admitir">Admitir a evaluación</option>
+          <option value="Reabrir">Reabrir subsanación</option>
+        </Campo>
         {destino === "Reabrir" && <label className="grid gap-1">Fecha y hora límite (Caracas)
           <input className="rounded-lg border border-neutro-borde p-2" type="datetime-local" required
             value={limite} onChange={(e) => cambioDeFecha(e.target.value)} />
@@ -223,7 +238,13 @@ function DocumentoEnRevision({ id, documento, condicion, puedeDecidir, actualiza
       const { url } = await apiPostulaciones(usuario?.token).obtener<{ url: string }>(`${ruta(numero)}/enlace`, { cache: "no-store" });
       const destino = new URL(url.startsWith("/descargas-documentales/") ? `/api/postulaciones${url}` : url, window.location.origin);
       if (destino.protocol !== "https:" && destino.origin !== window.location.origin) throw new Error();
-      window.location.assign(destino.href);
+      if (!window.open(destino.href, "_blank", "noopener,noreferrer")) {
+        const enlace = document.createElement("a");
+        enlace.href = destino.href;
+        enlace.target = "_blank";
+        enlace.rel = "noopener noreferrer";
+        enlace.click();
+      }
     } catch (error) { avisar(mensaje(error)); }
   }
 
@@ -241,9 +262,14 @@ function DocumentoEnRevision({ id, documento, condicion, puedeDecidir, actualiza
         La constancia acredita la condición declarada{condicion ? ` · ${condicion}` : ""}
       </label>}
       <Boton disabled={ocupado || (constancia && (!acredita || !condicion))} onClick={() => void decidir(true)}>Aprobar versión {vigente.numero}</Boton>
-      <label className="grid gap-1">Motivo del rechazo
-        <textarea className="rounded-lg border border-neutro-borde p-2" maxLength={500} value={motivo} onChange={(e) => escribir(e.target.value)} />
-      </label>
+      <Campo
+        id={`motivo-rechazo-${documento.id}`}
+        etiqueta="Motivo del rechazo"
+        elemento="area"
+        maxLength={500}
+        value={motivo}
+        onChange={(e) => escribir(e.target.value)}
+      />
       <Boton variante="peligro" disabled={ocupado || !motivo.trim()} onClick={() => void decidir(false)}>Rechazar versión {vigente.numero}</Boton>
     </div>}
     {aviso && <Alerta tono="peligro">{aviso}{desactualizado &&

@@ -132,7 +132,8 @@ describe("GuardiaDeRuta", () => {
     expect(screen.getByText("Acceso denegado")).toBeInTheDocument();
     expect(screen.getByText(/verificación en dos pasos/i)).toBeInTheDocument();
     expect(screen.getByText(/\(2FA\)/)).toBeInTheDocument();
-    expect(screen.getByText(/módulo de Evaluación/i)).toBeInTheDocument();
+    expect(screen.getByText(/Vuelve a iniciar sesión e introduce tu segundo factor/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/inicio");
     expect(screen.queryByText("Contenido de la bandeja")).toBeNull();
   });
 
