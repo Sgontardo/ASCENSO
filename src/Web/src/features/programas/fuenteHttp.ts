@@ -1,5 +1,4 @@
 import { ClienteHttp } from "@/shared/api/clienteHttp";
-import { ErrorDeApi, errorDesdeRespuesta } from "@/shared/api/errores";
 
 import type { FuenteDeProgramas } from "./fuenteDeProgramas";
 import type {
@@ -32,11 +31,6 @@ import type {
 
 const BASE = "/api";
 
-function correlacion(): string {
-  const cripto = globalThis.crypto;
-  return typeof cripto?.randomUUID === "function" ? cripto.randomUUID() : `${Date.now()}-${Math.random()}`;
-}
-
 function consulta(parametros: Record<string, string | undefined>): string {
   const busqueda = new URLSearchParams();
   Object.entries(parametros).forEach(([clave, valor]) => {
@@ -48,33 +42,20 @@ function consulta(parametros: Record<string, string | undefined>): string {
 
 /** Adaptador HTTP hacia el servicio de Programas a través del proxy `/api/programas` de Next.js. */
 export function fuenteHttpDeProgramas(
-  token?: string,
+  token?: string | null | (() => string | null | Promise<string | null>),
   cliente?: ClienteHttp,
   enviar: typeof fetch = (...argumentos) => fetch(...argumentos),
 ): FuenteDeProgramas {
-  const http = cliente ?? new ClienteHttp({ baseUrl: BASE, obtenerToken: () => token ?? null });
+  const obtenerToken = typeof token === "function" ? token : () => token ?? null;
+  const http = cliente ?? new ClienteHttp({ baseUrl: BASE, obtenerToken, fetch: enviar });
   const gestionEsEscritor = process.env.NEXT_PUBLIC_OTORGAMIENTO_EN_GESTION === "true";
   const otorgamiento = gestionEsEscritor ? "/seguimiento" : "/programas";
   const sinCache = { cache: "no-store" as const };
   const id = (valor: string) => encodeURIComponent(valor);
 
-  /** `clienteHttp` solo envía JSON; el convenio de la universidad viaja como multipart (HU-30). */
-  async function enviarFormulario<T>(ruta: string, formulario: FormData): Promise<T> {
-    const cabeceras = new Headers({ "X-Correlation-Id": correlacion() });
-    if (token) cabeceras.set("Authorization", `Bearer ${token}`);
-    let respuesta: Response;
-    try {
-      respuesta = await enviar(`${BASE}${ruta}`, { method: "POST", headers: cabeceras, body: formulario });
-    } catch {
-      throw new ErrorDeApi(0, "Red.NoDisponible", "No se pudo conectar con el servidor.");
-    }
-    if (!respuesta.ok) {
-      const esJson = (respuesta.headers.get("content-type") ?? "").includes("json");
-      const cuerpo: unknown = esJson ? await respuesta.json().catch(() => null) : null;
-      throw errorDesdeRespuesta(respuesta.status, cuerpo);
-    }
-    const texto = await respuesta.text();
-    return (texto ? JSON.parse(texto) : undefined) as T;
+  /** `ClienteHttp` soporta `FormData` sin forzar `Content-Type: application/json` (HU-30). */
+  function enviarFormulario<T>(ruta: string, formulario: FormData): Promise<T> {
+    return http.enviarPost<T>(ruta, formulario);
   }
 
   function formularioConDocumento(datos: unknown, documento: File): FormData {
@@ -85,18 +66,7 @@ export function fuenteHttpDeProgramas(
   }
 
   async function descargarDocumento(ruta: string): Promise<Blob> {
-    const cabeceras = new Headers({ "X-Correlation-Id": correlacion() });
-    if (token) cabeceras.set("Authorization", `Bearer ${token}`);
-    let respuesta: Response;
-    try {
-      respuesta = await enviar(`${BASE}${ruta}`, { headers: cabeceras, cache: "no-store" });
-    } catch {
-      throw new ErrorDeApi(0, "Red.NoDisponible", "No se pudo conectar con el servidor.");
-    }
-    if (!respuesta.ok) {
-      const esJson = (respuesta.headers.get("content-type") ?? "").includes("json");
-      throw errorDesdeRespuesta(respuesta.status, esJson ? await respuesta.json().catch(() => null) : null);
-    }
+    const respuesta = await http.obtenerRespuesta(ruta, sinCache);
     return respuesta.blob();
   }
 

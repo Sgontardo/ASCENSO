@@ -1,21 +1,24 @@
 import type { RenovacionDto, ReservaEnCurso } from "./tipos";
 import { raiz } from "./configuracion";
-import { ClienteHttp, errorDesdeRespuesta } from "@/shared/api";
+import { ClienteHttp } from "@/shared/api";
 import { beca, becas, mi, filtros } from "./configuracion";
 import type { Elemento } from "./tipos";
 import type { FuenteDeSeguimiento } from "./fuenteDeSeguimiento";
 export function fuenteHttpDeSeguimiento({
   token,
+  obtenerToken,
   fetch,
   onSesionVencida,
 }: {
-  token: string | null;
+  token?: string | null;
+  obtenerToken?: () => string | null | Promise<string | null>;
   fetch?: typeof globalThis.fetch;
   onSesionVencida?: () => void;
 }): FuenteDeSeguimiento {
+  const proveedorToken = obtenerToken ?? (() => token ?? null);
   const http = new ClienteHttp({
     baseUrl: "/api",
-    obtenerToken: () => token,
+    obtenerToken: proveedorToken,
     fetch,
     onNoAutorizado: onSesionVencida,
   });
@@ -25,15 +28,7 @@ export function fuenteHttpDeSeguimiento({
   const renovaciones = (id: string) => beca(id) + "/renovaciones";
   const pausa = (s: string) => raiz + "/pausas/" + encodeURIComponent(s);
   async function archivo(ruta: string) {
-    const r = await (fetch ?? globalThis.fetch)("/api" + ruta, {
-      ...opciones,
-      method: "GET",
-      headers: { "X-Correlation-Id": crypto.randomUUID(), ...(token ? { Authorization: "Bearer " + token } : {}) },
-    });
-    if (!r.ok) {
-      if (r.status === 401) onSesionVencida?.();
-      throw errorDesdeRespuesta(r.status, await r.json().catch(() => null));
-    }
+    const r = await http.obtenerRespuesta(ruta, opciones);
     return r.blob();
   }
   return {

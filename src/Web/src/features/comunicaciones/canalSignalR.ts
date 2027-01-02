@@ -6,9 +6,12 @@ import type { CanalEnVivo } from "./canalEnVivo";
  * Adaptador SignalR del canal en vivo. El token viaja por `accessTokenFactory` (el servicio lo lee de `access_token`
  * solo en las rutas `/hubs/*`) y la conexión se reintenta sola si se cae.
  */
-export function canalSignalR(urlDelHub: string, obtenerToken: () => string | null): CanalEnVivo {
+export function canalSignalR(
+  urlDelHub: string,
+  obtenerToken: () => string | null | Promise<string | null>,
+): CanalEnVivo {
   const conexion: HubConnection = new HubConnectionBuilder()
-    .withUrl(urlDelHub, { accessTokenFactory: () => obtenerToken() ?? "" })
+    .withUrl(urlDelHub, { accessTokenFactory: async () => (await obtenerToken()) ?? "" })
     .withAutomaticReconnect()
     .configureLogging(LogLevel.Warning)
     .build();

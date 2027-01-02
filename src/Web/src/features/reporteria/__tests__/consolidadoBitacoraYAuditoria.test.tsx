@@ -79,7 +79,7 @@ describe("Adaptador HTTP — consolidado, bitácora y auditoría", () => {
 
     expect(URL_DE(envio)).toBe("http://rep/api/reporteria/bitacora/exportar?accion=X&formato=csv");
     expect(archivo.nombre).toBe("bitacora-2026.csv");
-    expect(((envio.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>).Authorization).toBe("Bearer jwt");
+    expect(new Headers((envio.mock.calls[0] as [string, RequestInit])[1].headers).get("Authorization")).toBe("Bearer jwt");
   });
 
   it("paqueteDeAuditoria_EnlaceVencido_LanzaErrorDeApi", async () => {

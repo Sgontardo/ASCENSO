@@ -1,5 +1,6 @@
 export { AuthProvider, ContextoDeSesion, modoAuthDesdeEntorno, useSesion } from "./AuthContext";
 export { AccesoDenegado, GuardiaDeRuta } from "./GuardiaDeRuta";
+export { identidadDeSesion } from "./identidadDeSesion";
 export {
   canjearCodigo,
   configuracionKeycloakDesdeEntorno,

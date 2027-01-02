@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useSesion } from "@/shared/auth/AuthContext";
+import { identidadDeSesion } from "@/shared/auth/identidadDeSesion";
 
 import { canalInactivo, type CanalEnVivo } from "./canalEnVivo";
 import { canalSignalR } from "./canalSignalR";
@@ -40,16 +41,21 @@ export function ProveedorDeComunicaciones({
  */
 export function useFuenteDeComunicaciones(): FuenteDeComunicaciones {
   const inyectadas = useContext(ContextoDeComunicaciones);
-  const { usuario, modo, cerrarSesion } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, modo, obtenerTokenVigente } = useSesion();
+  const identidad = identidadDeSesion(usuario);
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
   const porSesion = useMemo(
     () =>
       modo === "simulado"
         ? fuenteSimuladaDeComunicaciones(usuario)
-        : fuenteHttpDeComunicaciones({ token, onSesionVencida: cerrarSesion }),
+        : fuenteHttpDeComunicaciones({ obtenerToken }),
     // La fuente solo cambia cuando cambia la identidad efectiva de la sesión.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [modo, token, usuario?.id],
+    [modo, identidad, obtenerToken],
   );
   return inyectadas?.fuente ?? porSesion;
 }
@@ -57,24 +63,30 @@ export function useFuenteDeComunicaciones(): FuenteDeComunicaciones {
 /** Se suscribe a un evento de un hub mientras el componente está montado. */
 export function useEventoEnVivo<T>(hub: HubDeComunicaciones, evento: string, manejador: (dato: T) => void): void {
   const inyectadas = useContext(ContextoDeComunicaciones);
-  const { usuario, modo } = useSesion();
-  const token = usuario?.token ?? null;
+  const { usuario, modo, obtenerTokenVigente } = useSesion();
+  const identidad = identidadDeSesion(usuario);
+  const tokenRespaldo = obtenerTokenVigente ? null : (usuario?.token ?? null);
+  const obtenerToken = useMemo(
+    () => obtenerTokenVigente ?? (() => tokenRespaldo),
+    [obtenerTokenVigente, tokenRespaldo],
+  );
+  const tieneSesion = Boolean(identidad) && (Boolean(obtenerTokenVigente) || Boolean(tokenRespaldo));
 
   useEffect(() => {
     let canal: CanalEnVivo;
     if (inyectadas) canal = inyectadas.canal(hub);
-    else if (modo === "simulado" || !token) canal = canalInactivo;
+    else if (modo === "simulado" || !tieneSesion) canal = canalInactivo;
     else
       canal = canalSignalR(
         `${URL_DE_COMUNICACIONES}${hub === "notificaciones" ? HUB_DE_NOTIFICACIONES : HUB_DE_CONSULTAS}`,
-        () => token,
+        obtenerToken,
       );
     const cancelar = canal.suscribir<T>(evento, manejador);
     return () => {
       cancelar();
       if (!inyectadas) void canal.detener();
     };
-  }, [inyectadas, hub, evento, manejador, modo, token]);
+  }, [inyectadas, hub, evento, manejador, modo, tieneSesion, obtenerToken]);
 }
 
 export type EstadoDeCarga<T> =

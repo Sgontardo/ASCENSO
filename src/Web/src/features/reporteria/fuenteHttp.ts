@@ -1,7 +1,6 @@
 import { crearClienteDeAdministracion } from "@/features/identidad/api/clienteDeAdministracion";
 import { fuenteHttpDeProgramas } from "@/features/programas/fuenteHttp";
 import { ClienteHttp } from "@/shared/api/clienteHttp";
-import { errorDesdeRespuesta } from "@/shared/api/errores";
 
 import {
   RUTA_DE_AUDITORIA,
@@ -33,6 +32,7 @@ import type {
 
 export interface OpcionesDeLaFuenteHttp {
   token?: string | null;
+  obtenerToken?: () => string | null | Promise<string | null>;
   onSesionVencida?: () => void;
   fetch?: typeof fetch;
   baseUrl?: string;
@@ -63,18 +63,17 @@ function nombreDelArchivo(respuesta: Response, propuesto: string): string {
 /** Adaptador HTTP hacia el servicio de Reportería (llamada directa con CORS). */
 export function fuenteHttpDeReporteria(opciones: OpcionesDeLaFuenteHttp = {}): FuenteDeReporteria {
   const baseUrl = opciones.baseUrl ?? URL_DE_REPORTERIA;
-  const token = opciones.token ?? null;
-  const enviar = opciones.fetch ?? ((...argumentos: Parameters<typeof fetch>) => fetch(...argumentos));
+  const proveedorToken = opciones.obtenerToken ?? (() => opciones.token ?? null);
   const cliente = new ClienteHttp({
     baseUrl,
-    obtenerToken: () => token,
+    obtenerToken: proveedorToken,
     fetch: opciones.fetch,
     onNoAutorizado: () => opciones.onSesionVencida?.(),
   });
   const id = (valor: string) => encodeURIComponent(valor);
   const consulta = (donanteId?: string) => (donanteId ? `?donanteId=${id(donanteId)}` : "");
 
-  const programasDeLaFundacion = () => fuenteHttpDeProgramas(token ?? undefined);
+  const programasDeLaFundacion = () => fuenteHttpDeProgramas(proveedorToken);
   const donantes =
     opciones.donantes ??
     (async () => (await programasDeLaFundacion().listarDonantes()).map((d) => ({ id: d.id, nombre: d.nombre })));
@@ -86,25 +85,14 @@ export function fuenteHttpDeReporteria(opciones: OpcionesDeLaFuenteHttp = {}): F
     opciones.periodos ??
     (() =>
       crearClienteDeAdministracion({
-        obtenerToken: () => token,
+        obtenerToken: proveedorToken,
         onSesionVencida: () => opciones.onSesionVencida?.(),
         fetch: opciones.fetch,
       }).obtener<PeriodoAcademico[]>("/api/calendario/periodos"));
 
-  /** Descarga autenticada (CSV, PDF o ZIP) con los errores traducidos a `ErrorDeApi`. */
+  /** Descarga autenticada (CSV, PDF o ZIP) con renovación y errores traducidos a `ErrorDeApi`. */
   async function descargar(ruta: string, propuesto: string): Promise<ArchivoDescargado> {
-    const respuesta = await enviar(`${baseUrl}${ruta}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
-    if (!respuesta.ok) {
-      let cuerpo: unknown = null;
-      try {
-        cuerpo = await respuesta.json();
-      } catch {
-        cuerpo = null;
-      }
-      throw errorDesdeRespuesta(respuesta.status, cuerpo);
-    }
+    const respuesta = await cliente.obtenerRespuesta(ruta);
     return { nombre: nombreDelArchivo(respuesta, propuesto), contenido: await respuesta.blob() };
   }
 

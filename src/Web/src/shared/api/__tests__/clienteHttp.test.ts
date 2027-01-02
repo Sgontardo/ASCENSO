@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ClienteHttp } from "@/shared/api/clienteHttp";
+import { ClienteHttp, conectarSesionHttp } from "@/shared/api/clienteHttp";
 import { ErrorDeApi } from "@/shared/api/errores";
 
 const BASE = "http://localhost:5000";
@@ -160,5 +160,91 @@ describe("clienteHttp", () => {
     expect(error.estado).toBe(0);
     expect(error.codigo).toBe("Red.NoDisponible");
     expect(error.mensaje).toBe("No se pudo conectar con el servidor.");
+  });
+
+  it("ObtenerRespuesta_TokenProximoAVencer_RenuevaEnviaCorrelacionYDevuelveRespuestaCruda", async () => {
+    // Arrange
+    const renovar = vi.fn().mockResolvedValue("jwt-renovado");
+    const rechazar = vi.fn();
+    const desconectar = conectarSesionHttp({ renovar, rechazar });
+    const fetchFalso = vi.fn().mockResolvedValue(
+      new Response("contenido-pdf", {
+        status: 200,
+        headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="carta.pdf"' },
+      }),
+    );
+    const cliente = new ClienteHttp({
+      baseUrl: BASE,
+      obtenerToken: () => "jwt-anterior",
+      generarCorrelacion: () => "corr-bin-1",
+      fetch: fetchFalso,
+    });
+
+    try {
+      // Act
+      const respuesta = await cliente.obtenerRespuesta("/api/programas/ofertas/1/carta", { cache: "no-store" });
+
+      // Assert
+      expect(respuesta.ok).toBe(true);
+      expect(respuesta.headers.get("Content-Disposition")).toBe('attachment; filename="carta.pdf"');
+      expect(await respuesta.text()).toBe("contenido-pdf");
+      expect(renovar).toHaveBeenCalledWith("jwt-anterior");
+      expect(rechazar).not.toHaveBeenCalled();
+      const [, init] = fetchFalso.mock.calls[0] as [string, RequestInit];
+      const cabeceras = new Headers(init.headers);
+      expect(cabeceras.get("Authorization")).toBe("Bearer jwt-renovado");
+      expect(cabeceras.get("X-Correlation-Id")).toBe("corr-bin-1");
+    } finally {
+      desconectar();
+    }
+  });
+
+  it("ObtenerRespuesta_ErrorProblemDetails_TraduceAErrorDeApi", async () => {
+    // Arrange
+    const cliente = new ClienteHttp({
+      baseUrl: BASE,
+      fetch: vi.fn().mockResolvedValue(
+        respuestaJson(404, { title: "Documento.NoEncontrado", detail: "El archivo no existe.", status: 404 }),
+      ),
+    });
+
+    // Act
+    const error = await errorDe(cliente.obtenerRespuesta("/api/reporteria/bitacora/exportar"));
+
+    // Assert
+    expect(error).toBeInstanceOf(ErrorDeApi);
+    expect(error.estado).toBe(404);
+    expect(error.codigo).toBe("Documento.NoEncontrado");
+    expect(error.mensaje).toBe("El archivo no existe.");
+  });
+
+  it("ObtenerRespuesta_Respuesta401_PropagaErrorDeApiASesionRechazarYCallback", async () => {
+    // Arrange
+    const rechazar = vi.fn();
+    const alExpirar = vi.fn();
+    const desconectar = conectarSesionHttp({ renovar: async (token) => token, rechazar });
+    const cliente = new ClienteHttp({
+      baseUrl: BASE,
+      obtenerToken: () => "jwt-activo",
+      onNoAutorizado: alExpirar,
+      fetch: vi.fn().mockResolvedValue(
+        respuestaJson(401, { title: "Sesion.SegundoFactorRequerido", detail: "Complete el segundo factor." }),
+      ),
+    });
+
+    try {
+      // Act
+      const error = await errorDe(cliente.obtenerRespuesta("/api/identidad/usuarios"));
+
+      // Assert
+      expect(error.estado).toBe(401);
+      expect(error.codigo).toBe("Sesion.SegundoFactorRequerido");
+      expect(rechazar).toHaveBeenCalledTimes(1);
+      expect(rechazar).toHaveBeenCalledWith("jwt-activo", error);
+      expect(alExpirar).toHaveBeenCalledTimes(1);
+      expect(alExpirar).toHaveBeenCalledWith(error);
+    } finally {
+      desconectar();
+    }
   });
 });

@@ -209,7 +209,9 @@ export function AuthProvider({
         if (!vigente) throw new ErrorDeApi(401, "Sesion.Expirada", "Tu sesión expiró. Vuelve a iniciar sesión.");
         return vigente;
       },
-      rechazar: token => {
+      rechazar: (token, error) => {
+        // HU-74 FA-3: un 401 por falta de segundo factor no invalida la sesión.
+        if (error.codigo === "Sesion.SegundoFactorRequerido") return;
         if (sesionActual.current?.token === token) expirarSesion();
       },
     });
